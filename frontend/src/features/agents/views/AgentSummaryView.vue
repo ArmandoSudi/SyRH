@@ -1,0 +1,416 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import Message from 'primevue/message'
+import Tag from 'primevue/tag'
+
+import {
+  fetchAgentDetail,
+  fetchComptesBancaires,
+  type AgentDetail,
+  type ComptesBancaires,
+} from '@/features/agents/api/agents'
+import { listEvenements, type EvenementEtat } from '@/features/agents/api/evenements'
+import {
+  MODELE_LIBELLE,
+  cheminUnite,
+  chronologie,
+  detailEvenement,
+  etatPieces,
+  formatAge,
+  formatAnciennete,
+  nomComplet,
+} from '@/features/agents/components/fiche'
+import { statutSeverity } from '@/features/agents/components/statuts'
+import { useAuthStore } from '@/features/auth/stores/auth'
+import { fetchUnites, type Unite } from '@/features/referentiels/api/referentiels'
+import { formatDate } from '@/shared/utils/dates'
+import { ApiError } from '@/shared/utils/http'
+import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
+
+/**
+ * The agent's summary (agent summary page D7 to D11): identity, current position, age
+ * and seniority computed by the server, contact details, the bank account for the pay
+ * profiles, and the dated timeline of the file. Read-only.
+ */
+const route = useRoute()
+const auth = useAuthStore()
+
+const agent = ref<AgentDetail | null>(null)
+const evenements = ref<EvenementEtat[]>([])
+const unites = ref<Unite[]>([])
+const comptes = ref<ComptesBancaires | null>(null)
+const loading = ref(true)
+const introuvable = ref(false)
+const error = ref<string | null>(null)
+
+const voitPaie = computed(() => auth.can(MODULE_PERMISSIONS.paie))
+
+async function charger(param: unknown) {
+  const id = Number(param)
+  agent.value = null
+  evenements.value = []
+  comptes.value = null
+  introuvable.value = false
+  error.value = null
+  if (!Number.isInteger(id) || id <= 0) {
+    introuvable.value = true
+    loading.value = false
+    return
+  }
+  loading.value = true
+  try {
+    const [detail, rows] = await Promise.all([fetchAgentDetail(id), listEvenements(id)])
+    agent.value = detail
+    evenements.value = rows
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) introuvable.value = true
+    else error.value = e instanceof Error ? e.message : String(e)
+    loading.value = false
+    return
+  }
+  loading.value = false
+  // Secondary data: the page stands without it.
+  fetchUnites({ toutes: true })
+    .then((rows) => (unites.value = rows))
+    .catch(() => (unites.value = []))
+  if (voitPaie.value) {
+    fetchComptesBancaires(id)
+      .then((data) => (comptes.value = data))
+      .catch(() => (comptes.value = null))
+  }
+}
+
+watch(
+  () => route.params.id,
+  (id) => void charger(id),
+  { immediate: true },
+)
+
+const etapes = computed(() => chronologie(evenements.value))
+
+const chemin = computed(() => {
+  const affectation = agent.value?.affectation_actuelle
+  if (!affectation) return []
+  const rows = cheminUnite(unites.value, affectation.unite)
+  return rows.length ? rows.map((u) => u.code) : [affectation.unite_code]
+})
+
+const identite = computed<[string, string][]>(() => {
+  const a = agent.value
+  if (!a) return []
+  return [
+    ['Matricule', a.matricule],
+    ['Nom', a.nom],
+    ['Postnom', a.postnom || '—'],
+    ['Prénom', a.prenom || '—'],
+    ['Sexe', a.sexe_libelle],
+    ['Date de naissance', `${formatDate(a.date_naissance)} (${formatAge(a.age)})`],
+    ['Lieu de naissance', a.lieu_naissance],
+    ['Nationalité', a.nationalite],
+  ]
+})
+
+const coordonnees = computed<[string, string][]>(() => {
+  const c = agent.value?.coordonnees
+  if (!c) return []
+  const urgence = [c.urgence_nom, c.urgence_lien && `(${c.urgence_lien})`, c.urgence_telephone]
+    .filter(Boolean)
+    .join(' ')
+  return [
+    ['Adresse', [c.adresse, c.commune, c.ville].filter(Boolean).join(', ')],
+    ['Téléphone', [c.telephone, c.telephone_secondaire].filter(Boolean).join(' · ')],
+    ['Courriel', c.courriel || '—'],
+    ["En cas d'urgence", urgence || '—'],
+  ]
+})
+</script>
+
+<template>
+  <div class="page">
+    <Message v-if="error" severity="error" :closable="false" data-test="fiche-error">
+      La fiche n'a pas pu être chargée : {{ error }}
+    </Message>
+
+    <div v-else-if="introuvable" class="sy-card" data-test="fiche-introuvable">
+      <p>Agent introuvable.</p>
+      <RouterLink :to="{ name: 'agents' }">Retour à la liste des agents</RouterLink>
+    </div>
+
+    <p v-else-if="loading" class="sy-muted" data-test="fiche-loading">Chargement…</p>
+
+    <template v-else-if="agent">
+      <header class="sy-card entete" data-test="fiche-entete">
+        <div class="titre">
+          <h1 class="nom" data-test="fiche-nom">{{ nomComplet(agent) }}</h1>
+          <span class="sy-num sy-muted">{{ agent.matricule }}</span>
+          <Tag
+            :value="agent.statut_libelle"
+            :severity="statutSeverity(agent.statut)"
+            data-test="fiche-statut"
+          />
+        </div>
+        <dl class="chiffres">
+          <div>
+            <dt>Âge</dt>
+            <dd data-test="fiche-age">{{ formatAge(agent.age) }}</dd>
+          </div>
+          <div>
+            <dt>Ancienneté</dt>
+            <dd data-test="fiche-anciennete">{{ formatAnciennete(agent.anciennete) }}</dd>
+          </div>
+          <div>
+            <dt>Engagé le</dt>
+            <dd class="sy-num" data-test="fiche-engagement">
+              {{ formatDate(agent.date_engagement) }}
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      <div class="grille">
+        <section class="sy-card" data-test="fiche-poste">
+          <h2 class="sy-card-title titre-carte">
+            <span class="sy-icon"><i class="pi pi-briefcase" aria-hidden="true" /></span>
+            Poste actuel
+          </h2>
+          <dl class="liste">
+            <dt>Service</dt>
+            <dd>
+              <template v-if="agent.affectation_actuelle">
+                <span class="sy-num" data-test="fiche-chemin">{{ chemin.join(' › ') }}</span>
+                <span class="sy-muted bloc">{{ agent.affectation_actuelle.unite_nom }}</span>
+              </template>
+              <template v-else>—</template>
+            </dd>
+            <dt>Fonction</dt>
+            <dd>{{ agent.affectation_actuelle?.fonction_nom ?? '—' }}</dd>
+            <dt>Grade</dt>
+            <dd data-test="fiche-grade">
+              <template v-if="agent.classement_actuel">
+                {{ agent.classement_actuel.grade_code }} — {{ agent.classement_actuel.grade_nom }},
+                échelon {{ agent.classement_actuel.echelon_numero }}
+                <span class="sy-muted"
+                  >(catégorie {{ agent.classement_actuel.categorie_code }})</span
+                >
+              </template>
+              <template v-else>—</template>
+            </dd>
+            <dt>Contrat</dt>
+            <dd data-test="fiche-contrat">
+              <template v-if="agent.contrat_actuel">
+                {{ agent.contrat_actuel.type_nom }} ({{ agent.contrat_actuel.type_code }})
+                <span class="bloc sy-muted">
+                  <template v-if="agent.contrat_actuel.date_fin">
+                    du {{ formatDate(agent.contrat_actuel.date_debut) }} au
+                    {{ formatDate(agent.contrat_actuel.date_fin) }}
+                  </template>
+                  <template v-else>
+                    depuis le {{ formatDate(agent.contrat_actuel.date_debut) }}
+                  </template>
+                </span>
+                <span v-if="agent.contrat_actuel.fin_periode_essai" class="bloc sy-muted">
+                  Fin de la période d'essai le
+                  {{ formatDate(agent.contrat_actuel.fin_periode_essai) }}
+                </span>
+              </template>
+              <template v-else>Aucun contrat en cours</template>
+            </dd>
+          </dl>
+        </section>
+
+        <section class="sy-card" data-test="fiche-identite">
+          <h2 class="sy-card-title titre-carte">
+            <span class="sy-icon"><i class="pi pi-id-card" aria-hidden="true" /></span>
+            Identité
+          </h2>
+          <dl class="liste">
+            <template v-for="[label, value] in identite" :key="label">
+              <dt>{{ label }}</dt>
+              <dd>{{ value }}</dd>
+            </template>
+          </dl>
+        </section>
+
+        <section class="sy-card" data-test="fiche-coordonnees">
+          <h2 class="sy-card-title titre-carte">
+            <span class="sy-icon"><i class="pi pi-phone" aria-hidden="true" /></span>
+            Coordonnées
+          </h2>
+          <dl v-if="coordonnees.length" class="liste">
+            <template v-for="[label, value] in coordonnees" :key="label">
+              <dt>{{ label }}</dt>
+              <dd>{{ value }}</dd>
+            </template>
+          </dl>
+          <p v-else class="sy-muted" data-test="fiche-coordonnees-vides">Non renseignées.</p>
+        </section>
+
+        <section v-if="voitPaie" class="sy-card" data-test="fiche-compte">
+          <h2 class="sy-card-title titre-carte">
+            <span class="sy-icon"><i class="pi pi-building-columns" aria-hidden="true" /></span>
+            Compte bancaire
+          </h2>
+          <dl v-if="comptes?.compte_actuel" class="liste">
+            <dt>Banque</dt>
+            <dd>
+              {{ comptes.compte_actuel.banque_nom }} ({{ comptes.compte_actuel.banque_code }})
+            </dd>
+            <dt>Numéro</dt>
+            <dd class="sy-num">{{ comptes.compte_actuel.numero }}</dd>
+            <dt>Depuis le</dt>
+            <dd class="sy-num">{{ formatDate(comptes.compte_actuel.date_effet) }}</dd>
+          </dl>
+          <p v-else class="sy-muted">Aucun compte en vigueur.</p>
+        </section>
+      </div>
+
+      <section class="sy-card" data-test="fiche-chronologie">
+        <h2 class="sy-card-title titre-carte">
+          <span class="sy-icon"><i class="pi pi-history" aria-hidden="true" /></span>
+          Chronologie
+        </h2>
+        <ol v-if="etapes.length" class="chronologie">
+          <li v-for="etape in etapes" :key="etape.cle" class="etape" data-test="fiche-etape">
+            <div class="etape-entete">
+              <span class="sy-num date">{{ formatDate(etape.date) }}</span>
+              <strong data-test="fiche-etape-libelle">{{ etape.libelle }}</strong>
+              <Tag
+                :value="etatPieces(etape.manquantes)"
+                :severity="etape.manquantes ? 'warn' : 'success'"
+                data-test="fiche-etape-pieces"
+              />
+            </div>
+            <ul class="lignes">
+              <li v-for="ligne in etape.lignes" :key="ligne.cle" data-test="fiche-ligne">
+                <span class="sy-muted">{{ MODELE_LIBELLE[ligne.modele] }} :</span>
+                {{ detailEvenement(ligne) }}
+              </li>
+            </ul>
+          </li>
+        </ol>
+        <p v-else class="sy-muted" data-test="fiche-chronologie-vide">
+          Aucun événement dans le dossier.
+        </p>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sy-space-4);
+}
+
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sy-space-4);
+}
+
+.titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sy-space-3);
+}
+
+.nom {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.chiffres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-5);
+  margin: 0;
+}
+
+.chiffres dt {
+  color: var(--sy-muted);
+  font-size: 0.8rem;
+}
+
+.chiffres dd {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--sy-space-4);
+}
+
+.titre-carte {
+  margin: 0 0 var(--sy-space-4);
+}
+
+.liste {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sy-space-2) var(--sy-space-4);
+  margin: 0;
+}
+
+.liste dt {
+  color: var(--sy-muted);
+}
+
+.liste dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.bloc {
+  display: block;
+}
+
+.chronologie {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 2px solid var(--sy-border);
+}
+
+.etape {
+  position: relative;
+  padding: 0 0 var(--sy-space-4) var(--sy-space-4);
+}
+
+.etape::before {
+  content: '';
+  position: absolute;
+  left: -0.4rem;
+  top: 0.35rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--sy-surface);
+  border: 2px solid var(--sy-muted);
+}
+
+.etape-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sy-space-3);
+}
+
+.date {
+  min-width: 6rem;
+}
+
+.lignes {
+  margin: var(--sy-space-2) 0 0;
+  padding-left: var(--sy-space-4);
+}
+</style>

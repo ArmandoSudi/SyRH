@@ -184,11 +184,12 @@ class AgentDetailSerializer(AgentSerializer):
     """One agent with their contact details, null when none were entered (contact
     details D18), their hiring date and contracts in date order (contract D19), and
     their assignments and classifications in date order (position history D19), with
-    their age and seniority on today (agent summary page D4)."""
+    their age, seniority and contract in force on today (agent summary page D4, D7)."""
 
     coordonnees = serializers.SerializerMethodField()
     age = serializers.SerializerMethodField()
     anciennete = serializers.SerializerMethodField()
+    contrat_actuel = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -201,6 +202,7 @@ class AgentDetailSerializer(AgentSerializer):
             "date_engagement",
             "age",
             "anciennete",
+            "contrat_actuel",
             "contrats",
             "affectations",
             "classements",
@@ -212,6 +214,10 @@ class AgentDetailSerializer(AgentSerializer):
         except Coordonnees.DoesNotExist:
             return None
         return CoordonneesSerializer(coordonnees, context=self.context).data
+
+    def get_contrat_actuel(self, agent):
+        row = agent.contrat_au(self.context["aujourdhui"])
+        return ContratEvenementSerializer(row).data if row else None
 
     def get_age(self, agent) -> int:
         return age_au(agent.date_naissance, self.context["aujourdhui"])

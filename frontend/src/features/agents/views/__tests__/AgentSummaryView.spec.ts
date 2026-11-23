@@ -1,0 +1,270 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import * as api from '@/features/agents/api/agents'
+import * as evenementsApi from '@/features/agents/api/evenements'
+import { useAuthStore } from '@/features/auth/stores/auth'
+import * as referentiels from '@/features/referentiels/api/referentiels'
+import { ApiError } from '@/shared/utils/http'
+
+import AgentSummaryView from '../AgentSummaryView.vue'
+
+vi.mock('@/features/agents/api/agents')
+vi.mock('@/features/agents/api/evenements')
+vi.mock('@/features/referentiels/api/referentiels')
+
+const AGENT: api.AgentDetail = {
+  id: 7,
+  matricule: 'ARPTC/0001/2008',
+  nom: 'Mukendi',
+  postnom: 'Kasongo',
+  prenom: 'Patrick',
+  sexe: 'M',
+  sexe_libelle: 'Masculin',
+  date_naissance: '1985-03-14',
+  lieu_naissance: 'Kinshasa',
+  nationalite: 'Congolaise',
+  statut: 'actif',
+  statut_libelle: 'En activité',
+  affectation_actuelle: {
+    id: 2,
+    unite: 3,
+    unite_code: 'SCAR',
+    unite_nom: 'Service carrière',
+    fonction: 4,
+    fonction_code: 'JUR',
+    fonction_nom: 'Juriste',
+    date_effet: '2008-01-02',
+  },
+  classement_actuel: {
+    id: 3,
+    echelon: 5,
+    echelon_numero: 2,
+    grade: 6,
+    grade_code: 'A1',
+    grade_nom: 'Attaché',
+    categorie_code: 'A',
+    date_effet: '2008-01-02',
+  },
+  coordonnees: {
+    id: 1,
+    adresse: '12, avenue Kasa-Vubu',
+    commune: 'Gombe',
+    ville: 'Kinshasa',
+    telephone: '+243810000000',
+    telephone_secondaire: '',
+    courriel: 'p.mukendi@example.cd',
+    urgence_nom: 'Marie Mukendi',
+    urgence_lien: 'Épouse',
+    urgence_telephone: '+243820000000',
+  },
+  date_engagement: '2008-01-02',
+  age: 40,
+  anciennete: { annees: 17, mois: 2, jours: 12 },
+  contrat_actuel: {
+    id: 1,
+    type_contrat: 1,
+    type_code: 'CDI',
+    type_nom: 'Contrat à durée indéterminée',
+    date_debut: '2008-01-02',
+    date_fin: null,
+    fin_periode_essai: '2008-04-01',
+  },
+}
+
+const EVENEMENTS: evenementsApi.EvenementEtat[] = [
+  {
+    cle: 'classement-9',
+    modele: 'classement',
+    id: 9,
+    evenement: 'promotion',
+    evenement_libelle: 'Promotion',
+    date: '2015-01-01',
+    libelle: '',
+    complet: true,
+    details: {
+      id: 9,
+      grade_code: 'A1',
+      grade_nom: 'Attaché',
+      echelon_numero: 1,
+      categorie_code: 'A',
+    },
+    manquantes: [],
+    pieces: [],
+    autres: [],
+    autres_confidentielles: 0,
+  },
+  {
+    cle: 'contrat-1',
+    modele: 'contrat',
+    id: 1,
+    evenement: 'engagement',
+    evenement_libelle: 'Engagement',
+    date: '2008-01-02',
+    libelle: '',
+    complet: false,
+    details: {
+      id: 1,
+      type_code: 'CDI',
+      type_nom: 'Contrat à durée indéterminée',
+      date_debut: '2008-01-02',
+      date_fin: null,
+      fin_periode_essai: null,
+    },
+    manquantes: ['CTR', 'CNI'],
+    pieces: [],
+    autres: [],
+    autres_confidentielles: 0,
+  },
+  {
+    cle: 'affectation-2',
+    modele: 'affectation',
+    id: 2,
+    evenement: null,
+    evenement_libelle: 'Engagement (inclus)',
+    date: '2008-01-02',
+    libelle: '',
+    complet: true,
+    details: { id: 2, unite_code: 'SCAR', unite_nom: 'Service carrière', fonction_nom: 'Juriste' },
+    manquantes: [],
+    pieces: [],
+    autres: [],
+    autres_confidentielles: 0,
+  },
+]
+
+const UNITES = [
+  { id: 1, code: 'DG', parent: null },
+  { id: 2, code: 'DRH', parent: 1 },
+  { id: 3, code: 'SCAR', parent: 2 },
+] as referentiels.Unite[]
+
+function signIn(...permissions: string[]) {
+  useAuthStore().user = {
+    id: 1,
+    username: 'u',
+    first_name: '',
+    last_name: '',
+    email: '',
+    groups: ['Gestion de carrière'],
+    permissions: ['accounts.access_agents', ...permissions],
+  }
+}
+
+async function mountAt(url: string) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/agents', name: 'agents', component: { template: '<div />' } },
+      { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
+      { path: '/agents/:id', name: 'agents-fiche', component: AgentSummaryView },
+    ],
+  })
+  await router.push(url)
+  await router.isReady()
+  const wrapper = mount(AgentSummaryView, { global: { plugins: [PrimeVue, router] } })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+describe('AgentSummaryView', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue(AGENT)
+    vi.mocked(evenementsApi.listEvenements).mockResolvedValue(EVENEMENTS)
+    vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('shows the header with age, seniority and hiring date', async () => {
+    const { wrapper } = await mountAt('/agents/7')
+    expect(api.fetchAgentDetail).toHaveBeenCalledWith(7)
+    expect(wrapper.find('[data-test="fiche-nom"]').text()).toBe('Mukendi Kasongo Patrick')
+    expect(wrapper.find('[data-test="fiche-statut"]').text()).toBe('En activité')
+    expect(wrapper.find('[data-test="fiche-age"]').text()).toBe('40 ans')
+    expect(wrapper.find('[data-test="fiche-anciennete"]').text()).toBe('17 ans 2 mois')
+    expect(wrapper.find('[data-test="fiche-engagement"]').text()).toBe('02/01/2008')
+  })
+
+  it('shows the current position with the unit path', async () => {
+    const { wrapper } = await mountAt('/agents/7')
+    expect(referentiels.fetchUnites).toHaveBeenCalledWith({ toutes: true })
+    expect(wrapper.find('[data-test="fiche-chemin"]').text()).toBe('DG › DRH › SCAR')
+    expect(wrapper.find('[data-test="fiche-grade"]').text()).toContain('A1 — Attaché')
+    const contrat = wrapper.find('[data-test="fiche-contrat"]').text()
+    expect(contrat).toContain('Contrat à durée indéterminée (CDI)')
+    expect(contrat).toContain('depuis le 02/01/2008')
+    expect(contrat).toContain("Fin de la période d'essai le 01/04/2008")
+  })
+
+  it('shows identity and contact details, or says they are missing', async () => {
+    let { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-identite"]').text()).toContain('14/03/1985 (40 ans)')
+    expect(wrapper.find('[data-test="fiche-coordonnees"]').text()).toContain(
+      'Marie Mukendi (Épouse) +243820000000',
+    )
+    wrapper.unmount()
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, coordonnees: null })
+    ;({ wrapper } = await mountAt('/agents/7'))
+    expect(wrapper.find('[data-test="fiche-coordonnees-vides"]').text()).toBe('Non renseignées.')
+  })
+
+  it('shows and requests the bank account for the pay profiles only', async () => {
+    let { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-compte"]').exists()).toBe(false)
+    expect(api.fetchComptesBancaires).not.toHaveBeenCalled()
+    wrapper.unmount()
+    signIn('accounts.access_paie')
+    const compte = {
+      id: 4,
+      banque: 1,
+      banque_code: 'RAW',
+      banque_nom: 'Rawbank',
+      numero: '05100-0001',
+      date_effet: '2008-01-02',
+    }
+    vi.mocked(api.fetchComptesBancaires).mockResolvedValue({
+      comptes: [compte],
+      compte_actuel: compte,
+    })
+    ;({ wrapper } = await mountAt('/agents/7'))
+    expect(api.fetchComptesBancaires).toHaveBeenCalledWith(7)
+    expect(wrapper.find('[data-test="fiche-compte"]').text()).toContain('05100-0001')
+  })
+
+  it('groups the timeline by event, newest first, with the pieces state', async () => {
+    const { wrapper } = await mountAt('/agents/7')
+    const etapes = wrapper.findAll('[data-test="fiche-etape"]')
+    expect(etapes.map((e) => e.find('[data-test="fiche-etape-libelle"]').text())).toEqual([
+      'Promotion',
+      'Engagement',
+    ])
+    expect(etapes[0]!.find('[data-test="fiche-etape-pieces"]').text()).toBe('Complet')
+    expect(etapes[1]!.find('[data-test="fiche-etape-pieces"]').text()).toBe('2 pièces manquantes')
+    expect(etapes[1]!.findAll('[data-test="fiche-ligne"]').map((l) => l.text())).toEqual([
+      'Contrat : Contrat à durée indéterminée (CDI) depuis le 02/01/2008',
+      'Affectation : SCAR — Service carrière · Juriste',
+    ])
+  })
+
+  it('says when the agent does not exist', async () => {
+    vi.mocked(api.fetchAgentDetail).mockRejectedValue(new ApiError(404, 'Introuvable'))
+    const { wrapper } = await mountAt('/agents/999')
+    expect(wrapper.find('[data-test="fiche-introuvable"]').text()).toContain('Agent introuvable.')
+    expect(wrapper.find('[data-test="fiche-introuvable"] a').attributes('href')).toBe('/agents')
+  })
+
+  it('shows other errors', async () => {
+    vi.mocked(api.fetchAgentDetail).mockRejectedValue(new Error('Erreur réseau'))
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-error"]').text()).toContain('Erreur réseau')
+  })
+})

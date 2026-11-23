@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest'
+
+import type { EvenementEtat } from '@/features/agents/api/evenements'
+import type { Unite } from '@/features/referentiels/api/referentiels'
+
+import {
+  cheminUnite,
+  chronologie,
+  detailEvenement,
+  etatPieces,
+  formatAge,
+  formatAnciennete,
+  nomComplet,
+} from '../fiche'
+
+function evenement(values: Partial<EvenementEtat>): EvenementEtat {
+  return {
+    cle: 'contrat-1',
+    modele: 'contrat',
+    id: 1,
+    evenement: 'engagement',
+    evenement_libelle: 'Engagement',
+    date: '2020-03-01',
+    libelle: '',
+    details: { id: 1 },
+    complet: true,
+    manquantes: [],
+    pieces: [],
+    autres: [],
+    autres_confidentielles: 0,
+    ...values,
+  }
+}
+
+describe('formatAnciennete', () => {
+  it('writes years and months with their plurals', () => {
+    expect(formatAnciennete({ annees: 12, mois: 3, jours: 5 })).toBe('12 ans 3 mois')
+    expect(formatAnciennete({ annees: 1, mois: 0, jours: 0 })).toBe('1 an')
+    expect(formatAnciennete({ annees: 0, mois: 1, jours: 20 })).toBe('1 mois')
+    expect(formatAnciennete({ annees: 2, mois: 11, jours: 0 })).toBe('2 ans 11 mois')
+  })
+
+  it('says less than a month, or a dash without seniority', () => {
+    expect(formatAnciennete({ annees: 0, mois: 0, jours: 12 })).toBe("moins d'un mois")
+    expect(formatAnciennete(null)).toBe('—')
+  })
+})
+
+describe('small formatters', () => {
+  it('formats age, names and pieces state', () => {
+    expect(formatAge(1)).toBe('1 an')
+    expect(formatAge(40)).toBe('40 ans')
+    expect(nomComplet({ nom: 'Mukendi', postnom: '', prenom: 'Patrick' })).toBe('Mukendi Patrick')
+    expect(etatPieces(0)).toBe('Complet')
+    expect(etatPieces(1)).toBe('1 pièce manquante')
+    expect(etatPieces(3)).toBe('3 pièces manquantes')
+  })
+})
+
+describe('detailEvenement', () => {
+  it('describes each kind of row', () => {
+    const contrat = {
+      id: 1,
+      type_code: 'CDD',
+      type_nom: 'Contrat à durée déterminée',
+      date_debut: '2020-03-01',
+      date_fin: '2021-02-28',
+      fin_periode_essai: '2020-05-31',
+    }
+    expect(detailEvenement(evenement({ details: contrat }))).toBe(
+      "Contrat à durée déterminée (CDD) du 01/03/2020 au 28/02/2021, essai jusqu'au 31/05/2020",
+    )
+    expect(
+      detailEvenement(
+        evenement({ details: { ...contrat, date_fin: null, fin_periode_essai: null } }),
+      ),
+    ).toBe('Contrat à durée déterminée (CDD) depuis le 01/03/2020')
+    expect(
+      detailEvenement(
+        evenement({
+          modele: 'affectation',
+          details: {
+            id: 2,
+            unite_code: 'SCAR',
+            unite_nom: 'Service carrière',
+            fonction_nom: 'Juriste',
+          },
+        }),
+      ),
+    ).toBe('SCAR — Service carrière · Juriste')
+    expect(
+      detailEvenement(
+        evenement({
+          modele: 'classement',
+          details: {
+            id: 3,
+            grade_code: 'A1',
+            grade_nom: 'Attaché',
+            echelon_numero: 2,
+            categorie_code: 'A',
+          },
+        }),
+      ),
+    ).toBe('Grade A1 — Attaché, échelon 2 (catégorie A)')
+  })
+})
+
+describe('chronologie', () => {
+  it('groups the hiring rows with the Engagement and keeps the order', () => {
+    const rows = [
+      evenement({
+        cle: 'classement-9',
+        modele: 'classement',
+        evenement: 'promotion',
+        evenement_libelle: 'Promotion',
+        date: '2023-01-01',
+        manquantes: ['DEC'],
+      }),
+      evenement({
+        cle: 'affectation-8',
+        modele: 'affectation',
+        evenement: 'mutation',
+        evenement_libelle: 'Mutation',
+        date: '2023-01-01',
+      }),
+      evenement({ cle: 'contrat-1', manquantes: ['CTR', 'CNI'] }),
+      evenement({
+        cle: 'affectation-2',
+        modele: 'affectation',
+        evenement: null,
+        evenement_libelle: 'Engagement (inclus)',
+      }),
+      evenement({
+        cle: 'classement-3',
+        modele: 'classement',
+        evenement: null,
+        evenement_libelle: 'Engagement (inclus)',
+      }),
+    ]
+    const etapes = chronologie(rows)
+    expect(etapes.map((e) => [e.date, e.libelle, e.lignes.length, e.manquantes])).toEqual([
+      ['2023-01-01', 'Promotion', 1, 1],
+      ['2023-01-01', 'Mutation', 1, 0],
+      ['2020-03-01', 'Engagement', 3, 2],
+    ])
+  })
+})
+
+describe('cheminUnite', () => {
+  const unite = (id: number, code: string, parent: number | null) => ({ id, code, parent }) as Unite
+
+  it('lists a unit and its parents from the top', () => {
+    const unites = [unite(1, 'DG', null), unite(2, 'DRH', 1), unite(3, 'SCAR', 2)]
+    expect(cheminUnite(unites, 3).map((u) => u.code)).toEqual(['DG', 'DRH', 'SCAR'])
+    expect(cheminUnite(unites, 99)).toEqual([])
+  })
+})

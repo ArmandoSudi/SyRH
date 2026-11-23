@@ -101,6 +101,7 @@ class AgentApiTests(TestCase):
                 "date_engagement": None,
                 "age": 40,
                 "anciennete": None,
+                "contrat_actuel": None,
                 "contrats": [],
                 "affectations": [],
                 "classements": [],
@@ -269,6 +270,16 @@ class ContratApiTests(TestCase):
         self.assertEqual(data["age"], 40)
         self.assertEqual(data["anciennete"], {"annees": 5, "mois": 0, "jours": 13})
         self.assertEqual((without["age"], without["anciennete"]), (40, None))
+
+    def test_contract_in_force_on_today(self):
+        with frozen_today(date(2021, 6, 1)):
+            data = self.client.get(f"{AGENTS}{self.agent.pk}/").json()
+        self.assertEqual(data["contrat_actuel"]["id"], self.second.pk)
+        self.assertEqual(data["contrat_actuel"]["type_code"], "CDD")
+        self.assertNotIn("cree_par", data["contrat_actuel"])
+        with frozen_today(date(2019, 6, 1)):
+            data = self.client.get(f"{AGENTS}{self.agent.pk}/").json()
+        self.assertIsNone(data["contrat_actuel"])
 
     def test_list_has_no_age_nor_seniority(self):
         for row in self.client.get(AGENTS).json()["results"]:

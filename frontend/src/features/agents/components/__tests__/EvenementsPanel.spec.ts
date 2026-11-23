@@ -36,6 +36,7 @@ function engagement(values: Partial<EvenementEtat> = {}): EvenementEtat {
     evenement_libelle: 'Engagement',
     date: '2020-03-01',
     libelle: 'CDD du 01/03/2020 au 28/02/2021 — ARPTC/0001/2020',
+    details: { id: 1 },
     complet: false,
     manquantes: ['DIP'],
     pieces: [
@@ -86,6 +87,7 @@ const AFFECTATION: EvenementEtat = {
   evenement_libelle: 'Engagement (inclus)',
   date: '2020-03-01',
   libelle: 'SCAR · Juriste depuis le 01/03/2020 — ARPTC/0001/2020',
+  details: { id: 3 },
   complet: true,
   manquantes: [],
   pieces: [],
