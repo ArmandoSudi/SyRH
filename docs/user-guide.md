@@ -496,9 +496,9 @@ function or status. Every profile that opens Agents can use it.
 ![The agent list](./screenshots/31-agents.png)
 
 Each row shows the matricule, the name, the service (code and name), the function, the grade and
-échelon, and the status. Click a matricule or a name to open the agent's
-[documents and events](#7-agents-supporting-documents-pièces-des-agents). The list shows 25 agents
-a page; use the page numbers below it. **Trier par** sorts by name or by matricule.
+échelon, and the status. Click a matricule or a name to open the
+[agent's summary](#the-agents-summary-fiche-de-lagent). The list shows 25 agents a page; use the
+page numbers below it. **Trier par** sorts by name or by matricule.
 
 ### Search and filter
 
@@ -535,6 +535,38 @@ Until careers are recorded in SyRH (exits, suspensions), the status comes from t
 
 The **Rechercher un agent…** box at the top of every page opens this list: type a name or a
 matricule and press Entrée.
+
+### The agent's summary (Fiche de l'agent)
+
+Click an agent in the list to open their summary: the whole file on one page, read-only. Every
+profile that opens Agents can read it.
+
+![The summary of an agent](./screenshots/40-fiche.png)
+
+- **The header**: the name, the matricule, the status, the **age**, the **seniority** and the
+  hiring date. SyRH computes the age and the seniority on today's date: the age in completed
+  years, the seniority from the first day of the first contract (shown in years and months, or
+  "moins d'un mois"). Breaks between two contracts count; after the last contract has ended, the
+  seniority stops at its last day.
+- **Poste actuel**: the service with the units above it (for example `DT › DT-CTL`), the
+  function, the grade and échelon with the catégorie, and the contract in force with its end and
+  the end of the probation period.
+- **Identité** and **Coordonnées**: what was entered at hiring; "Non renseignées" when the
+  contact details are still missing.
+- **Compte bancaire**: the account pay goes to. Only **Rémunération** and **Direction RH** see
+  this card.
+- **Chronologie**: every event of the file, newest first, each with what it changed and whether
+  its supporting pieces are all attached (**Complet**) or how many are missing. The contract,
+  assignment and classification entered at hiring sit together under **Engagement**.
+
+![The timeline of an agent](./screenshots/41-fiche-chronologie.png)
+
+**Pièces** opens the agent's [documents and events](#7-agents-supporting-documents-pièces-des-agents),
+where the missing pieces are attached; **Fiche de l'agent** there brings you back.
+
+**Imprimer** opens your browser's print window. The printout keeps the cards only, in the light
+theme, on A4, with the print date and your name at the bottom. Choose **Enregistrer au format
+PDF** as the printer to keep a PDF copy.
 
 ### Hire an agent (Engager un agent)
 
@@ -594,7 +626,7 @@ Who can see them: every profile that opens **Agents**. **Gestion de carrière** 
 ### Find an agent's documents
 
 Open **Pièces des agents** in the side menu. In the **Agent** field, type part of the matricule
-or of the name, then pick the agent in the list. Their documents show newest first, with the
+or of the name, then pick the agent in the list. (Or open the agent's summary and click **Pièces**.) Their documents show newest first, with the
 type, the file name and format, the date printed on the document, the size, and when and by whom
 it was added. The address of the page keeps the agent, so you can bookmark it or send it to a
 colleague.

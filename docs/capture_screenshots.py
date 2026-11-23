@@ -148,6 +148,19 @@ with sync_playwright() as p:
     shot(page, "33-agents-statuts")
     page.keyboard.press("Escape")
 
+    # --- Agent summary (Direction RH opens Paie, so the bank account shows) ----
+    page.goto(f"{BASE}/agents/8")
+    page.locator("[data-test=fiche-chronologie]").wait_for()
+    page.wait_for_load_state("networkidle")
+    shot(page, "40-fiche")
+    timeline = page.locator("[data-test=fiche-chronologie]")
+    timeline.scroll_into_view_if_needed()
+    box = timeline.bounding_box()
+    viewport = page.viewport_size
+    top = max(box["y"] - 20, 0)
+    shot(page, "41-fiche-chronologie", clip={"x": 0, "y": top, "width": viewport["width"],
+                                             "height": min(box["height"] + 40, viewport["height"] - top)})  # fmt: skip
+
     # Dark theme
     page.goto(f"{BASE}/")
     page.wait_for_load_state("networkidle")
