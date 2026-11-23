@@ -38,7 +38,7 @@ import { ApiError } from '@/shared/utils/http'
 /**
  * The agent list (agent list D12 to D15): search by matricule or name, service (with its
  * sub-units), grade, function and status, at a date; 25 agents a page. The filters live
- * in the URL and in Pinia. A row opens the agent's documents page until roadmap 2.10.
+ * in the URL and in Pinia. A row opens the agent's summary (agent summary page D9).
  */
 const route = useRoute()
 const router = useRouter()
@@ -191,7 +191,7 @@ function page(event: DataTablePageEvent) {
 }
 
 function lien(agent: AgentResume) {
-  return { name: 'agents-pieces', query: { agent: String(agent.id) } }
+  return { name: 'agents-fiche', params: { id: String(agent.id) } }
 }
 
 function noms(agent: AgentResume): string {

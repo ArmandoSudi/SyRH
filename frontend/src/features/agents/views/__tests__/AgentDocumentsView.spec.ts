@@ -34,7 +34,10 @@ const AGENT = {
 async function mountAt(url: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/agents/pieces', component: AgentDocumentsView }],
+    routes: [
+      { path: '/agents/pieces', component: AgentDocumentsView },
+      { path: '/agents/:id(\\d+)', name: 'agents-fiche', component: { template: '<div />' } },
+    ],
   })
   await router.push(url)
   await router.isReady()
@@ -73,6 +76,7 @@ describe('AgentDocumentsView picker', () => {
     expect(api.fetchAgent).toHaveBeenCalledWith(7)
     expect(wrapper.find('.title').text()).toBe('ARPTC/0001/2008 — Mukendi Patrick')
     expect(api.searchAgents).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-test="agents-fiche"]').attributes('href')).toBe('/agents/7')
   })
 
   it('shows the empty state for an unknown agent', async () => {

@@ -55,6 +55,7 @@ function makeRouter(): Router {
       { path: '/agents', name: 'agents', component: AgentListView },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
       { path: '/agents/nouveau', name: 'agents-nouveau', component: { template: '<div />' } },
+      { path: '/agents/:id(\\d+)', name: 'agents-fiche', component: { template: '<div />' } },
     ],
   })
 }
@@ -180,11 +181,9 @@ describe('AgentListView', () => {
     expect(router.currentRoute.value.query).toEqual({})
   })
 
-  it('links each row to the agent documents page', async () => {
+  it("links each row to the agent's summary", async () => {
     const { wrapper } = await mountAt('/agents')
-    expect(wrapper.find('[data-test="agents-nom"]').attributes('href')).toBe(
-      '/agents/pieces?agent=7',
-    )
+    expect(wrapper.find('[data-test="agents-nom"]').attributes('href')).toBe('/agents/7')
   })
 
   it('pages through the results', async () => {

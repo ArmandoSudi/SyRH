@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 
@@ -148,6 +149,17 @@ const coordonnees = computed<[string, string][]>(() => {
             :value="agent.statut_libelle"
             :severity="statutSeverity(agent.statut)"
             data-test="fiche-statut"
+          />
+        </div>
+        <div class="actions">
+          <Button
+            as="router-link"
+            :to="{ name: 'agents-pieces', query: { agent: String(agent.id) } }"
+            label="Pièces"
+            icon="pi pi-folder-open"
+            severity="secondary"
+            outlined
+            data-test="fiche-pieces"
           />
         </div>
         <dl class="chiffres">
@@ -323,6 +335,16 @@ const coordonnees = computed<[string, string][]>(() => {
   margin: 0;
   font-size: 1.4rem;
   font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: var(--sy-space-2);
+  margin-left: auto;
+}
+
+.actions a {
+  text-decoration: none;
 }
 
 .chiffres {

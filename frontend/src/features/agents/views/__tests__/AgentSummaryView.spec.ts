@@ -255,6 +255,13 @@ describe('AgentSummaryView', () => {
     ])
   })
 
+  it("links to the agent's pieces", async () => {
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-pieces"]').attributes('href')).toBe(
+      '/agents/pieces?agent=7',
+    )
+  })
+
   it('says when the agent does not exist', async () => {
     vi.mocked(api.fetchAgentDetail).mockRejectedValue(new ApiError(404, 'Introuvable'))
     const { wrapper } = await mountAt('/agents/999')
