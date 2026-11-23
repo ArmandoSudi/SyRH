@@ -89,12 +89,12 @@ Also check: French text with correct accents everywhere.
 
 ## 6. Definition of done
 
-- [ ] Parts 1 to 5 pass.
-- [ ] Nothing listed as out of scope slipped in: no editing, no server PDF, no suspension in the
+- [x] Parts 1 to 5 pass.
+- [x] Nothing listed as out of scope slipped in: no editing, no server PDF, no suspension in the
       seniority, no dependants, no validation status.
-- [ ] Any decision changed during implementation is recorded under "Found during
+- [x] Any decision changed during implementation is recorded under "Found during
       implementation" in `requirements.md`.
-- [ ] `tech-stack.md` names `durees.py`.
-- [ ] **2.10 Agent summary page** is ticked in `roadmap.md`.
-- [ ] `/changelog` has been run on the branch.
-- [ ] The branch is one reviewable change, per the roadmap's working rules.
+- [x] `tech-stack.md` names `durees.py`.
+- [x] **2.10 Agent summary page** is ticked in `roadmap.md`.
+- [x] `/changelog` has been run on the branch.
+- [x] The branch is one reviewable change, per the roadmap's working rules.

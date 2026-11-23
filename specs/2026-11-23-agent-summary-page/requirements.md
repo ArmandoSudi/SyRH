@@ -96,3 +96,7 @@ follow from the cahier des charges, `missions.md`, `tech-stack.md` and earlier p
 | --- | --- | --- |
 | D12 | After the last contract has ended, seniority stops at the day **after** its last day: a contract from 1 January 2019 to 31 December 2022 gives exactly 4 years. | Contracts store the last day printed on the signed contract (`tech-stack.md`); that day counts in full. |
 | D13 | Seniority months follow the same rule as birthdays (D2): a monthly anniversary on a day the month lacks falls on the 1st of the next month (31 January + 1 month = 1 March). No `dateutil` dependency. | One rule for age and seniority. |
+| D14 | The agent detail also returns `contrat_actuel`, the contract in force today (`Agent.contrat_au`). | The Poste actuel card would otherwise repeat the contract date rule in the browser. |
+| D15 | The theme store drops the dark class between `beforeprint` and `afterprint`, synchronously; the print stylesheet lives in `main.css` (`sy-no-print`, `sy-print-only`) and `AppShell.vue` (menu and top bar). | PrimeVue's dark tokens hang on the `dark` class; printing any page from the dark theme now gives a light page. |
+| D16 | Links styled as buttons use PrimeVue `Button as="router-link"`. | Plain links with `p-button-*` modifier classes are not styled by PrimeVue 4. |
+| D17 | The cards need at least 24rem each: one column at tablet width, two or more on a desktop, two on paper. | At 20rem the Identité card split the matricule over two lines at tablet width. |
