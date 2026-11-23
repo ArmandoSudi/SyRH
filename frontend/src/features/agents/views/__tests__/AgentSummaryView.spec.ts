@@ -262,6 +262,18 @@ describe('AgentSummaryView', () => {
     )
   })
 
+  it('prints with the browser, with a footer naming the user', async () => {
+    const print = vi.fn<() => void>()
+    vi.stubGlobal('print', print)
+    const { wrapper } = await mountAt('/agents/7')
+    await wrapper.find('[data-test="fiche-imprimer"]').trigger('click')
+    expect(print).toHaveBeenCalledOnce()
+    expect(wrapper.find('[data-test="fiche-pied"]').text()).toMatch(
+      /^Fiche imprimée le \d{2}\/\d{2}\/\d{4} par u — SyRH, ARPTC$/,
+    )
+    vi.unstubAllGlobals()
+  })
+
   it('says when the agent does not exist', async () => {
     vi.mocked(api.fetchAgentDetail).mockRejectedValue(new ApiError(404, 'Introuvable'))
     const { wrapper } = await mountAt('/agents/999')

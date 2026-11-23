@@ -57,4 +57,16 @@ describe('theme store', () => {
 
     expect(useThemeStore().mode).toBe('dark')
   })
+
+  it('prints in the light theme, then restores dark', () => {
+    const theme = useThemeStore()
+    theme.setMode('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+
+    window.dispatchEvent(new Event('beforeprint'))
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+
+    window.dispatchEvent(new Event('afterprint'))
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
 })

@@ -25,7 +25,7 @@ import {
 import { statutSeverity } from '@/features/agents/components/statuts'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { fetchUnites, type Unite } from '@/features/referentiels/api/referentiels'
-import { formatDate } from '@/shared/utils/dates'
+import { formatDate, localDate } from '@/shared/utils/dates'
 import { ApiError } from '@/shared/utils/http'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
 
@@ -87,6 +87,11 @@ watch(
   (id) => void charger(id),
   { immediate: true },
 )
+
+/** The browser's print; the print stylesheet keeps the cards only (D11). */
+function imprimer() {
+  window.print()
+}
 
 const etapes = computed(() => chronologie(evenements.value))
 
@@ -151,7 +156,15 @@ const coordonnees = computed<[string, string][]>(() => {
             data-test="fiche-statut"
           />
         </div>
-        <div class="actions">
+        <div class="actions sy-no-print">
+          <Button
+            label="Imprimer"
+            icon="pi pi-print"
+            severity="secondary"
+            outlined
+            data-test="fiche-imprimer"
+            @click="imprimer"
+          />
           <Button
             as="router-link"
             :to="{ name: 'agents-pieces', query: { agent: String(agent.id) } }"
@@ -277,7 +290,7 @@ const coordonnees = computed<[string, string][]>(() => {
         </section>
       </div>
 
-      <section class="sy-card" data-test="fiche-chronologie">
+      <section class="sy-card chronologie-carte" data-test="fiche-chronologie">
         <h2 class="sy-card-title titre-carte">
           <span class="sy-icon"><i class="pi pi-history" aria-hidden="true" /></span>
           Chronologie
@@ -305,6 +318,11 @@ const coordonnees = computed<[string, string][]>(() => {
           Aucun événement dans le dossier.
         </p>
       </section>
+
+      <footer class="sy-print-only pied" data-test="fiche-pied">
+        Fiche imprimée le {{ formatDate(localDate(new Date())) }} par {{ auth.displayName }} — SyRH,
+        ARPTC
+      </footer>
     </template>
   </div>
 </template>
@@ -394,6 +412,30 @@ const coordonnees = computed<[string, string][]>(() => {
 
 .bloc {
   display: block;
+}
+
+.pied {
+  margin-top: var(--sy-space-4);
+  color: var(--sy-muted);
+  font-size: 0.85rem;
+}
+
+@media print {
+  .page {
+    gap: var(--sy-space-3);
+  }
+
+  .grille {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .etape {
+    break-inside: avoid;
+  }
+
+  .chronologie-carte {
+    break-inside: auto;
+  }
 }
 
 .chronologie {
