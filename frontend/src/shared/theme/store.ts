@@ -27,14 +27,23 @@ export const useThemeStore = defineStore('theme', () => {
     systemIsDark.value = event.matches
   })
 
-  const isDark = computed(() =>
-    mode.value === 'system' ? systemIsDark.value : mode.value === 'dark',
+  // Paper is always printed in the light theme (agent summary page D11).
+  const printing = ref(false)
+  window.addEventListener('beforeprint', () => (printing.value = true))
+  window.addEventListener('afterprint', () => (printing.value = false))
+
+  const isDark = computed(
+    () => !printing.value && (mode.value === 'system' ? systemIsDark.value : mode.value === 'dark'),
   )
 
   // The same class is set before first paint by the inline script in index.html.
-  watchEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark.value)
-  })
+  // Synchronous, so the class is gone before the browser lays out the printed page.
+  watchEffect(
+    () => {
+      document.documentElement.classList.toggle('dark', isDark.value)
+    },
+    { flush: 'sync' },
+  )
 
   function setMode(next: ThemeMode) {
     mode.value = next

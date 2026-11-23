@@ -84,3 +84,79 @@ export function searchAgents(params: RechercheAgents = {}): Promise<Page<AgentRe
 export function fetchAgent(id: number): Promise<AgentResume> {
   return request<AgentResume>(`/api/agents/${id}/`)
 }
+
+/** A contract as the agent's file shows it (contract D19, agent summary page D7). */
+export interface ContratResume {
+  id: number
+  type_contrat: number
+  type_code: string
+  type_nom: string
+  date_debut: string
+  /** The last day printed on the contract; null for an open-ended one. */
+  date_fin: string | null
+  fin_periode_essai: string | null
+}
+
+/** Years, months and days of seniority (agent summary page D3). */
+export interface Anciennete {
+  annees: number
+  mois: number
+  jours: number
+}
+
+/** An agent's contact details (contact details D2). */
+export interface Coordonnees {
+  id: number
+  adresse: string
+  commune: string
+  ville: string
+  telephone: string
+  telephone_secondaire: string
+  courriel: string
+  urgence_nom: string
+  urgence_lien: string
+  urgence_telephone: string
+}
+
+/** One agent with their whole file, on today (agent summary page D4). */
+export interface AgentDetail extends AgentResume {
+  sexe: 'M' | 'F'
+  sexe_libelle: string
+  date_naissance: string
+  lieu_naissance: string
+  nationalite: string
+  statut: StatutAgent
+  statut_libelle: string
+  affectation_actuelle: AffectationActuelle | null
+  classement_actuel: (ClassementActuel & { categorie_code: string }) | null
+  coordonnees: Coordonnees | null
+  date_engagement: string | null
+  age: number
+  anciennete: Anciennete | null
+  contrat_actuel: ContratResume | null
+}
+
+/** One agent with their whole file (agent summary page). */
+export function fetchAgentDetail(id: number): Promise<AgentDetail> {
+  return request<AgentDetail>(`/api/agents/${id}/`)
+}
+
+/** A bank account (bank account D18). */
+export interface CompteBancaire {
+  id: number
+  banque: number
+  banque_code: string
+  banque_nom: string
+  numero: string
+  date_effet: string
+}
+
+/** The agent's bank accounts and the one pay goes to today; pay profiles only (D8). */
+export interface ComptesBancaires {
+  comptes: CompteBancaire[]
+  compte_actuel: CompteBancaire | null
+}
+
+export function fetchComptesBancaires(id: number): Promise<ComptesBancaires> {
+  return request<ComptesBancaires>(`/api/agents/${id}/comptes-bancaires/`)
+}

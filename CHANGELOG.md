@@ -3,6 +3,19 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-11-23
+
+- Agent summary page (roadmap 2.10): `/agents/<id>` shows the agent's header (status, age,
+  seniority, hiring date), current post, identity, contact details and a dated timeline.
+- Age and seniority are computed by the server (`durees.py`) and returned by the agent detail,
+  with the contract in force; each event of the events endpoint now carries what it recorded.
+- The bank account card shows to Rémunération and Direction RH only; others never request it.
+- Agents list rows now open the summary; it links to the agent's Pièces page and back.
+- "Imprimer" prints the summary on A4 without menu or buttons; any page now prints in the
+  light theme, even from the dark one.
+- User guide: "The agent's summary (Fiche de l'agent)" with two screenshots.
+<!-- commits: fdb3226 eaa42e1 dd9600b 2fb76db 23f5900 7ac815a 8a4d4e5 6c47bf3 -->
+
 ## 2026-11-22
 
 - Bank account (roadmap 2.5): Rémunération and its chef add and correct accounts on a "Comptes

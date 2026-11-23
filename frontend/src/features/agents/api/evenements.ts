@@ -23,6 +23,26 @@ export interface PieceExigee {
 
 export type ModeleEvenement = 'contrat' | 'affectation' | 'classement'
 
+/** What an event records (agent summary page D6). */
+export interface DetailsEvenement {
+  id: number
+  // contrat
+  type_code?: string
+  type_nom?: string
+  date_debut?: string
+  date_fin?: string | null
+  fin_periode_essai?: string | null
+  // affectation
+  unite_code?: string
+  unite_nom?: string
+  fonction_nom?: string
+  // classement
+  grade_code?: string
+  grade_nom?: string
+  echelon_numero?: number
+  categorie_code?: string
+}
+
 /** One event of an agent with its pieces and status (documents on events D21). */
 export interface EvenementEtat {
   cle: string
@@ -34,6 +54,7 @@ export interface EvenementEtat {
   /** YYYY-MM-DD. */
   date: string
   libelle: string
+  details: DetailsEvenement
   complet: boolean
   manquantes: string[]
   pieces: PieceExigee[]

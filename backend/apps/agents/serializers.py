@@ -4,6 +4,7 @@ from apps.core.models import BASE_FIELDS
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.models import TypeDocument
 
+from .durees import age_au, anciennete_au
 from .models import (
     Affectation,
     Agent,
@@ -171,12 +172,24 @@ class ContratSerializer(BaseModelSerializer):
         ]
 
 
+class ContratEvenementSerializer(ContratSerializer):
+    """A contract on the agent's timeline, without the base fields (agent summary page D6)."""
+
+    class Meta(ContratSerializer.Meta):
+        fields = ["id", "type_contrat", "type_code", "type_nom", "date_debut", "date_fin",
+                  "fin_periode_essai"]  # fmt: skip
+
+
 class AgentDetailSerializer(AgentSerializer):
     """One agent with their contact details, null when none were entered (contact
     details D18), their hiring date and contracts in date order (contract D19), and
-    their assignments and classifications in date order (position history D19)."""
+    their assignments and classifications in date order (position history D19), with
+    their age, seniority and contract in force on today (agent summary page D4, D7)."""
 
     coordonnees = serializers.SerializerMethodField()
+    age = serializers.SerializerMethodField()
+    anciennete = serializers.SerializerMethodField()
+    contrat_actuel = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -187,6 +200,9 @@ class AgentDetailSerializer(AgentSerializer):
             *AgentSerializer.Meta.fields,
             "coordonnees",
             "date_engagement",
+            "age",
+            "anciennete",
+            "contrat_actuel",
             "contrats",
             "affectations",
             "classements",
@@ -198,6 +214,17 @@ class AgentDetailSerializer(AgentSerializer):
         except Coordonnees.DoesNotExist:
             return None
         return CoordonneesSerializer(coordonnees, context=self.context).data
+
+    def get_contrat_actuel(self, agent):
+        row = agent.contrat_au(self.context["aujourdhui"])
+        return ContratEvenementSerializer(row).data if row else None
+
+    def get_age(self, agent) -> int:
+        return age_au(agent.date_naissance, self.context["aujourdhui"])
+
+    def get_anciennete(self, agent) -> dict | None:
+        anciennete = anciennete_au(agent, self.context["aujourdhui"])
+        return anciennete.as_dict() if anciennete else None
 
 
 COMPTE_BANCAIRE_FIELDS = ["id", "banque", "banque_code", "banque_nom", "numero", "date_effet"]
@@ -307,8 +334,16 @@ def piece_json(document, liens: dict[int, int]) -> dict:
     }
 
 
+DETAILS_EVENEMENT = {
+    "contrat": ContratEvenementSerializer,
+    "affectation": AffectationActuelleSerializer,
+    "classement": ClassementActuelSerializer,
+}
+
+
 def etat_json(etat) -> dict:
-    """One event with its required pieces and status (documents on events D21)."""
+    """One event with its required pieces and status (documents on events D21), and
+    the fields of what it records (agent summary page D6)."""
     evenement = etat.evenement
     return {
         "cle": evenement.cle,
@@ -318,6 +353,7 @@ def etat_json(etat) -> dict:
         "evenement_libelle": evenement.evenement_libelle,
         "date": evenement.date.isoformat(),
         "libelle": evenement.libelle,
+        "details": DETAILS_EVENEMENT[evenement.modele](evenement.objet).data,
         "complet": etat.complet,
         "manquantes": etat.manquantes,
         "pieces": [

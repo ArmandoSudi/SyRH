@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Button from 'primevue/button'
 import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import Message from 'primevue/message'
 
@@ -14,8 +15,8 @@ import { ApiError } from '@/shared/utils/http'
  * "Pièces des agents" (document storage D21): pick an agent, then their documents and
  * events. The agent is kept in the URL (?agent=), so a refresh, a shared link or a row of
  * the agent list lands on the same file. The picker searches the server as the user
- * types, every status included (agent list D17). Temporary: roadmap 2.10 mounts the
- * panels on the agent's page.
+ * types, every status included (agent list D17). The title links back to the agent's
+ * summary (agent summary page D9).
  */
 const route = useRoute()
 const router = useRouter()
@@ -105,7 +106,18 @@ function clear() {
     </Message>
 
     <div v-if="agent" class="sy-card card">
-      <h2 class="title">{{ agentLibelle(agent) }}</h2>
+      <div class="entete">
+        <h2 class="title">{{ agentLibelle(agent) }}</h2>
+        <Button
+          as="router-link"
+          :to="{ name: 'agents-fiche', params: { id: String(agent.id) } }"
+          label="Fiche de l'agent"
+          icon="pi pi-id-card"
+          severity="secondary"
+          text
+          data-test="agents-fiche"
+        />
+      </div>
       <DocumentsPanel
         :key="`d-${agent.id}`"
         :agent-id="agent.id"
@@ -149,8 +161,21 @@ function clear() {
   padding: var(--sy-space-5);
 }
 
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sy-space-3);
+  margin-bottom: var(--sy-space-4);
+}
+
+.entete a {
+  text-decoration: none;
+}
+
 .title {
-  margin: 0 0 var(--sy-space-4);
+  margin: 0;
   font-size: 1.1rem;
 }
 </style>

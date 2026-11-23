@@ -284,6 +284,23 @@ nav a.router-link-exact-active {
 
 /* --- Narrow screens: the sidebar becomes an icon rail ------------------ */
 
+/* Printing shows the page only (agent summary page D11). */
+@media print {
+  .shell {
+    display: block;
+    min-height: 0;
+  }
+
+  .sidebar,
+  .topbar {
+    display: none;
+  }
+
+  .main {
+    padding: 0;
+  }
+}
+
 @media (max-width: 1000px) {
   .shell {
     grid-template-columns: 4.5rem minmax(0, 1fr);

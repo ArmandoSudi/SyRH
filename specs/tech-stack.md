@@ -66,7 +66,9 @@ backend/            Django project
                     status computed from the contracts, at a date, paginated); hiring
                     (`engagement.py`: POST /api/agents/ creates identity, contact details,
                     first contract, assignment and classification all or nothing, plus the
-                    matricule suggestion and duplicate check); agents themselves read-only
+                    matricule suggestion and duplicate check); age and seniority
+                    (`durees.py`: computed from the birth and hiring dates, never stored,
+                    returned by the agent detail); agents themselves read-only
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
