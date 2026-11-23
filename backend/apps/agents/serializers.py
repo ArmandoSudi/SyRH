@@ -172,6 +172,14 @@ class ContratSerializer(BaseModelSerializer):
         ]
 
 
+class ContratEvenementSerializer(ContratSerializer):
+    """A contract on the agent's timeline, without the base fields (agent summary page D6)."""
+
+    class Meta(ContratSerializer.Meta):
+        fields = ["id", "type_contrat", "type_code", "type_nom", "date_debut", "date_fin",
+                  "fin_periode_essai"]  # fmt: skip
+
+
 class AgentDetailSerializer(AgentSerializer):
     """One agent with their contact details, null when none were entered (contact
     details D18), their hiring date and contracts in date order (contract D19), and
@@ -320,8 +328,16 @@ def piece_json(document, liens: dict[int, int]) -> dict:
     }
 
 
+DETAILS_EVENEMENT = {
+    "contrat": ContratEvenementSerializer,
+    "affectation": AffectationActuelleSerializer,
+    "classement": ClassementActuelSerializer,
+}
+
+
 def etat_json(etat) -> dict:
-    """One event with its required pieces and status (documents on events D21)."""
+    """One event with its required pieces and status (documents on events D21), and
+    the fields of what it records (agent summary page D6)."""
     evenement = etat.evenement
     return {
         "cle": evenement.cle,
@@ -331,6 +347,7 @@ def etat_json(etat) -> dict:
         "evenement_libelle": evenement.evenement_libelle,
         "date": evenement.date.isoformat(),
         "libelle": evenement.libelle,
+        "details": DETAILS_EVENEMENT[evenement.modele](evenement.objet).data,
         "complet": etat.complet,
         "manquantes": etat.manquantes,
         "pieces": [

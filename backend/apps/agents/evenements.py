@@ -63,7 +63,7 @@ def prefetch_evenements(queryset):
         ),
         Prefetch(
             "classements",
-            queryset=Classement.objects.select_related("echelon__grade", "agent")
+            queryset=Classement.objects.select_related("echelon__grade__categorie", "agent")
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_effet"),
         ),
