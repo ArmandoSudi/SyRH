@@ -4,6 +4,7 @@ from apps.core.models import BASE_FIELDS
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.models import TypeDocument
 
+from .durees import age_au, anciennete_au
 from .models import (
     Affectation,
     Agent,
@@ -174,9 +175,12 @@ class ContratSerializer(BaseModelSerializer):
 class AgentDetailSerializer(AgentSerializer):
     """One agent with their contact details, null when none were entered (contact
     details D18), their hiring date and contracts in date order (contract D19), and
-    their assignments and classifications in date order (position history D19)."""
+    their assignments and classifications in date order (position history D19), with
+    their age and seniority on today (agent summary page D4)."""
 
     coordonnees = serializers.SerializerMethodField()
+    age = serializers.SerializerMethodField()
+    anciennete = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -187,6 +191,8 @@ class AgentDetailSerializer(AgentSerializer):
             *AgentSerializer.Meta.fields,
             "coordonnees",
             "date_engagement",
+            "age",
+            "anciennete",
             "contrats",
             "affectations",
             "classements",
@@ -198,6 +204,13 @@ class AgentDetailSerializer(AgentSerializer):
         except Coordonnees.DoesNotExist:
             return None
         return CoordonneesSerializer(coordonnees, context=self.context).data
+
+    def get_age(self, agent) -> int:
+        return age_au(agent.date_naissance, self.context["aujourdhui"])
+
+    def get_anciennete(self, agent) -> dict | None:
+        anciennete = anciennete_au(agent, self.context["aujourdhui"])
+        return anciennete.as_dict() if anciennete else None
 
 
 COMPTE_BANCAIRE_FIELDS = ["id", "banque", "banque_code", "banque_nom", "numero", "date_effet"]

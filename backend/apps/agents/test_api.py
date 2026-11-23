@@ -76,7 +76,8 @@ class AgentApiTests(TestCase):
         )
 
     def test_fields(self):
-        row = self.client_for().get(f"{AGENTS}{self.tshala.pk}/").json()
+        with frozen_today(date(2025, 3, 14)):
+            row = self.client_for().get(f"{AGENTS}{self.tshala.pk}/").json()
         self.assertEqual(
             {k: v for k, v in row.items() if k not in ("date_creation", "date_modification")},
             {
@@ -98,6 +99,8 @@ class AgentApiTests(TestCase):
                 "modifie_par": None,
                 "coordonnees": None,
                 "date_engagement": None,
+                "age": 40,
+                "anciennete": None,
                 "contrats": [],
                 "affectations": [],
                 "classements": [],
@@ -258,6 +261,19 @@ class ContratApiTests(TestCase):
             with self.subTest(target=target.matricule), CaptureQueriesContext(connection) as q:
                 self.client.get(f"{AGENTS}{target.pk}/")
             self.assertEqual(len(q), 4)
+
+    def test_age_and_seniority_on_today(self):
+        with frozen_today(date(2025, 3, 14)):
+            data = self.client.get(f"{AGENTS}{self.agent.pk}/").json()
+            without = self.client.get(f"{AGENTS}{self.without.pk}/").json()
+        self.assertEqual(data["age"], 40)
+        self.assertEqual(data["anciennete"], {"annees": 5, "mois": 0, "jours": 13})
+        self.assertEqual((without["age"], without["anciennete"]), (40, None))
+
+    def test_list_has_no_age_nor_seniority(self):
+        for row in self.client.get(AGENTS).json()["results"]:
+            self.assertNotIn("age", row)
+            self.assertNotIn("anciennete", row)
 
     def test_contracts_cannot_be_written(self):
         editor = APIClient()

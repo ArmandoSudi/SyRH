@@ -94,3 +94,5 @@ follow from the cahier des charges, `missions.md`, `tech-stack.md` and earlier p
 
 | # | Decision | Reason |
 | --- | --- | --- |
+| D12 | After the last contract has ended, seniority stops at the day **after** its last day: a contract from 1 January 2019 to 31 December 2022 gives exactly 4 years. | Contracts store the last day printed on the signed contract (`tech-stack.md`); that day counts in full. |
+| D13 | Seniority months follow the same rule as birthdays (D2): a monthly anniversary on a day the month lacks falls on the 1st of the next month (31 January + 1 month = 1 March). No `dateutil` dependency. | One rule for age and seniority. |
