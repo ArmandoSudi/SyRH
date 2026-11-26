@@ -200,7 +200,35 @@ class CoordonneesAuditTests(TestCase):
         self.assertEqual(
             set(entries.values_list("action", "module", "objet_libelle", "auteur")),
             {
-                ("creation", "agents", "Coordonnées de ARPTC/0001/2010 — Mukendi", user.pk),
-                ("modification", "agents", "Coordonnées de ARPTC/0001/2010 — Mukendi", user.pk),
+                # Their own scope: only readers of contact details see them (Q35).
+                ("creation", "coordonnees", "Coordonnées de ARPTC/0001/2010 — Mukendi", user.pk),
+                (
+                    "modification",
+                    "coordonnees",
+                    "Coordonnées de ARPTC/0001/2010 — Mukendi",
+                    user.pk,
+                ),
             },
         )
+
+
+class CoordonneesAuditScopeTests(TestCase):
+    """Their audit entries hold addresses and phones: only the readers of contact
+    details, the Direction RH, see them (stakeholders, 2026-11-26, Q35)."""
+
+    def test_only_the_direction_sees_their_entries(self):
+        from rest_framework.test import APIClient
+
+        from .test_access import member
+
+        row = coordonnees(agent())
+        for name, visible in (("Direction RH", True), ("Auditeur", False)):
+            with self.subTest(name):
+                client = APIClient()
+                client.force_authenticate(member(name.split()[0].lower(), name))
+                rows = client.get("/api/audit/entrees/?taille=200").json()["results"]
+                ids = {r["objet_id"] for r in rows if r["module"] == "coordonnees"}
+                self.assertEqual(row.pk in ids, visible)
+                detail = EntreeAudit.objects.get(table__model="coordonnees", objet_id=row.pk)
+                status = client.get(f"/api/audit/entrees/{detail.pk}/").status_code
+                self.assertEqual(status, 200 if visible else 404)

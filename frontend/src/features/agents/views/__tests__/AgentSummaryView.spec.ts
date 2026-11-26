@@ -205,9 +205,17 @@ describe('AgentSummaryView', () => {
     expect(contrat).toContain("Fin de la période d'essai le 01/04/2008")
   })
 
-  it('shows identity and contact details, or says they are missing', async () => {
-    let { wrapper } = await mountAt('/agents/7')
+  it('hides contact details from everyone but the Direction RH', async () => {
+    const { coordonnees: _, ...sans } = AGENT
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue(sans)
+    const { wrapper } = await mountAt('/agents/7')
     expect(wrapper.find('[data-test="fiche-identite"]').text()).toContain('14/03/1985 (40 ans)')
+    expect(wrapper.find('[data-test="fiche-coordonnees"]').exists()).toBe(false)
+  })
+
+  it('shows contact details to the Direction RH, or says they are missing', async () => {
+    signIn('agents.view_coordonnees')
+    let { wrapper } = await mountAt('/agents/7')
     expect(wrapper.find('[data-test="fiche-coordonnees"]').text()).toContain(
       'Marie Mukendi (Épouse) +243820000000',
     )

@@ -28,6 +28,7 @@ from django.db.models import Case, Exists, F, Min, OuterRef, Q, Value, When
 from django.db.models.functions import Upper
 from django.utils import timezone
 
+from apps.audit.models import COORDONNEES
 from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
 from apps.core.storage import get_document_storage
 from apps.referentiels.models import DateRange, fr
@@ -265,10 +266,12 @@ class Coordonnees(BaseModel):
     """An agent's address, phones, email and emergency contact (contact details D1 to D10).
 
     At most one row per agent; current values, corrected in place (D3). The
-    audit log keeps the old ones. Never deleted (D13).
+    audit log keeps the old ones, under their own scope: only those allowed to read
+    contact details see them (stakeholders, 2026-11-26, Q35). Never deleted (D13).
     """
 
     module = "agents"
+    audit_module = COORDONNEES
 
     agent = models.OneToOneField(
         Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="coordonnees"

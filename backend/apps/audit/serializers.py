@@ -3,10 +3,10 @@ from rest_framework import serializers
 
 from apps.accounts.roles import MODULES
 
-from .models import COMPTES, EntreeAudit
+from .models import COMPTES, COORDONNEES, EntreeAudit
 
 # Every scope an entry can carry, with its French label.
-SCOPES: dict[str, str] = {**MODULES, COMPTES: "Comptes"}
+SCOPES: dict[str, str] = {**MODULES, COMPTES: "Comptes", COORDONNEES: "Coordonnées"}
 
 SYSTEM_AUTHOR = "Système"
 

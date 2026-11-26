@@ -130,6 +130,39 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
         formset.save_m2m()
 
 
+@admin.register(Coordonnees)
+class CoordonneesAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Contact details on their own page, for the Direction RH, the only profile that
+    reads and corrects them (stakeholders, 2026-11-26, Q35).
+
+    The Direction RH cannot change agents, so it does not edit the agent page's
+    inline; Gestion de carrière still enters them there, or at hiring, without reading
+    them back. The agent is picked by autocomplete and fixed once saved; never deleted
+    (contact details D13).
+    """
+
+    list_display = ["matricule", "agent", "ville", "telephone", "courriel"]
+    list_select_related = ["agent"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    autocomplete_fields = ["agent"]
+    fieldsets = [
+        (None, {"fields": ["agent"]}),
+        *CoordonneesInline.fieldsets,
+    ]
+    ordering = ["agent__matricule"]
+
+    @admin.display(description="matricule", ordering="agent__matricule")
+    def matricule(self, obj):
+        return obj.agent.matricule
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return ["agent", *fields] if obj is not None else fields
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(CompteBancaire)
 class CompteBancaireAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Bank accounts on their own page, for Rémunération (bank account D17).

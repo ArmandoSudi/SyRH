@@ -17,11 +17,7 @@ import {
   type AuditEntryDetail,
 } from '@/features/audit/api/audit'
 import AuditEntryPanel from '@/features/audit/components/AuditEntryPanel.vue'
-import {
-  ACTION_OPTIONS,
-  ACTION_SEVERITY,
-  formatDateTime,
-} from '@/features/audit/components/format'
+import { ACTION_OPTIONS, ACTION_SEVERITY, formatDateTime } from '@/features/audit/components/format'
 import { useAuditStore } from '@/features/audit/stores/audit'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { MODULE_PERMISSIONS, type ModuleKey } from '@/shared/utils/modules'
@@ -30,7 +26,7 @@ const PAGE_SIZE = 50
 
 // Modules that hold business tables, with their labels. Système and the audit
 // log itself have none.
-const SCOPE_LABELS: [ModuleKey | 'comptes', string][] = [
+const SCOPE_LABELS: [ModuleKey | 'comptes' | 'coordonnees', string][] = [
   ['agents', 'Agents'],
   ['carriere', 'Carrière'],
   ['personnel', 'Présences'],
@@ -39,17 +35,23 @@ const SCOPE_LABELS: [ModuleKey | 'comptes', string][] = [
   ['formation', 'Formation'],
   ['referentiels', 'Référentiels'],
   ['comptes', 'Comptes'],
+  ['coordonnees', 'Coordonnées'],
 ]
 
 const store = useAuditStore()
 const auth = useAuthStore()
 
-// The reader's own modules, plus account administration (D21). The API
-// filters on its own; this only avoids offering empty choices.
+// The reader's own modules, plus account administration (D21), plus the contact
+// details for those who read them (Q35). The API filters on its own; this only avoids
+// offering empty choices.
+function visible(key: ModuleKey | 'comptes' | 'coordonnees'): boolean {
+  if (key === 'comptes') return true
+  if (key === 'coordonnees') return auth.can('agents.view_coordonnees')
+  return auth.can(MODULE_PERMISSIONS[key])
+}
+
 const moduleOptions = computed(() =>
-  SCOPE_LABELS.filter(([key]) => key === 'comptes' || auth.can(MODULE_PERMISSIONS[key])).map(
-    ([value, label]) => ({ value, label }),
-  ),
+  SCOPE_LABELS.filter(([key]) => visible(key)).map(([value, label]) => ({ value, label })),
 )
 
 const entries = ref<AuditEntry[]>([])
@@ -211,7 +213,10 @@ const first = computed(() => (store.page - 1) * PAGE_SIZE)
       <Column header="Auteur" field="auteur.nom" />
       <Column header="Action">
         <template #body="{ data }">
-          <Tag :value="data.action_libelle" :severity="ACTION_SEVERITY[data.action as keyof typeof ACTION_SEVERITY]" />
+          <Tag
+            :value="data.action_libelle"
+            :severity="ACTION_SEVERITY[data.action as keyof typeof ACTION_SEVERITY]"
+          />
         </template>
       </Column>
       <Column header="Module" field="module_libelle" />

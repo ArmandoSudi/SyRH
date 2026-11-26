@@ -7,6 +7,11 @@ from django.utils import timezone
 # reader of the audit log sees them, whatever modules they open.
 COMPTES = "comptes"
 
+# Scope of the agents' contact details: only readers allowed to see them (agents.view_coordonnees,
+# the Direction RH) see their entries, since the old and new values hold addresses and phones
+# (stakeholders, 2026-11-26, Q35).
+COORDONNEES = "coordonnees"
+
 IMMUTABLE = "Le journal d'audit ne peut pas être modifié."
 
 

@@ -46,6 +46,8 @@ const introuvable = ref(false)
 const error = ref<string | null>(null)
 
 const voitPaie = computed(() => auth.can(MODULE_PERMISSIONS.paie))
+// Contact details: the Direction RH only (stakeholders, 2026-11-26, Q35).
+const voitCoordonnees = computed(() => auth.can('agents.view_coordonnees'))
 
 async function charger(param: unknown) {
   const id = Number(param)
@@ -257,7 +259,7 @@ const coordonnees = computed<[string, string][]>(() => {
           </dl>
         </section>
 
-        <section class="sy-card" data-test="fiche-coordonnees">
+        <section v-if="voitCoordonnees" class="sy-card" data-test="fiche-coordonnees">
           <h2 class="sy-card-title titre-carte">
             <span class="sy-icon"><i class="pi pi-phone" aria-hidden="true" /></span>
             Coordonnées

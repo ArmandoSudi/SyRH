@@ -88,7 +88,8 @@ class HiringTests(Base):
         self.assertEqual(agent.affectations.get().date_effet, date(2026, 1, 5))
         self.assertEqual(agent.classements.get().date_effet, date(2026, 1, 5))
         self.assertEqual(body["date_engagement"], "2026-01-05")
-        self.assertEqual(body["coordonnees"]["ville"], "Kinshasa")
+        # Entered at hiring, but read by the Direction RH only (Q35).
+        self.assertNotIn("coordonnees", body)
 
     def test_every_row_authored_and_audited(self):
         agent = Agent.objects.get(pk=self.post().json()["id"])
