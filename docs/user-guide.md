@@ -551,8 +551,9 @@ profile that opens Agents can read it.
 - **Poste actuel**: the service with the units above it (for example `DT › DT-CTL`), the
   function, the grade and échelon with the catégorie, and the contract in force with its end and
   the end of the probation period.
-- **Identité** and **Coordonnées**: what was entered at hiring; "Non renseignées" when the
-  contact details are still missing.
+- **Identité**: what was entered at hiring.
+- **Coordonnées**: address, phones, email and the person to contact in an emergency; "Non
+  renseignées" when they are still missing. Only the **Direction RH** sees this card.
 - **Compte bancaire**: the account pay goes to. Only **Rémunération** and **Direction RH** see
   this card.
 - **Chronologie**: every event of the file, newest first, each with what it changed and whether
@@ -579,11 +580,12 @@ The form has five steps; **Suivant** moves on once the step's required fields ar
    ![Step 1, Identité](./screenshots/34-engager-identite.png)
 
 2. **Coordonnées**: address, phones, email, the person to contact in an emergency. Optional:
-   leave it empty to enter it later.
+   leave it empty to enter it later. Once the agent is saved, only the **Direction RH** sees
+   and corrects them.
 3. **Contrat**: the first day of the contract and its type. A fixed-term contract asks for its
    last day; a type with probation offers the end of the probation period. Once the start date
-   is set, SyRH proposes the **matricule** on step 1 (the next number, with the hiring year, as on
-   the payslip); you may change it.
+   is set, SyRH proposes the **matricule** on step 1, in the form `AR/0013/26`: the next number,
+   then the last two digits of the hiring year. You may change it.
 
    ![Step 3, Contrat](./screenshots/35-engager-contrat.png)
 
@@ -611,7 +613,8 @@ still missing. Attach them with **Joindre** (see [Events and their required piec
 ![The new agent, with the hiring pieces to attach](./screenshots/39-engager-pieces.png)
 
 Corrections to an agent, later contracts and new posts are still made in the administration site
-(`/admin/`) for now.
+(`/admin/`) for now. The **Direction RH** corrects contact details there, on the **Coordonnées**
+page, and enters those missing.
 
 ## 7. Agents' supporting documents (Pièces des agents)
 

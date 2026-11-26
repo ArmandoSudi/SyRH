@@ -97,7 +97,6 @@ class AgentApiTests(TestCase):
                 "classement_actuel": None,
                 "cree_par": None,
                 "modifie_par": None,
-                "coordonnees": None,
                 "date_engagement": None,
                 "age": 40,
                 "anciennete": None,
@@ -137,11 +136,23 @@ class CoordonneesApiTests(TestCase):
             ville="Kinshasa", telephone="+243 81 234 5678", courriel="ilunga@example.cd",
             urgence_nom="Ilunga Mujinga", urgence_lien="Épouse", urgence_telephone="0991234567",
         )  # fmt: skip
-        cls.reader = member("formation", "Formation")
+        # Only the Direction RH reads contact details (stakeholders, 2026-11-26, Q35).
+        cls.reader = member("direction", "Direction RH")
 
     def setUp(self):
         self.client = APIClient()
         self.client.force_authenticate(self.reader)
+
+    def test_other_profiles_get_no_contact_details(self):
+        for name in ("Gestion de carrière", "Chef de service — Gestion de carrière",
+                     "Administration du personnel", "Rémunération", "Social", "Formation",
+                     "Auditeur"):  # fmt: skip
+            with self.subTest(name):
+                client = APIClient()
+                client.force_authenticate(member(f"u-{len(name)}-{name[:3]}", name))
+                data = client.get(f"{AGENTS}{self.with_contact.pk}/").json()
+                self.assertNotIn("coordonnees", data)
+                self.assertNotIn("Kasa-Vubu", str(data))
 
     def test_detail_returns_every_contact_field(self):
         data = self.client.get(f"{AGENTS}{self.with_contact.pk}/").json()["coordonnees"]

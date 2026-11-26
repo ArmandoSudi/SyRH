@@ -67,6 +67,8 @@ class BaseModel(models.Model):
     """
 
     module: str = ""
+    # The scope of its audit entries when narrower than the module (contact details).
+    audit_module: str = ""
 
     date_creation = models.DateTimeField("date de création", auto_now_add=True)
     date_modification = models.DateTimeField("date de modification", auto_now=True)
@@ -114,7 +116,7 @@ class BaseModel(models.Model):
                     self,
                     service.Action.CREATION,
                     service.changes(type(self), {}, service.snapshot(self)),
-                    module=self.module,
+                    module=self.audit_module or self.module,
                     auteur=self.cree_par_id,
                 )
             else:
@@ -125,7 +127,7 @@ class BaseModel(models.Model):
                     service.changes(
                         type(self), service.snapshot(old, only), service.snapshot(self, only)
                     ),
-                    module=self.module,
+                    module=self.audit_module or self.module,
                     auteur=self.modifie_par_id,
                 )
 
@@ -140,7 +142,7 @@ class BaseModel(models.Model):
                 self,
                 service.Action.SUPPRESSION,
                 service.changes(type(self), before, {}),
-                module=self.module,
+                module=self.audit_module or self.module,
                 auteur=auteur,
                 objet_id=objet_id,
                 libelle=libelle,

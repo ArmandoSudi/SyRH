@@ -150,7 +150,9 @@ def engager(data: dict, auteur) -> Agent:
     return agent
 
 
-SUGGESTION = re.compile(r"^ARPTC/(\d+)/\d{4}$")
+# The ARPTC's matricule (Q5): AR/<sequence>/<last two digits of the hiring year>. Matricules
+# of the earlier bulletin shape, ARPTC/<sequence>/<year>, continue the same sequence.
+SUGGESTION = re.compile(r"^(?:AR/(\d+)/\d{2}|ARPTC/(\d+)/\d{4})$")
 DOUBLONS_MAX = 10
 
 
@@ -159,16 +161,18 @@ class AnneeSerializer(serializers.Serializer):
 
 
 def matricule_suivant(annee: int) -> str:
-    """ARPTC/<n>/<year>, n one more than the highest sequence of the bulletin-shaped
-    matricules, padded to 4 digits (D6). Other shapes are ignored."""
+    """AR/<n>/<yy>: n one more than the highest sequence of the AR-shaped and
+    bulletin-shaped matricules, padded to 4 digits; yy the last two digits of the hiring
+    year (agent creation form D6, as answered by the ARPTC in Q5). Other shapes are
+    ignored."""
     highest = 0
-    for matricule in Agent.objects.filter(matricule__startswith="ARPTC/").values_list(
+    for matricule in Agent.objects.filter(matricule__startswith="AR").values_list(
         "matricule", flat=True
     ):
         match = SUGGESTION.match(matricule)
         if match:
-            highest = max(highest, int(match.group(1)))
-    return f"ARPTC/{highest + 1:04d}/{annee}"
+            highest = max(highest, int(match.group(1) or match.group(2)))
+    return f"AR/{highest + 1:04d}/{annee % 100:02d}"
 
 
 class DoublonsSerializer(serializers.Serializer):

@@ -3,6 +3,17 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-11-26
+
+- ARPTC answers recorded: 21 open questions settled and 5 partly answered, with the organigramme
+  under Q27; the cahier des charges, `missions.md` and the roadmap now follow the settled rules.
+- The hiring form proposes matricules as `AR/0013/26` (Q5), continuing the earlier
+  `ARPTC/<n>/<year>` sequence.
+- Contact details are read and corrected by the Direction RH only (Q35): Gestion de carrière still
+  enters them at hiring; other profiles no longer get them in the agent detail or the audit log.
+  Run `migrate` so the group setup removes the old rights.
+<!-- commits: 4c644b7 a70c2d1 6492efe -->
+
 ## 2026-11-23
 
 - Agent summary page (roadmap 2.10): `/agents/<id>` shows the agent's header (status, age,

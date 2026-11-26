@@ -197,8 +197,10 @@ class PermissionTests(TestCase):
         )
         # Administration du personnel reads the documents admin page (document storage D15).
         personnel = {"Administration du personnel", "Chef de service — Administration du personnel"}
-        self.assertEqual(staff, EDITORS | BANK_EDITORS | personnel)
-        self.assertTrue(EDITORS | BANK_EDITORS | personnel <= set(GROUPS))
+        # The Direction RH corrects contact details on their admin page (Q35).
+        direction = {"Direction RH"}
+        self.assertEqual(staff, EDITORS | BANK_EDITORS | personnel | direction)
+        self.assertTrue(EDITORS | BANK_EDITORS | personnel | direction <= set(GROUPS))
 
     def test_editors_hold_view_add_change_on_parameters(self):
         self.assertEqual(len(PARAMETRE_EDIT_PERMISSIONS), 3)

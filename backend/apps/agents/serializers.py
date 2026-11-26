@@ -208,6 +208,15 @@ class AgentDetailSerializer(AgentSerializer):
             "classements",
         ]
 
+    def to_representation(self, agent):
+        """Contact details only for those allowed to read them, the Direction RH
+        (stakeholders, 2026-11-26, Q35): for everyone else the key is absent."""
+        data = super().to_representation(agent)
+        request = self.context.get("request")
+        if request is None or not request.user.has_perm("agents.view_coordonnees"):
+            data.pop("coordonnees", None)
+        return data
+
     def get_coordonnees(self, agent):
         try:
             coordonnees = agent.coordonnees

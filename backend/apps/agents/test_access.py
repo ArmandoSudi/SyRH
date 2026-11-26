@@ -16,7 +16,8 @@ from apps.accounts.roles import (
     CLASSEMENT_EDIT_PERMISSIONS,
     COMPTE_BANCAIRE_EDIT_PERMISSIONS,
     CONTRAT_EDIT_PERMISSIONS,
-    COORDONNEES_EDIT_PERMISSIONS,
+    COORDONNEES_ENTRY_PERMISSIONS,
+    COORDONNEES_READ_PERMISSIONS,
     PIECE_JOINTE_EDIT_PERMISSIONS,
     sync_groups,
 )
@@ -55,6 +56,8 @@ from .test_affectations import D2015
 
 EDITORS = {"Gestion de carrière", "Chef de service — Gestion de carrière"}
 PAIE_EDITORS = {"Rémunération", "Chef de service — Rémunération"}
+# The Direction RH views the agents in Django admin to reach their contact details (Q35).
+CONTACT_READERS = {"Direction RH"}
 
 
 def inline(initial=0, **row):
@@ -114,7 +117,11 @@ class PermissionTests(TestCase):
         for permission in AGENT_EDIT_PERMISSIONS:
             with self.subTest(permission):
                 # Rémunération views the agents to pick one (bank account D16).
-                expected = EDITORS | PAIE_EDITORS if permission.endswith("view_agent") else EDITORS
+                expected = (
+                    EDITORS | PAIE_EDITORS | CONTACT_READERS
+                    if permission.endswith("view_agent")
+                    else EDITORS
+                )
                 self.assertEqual(holders(permission), expected)
 
     def test_nobody_deletes_and_the_administrator_has_nothing(self):
@@ -132,29 +139,39 @@ class PermissionTests(TestCase):
 
         self.assertEqual(holders("agents.change_agent"), EDITORS)
         self.assertEqual(
-            holders("agents.view_agent"), EDITORS | PAIE_EDITORS | {"Administration du personnel"}
+            holders("agents.view_agent"),
+            EDITORS | PAIE_EDITORS | CONTACT_READERS | {"Administration du personnel"},
         )
 
 
 class CoordonneesPermissionTests(TestCase):
-    def test_editors_hold_view_add_change_and_nobody_deletes(self):
-        self.assertEqual(len(COORDONNEES_EDIT_PERMISSIONS), 3)
-        for permission in COORDONNEES_EDIT_PERMISSIONS:
+    """Gestion de carrière enters contact details at hiring; only the Direction RH reads
+    and corrects them (stakeholders, 2026-11-26, Q35)."""
+
+    def test_career_enters_and_the_direction_reads_and_corrects(self):
+        self.assertEqual(COORDONNEES_ENTRY_PERMISSIONS, ("agents.add_coordonnees",))
+        self.assertEqual(holders("agents.add_coordonnees"), EDITORS | CONTACT_READERS)
+        for permission in ("agents.view_coordonnees", "agents.change_coordonnees"):
             with self.subTest(permission):
-                self.assertEqual(holders(permission), EDITORS)
+                self.assertIn(permission, COORDONNEES_READ_PERMISSIONS)
+                self.assertEqual(holders(permission), CONTACT_READERS)
         self.assertFalse(Permission.objects.filter(codename="delete_coordonnees").exists())
 
-    def test_group_setup_regrants_and_keeps_hand_made_ones(self):
-        carriere = Group.objects.get(name="Gestion de carrière")
-        carriere.permissions.remove(*Permission.objects.filter(codename__endswith="_coordonnees"))
+    def test_group_setup_revokes_reading_and_keeps_hand_made_ones(self):
+        # A database set up before the answer: the career profiles still read them.
+        reading = Permission.objects.filter(codename__in=["view_coordonnees", "change_coordonnees"])
+        for name in EDITORS:
+            Group.objects.get(name=name).permissions.add(*reading)
         personnel = Group.objects.get(name="Administration du personnel")
-        personnel.permissions.add(Permission.objects.get(codename="change_coordonnees"))
+        personnel.permissions.add(Permission.objects.get(codename="add_coordonnees"))
 
         sync_groups()
 
-        self.assertEqual(holders("agents.add_coordonnees"), EDITORS)
+        self.assertEqual(holders("agents.view_coordonnees"), CONTACT_READERS)
+        self.assertEqual(holders("agents.change_coordonnees"), CONTACT_READERS)
         self.assertEqual(
-            holders("agents.change_coordonnees"), EDITORS | {"Administration du personnel"}
+            holders("agents.add_coordonnees"),
+            EDITORS | CONTACT_READERS | {"Administration du personnel"},
         )
 
 
@@ -332,18 +349,28 @@ class CoordonneesInlineTests(TestCase):
             ("creation", self.carriere, "Coordonnées de ARPTC/0004/2011 — Mbuyi Esther"),
         )
 
-    def test_correction_is_stamped_with_the_editor(self):
+    def test_correction_by_the_direction_is_stamped_with_its_author(self):
+        # Only the Direction RH reads and corrects contact details (Q35).
+        direction = member("direction", "Direction RH", is_staff=True)
         row = Coordonnees.objects.create(agent=self.agent, adresse="Av. 1", ville="Kinshasa",
                                          telephone="0812345678")  # fmt: skip
-        response = self.post(initial=1, id=str(row.pk), courriel=" Esther@Example.CD ")
+        page = f"/admin/agents/coordonnees/{row.pk}/change/"
+        # Gestion de carrière reads them neither on the agent page nor on their own.
+        self.assertNotContains(self.client.get(self.url), "0812345678")
+        self.assertEqual(self.client.get(page).status_code, 403)
+        self.client.force_login(direction)
+        self.assertContains(self.client.get(page), "0812345678")
+        data = {"adresse": "Av. 1", "ville": "Kinshasa", "telephone": "0812345678",
+                "courriel": " Esther@Example.CD "}  # fmt: skip
+        response = self.client.post(page, data)
         self.assertEqual(response.status_code, 302)
         row.refresh_from_db()
         self.assertEqual((row.courriel, row.cree_par, row.modifie_par),
-                         ("esther@example.cd", None, self.carriere))  # fmt: skip
+                         ("esther@example.cd", None, direction))  # fmt: skip
         entry = EntreeAudit.objects.get(
             table__model="coordonnees", objet_id=row.pk, action="modification"
         )
-        self.assertEqual(entry.auteur, self.carriere)
+        self.assertEqual((entry.auteur, entry.module), (direction, "coordonnees"))
 
     def test_rule_errors_show_next_to_their_field(self):
         response = self.post(telephone="08A1234567", urgence_nom="Nsimba")

@@ -142,10 +142,16 @@ BANQUE_EDIT_PERMISSIONS = tuple(
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
 
-# Editing the agents' contact details, inline on the agent page, never deleted
-# (contact details D15). Who else edits them is open question Q35.
-COORDONNEES_EDIT_PERMISSIONS = tuple(
-    f"agents.{action}_coordonnees" for action in ("view", "add", "change")
+# The agents' contact details, never deleted (contact details D15). Only the
+# Direction RH reads and corrects them (stakeholders, 2026-11-26, Q35), on their own
+# admin page, viewing the agents to pick one; it also enters those missing.
+# Gestion de carrière still enters them at hiring, without reading them back.
+COORDONNEES_ENTRY_PERMISSIONS = ("agents.add_coordonnees",)
+COORDONNEES_READ_PERMISSIONS = (
+    "agents.view_coordonnees",
+    "agents.add_coordonnees",
+    "agents.change_coordonnees",
+    "agents.view_agent",
 )
 
 # Editing the agents' contracts, inline on the agent page, never deleted
@@ -185,7 +191,7 @@ AGENT_FILE_EDIT_PERMISSIONS = AGENT_DOCUMENT_EDIT_PERMISSIONS + PIECE_JOINTE_EDI
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
-    + COORDONNEES_EDIT_PERMISSIONS
+    + COORDONNEES_ENTRY_PERMISSIONS
     + CONTRAT_EDIT_PERMISSIONS
     + AFFECTATION_EDIT_PERMISSIONS
     + CLASSEMENT_EDIT_PERMISSIONS
@@ -206,6 +212,18 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS,
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
+    "Direction RH": COORDONNEES_READ_PERMISSIONS,
+}
+
+# Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
+# so a right a profile has lost is listed here to be removed from existing databases.
+REVOKED_PERMISSIONS: dict[str, tuple[str, ...]] = {
+    # Contact details: read by the Direction RH only (stakeholders, 2026-11-26, Q35).
+    "Gestion de carrière": ("agents.view_coordonnees", "agents.change_coordonnees"),
+    "Chef de service — Gestion de carrière": (
+        "agents.view_coordonnees",
+        "agents.change_coordonnees",
+    ),
 }
 
 
@@ -222,11 +240,12 @@ def group_permissions(name: str) -> list[str]:
 
 
 def sync_groups() -> None:
-    """Create missing groups and add missing permissions.
+    """Create missing groups, add missing permissions, remove revoked ones.
 
-    Only ever adds: permissions granted later in Django admin are kept, so
-    "configurable profiles" survive every deployment. Runs after migrate.
-    What it creates or adds is written to the audit log, with no author.
+    Adds, and removes only what REVOKED_PERMISSIONS lists: other permissions granted
+    later in Django admin are kept, so "configurable profiles" survive every
+    deployment. Runs after migrate. What it creates, adds or removes is written to
+    the audit log, with no author.
     """
     from django.contrib.auth.models import Group, Permission
 
@@ -236,9 +255,10 @@ def sync_groups() -> None:
     for name in GROUPS:
         group, created = Group.objects.get_or_create(name=name)
         wanted = group_permissions(name)
+        revoked = REVOKED_PERMISSIONS.get(name, ())
         found = list(
             Permission.objects.filter(
-                content_type__app_label__in={n.split(".")[0] for n in wanted}
+                content_type__app_label__in={n.split(".")[0] for n in (*wanted, *revoked)}
             ).select_related("content_type")
         )
         by_name = {f"{p.content_type.app_label}.{p.codename}": p for p in found}
@@ -248,6 +268,7 @@ def sync_groups() -> None:
 
         before = service.m2m_snapshot(group, ["permissions"])
         group.permissions.add(*(by_name[n] for n in wanted))
+        group.permissions.remove(*(by_name[n] for n in revoked if n in by_name))
         changes = service.m2m_changes(Group, before, service.m2m_snapshot(group, ["permissions"]))
         if created:
             changes = service.changes(Group, {}, service.snapshot(group)) + changes

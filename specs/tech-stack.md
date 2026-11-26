@@ -51,7 +51,9 @@ backend/            Django project
                     their children over when replaced at a date
     agents/         the agent record: identity with a matricule unique and never reused
                     (database triggers refuse changing it and deleting an agent), contact
-                    details (one row per agent, corrected in place), successive contracts
+                    details (one row per agent, corrected in place; read and corrected by the
+                    Direction RH only, on their own admin page, absent from the agent detail
+                    for everyone else), successive contracts
                     (never overlapping; they give the hiring date), assignments (unit and
                     function) and classifications (échelon), dated by their start only;
                     bank accounts (also start-dated, audited under `paie` and read only by
@@ -110,6 +112,11 @@ features freely rather than writing for the lowest common denominator.
   an entry only if they open its module; a system check (`core.E001`) refuses a model without
   one. Account administration (users, groups, permissions) is audited too, under the scope
   `comptes`, from the user and group admins, the own-password endpoint and the group setup.
+  A model may write its entries under a narrower scope (`audit_module`): contact details use
+  `coordonnees`, seen only by holders of `agents.view_coordonnees`.
+- **Group setup** (`sync_groups()`, after every migrate) adds each profile's permissions and
+  keeps those granted by hand; it removes only the rights listed in `REVOKED_PERMISSIONS`
+  (`apps/accounts/roles.py`), such as Gestion de carrière reading contact details.
 - **The audit log cannot be modified**: a trigger refuses `UPDATE` and `DELETE` on
   `audit_entreeaudit`, and nothing is purged. Passwords are logged as masked changes, never
   hashed values.
