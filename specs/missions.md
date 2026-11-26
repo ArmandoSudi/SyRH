@@ -28,8 +28,8 @@ audit (read-only), system administrators (accounts and settings, no access to pa
 3. **Social evolution** — wife and children, on proof of a civil-status document.
 4. **Day to day** — attendance, absences, overtime, medical care, monthly pay.
 5. **Suspension** — mise en disponibilité (2 years, renewable once) and détachement.
-6. **Exit** — death, resignation, or retirement at 30 years of career or 65 years of age,
-   whichever comes first.
+6. **Exit** — retirement at 30 years of career or 65 years of age, whichever comes first;
+   death, licenciement, révocation, inaptitude, or resignation.
 
 ## MVP goal
 
@@ -57,8 +57,10 @@ These decide trade-offs when the spec is silent.
    scanned document attached (`SOC-04`, `ADM-14`).
 5. **Who enters does not validate.** Data that affects pay goes through entry, validation, then
    integration (`TRA-01`).
-6. **Rules are parameters, not code.** Pay scales, age limits, durations, maximum number of
-   children, banks and pay items are reference data that HR maintains (`REM-23`, `NF-12`).
+6. **Rules are parameters, not code.** Pay scales (by grade), age limits, durations, the
+   number of children receiving the school bonus, banks, functions, pay items, confidential
+   document types and the approval steps of each operation are reference data that HR
+   maintains (`REM-23`, `NF-12`).
 7. **Everything is traceable.** Every create, update, validation and deletion is logged with
    author, time, old and new value (`TRA-10`).
 8. **Nothing is physically deleted.** Agents who leave are deactivated and archived (`CAR-19`,
@@ -66,30 +68,43 @@ These decide trade-offs when the spec is silent.
 9. **Least privilege.** A user sees only what their role needs. Salaries are visible to
    Rémunération and HR management only; care details to Social and HR management only
    (`SOC-M-20`, extended to HR management by the stakeholders on 2026-11-17). Internal audit
-   reads neither.
+   reads neither. An agent's address and phone numbers are visible to HR management only
+   (stakeholders, 2026-11-26).
 10. **French first.** Interface, documents and domain vocabulary are in French; code and
     technical documentation are in English.
 
 ## Fixed business rules
 
-Settled by stakeholders; do not re-open without them.
+Settled by stakeholders; do not re-open without them. Rules dated 2026-11-26 come from the
+answers recorded in [`docs/questions-ouvertes.md`](../docs/questions-ouvertes.md).
 
 | Rule | Value |
 | --- | --- |
 | Proof for a wife | Marriage certificate |
 | Husband of a female agent | Not a dependant |
 | Proof for a child | Birth certificate |
-| Child age limit | 25 years |
-| Maximum number of children covered | Configurable parameter |
+| Child age limit | 25 years completed, no extension for studies; a child who marries is no longer covered (2026-11-26) |
+| Number of children | No maximum as dependants; at most 6 per agent receive the school bonus (2026-11-26) |
 | Start of the 30-year career count | Hiring date at ARPTC |
-| Détachement | Counts toward the 30 years |
-| Mise en disponibilité | 2 years, renewable once; no pay or benefits |
+| Détachement | Counts toward the 30 years; no pay or benefits, for the agent and dependants |
+| Mise en disponibilité | 2 years, renewable once; no pay or benefits, for the agent and dependants; seniority suspended, so it does not count toward the 30 years (2026-11-26) |
 | Pay currency and method | USD only, by bank transfer |
 | Gross total on the payslip | Includes the seniority bonus |
 | IPR tax base | Base salary only |
-| Transport component | Not paid during sickness and maternity leave |
-| Attendance | Comes from the existing time clock; absences are entered by Administration du personnel |
+| Maternity leave | 3 months; transport component not paid (2026-11-26) |
+| Sick leave | 1 day to 6 months; salary deduction over the period, its extent still to confirm (`Q8`) |
+| Attendance | No time-clock interface: Administration du personnel enters the days of absence (2026-11-26) |
 | Sites | All ARPTC sites |
+| Exit reasons | Retirement, death, licenciement, révocation, inaptitude; resignation still to confirm (`Q2`) |
+| Matricule | Generated at hiring as `AR/0000/25` (sequence, last two digits of the hiring year), editable by HR (2026-11-26) |
+| Salary components | All depend on the grade; the seniority bonus is the annual bonus (prime d'annuité), with a scale by grade (2026-11-26) |
+| School bonus | Paid in September for each dependent child, at most 6 per agent, amount by the parent's grade (2026-11-26) |
+| CNSS while affiliation is pending | Employee share is zero, then regularised (2026-11-26) |
+| Medical cover | No ceiling (2026-11-26) |
+| Bank transfer file | Excel with the columns name, account number, amount (2026-11-26) |
+| Functions | Attaché de bureau, chef de bureau, chef de service, directeur; editable in SyRH (2026-11-26) |
+| Validation | By the author's superior: chef de bureau for an attaché de bureau, chef de service for a chef de bureau, directeur for a chef de service; approval by HR management is configurable per type of operation (2026-11-26) |
+| Expected headcount | 500 agents, 30 interns, 20 day labourers, 30 SyRH users (2026-11-26) |
 
 ## Out of scope
 
