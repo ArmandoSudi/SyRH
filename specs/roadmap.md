@@ -71,7 +71,7 @@ The MVP goal: one reliable, historised agent record.
   (`ADM-12`).
 - [x] **2.13 Children** — recorded on a birth certificate, with no maximum number
   (`ADM-13`, `ADM-17`, `Q34`).
-- [ ] **2.14 End of dependant status** — death, divorce, a child's marriage, a child reaching
+- [x] **2.14 End of dependant status** — death, divorce, a child's marriage, a child reaching
   25 completed years, with no extension (`ADM-15`, `ADM-16`, `Q1`).
 - [ ] **2.15 Data import** — load existing agents and dependants from a spreadsheet
   (`REP-02`).

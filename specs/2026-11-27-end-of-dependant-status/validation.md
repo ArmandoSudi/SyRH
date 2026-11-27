@@ -84,12 +84,12 @@ Also check: French text with correct accents everywhere.
 
 ## 6. Definition of done
 
-- [ ] Parts 1 to 5 pass.
-- [ ] Nothing listed as out of scope slipped in: no notifications, no allowances, no entry for
+- [x] Parts 1 to 5 pass.
+- [x] Nothing listed as out of scope slipped in: no notifications, no allowances, no entry for
       the 25-year end, no reinstatement.
-- [ ] Any decision changed during implementation is recorded under "Found during
+- [x] Any decision changed during implementation is recorded under "Found during
       implementation" in `requirements.md`.
-- [ ] `tech-stack.md` describes the dependants in force.
-- [ ] **2.14 End of dependant status** is ticked in `roadmap.md`.
-- [ ] `/changelog` has been run on the branch.
-- [ ] The branch is one reviewable change, per the roadmap's working rules.
+- [x] `tech-stack.md` describes the dependants in force.
+- [x] **2.14 End of dependant status** is ticked in `roadmap.md`.
+- [x] `/changelog` has been run on the branch.
+- [x] The branch is one reviewable change, per the roadmap's working rules.

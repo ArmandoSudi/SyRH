@@ -103,3 +103,10 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and earlier phases.
 
 | # | Decision | Reason |
 | --- | --- | --- |
+| D16 | The agent detail returns every wife as `conjoints` (by marriage date), in place of the single `conjoint`. | After a remarriage, an agent has an ended wife and a current one. |
+| D17 | `FinDependance.conjoint` and `.enfant` are one-to-one fields, so each dependant reads its end as `fin` and the database refuses a second end. | D3 without a separate unique constraint. |
+| D18 | The piece of the cause is added to the event's pieces by code even when the reference data does not list it for the event (the Acte de mariage for a child's marriage). | D5: the cause decides, not the reference data. |
+| D19 | The dependant API ignores DRF's own unique validators; the model's rules answer with their French messages. | DRF's English-style "already exists" message came before the model's. |
+| D20 | Ended dependants stay in the card's list, in grey with the cause and date, rather than in a separate list. | One list keeps the wife and children in order and the labels aligned (2.13 D19). |
+| D21 | The dashboard card sits at the top, above the "Données de démonstration" label, as the dashboard's first real data. | The rest of the dashboard is still a design preview. |
+| D22 | Demo: `ARPTC/0005/2012` has a wife divorced in 2021 with her judgment; `ARPTC/0003/2010` has a son who reaches 25 45 days after the command first runs. | The card, the divorced wife and remarriage show in the demo and the screenshots. |

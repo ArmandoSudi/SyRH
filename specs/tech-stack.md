@@ -105,9 +105,14 @@ specs/              this constitution
   rows' `operation` field, its filter and its checks.
 - **Dependants are event records under the workflow** (roadmap 2.12): `agents.Conjoint` is an
   event model (`MODELES_EVENEMENT`, a Mariage dated on the marriage) with its own `operation`;
-  `Agent.conjoint_valide()` reads a validated wife. Children (2.13) follow the same pattern:
-  `agents.Enfant` (a Naissance dated on the birth), `Agent.enfants_valides()`. Both are written
-  through one `DependantViewSet` (`apps/agents/dependant_views.py`).
+  children (2.13) follow the same pattern as `agents.Enfant` (a Naissance dated on the birth), and
+  `agents.FinDependance` (2.14) ends either one (death, divorce, a child's marriage). All three
+  are written through one `DependantViewSet` (`apps/agents/dependant_views.py`).
+- **Dependants in force** (roadmap 2.14): `Agent.conjoint_a_charge(jour)` and
+  `Agent.enfants_a_charge(jour)` are the one reading later milestones use: validated, without a
+  validated end on or before the day, and for a child under `age_limite_enfant` on that day (the
+  25-year end needs no entry). `apps/agents/dependants.py` lists the children reaching the limit
+  soon.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates
