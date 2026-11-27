@@ -116,6 +116,7 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   SIRH.
   - Concerne : NF-08, NF-09.
   - **Réponse (26 novembre 2026) :** 500 agents, 30 stagiaires, 20 journaliers et 30 utilisateurs du
+    SIRH. Pour l'instant, seuls les agents de la Direction des Ressources Humaines utilisent le
     SIRH.
 - [x] **Q16 — Modèle du fichier Excel de virement.** Quelles colonnes chaque banque attend-elle ?
   - Concerne : REM-20, REM-28.
@@ -149,9 +150,12 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
       - Direction des Finances : Contrôle de Gestion, Trésorerie Générale, Services Généraux ;
       - Direction Relations Internationales : Télécoms, Poste.
   - Reste à préciser :
-    - le niveau des unités sous les directions (département, service ou bureau) ;
+    - le niveau des unités sous les directions (service ou bureau) ;
     - le sigle de chaque unité, et les sites (siège et représentations provinciales) ;
     - la place du Collège, du Président et des cellules rattachées dans la structure du SIRH.
+  - **Précision (26 novembre 2026) :** à l'ARPTC, département et direction désignent le même
+    niveau : il n'y a pas de niveau département distinct sous les directions. Les bureaux ne
+    figurent pas sur l'organigramme : les RH les ajoutent à la main dans le SIRH.
 - [ ] **Q28 — Grille de classification de l'ARPTC.** Quelles sont les catégories et les grades,
   avec leur sigle et leur ordre, et combien d'échelons compte chaque grade ? Un grade
   appartient-il toujours à une seule catégorie ? Les échelons sont-ils numérotés à partir de 1
@@ -338,8 +342,9 @@ Questions à trancher :
   - Hypothèse MVP : la Direction RH.
   - **Réponse (26 novembre 2026) :** la validation suit la hiérarchie : la saisie d'un attaché de
     bureau est validée par le chef de bureau, celle d'un chef de bureau par le chef de service,
-    celle d'un chef de service par le directeur.
-  - Reste à préciser : qui valide une saisie faite par un directeur ?
+    celle d'un chef de service par le directeur. Le niveau hiérarchique est donné par la **fonction**
+    de l'agent qui saisit, du plus haut au plus bas : directeur, chef de service, chef de bureau,
+    attaché de bureau. Le directeur ne fait pas de saisie : il est responsable de l'ensemble des RH.
 - [ ] **Q24 — Suppléants et délais.** Qui valide en l'absence du chef de service ? Au bout de
   combien de jours une saisie en attente doit-elle être signalée, ou passer au suppléant ?
   - Concerne : TRA-02, TRA-04.

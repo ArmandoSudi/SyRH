@@ -87,6 +87,8 @@ Deux positions suspendent la carrière sans y mettre fin ; pendant leur durée, 
 
 ## 3. Acteurs et profils
 
+Pour l'instant, seuls les agents de la Direction des Ressources Humaines utilisent le SIRH.
+
 Chaque service saisit ses propres données et consulte celles des autres ; aucune donnée n'entre en paie sans validation de son service d'origine.
 
 | Profil | Rôle dans le SIRH | Droits principaux |
@@ -104,7 +106,7 @@ Chaque service saisit ses propres données et consulte celles des autres ; aucun
 
 Règles communes :
 
-- **Séparation des tâches** : la personne qui saisit une donnée ne la valide pas. La saisie est validée par le supérieur de son auteur : la saisie d'un attaché de bureau par son chef de bureau, celle d'un chef de bureau par son chef de service, celle d'un chef de service par son directeur.
+- **Séparation des tâches** : la personne qui saisit une donnée ne la valide pas. La saisie est validée par le supérieur de son auteur : la saisie d'un attaché de bureau par son chef de bureau, celle d'un chef de bureau par son chef de service, celle d'un chef de service par son directeur. Le niveau hiérarchique découle de la fonction de l'agent (directeur, chef de service, chef de bureau, attaché de bureau, du plus haut au plus bas). Le directeur ne fait pas de saisie : il est responsable de l'ensemble des RH.
 - **Moindre privilège** : un profil ne voit que les données nécessaires à son travail. Les salaires sont visibles de la Rémunération et de la Direction RH seulement ; l'adresse et les numéros de téléphone d'un agent, de la Direction RH seulement.
 - **Profils paramétrables** : l'administrateur peut créer des profils et ajuster les droits sans développement.
 
@@ -114,7 +116,7 @@ Le dossier de l'agent est la source unique de vérité ; tous les modules le lis
 
 ### 4.1 Référentiels paramétrables
 
-- Structure organisationnelle : directions, départements, services, bureaux, sites
+- Structure organisationnelle : directions, départements, services, bureaux, sites ; à l'ARPTC, département et direction désignent le même niveau, et les RH ajoutent à la main les bureaux, absents de l'organigramme
 - Catégories, grades et échelons, avec la grille salariale associée : toutes les composantes du salaire dépendent du grade
 - Fonctions : attaché de bureau, chef de bureau, chef de service, directeur ; la liste se modifie dans le SIRH
 - Types de contrat : durée indéterminée, durée déterminée, stage, journalier
