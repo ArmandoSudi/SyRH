@@ -560,6 +560,20 @@ def check_open(row, field: str, closed: str, label, errors: dict[str, list[str]]
             )
 
 
+class AffectationQuerySet(BaseQuerySet):
+    def en_vigueur(self, jour: date) -> "AffectationQuerySet":
+        """Each agent's assignment in force on a day, while they are under contract:
+        the latest row dated on or before it (position history D2, D12). The
+        validation circuit reads it to find who holds a post (validation D3)."""
+        plus_recente = Affectation.objects.filter(
+            agent=OuterRef("agent"), date_effet__gt=OuterRef("date_effet"), date_effet__lte=jour
+        )
+        sous_contrat = Contrat.objects.filter(agent=OuterRef("agent"), date_debut__lte=jour).filter(
+            Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
+        )
+        return self.filter(date_effet__lte=jour).filter(~Exists(plus_recente), Exists(sous_contrat))
+
+
 class Affectation(BaseModel):
     """Where an agent works and in which function, from a date (position history
     D1 to D3, D5, D6).
@@ -592,6 +606,8 @@ class Affectation(BaseModel):
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
+
+    objects = AffectationQuerySet.as_manager()
 
     class Meta:
         verbose_name = "affectation"
