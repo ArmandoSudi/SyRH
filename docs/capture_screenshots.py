@@ -614,6 +614,65 @@ with sync_playwright() as p:
         page.locator("[data-test=validation-confirmer]").click()
         page.locator("[data-test=validations-vide]").wait_for()
 
+    # --- The wife (creates one: take these against the scratch servers) --------
+    CONJOINT_SHOTS = {"50-fiche-dependants", "51-conjoint-ajouter", "52-conjoint-brouillon",
+                      "53-conjoint-soumis"}  # fmt: skip
+    if not only or only & CONJOINT_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0001/2008')}")
+        page.locator("[data-test=fiche-conjoint]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "50-fiche-dependants")
+
+        # A male agent without a wife: add her, attach the certificate, submit.
+        ilunga = agent_id("ARPTC/0003/2010")
+        page.goto(f"{BASE}/agents/{ilunga}")
+        page.locator("[data-test=fiche-conjoint-ajouter]").click()
+        page.locator("[data-test=conjoint-dialog]").wait_for()
+        page.locator("[data-test=c-nom]").fill("Mujinga")
+        page.locator("[data-test=c-postnom]").fill("Kabange")
+        page.locator("[data-test=c-prenom]").fill("Thérèse")
+        page.locator("[data-test=c-naissance] input").fill("03/02/1972")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=c-lieu]").fill("Lubumbashi")
+        page.locator("[data-test=c-mariage] input").fill("17/06/1995")
+        page.keyboard.press("Escape")
+        shot(page, "51-conjoint-ajouter")
+        page.locator("[data-test=conjoint-enregistrer]").click()
+        page.locator("[data-test=fiche-conjoint-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "52-conjoint-brouillon")
+        evenements = api("GET", f"/api/agents/{ilunga}/evenements/")
+        mariage = one(evenements, modele="conjoint")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        document = api("POST", f"/api/agents/{ilunga}/documents/", multipart={
+            "type_document": str(one(types_document, code="AMA")["id"]),
+            "fichier": {"name": "Acte de mariage Ilunga.pdf", "mimeType": "application/pdf",
+                        "buffer": b"%PDF-1.4 acte de mariage Ilunga"},
+        })  # fmt: skip
+        api("POST", f"/api/agents/{ilunga}/evenements/conjoint/{mariage['id']}/pieces/",
+            data={"document": document["id"]})  # fmt: skip
+        page.reload()
+        page.locator("[data-test=fiche-etape-soumettre]").first.click()
+        page.locator("[data-test=fiche-conjoint-statut]", has_text="Soumise").wait_for()
+        page.locator("[data-test=fiche-chronologie]").scroll_into_view_if_needed()
+        shot(page, "53-conjoint-soumis")
+
+        # The chef de service validates it.
+        logout(page)
+        login(page, "demo.chef-personnel")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

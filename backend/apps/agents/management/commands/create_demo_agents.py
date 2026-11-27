@@ -16,6 +16,7 @@ from apps.agents.models import (
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
@@ -50,6 +51,8 @@ AGENTS = [
     # The validation circuit's bureau (validation workflow): its chef and an attaché.
     ("ARPTC/0013/2019", "Kalala", "Mbombo", "Henriette", "F", date(1983, 2, 9), "Kinshasa"),
     ("ARPTC/0014/2021", "Kanku", "Tshimanga", "Benjamin", "M", date(1994, 9, 16), "Kinshasa"),
+    # The chef of Service Administration du personnel, who validates its entries (wife).
+    ("ARPTC/0015/2017", "Mwamba", "Ilunga", "Agnès", "F", date(1981, 6, 30), "Likasi"),
 ]
 
 # Fictional contact details by matricule (contact details D19): phones that
@@ -127,6 +130,10 @@ COORDONNEES = {
         "adresse": "Avenue Kabinda 8", "commune": "Kinshasa", "ville": "Kinshasa",
         "telephone": "+243 82 000 1401",
     },
+    "ARPTC/0015/2017": {
+        "adresse": "Avenue Tombalbaye 4", "commune": "Gombe", "ville": "Kinshasa",
+        "telephone": "+243 81 000 1501",
+    },
 }  # fmt: skip
 
 # Contracts by matricule (contract D20): type code, first day, last day, last day of
@@ -161,6 +168,7 @@ CONTRATS = {
     ],
     "ARPTC/0013/2019": [("CDI", date(2019, 3, 1), None, None)],
     "ARPTC/0014/2021": [("CDI", date(2021, 10, 1), None, date(2021, 12, 31))],
+    "ARPTC/0015/2017": [("CDI", date(2017, 5, 2), None, None)],
 }  # fmt: skip
 
 # Assignments by matricule (position history D22): effective date, unit code,
@@ -196,6 +204,7 @@ AFFECTATIONS = {
     "ARPTC/0011/2022": [(date(2022, 7, 1), "DRH-REM-PAI", "CPT")],
     "ARPTC/0013/2019": [(date(2019, 3, 1), "DRH-CAR-GES", "CB")],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "DRH-CAR-GES", "ATB")],
+    "ARPTC/0015/2017": [(date(2017, 5, 2), "DRH-ADM", "CS")],
 }
 
 # Classifications by matricule (position history D22): effective date, grade code,
@@ -220,6 +229,7 @@ CLASSEMENTS = {
     "ARPTC/0011/2022": [(date(2022, 7, 1), "AGM", 2)],
     "ARPTC/0013/2019": [(date(2019, 3, 1), "ATP", 1)],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
+    "ARPTC/0015/2017": [(date(2017, 5, 2), "CDP", 1)],
 }
 
 
@@ -231,6 +241,7 @@ COMPTES_BANCAIRES = {
     "ARPTC/0001/2008": [(date(2015, 1, 1), "BCF", "05100 0001001")],
     "ARPTC/0013/2019": [(date(2019, 3, 1), "BCF", "05100 0001013")],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "BCF", "05100 0001014")],
+    "ARPTC/0015/2017": [(date(2017, 5, 2), "BCF", "05100 0001015")],
     # A change of bank already announced, effective in 2027: not current yet.
     "ARPTC/0002/2008": [
         (date(2015, 1, 1), "BCF", "05100 0001002"),
@@ -261,6 +272,8 @@ COMPTES_BANCAIRES = {
 # in code; CNI and CMD are confidential demo types (create_demo_pieces).
 DOCUMENTS = {
     "ARPTC/0001/2008": [
+        ("AMA", "Acte de mariage Mukendi.pdf", date(2001, 7, 21),
+         ("pdf", "Acte de mariage", "Patrick Mukendi Kalonji et Tshiela Mbuyi"), None),
         ("CJ", "Extrait de casier judiciaire 2014.pdf", date(2014, 11, 20),
          ("pdf", "Extrait de casier judiciaire", "Néant"), None),
         ("CTR", "Contrat Mukendi 2008.pdf", date(2008, 3, 1),
@@ -302,6 +315,7 @@ LIENS = {
         ("Carte d'électeur Mukendi.png", "contrat", date(2015, 1, 1)),
         ("Diplôme de licence en droit.pdf", "contrat", date(2015, 1, 1)),
         ("Extrait de casier judiciaire 2014.pdf", "contrat", date(2015, 1, 1)),
+        ("Acte de mariage Mukendi.pdf", "conjoint", date(2001, 7, 21)),
     ],
     "ARPTC/0002/2008": [
         ("Contrat Nsimba 2008.pdf", "contrat", date(2015, 1, 1)),
@@ -319,7 +333,15 @@ LIENS = {
 RETRAITS_APRES_LIENS = {
     "Décision d'affectation trésorerie.pdf": "Version non signée : à remplacer par l'originale.",
 }
-EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet"}
+EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
+                  "conjoint": "date_mariage"}  # fmt: skip
+
+# Wives by matricule (wife D1): entered before the workflow, so already dependants.
+CONJOINTS = {
+    "ARPTC/0001/2008": {"nom": "Mbuyi", "postnom": "Tshiela", "prenom": "Marie",
+                        "date_naissance": date(1976, 3, 12), "lieu_naissance": "Kananga",
+                        "date_mariage": date(2001, 7, 21)},
+}  # fmt: skip
 
 
 def demo_file(recipe: tuple) -> bytes:
@@ -357,7 +379,7 @@ class Command(BaseCommand):
 
         created = contacts = contracts = assignments = classifications = accounts = documents = (
             links
-        ) = 0
+        ) = conjoints = 0
         with transaction.atomic():
             for matricule, nom, postnom, prenom, sexe, naissance, lieu, *nationalite in AGENTS:
                 agent, new = Agent.objects.get_or_create(
@@ -434,6 +456,13 @@ class Command(BaseCommand):
                     if new:
                         self.stdout.write(f"créé  {row}")
                     accounts += int(new)
+                if matricule in CONJOINTS:
+                    row, new = Conjoint.objects.get_or_create(
+                        agent=agent, defaults=CONJOINTS[matricule]
+                    )
+                    if new:
+                        self.stdout.write(f"créé  {row}")
+                    conjoints += int(new)
                 for code, nom, jour, recipe, motif in DOCUMENTS.get(matricule, []):
                     documents += self.document(agent, code, nom, jour, recipe, motif)
                 for nom, modele, jour in LIENS.get(matricule, []):
@@ -449,7 +478,8 @@ class Command(BaseCommand):
             f"Agents de démonstration prêts : {created} créés, "
             f"{contacts} fiches de coordonnées créées, {contracts} contrats créés, "
             f"{assignments} affectations créées, {classifications} classements créés, "
-            f"{accounts} comptes bancaires créés, {documents} pièces déposées, "
+            f"{accounts} comptes bancaires créés, {conjoints} épouses créées, "
+            f"{documents} pièces déposées, "
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent."
         )
         self.stdout.write(self.style.SUCCESS(done))
@@ -457,7 +487,8 @@ class Command(BaseCommand):
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
-        model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement}[modele]
+        model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
+                 "conjoint": Conjoint}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(

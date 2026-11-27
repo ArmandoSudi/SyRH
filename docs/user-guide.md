@@ -569,6 +569,8 @@ profile that opens Agents can read it.
   renseignées" when they are still missing. Only the **Direction RH** sees this card.
 - **Compte bancaire**: the account pay goes to. Only **Rémunération** and **Direction RH** see
   this card.
+- **Dépendants**: the agent's wife, with her status while she is not validated, or "Aucun
+  dépendant enregistré" (see [Record an agent's wife](#record-an-agents-wife-enregistrer-lépouse)).
 - **Chronologie**: every event of the file, newest first, each with what it changed and whether
   its supporting pieces are all attached (**Complet**) or how many are missing. The contract,
   assignment and classification entered at hiring sit together under **Engagement**. An event
@@ -642,6 +644,35 @@ Corrections to an agent, later contracts and new posts are still made in the adm
 submit from the agent's summary; one already submitted cannot be changed until it is validated or
 rejected. The **Direction RH** corrects contact details there, on the **Coordonnées**
 page, and enters those missing.
+
+### Record an agent's wife (Enregistrer l'épouse)
+
+For **Administration du personnel** and its head of service, on receipt of the marriage
+certificate. Open the agent's summary: the **Dépendants** card shows **Ajouter l'épouse**.
+
+![The Dépendants card of a married agent](./screenshots/50-fiche-dependants.png)
+
+Enter her names, date and place of birth and the date of the marriage, as written on the
+certificate, and click **Enregistrer**.
+
+![Adding the wife](./screenshots/51-conjoint-ajouter.png)
+
+- A female agent's husband is never a dependant: the button does not show for a female agent,
+  and SyRH refuses it.
+- An agent has one wife: once she is recorded, the button disappears.
+- The marriage cannot be in the future, nor before the birth of either spouse.
+
+The wife is saved as a **Brouillon** and appears on the timeline as **Mariage**. She counts as a
+dependant only once validated. Attach the **Acte de mariage** to the Mariage event on the agent's
+[documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then click
+**Soumettre** on the timeline: it goes to your superior (see [Validations](#8-validations)).
+
+![The wife saved as a draft](./screenshots/52-conjoint-brouillon.png)
+
+While she is a draft or after a rejection, **Corriger** reopens the form. Once submitted, she
+cannot be changed until the decision.
+
+![The Mariage submitted for validation](./screenshots/53-conjoint-soumis.png)
 
 ## 7. Agents' supporting documents (Pièces des agents)
 
@@ -766,8 +797,8 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 
 ## 8. Validations
 
-Who enters does not validate. Every hiring, contract renewal, mutation, promotion and échelon
-advancement entered in SyRH is a **saisie** (an entry) that goes through these steps:
+Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
+advancement and wife entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.
