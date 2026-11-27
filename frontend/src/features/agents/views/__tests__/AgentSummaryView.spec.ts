@@ -77,7 +77,7 @@ const AGENT: api.AgentDetail = {
     fin_periode_essai: '2008-04-01',
   },
   engagement: null,
-  conjoint: null,
+  conjoints: [],
   enfants: [],
 }
 
@@ -383,6 +383,7 @@ describe('AgentSummaryView', () => {
         auteur: 1,
         dernier_motif: null,
       },
+      fin: null,
     }
     const EDITOR = ['agents.add_conjoint', 'agents.change_conjoint']
 
@@ -406,7 +407,7 @@ describe('AgentSummaryView', () => {
 
     it('shows the wife with her status, and Corriger while she is a draft', async () => {
       signIn(...EDITOR)
-      vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, conjoint: CONJOINT })
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, conjoints: [CONJOINT] })
       const { wrapper } = await mountAt('/agents/7')
       expect(wrapper.get('[data-test="fiche-conjoint"]').text()).toContain('Mbuyi Kanku Ruth')
       expect(wrapper.get('[data-test="fiche-conjoint-statut"]').text()).toBe('Brouillon')
@@ -420,7 +421,7 @@ describe('AgentSummaryView', () => {
       }
       vi.mocked(api.fetchAgentDetail).mockResolvedValue({
         ...AGENT,
-        conjoint: { ...CONJOINT, operation: soumise },
+        conjoints: [{ ...CONJOINT, operation: soumise }],
       })
       const sent = await mountAt('/agents/7')
       expect(sent.wrapper.find('[data-test="fiche-conjoint-corriger"]').exists()).toBe(false)
@@ -445,7 +446,9 @@ describe('AgentSummaryView', () => {
       date_naissance: '2016-02-03',
       lieu_naissance: 'Kinshasa',
       age: 9,
+      date_limite: '2041-02-03',
       operation: operation('brouillon', 'Brouillon'),
+      fin: null,
     }
     const AINE: api.Enfant = {
       ...ENFANT,
@@ -490,6 +493,124 @@ describe('AgentSummaryView', () => {
       })
       const { wrapper } = await mountAt('/agents/7')
       expect(wrapper.findAll('[data-test="fiche-enfant-corriger"]')).toHaveLength(1)
+    })
+  })
+
+  describe('end of dependant status (D13)', () => {
+    const op = (statut: 'brouillon' | 'soumise' | 'validee', statut_libelle: string) => ({
+      id: 20,
+      type_operation: 'fin_dependance',
+      statut,
+      statut_libelle,
+      auteur: 1,
+      dernier_motif: null,
+    })
+    const EPOUSE: api.Conjoint = {
+      id: 4,
+      nom: 'Mbuyi',
+      postnom: '',
+      prenom: 'Ruth',
+      date_naissance: '1985-05-02',
+      lieu_naissance: 'Kananga',
+      date_mariage: '2010-08-14',
+      operation: null,
+      fin: null,
+    }
+    const ENFANT: api.Enfant = {
+      id: 5,
+      nom: 'Mbuyi',
+      postnom: '',
+      prenom: 'Grâce',
+      sexe: 'F',
+      date_naissance: '2016-02-03',
+      lieu_naissance: 'Kinshasa',
+      age: 9,
+      date_limite: '2041-02-03',
+      operation: null,
+      fin: null,
+    }
+    const EDITOR = ['agents.add_findependance', 'agents.change_findependance']
+
+    it('offers Fin de qualité on validated dependants without an end, to its editors', async () => {
+      const brouillon = {
+        ...ENFANT,
+        id: 6,
+        operation: { ...op('brouillon', 'Brouillon'), type_operation: 'naissance' },
+      }
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        conjoints: [EPOUSE],
+        enfants: [ENFANT, brouillon],
+      })
+      const reader = await mountAt('/agents/7')
+      expect(reader.wrapper.find('[data-test="fiche-fin-ajouter"]').exists()).toBe(false)
+      signIn(...EDITOR)
+      const editor = await mountAt('/agents/7')
+      expect(editor.wrapper.findAll('[data-test="fiche-fin-ajouter"]')).toHaveLength(2)
+    })
+
+    it('shows the end with its pending status, and Corriger on a draft end', async () => {
+      signIn(...EDITOR)
+      const fin = {
+        id: 9,
+        motif: 'divorce' as const,
+        motif_libelle: 'Divorce',
+        date_fin: '2020-06-01',
+      }
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        conjoints: [{ ...EPOUSE, fin: { ...fin, operation: op('brouillon', 'Brouillon') } }],
+      })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.get('[data-test="fiche-fin"]').text()).toContain('Fin : divorce le 01/06/2020')
+      expect(wrapper.get('[data-test="fiche-fin-statut"]').text()).toBe('Brouillon')
+      expect(wrapper.find('[data-test="fiche-fin-corriger"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="fiche-fin-ajouter"]').exists()).toBe(false)
+      expect(wrapper.get('dd[data-test="fiche-conjoint"]').classes()).not.toContain('termine')
+
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        conjoints: [{ ...EPOUSE, fin: { ...fin, operation: null } }],
+      })
+      const ended = await mountAt('/agents/7')
+      expect(ended.wrapper.get('dd[data-test="fiche-conjoint"]').classes()).toContain('termine')
+      expect(ended.wrapper.find('[data-test="fiche-fin-statut"]').exists()).toBe(false)
+    })
+
+    it('offers a new wife once the earlier one has ended', async () => {
+      signIn('agents.add_conjoint')
+      const fin = {
+        id: 9,
+        motif: 'divorce' as const,
+        motif_libelle: 'Divorce',
+        date_fin: '2020-06-01',
+      }
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        conjoints: [{ ...EPOUSE, fin: { ...fin, operation: op('soumise', 'Soumise') } }],
+      })
+      const pending = await mountAt('/agents/7')
+      expect(pending.wrapper.find('[data-test="fiche-conjoint-ajouter"]').exists()).toBe(false)
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        conjoints: [{ ...EPOUSE, fin: { ...fin, operation: null } }],
+      })
+      const ended = await mountAt('/agents/7')
+      expect(ended.wrapper.find('[data-test="fiche-conjoint-ajouter"]').exists()).toBe(true)
+    })
+
+    it('shows a child past the age limit as ended, without Fin de qualité', async () => {
+      signIn(...EDITOR)
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        enfants: [{ ...ENFANT, date_naissance: '1999-01-01', age: 27, date_limite: '2024-01-01' }],
+      })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.get('[data-test="fiche-enfant-limite"]').text()).toBe(
+        '25 ans révolus le 01/01/2024',
+      )
+      expect(wrapper.get('dd[data-test="fiche-enfant"]').classes()).toContain('termine')
+      expect(wrapper.find('[data-test="fiche-fin-ajouter"]').exists()).toBe(false)
     })
   })
 })

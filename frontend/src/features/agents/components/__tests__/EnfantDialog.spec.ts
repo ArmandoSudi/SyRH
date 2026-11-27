@@ -18,7 +18,9 @@ const ENFANT: api.Enfant = {
   date_naissance: '2016-02-03',
   lieu_naissance: 'Kinshasa',
   age: 9,
+  date_limite: null,
   operation: null,
+  fin: null,
 }
 
 async function open(enfant: api.Enfant | null = null) {

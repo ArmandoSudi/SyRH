@@ -18,6 +18,7 @@ const CONJOINT: api.Conjoint = {
   lieu_naissance: 'Kananga',
   date_mariage: '2010-08-14',
   operation: null,
+  fin: null,
 }
 
 async function open(conjoint: api.Conjoint | null = null) {

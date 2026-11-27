@@ -10,7 +10,9 @@ import {
   fetchAgentDetail,
   fetchComptesBancaires,
   type AgentDetail,
+  type Conjoint,
   type Enfant,
+  type FinDependance,
   type ComptesBancaires,
 } from '@/features/agents/api/agents'
 import { listEvenements, type EvenementEtat } from '@/features/agents/api/evenements'
@@ -27,6 +29,9 @@ import {
 } from '@/features/agents/components/fiche'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
+import FinDependanceDialog, {
+  type DependantCible,
+} from '@/features/agents/components/FinDependanceDialog.vue'
 import { statutSeverity } from '@/features/agents/components/statuts'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { fetchUnites, type Unite } from '@/features/referentiels/api/referentiels'
@@ -111,16 +116,23 @@ function imprimer() {
 
 const etapes = computed(() => chronologie(evenements.value))
 
-// Dependants (wife D11): Administration du personnel adds and corrects the wife.
+// Dependants (wife D11, end of dependant status D10): a male agent's wife, a new one once
+// every earlier wife's status has ended.
 const conjointDialogue = ref(false)
+const conjointChoisi = ref<Conjoint | null>(null)
 const peutAjouterConjoint = computed(
   () =>
-    auth.can('agents.add_conjoint') && agent.value?.sexe === 'M' && agent.value.conjoint === null,
+    auth.can('agents.add_conjoint') &&
+    agent.value?.sexe === 'M' &&
+    agent.value.conjoints.every((c) => finValidee(c.fin)),
 )
-const peutCorrigerConjoint = computed(() => {
-  const c = agent.value?.conjoint
-  return auth.can('agents.change_conjoint') && !!c?.operation && modifiable(c.operation.statut)
-})
+const peutCorrigerConjoint = (c: Conjoint) =>
+  auth.can('agents.change_conjoint') && !!c.operation && modifiable(c.operation.statut)
+
+function ouvrirConjoint(conjoint: Conjoint | null) {
+  conjointChoisi.value = conjoint
+  conjointDialogue.value = true
+}
 
 async function conjointEnregistre() {
   toast.add({ severity: 'success', summary: 'Épouse enregistrée.', life: 4000 })
@@ -141,6 +153,39 @@ function ouvrirEnfant(enfant: Enfant | null) {
 
 async function enfantEnregistre() {
   toast.add({ severity: 'success', summary: 'Enfant enregistré.', life: 4000 })
+  if (agent.value) await charger(agent.value.id)
+}
+
+// End of dependant status D13: recorded on a validated dependant; a child past the age
+// limit has ended without an entry (D9).
+const finDialogue = ref(false)
+const cible = ref<DependantCible | null>(null)
+const aujourdhui = localDate(new Date())
+
+function finValidee(fin: FinDependance | null): boolean {
+  return !!fin && (!fin.operation || fin.operation.statut === 'validee')
+}
+const finEnCours = (fin: FinDependance | null) => !!fin && !finValidee(fin)
+const passeLimite = (enfant: Enfant) => !!enfant.date_limite && enfant.date_limite <= aujourdhui
+const termine = (d: Conjoint | Enfant) =>
+  finValidee(d.fin) || ('date_limite' in d && passeLimite(d))
+const valide = (d: Conjoint | Enfant) => !d.operation || d.operation.statut === 'validee'
+
+function peutTerminer(d: Conjoint | Enfant): boolean {
+  return auth.can('agents.add_findependance') && valide(d) && !d.fin && !termine(d)
+}
+function peutCorrigerFin(d: Conjoint | Enfant): boolean {
+  const op = d.fin?.operation
+  return auth.can('agents.change_findependance') && !!op && modifiable(op.statut)
+}
+
+function ouvrirFin(type: DependantCible['type'], d: Conjoint | Enfant) {
+  cible.value = { type, id: d.id, nom: nomComplet(d), fin: d.fin }
+  finDialogue.value = true
+}
+
+async function finEnregistree() {
+  toast.add({ severity: 'success', summary: 'Fin de qualité enregistrée.', life: 4000 })
   if (agent.value) await charger(agent.value.id)
 }
 
@@ -397,34 +442,72 @@ const coordonnees = computed<[string, string][]>(() => {
             Dépendants
           </h2>
           <dl
-            v-if="agent.conjoint || agent.enfants.length"
+            v-if="agent.conjoints.length || agent.enfants.length"
             class="liste"
             data-test="fiche-dependants-liste"
           >
-            <template v-if="agent.conjoint">
-              <dt>Épouse</dt>
-              <dd data-test="fiche-conjoint">
-                {{
-                  [agent.conjoint.nom, agent.conjoint.postnom, agent.conjoint.prenom]
-                    .filter(Boolean)
-                    .join(' ')
-                }}
+            <template v-for="conjoint in agent.conjoints" :key="`c${conjoint.id}`">
+              <dt :class="{ termine: termine(conjoint) }">Épouse</dt>
+              <dd :class="{ termine: termine(conjoint) }" data-test="fiche-conjoint">
+                {{ nomComplet(conjoint) }}
                 <Tag
-                  v-if="agent.conjoint.operation && agent.conjoint.operation.statut !== 'validee'"
-                  :value="agent.conjoint.operation.statut_libelle"
-                  :severity="statutOperationSeverity(agent.conjoint.operation.statut)"
+                  v-if="conjoint.operation && conjoint.operation.statut !== 'validee'"
+                  :value="conjoint.operation.statut_libelle"
+                  :severity="statutOperationSeverity(conjoint.operation.statut)"
                   data-test="fiche-conjoint-statut"
                 />
+                <Button
+                  v-if="peutCorrigerConjoint(conjoint)"
+                  label="Corriger"
+                  icon="pi pi-pencil"
+                  size="small"
+                  text
+                  class="sy-no-print"
+                  data-test="fiche-conjoint-corriger"
+                  @click="ouvrirConjoint(conjoint)"
+                />
+                <Button
+                  v-if="peutTerminer(conjoint)"
+                  label="Fin de qualité"
+                  icon="pi pi-times-circle"
+                  size="small"
+                  text
+                  class="sy-no-print"
+                  data-test="fiche-fin-ajouter"
+                  @click="ouvrirFin('conjoint', conjoint)"
+                />
                 <span class="bloc sy-muted">
-                  Née le {{ formatDate(agent.conjoint.date_naissance) }} à
-                  {{ agent.conjoint.lieu_naissance }}, mariée le
-                  {{ formatDate(agent.conjoint.date_mariage) }}
+                  Née le {{ formatDate(conjoint.date_naissance) }} à {{ conjoint.lieu_naissance }},
+                  mariée le
+                  {{ formatDate(conjoint.date_mariage) }}
+                </span>
+                <span v-if="conjoint.fin" class="bloc fin" data-test="fiche-fin">
+                  Fin : {{ conjoint.fin.motif_libelle.toLowerCase() }} le
+                  {{ formatDate(conjoint.fin.date_fin) }}
+                  <Tag
+                    v-if="finEnCours(conjoint.fin)"
+                    :value="conjoint.fin.operation!.statut_libelle"
+                    :severity="statutOperationSeverity(conjoint.fin.operation!.statut)"
+                    data-test="fiche-fin-statut"
+                  />
+                  <Button
+                    v-if="peutCorrigerFin(conjoint)"
+                    label="Corriger"
+                    icon="pi pi-pencil"
+                    size="small"
+                    text
+                    class="sy-no-print"
+                    data-test="fiche-fin-corriger"
+                    @click="ouvrirFin('conjoint', conjoint)"
+                  />
                 </span>
               </dd>
             </template>
-            <template v-for="enfant in agent.enfants" :key="enfant.id">
-              <dt>{{ enfant.sexe === 'F' ? 'Fille' : 'Fils' }}</dt>
-              <dd data-test="fiche-enfant">
+            <template v-for="enfant in agent.enfants" :key="`e${enfant.id}`">
+              <dt :class="{ termine: termine(enfant) }">
+                {{ enfant.sexe === 'F' ? 'Fille' : 'Fils' }}
+              </dt>
+              <dd :class="{ termine: termine(enfant) }" data-test="fiche-enfant">
                 {{ nomComplet(enfant) }}
                 <Tag
                   v-if="enfant.operation && enfant.operation.statut !== 'validee'"
@@ -442,16 +525,53 @@ const coordonnees = computed<[string, string][]>(() => {
                   data-test="fiche-enfant-corriger"
                   @click="ouvrirEnfant(enfant)"
                 />
+                <Button
+                  v-if="peutTerminer(enfant)"
+                  label="Fin de qualité"
+                  icon="pi pi-times-circle"
+                  size="small"
+                  text
+                  class="sy-no-print"
+                  data-test="fiche-fin-ajouter"
+                  @click="ouvrirFin('enfant', enfant)"
+                />
                 <span class="bloc sy-muted">
                   {{ enfant.sexe === 'F' ? 'Née' : 'Né' }} le
                   {{ formatDate(enfant.date_naissance) }} à {{ enfant.lieu_naissance }},
                   {{ formatAge(enfant.age) }}
                 </span>
+                <span v-if="enfant.fin" class="bloc fin" data-test="fiche-fin">
+                  Fin : {{ enfant.fin.motif_libelle.toLowerCase() }} le
+                  {{ formatDate(enfant.fin.date_fin) }}
+                  <Tag
+                    v-if="finEnCours(enfant.fin)"
+                    :value="enfant.fin.operation!.statut_libelle"
+                    :severity="statutOperationSeverity(enfant.fin.operation!.statut)"
+                    data-test="fiche-fin-statut"
+                  />
+                  <Button
+                    v-if="peutCorrigerFin(enfant)"
+                    label="Corriger"
+                    icon="pi pi-pencil"
+                    size="small"
+                    text
+                    class="sy-no-print"
+                    data-test="fiche-fin-corriger"
+                    @click="ouvrirFin('enfant', enfant)"
+                  />
+                </span>
+                <span
+                  v-else-if="passeLimite(enfant)"
+                  class="bloc fin"
+                  data-test="fiche-enfant-limite"
+                >
+                  25 ans révolus le {{ formatDate(enfant.date_limite) }}
+                </span>
               </dd>
             </template>
           </dl>
           <p
-            v-if="!agent.conjoint && !agent.enfants.length"
+            v-if="!agent.conjoints.length && !agent.enfants.length"
             class="sy-muted"
             data-test="fiche-dependants-vide"
           >
@@ -466,17 +586,7 @@ const coordonnees = computed<[string, string][]>(() => {
               severity="secondary"
               outlined
               data-test="fiche-conjoint-ajouter"
-              @click="conjointDialogue = true"
-            />
-            <Button
-              v-if="peutCorrigerConjoint"
-              label="Corriger"
-              icon="pi pi-pencil"
-              size="small"
-              severity="secondary"
-              outlined
-              data-test="fiche-conjoint-corriger"
-              @click="conjointDialogue = true"
+              @click="ouvrirConjoint(null)"
             />
             <Button
               v-if="peutAjouterEnfant"
@@ -490,11 +600,18 @@ const coordonnees = computed<[string, string][]>(() => {
             />
           </div>
           <ConjointDialog
-            v-if="peutAjouterConjoint || peutCorrigerConjoint"
+            v-if="auth.can('agents.add_conjoint') || auth.can('agents.change_conjoint')"
             v-model:visible="conjointDialogue"
             :agent-id="agent.id"
-            :conjoint="agent.conjoint"
+            :conjoint="conjointChoisi"
             @enregistre="conjointEnregistre"
+          />
+          <FinDependanceDialog
+            v-if="auth.can('agents.add_findependance') || auth.can('agents.change_findependance')"
+            v-model:visible="finDialogue"
+            :agent-id="agent.id"
+            :dependant="cible"
+            @enregistre="finEnregistree"
           />
           <EnfantDialog
             v-if="auth.can('agents.add_enfant') || auth.can('agents.change_enfant')"
@@ -567,6 +684,15 @@ const coordonnees = computed<[string, string][]>(() => {
 </template>
 
 <style scoped>
+.liste .termine {
+  color: var(--sy-muted);
+}
+
+.fin {
+  color: var(--sy-muted);
+  font-style: italic;
+}
+
 .actions-carte {
   display: flex;
   gap: var(--sy-space-2);
