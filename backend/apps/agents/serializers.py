@@ -15,6 +15,7 @@ from .models import (
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
     StatutAgent,
     validee,
 )
@@ -381,11 +382,28 @@ class ConjointEvenementSerializer(ConjointSerializer):
                   "date_mariage"]  # fmt: skip
 
 
+class EnfantSerializer(BaseModelSerializer):
+    """An agent's child (children D1, D12)."""
+
+    class Meta:
+        model = Enfant
+        fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance",
+                  *BASE_FIELDS]  # fmt: skip
+
+
+class EnfantEvenementSerializer(EnfantSerializer):
+    """The child on the agent's timeline (children D6)."""
+
+    class Meta(EnfantSerializer.Meta):
+        fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance"]
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
     "classement": ClassementActuelSerializer,
     "conjoint": ConjointEvenementSerializer,
+    "enfant": EnfantEvenementSerializer,
 }
 
 
