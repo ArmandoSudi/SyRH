@@ -8,6 +8,7 @@ from .models import (
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
@@ -46,6 +47,21 @@ class ValidationColumn:
         if row.operation_id is None:
             return "Validée (avant le circuit)"
         return row.operation.get_statut_display()
+
+
+class ConjointInline(ValidationColumn, admin.StackedInline):
+    """An agent's wife, on the agent page (wife D1). Never deleted; a new wife opens
+    her Mariage operation (wife D7)."""
+
+    model = Conjoint
+    extra = 0
+    can_delete = False
+    fields = ["nom", "postnom", "prenom", "date_naissance", "lieu_naissance", "date_mariage",
+              "validation"]  # fmt: skip
+    readonly_fields = ["validation"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("agent", "operation")
 
 
 class ContratInline(ValidationColumn, admin.TabularInline):
@@ -116,7 +132,9 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     position history D18).
     """
 
-    inlines = [CoordonneesInline, ContratInline, AffectationInline, ClassementInline]
+    inlines = [
+        CoordonneesInline, ContratInline, AffectationInline, ClassementInline, ConjointInline
+    ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
     search_fields = ["matricule", "nom", "postnom", "prenom"]
@@ -147,7 +165,7 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
             row.modifie_par = author
             row.save()
             # Validation workflow D13: a new event opens its operation, in brouillon.
-            if nouveau and isinstance(row, (Contrat, Affectation, Classement)):
+            if nouveau and isinstance(row, (Contrat, Affectation, Classement, Conjoint)):
                 ouvrir_operation(row, author)
         formset.save_m2m()
 
@@ -292,6 +310,28 @@ class PieceJointeAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Conjoint)
+class ConjointAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Wives (wife D1): read and corrected here; added on the agent page or in the app."""
+
+    list_display = ["nom", "postnom", "prenom", "agent", "date_mariage"]
+    search_fields = ["nom", "postnom", "prenom", "agent__matricule", "agent__nom"]
+    list_select_related = ["agent"]
+    autocomplete_fields = ["agent"]
+    fields = ["agent", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+              "date_mariage"]  # fmt: skip
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return [*fields, "agent"] if obj is not None else fields
+
+    def has_add_permission(self, request):
+        return False  # added on the agent page, which opens its operation
 
     def has_delete_permission(self, request, obj=None):
         return False
