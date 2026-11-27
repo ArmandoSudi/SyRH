@@ -12,6 +12,7 @@ from .models import (
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
     PieceJointe,
 )
 from .validation import ouvrir_operation
@@ -57,6 +58,21 @@ class ConjointInline(ValidationColumn, admin.StackedInline):
     extra = 0
     can_delete = False
     fields = ["nom", "postnom", "prenom", "date_naissance", "lieu_naissance", "date_mariage",
+              "validation"]  # fmt: skip
+    readonly_fields = ["validation"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("agent", "operation")
+
+
+class EnfantInline(ValidationColumn, admin.TabularInline):
+    """An agent's children, on the agent page (children D1). Never deleted; a new
+    child opens its Naissance operation (children D8)."""
+
+    model = Enfant
+    extra = 0
+    can_delete = False
+    fields = ["nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance",
               "validation"]  # fmt: skip
     readonly_fields = ["validation"]
 
@@ -133,7 +149,8 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     """
 
     inlines = [
-        CoordonneesInline, ContratInline, AffectationInline, ClassementInline, ConjointInline
+        CoordonneesInline, ContratInline, AffectationInline, ClassementInline, ConjointInline,
+        EnfantInline,
     ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
@@ -165,7 +182,7 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
             row.modifie_par = author
             row.save()
             # Validation workflow D13: a new event opens its operation, in brouillon.
-            if nouveau and isinstance(row, (Contrat, Affectation, Classement, Conjoint)):
+            if nouveau and isinstance(row, (Contrat, Affectation, Classement, Conjoint, Enfant)):
                 ouvrir_operation(row, author)
         formset.save_m2m()
 
@@ -325,6 +342,28 @@ class ConjointAdmin(BaseModelAdmin, admin.ModelAdmin):
     autocomplete_fields = ["agent"]
     fields = ["agent", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
               "date_mariage"]  # fmt: skip
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return [*fields, "agent"] if obj is not None else fields
+
+    def has_add_permission(self, request):
+        return False  # added on the agent page, which opens its operation
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Enfant)
+class EnfantAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Children (children D1): read and corrected here; added on the agent page or in
+    the app, which open their operation."""
+
+    list_display = ["nom", "postnom", "prenom", "sexe", "date_naissance", "agent"]
+    search_fields = ["nom", "postnom", "prenom", "agent__matricule", "agent__nom"]
+    list_select_related = ["agent"]
+    autocomplete_fields = ["agent"]
+    fields = ["agent", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance"]
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
