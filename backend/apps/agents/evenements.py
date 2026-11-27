@@ -51,19 +51,21 @@ def prefetch_evenements(queryset):
     return queryset.prefetch_related(
         Prefetch(
             "contrats",
-            queryset=Contrat.objects.select_related("type_contrat", "agent")
+            queryset=Contrat.objects.select_related("type_contrat", "agent", "operation")
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_debut"),
         ),
         Prefetch(
             "affectations",
-            queryset=Affectation.objects.select_related("unite", "fonction", "agent")
+            queryset=Affectation.objects.select_related("unite", "fonction", "agent", "operation")
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_effet"),
         ),
         Prefetch(
             "classements",
-            queryset=Classement.objects.select_related("echelon__grade__categorie", "agent")
+            queryset=Classement.objects.select_related(
+                "echelon__grade__categorie", "agent", "operation"
+            )
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_effet"),
         ),

@@ -32,6 +32,7 @@ from apps.audit.models import COORDONNEES
 from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
 from apps.core.storage import get_document_storage
 from apps.referentiels.models import DateRange, fr
+from apps.validations.models import EN_COURS, MODIFIABLES, Operation, StatutOperation
 
 MATRICULE_PATTERN = r"^[A-Z0-9/.-]{1,20}$"
 MATRICULE_HELP = "Lettres, chiffres, « / », « - » et « . », 20 caractères au plus."
@@ -50,16 +51,40 @@ class StatutAgent(models.TextChoices):
     ACTIF = "actif", "En activité"
     A_VENIR = "a_venir", "À venir"
     INACTIF = "inactif", "Sans contrat en cours"
+    # Validation workflow D15: contracts entered, none validated yet.
+    EN_VALIDATION = "en_validation", "Engagement à valider"
     SANS_CONTRAT = "sans_contrat", "Sans contrat"
+
+
+# Validation workflow D12, D14: a contract, assignment or classification is in force
+# only once its operation is validated; rows saved before the workflow have none.
+VALIDEE = Q(operation__isnull=True) | Q(operation__statut=StatutOperation.VALIDEE)
+EN_VALIDATION_MSG = "Cette saisie est en cours de validation : elle ne peut pas être modifiée."
+
+
+def validee(row) -> bool:
+    """Whether a row counts (D14); reads its operation, select it with the row."""
+    return row.operation_id is None or row.operation.statut == StatutOperation.VALIDEE
+
+
+def check_operation_libre(row, errors: dict[str, list[str]]) -> None:
+    """The rows of a submitted operation are frozen, in the admin too (D16)."""
+    if row.pk is None:
+        return
+    old = type(row)._base_manager.filter(pk=row.pk).select_related("operation").first()
+    if old is not None and old.operation_id and old.operation.statut in EN_COURS:
+        errors.setdefault("__all__", []).append(EN_VALIDATION_MSG)
 
 
 class AgentQuerySet(BaseQuerySet):
     def with_statut(self, jour: date) -> "AgentQuerySet":
         """Annotate `statut` on a day, in SQL, so the list can filter on it (agent list D3).
 
-        Agent.statut_au() gives the same answer from prefetched contracts.
+        Agent.statut_au() gives the same answer from prefetched contracts. Only
+        validated contracts count (validation D14, D15).
         """
-        contrats = Contrat.objects.filter(agent=OuterRef("pk"))
+        tous = Contrat.objects.filter(agent=OuterRef("pk"))
+        contrats = tous.filter(VALIDEE)
         en_cours = contrats.filter(date_debut__lte=jour).filter(
             Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
         )
@@ -70,6 +95,7 @@ class AgentQuerySet(BaseQuerySet):
                     Exists(contrats.filter(date_debut__lte=jour)), then=Value(StatutAgent.INACTIF)
                 ),
                 When(Exists(contrats.filter(date_debut__gt=jour)), then=Value(StatutAgent.A_VENIR)),
+                When(Exists(tous), then=Value(StatutAgent.EN_VALIDATION)),
                 default=Value(StatutAgent.SANS_CONTRAT),
                 output_field=models.CharField(),
             )
@@ -142,51 +168,71 @@ class Agent(BaseModel):
         """The rows of a relation prefetched with the agent, or None when not prefetched."""
         return getattr(self, "_prefetched_objects_cache", {}).get(name)
 
+    def validees(self, name: str) -> list:
+        """The validated rows of a relation (validation D14): from the prefetched rows
+        when present (prefetch them with their operation), else from the database."""
+        if self.pk is None:
+            return []
+        prefetched = self._prefetched(name)
+        if prefetched is not None:
+            return [row for row in prefetched if validee(row)]
+        return list(getattr(self, name).filter(VALIDEE))
+
     @property
     def date_engagement(self) -> date | None:
-        """The start of the agent's first contract, never stored (contract D10)."""
+        """The start of the agent's first validated contract, never stored (contract D10,
+        validation D14)."""
         if self.pk is None:
             return None
-        prefetched = self._prefetched("contrats")
-        if prefetched is not None:
-            return min((c.date_debut for c in prefetched), default=None)
-        return self.contrats.aggregate(debut=Min("date_debut"))["debut"]
+        if self._prefetched("contrats") is not None:
+            return min((c.date_debut for c in self.validees("contrats")), default=None)
+        return self.contrats.filter(VALIDEE).aggregate(debut=Min("date_debut"))["debut"]
 
     def contrat_au(self, jour: date) -> "Contrat | None":
-        """The contract in force on a day, or None (contract D11)."""
+        """The validated contract in force on a day, or None (contract D11)."""
         if self.pk is None:
             return None
-        prefetched = self._prefetched("contrats")
-        if prefetched is not None:
-            return next((c for c in prefetched if c.en_vigueur(jour)), None)
+        if self._prefetched("contrats") is not None:
+            return next((c for c in self.validees("contrats") if c.en_vigueur(jour)), None)
         return (
-            self.contrats.filter(date_debut__lte=jour)
+            self.contrats.filter(VALIDEE)
+            .filter(date_debut__lte=jour)
             .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
             .first()
         )
 
-    def _au(self, name: str, jour: date):
-        """The row of a start-dated history in force on a day: the latest one
-        dated on or before it (position history D2, D12)."""
+    def _au(self, name: str, jour: date, validees: bool = True):
+        """The row of a start-dated history in force on a day: the latest one dated on
+        or before it (position history D2, D12), among validated rows unless
+        `validees` is False (validation D14; bank accounts are not operations)."""
         if self.pk is None:
             return None
-        prefetched = self._prefetched(name)
-        if prefetched is not None:
-            dated = [row for row in prefetched if row.date_effet <= jour]
+        if self._prefetched(name) is not None:
+            rows = self.validees(name) if validees else self._prefetched(name)
+            dated = [row for row in rows if row.date_effet <= jour]
             return max(dated, key=lambda row: row.date_effet, default=None)
-        return getattr(self, name).filter(date_effet__lte=jour).order_by("-date_effet").first()
+        rows = getattr(self, name).all()
+        if validees:
+            rows = rows.filter(VALIDEE)
+        return rows.filter(date_effet__lte=jour).order_by("-date_effet").first()
 
     def statut_au(self, jour: date) -> str:
-        """The agent's status on a day (agent list D1), from prefetched contracts when
-        present; the same rule as AgentQuerySet.with_statut()."""
+        """The agent's status on a day (agent list D1, validation D15), from prefetched
+        contracts when present; the same rule as AgentQuerySet.with_statut()."""
         prefetched = self._prefetched("contrats")
-        contrats = list(prefetched) if prefetched is not None else list(self.contrats.all())
+        if prefetched is not None:
+            tous = list(prefetched)
+        else:
+            tous = list(self.contrats.select_related("operation"))
+        contrats = [c for c in tous if validee(c)]
         if any(c.en_vigueur(jour) for c in contrats):
             return StatutAgent.ACTIF
         if any(c.date_debut <= jour for c in contrats):
             return StatutAgent.INACTIF
         if contrats:
             return StatutAgent.A_VENIR
+        if tous:
+            return StatutAgent.EN_VALIDATION
         return StatutAgent.SANS_CONTRAT
 
     def affectation_au(self, jour: date) -> "Affectation | None":
@@ -199,7 +245,7 @@ class Agent(BaseModel):
 
     def compte_bancaire_au(self, jour: date) -> "CompteBancaire | None":
         """The bank account pay goes to on a day, or None (bank account D11)."""
-        return self._au("comptes_bancaires", jour)
+        return self._au("comptes_bancaires", jour, validees=False)
 
     def normalise(self) -> None:
         if self.matricule:
@@ -427,6 +473,16 @@ class Contrat(BaseModel):
         blank=True,
         help_text="Dernier jour de la période d'essai, si le type en comporte une.",
     )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="contrats",
+        help_text="Vide pour les lignes saisies avant le circuit de validation.",
+    )  # validation workflow D12
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
@@ -515,6 +571,7 @@ class Contrat(BaseModel):
 
         if agent_change(self):
             errors["agent"] = [CONTRAT_AGENT_FIXED]
+        check_operation_libre(self, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -545,7 +602,16 @@ def check_under_contract(row, errors: dict[str, list[str]]) -> None:
     refused on its field rather than failing on save.
     """
     agent = getattr(row, "agent", None)
-    if agent is not None and row.date_effet and agent.contrat_au(row.date_effet) is None:
+    if agent is None or not row.date_effet:
+        return
+    # Any contract, validated or not: a pending hiring holds its own positions (validation D14).
+    jour = row.date_effet
+    if (
+        agent.pk is None
+        or not agent.contrats.filter(date_debut__lte=jour)
+        .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+        .exists()
+    ):
         errors.setdefault("date_effet", []).append(HORS_CONTRAT)
 
 
@@ -565,13 +631,17 @@ class AffectationQuerySet(BaseQuerySet):
         """Each agent's assignment in force on a day, while they are under contract:
         the latest row dated on or before it (position history D2, D12). The
         validation circuit reads it to find who holds a post (validation D3)."""
-        plus_recente = Affectation.objects.filter(
+        plus_recente = Affectation.objects.filter(VALIDEE).filter(
             agent=OuterRef("agent"), date_effet__gt=OuterRef("date_effet"), date_effet__lte=jour
         )
-        sous_contrat = Contrat.objects.filter(agent=OuterRef("agent"), date_debut__lte=jour).filter(
-            Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
+        sous_contrat = (
+            Contrat.objects.filter(VALIDEE)
+            .filter(agent=OuterRef("agent"), date_debut__lte=jour)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
         )
-        return self.filter(date_effet__lte=jour).filter(~Exists(plus_recente), Exists(sous_contrat))
+        return self.filter(VALIDEE, date_effet__lte=jour).filter(
+            ~Exists(plus_recente), Exists(sous_contrat)
+        )
 
 
 class Affectation(BaseModel):
@@ -603,6 +673,16 @@ class Affectation(BaseModel):
         "date d'effet",
         help_text="Premier jour où l'affectation s'applique ; elle court jusqu'à la suivante.",
     )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="affectations",
+        help_text="Vide pour les lignes saisies avant le circuit de validation.",
+    )  # validation workflow D12
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
@@ -648,6 +728,7 @@ class Affectation(BaseModel):
         check_under_contract(self, errors)
         if agent_change(self):
             errors["agent"] = [AFFECTATION_AGENT_FIXED]
+        check_operation_libre(self, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -693,6 +774,16 @@ class Classement(BaseModel):
         "date d'effet",
         help_text="Premier jour où le classement s'applique ; il court jusqu'au suivant.",
     )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="classements",
+        help_text="Vide pour les lignes saisies avant le circuit de validation.",
+    )  # validation workflow D12
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
@@ -742,6 +833,7 @@ class Classement(BaseModel):
         check_under_contract(self, errors)
         if agent_change(self):
             errors["agent"] = [CLASSEMENT_AGENT_FIXED]
+        check_operation_libre(self, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -1046,6 +1138,12 @@ LIEN_DEJA_RETIRE = "Ce lien est déjà retiré."
 LIEN_NEVER_DELETED = "Un lien n'est jamais supprimé : retirez-le."
 
 
+PIECES_FIGEES = (
+    "Les pièces d'une saisie soumise ou validée ne changent plus : elles sont celles qui ont "
+    "été vues par le validateur."
+)
+
+
 class PieceJointe(BaseModel):
     """A document of the agent's file attached to one of their events (documents on
     events D1 to D5).
@@ -1112,7 +1210,8 @@ class PieceJointe(BaseModel):
 
     def check_rules(self) -> None:
         """Event of a known model and of the document's agent, document not retired, no
-        duplicate active link; nothing changes once saved but the removal (D2 to D4)."""
+        duplicate active link; nothing changes once saved but the removal (D2 to D4).
+        The pieces of a submitted or validated event are frozen (validation D17)."""
         errors: dict[str, list[str]] = {}
         if self.pk is None:
             if self.content_type_id and (
@@ -1153,6 +1252,14 @@ class PieceJointe(BaseModel):
                 for name, value in old.items():
                     if getattr(self, name) != value:
                         errors.setdefault(name.removesuffix("_id"), []).append(LIEN_FIXE)
+        if not errors and self.content_type_id and self.objet_id:
+            # The status is read from the database: the event object may be stale.
+            operation_id = getattr(self.evenement_objet, "operation_id", None)
+            if (
+                operation_id
+                and not Operation.objects.filter(pk=operation_id, statut__in=MODIFIABLES).exists()
+            ):
+                errors["lien"] = [PIECES_FIGEES]
         if errors:
             raise ValidationError(errors)
 

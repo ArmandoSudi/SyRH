@@ -1,6 +1,6 @@
 import { request } from '@/shared/utils/http'
 
-export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'sans_contrat'
+export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'en_validation' | 'sans_contrat'
 
 /** The assignment in force at the list's date (position history D20). */
 export interface AffectationActuelle {

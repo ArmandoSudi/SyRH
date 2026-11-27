@@ -13,6 +13,7 @@ from .models import (
     Document,
     PieceJointe,
 )
+from .validation import ouvrir_operation
 
 
 class CoordonneesInline(admin.StackedInline):
@@ -35,7 +36,19 @@ class CoordonneesInline(admin.StackedInline):
     ]
 
 
-class ContratInline(admin.TabularInline):
+class ValidationColumn:
+    """The status of the row's operation, read-only (validation workflow D12, D16)."""
+
+    @admin.display(description="validation")
+    def validation(self, row):
+        if row.pk is None:
+            return "—"
+        if row.operation_id is None:
+            return "Validée (avant le circuit)"
+        return row.operation.get_statut_display()
+
+
+class ContratInline(ValidationColumn, admin.TabularInline):
     """An agent's successive contracts, in date order, on the agent page (contract D17).
 
     Never deleted (D14); one empty row to add the next contract. Authors are
@@ -45,14 +58,15 @@ class ContratInline(admin.TabularInline):
     model = Contrat
     extra = 1
     can_delete = False
-    fields = ["type_contrat", "date_debut", "date_fin", "fin_periode_essai"]
+    fields = [*["type_contrat", "date_debut", "date_fin", "fin_periode_essai"], "validation"]
+    readonly_fields = ["validation"]
     ordering = ["date_debut"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("type_contrat", "agent")
+        return super().get_queryset(request).select_related("type_contrat", "agent", "operation")
 
 
-class AffectationInline(admin.TabularInline):
+class AffectationInline(ValidationColumn, admin.TabularInline):
     """An agent's assignments, in date order, on the agent page (position history D18).
 
     Never deleted (D15); one empty row to add the next one. Authors are stamped
@@ -62,25 +76,29 @@ class AffectationInline(admin.TabularInline):
     model = Affectation
     extra = 1
     can_delete = False
-    fields = ["date_effet", "unite", "fonction"]
+    fields = [*["date_effet", "unite", "fonction"], "validation"]
+    readonly_fields = ["validation"]
     ordering = ["date_effet"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("unite", "fonction", "agent")
+        return (
+            super().get_queryset(request).select_related("unite", "fonction", "agent", "operation")
+        )
 
 
-class ClassementInline(admin.TabularInline):
+class ClassementInline(ValidationColumn, admin.TabularInline):
     """An agent's classifications, in date order, on the agent page (position history
     D18). The échelon names its grade; never deleted (D15)."""
 
     model = Classement
     extra = 1
     can_delete = False
-    fields = ["date_effet", "echelon"]
+    fields = [*["date_effet", "echelon"], "validation"]
+    readonly_fields = ["validation"]
     ordering = ["date_effet"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("echelon__grade", "agent")
+        return super().get_queryset(request).select_related("echelon__grade", "agent", "operation")
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "echelon":
@@ -123,10 +141,14 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     def save_formset(self, request, form, formset, change):
         author = request_author(request)
         for row in formset.save(commit=False):
-            if row.pk is None:
+            nouveau = row.pk is None
+            if nouveau:
                 row.cree_par = author
             row.modifie_par = author
             row.save()
+            # Validation workflow D13: a new event opens its operation, in brouillon.
+            if nouveau and isinstance(row, (Contrat, Affectation, Classement)):
+                ouvrir_operation(row, author)
         formset.save_m2m()
 
 
