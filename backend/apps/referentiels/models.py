@@ -651,6 +651,16 @@ class FlatListRules:
         super().save(**kwargs)
 
 
+class NiveauHierarchique(models.IntegerChoices):
+    """A function's level in the validation circuit, highest first (validation workflow D1,
+    Q23). An entry goes to the nearest holder of a higher level; the frontend mirrors this."""
+
+    DIRECTEUR = 4, "Directeur"
+    CHEF_SERVICE = 3, "Chef de service"
+    CHEF_BUREAU = 2, "Chef de bureau"
+    ATTACHE_BUREAU = 1, "Attaché de bureau"
+
+
 class Fonction(FlatListRules, BaseModel):
     """A job function, such as Chef de service or Juriste (fonctions D1, D2).
 
@@ -672,6 +682,16 @@ class Fonction(FlatListRules, BaseModel):
         choices=Nature.choices,
         help_text="Responsabilité : le titulaire dirige une unité ou une équipe.",
     )
+    niveau_hierarchique = models.PositiveSmallIntegerField(
+        "niveau hiérarchique",
+        choices=NiveauHierarchique.choices,
+        null=True,
+        blank=True,
+        help_text=(
+            "Place du titulaire dans le circuit de validation. Sans niveau, la fonction compte "
+            "comme attaché de bureau : elle ne valide rien."
+        ),
+    )  # validation workflow D1
     date_ouverture = models.DateField("date d'ouverture")
     date_fermeture = models.DateField(
         "date de fermeture",
@@ -693,6 +713,12 @@ class Fonction(FlatListRules, BaseModel):
                 condition=Q(nature__in=["responsabilite", "execution"]),
                 name="fonction_nature_valide",
                 violation_error_message="Nature inconnue.",
+            ),
+            models.CheckConstraint(
+                condition=Q(niveau_hierarchique__isnull=True)
+                | Q(niveau_hierarchique__in=NiveauHierarchique.values),
+                name="fonction_niveau_valide",
+                violation_error_message="Niveau hiérarchique inconnu.",
             ),
             closing_after_opening("fonction_fermeture_apres_ouverture"),
             unique_per_period(
