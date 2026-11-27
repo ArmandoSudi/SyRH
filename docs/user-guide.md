@@ -58,7 +58,14 @@ it, whatever their profile.
 
 ![The dashboard, with the side menu on the left and the top bar](./screenshots/03-dashboard.png)
 
-The **Données de démonstration** label means the figures are examples: they are not calculated
+At the top, for every profile that opens Agents, **Enfants atteignant 25 ans** lists the
+children who reach 25 completed years within the next 90 days, soonest first, with their parent
+(a link to the agent's file) and the day. These are real data: a child stops being a dependant
+that day, without any entry (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
+
+![Children reaching 25 within 90 days](./screenshots/58-echeances-enfants.png)
+
+Below it, the **Données de démonstration** label means the figures are examples: they are not calculated
 from real data yet. The cards preview what the dashboard will show once the business modules are
 built:
 
@@ -572,7 +579,9 @@ profile that opens Agents can read it.
 - **Dépendants**: the agent's wife, then the children from the eldest, each with their date and
   place of birth, the children's age, and their status while they are not validated; or "Aucun
   dépendant enregistré" (see [Record an agent's wife](#record-an-agents-wife-enregistrer-lépouse)
-  and [Record a child](#record-a-child-enregistrer-un-enfant)).
+  and [Record a child](#record-a-child-enregistrer-un-enfant)). A dependant whose status has
+  ended is shown in grey with the cause and the date, or « 25 ans révolus le … » for a child
+  past the age limit (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
 - **Chronologie**: every event of the file, newest first, each with what it changed and whether
   its supporting pieces are all attached (**Complet**) or how many are missing. The contract,
   assignment and classification entered at hiring sit together under **Engagement**. An event
@@ -661,7 +670,8 @@ certificate, and click **Enregistrer**.
 
 - A female agent's husband is never a dependant: the button does not show for a female agent,
   and SyRH refuses it.
-- An agent has one wife: once she is recorded, the button disappears.
+- An agent has one wife at a time: once she is recorded, the button disappears until her status
+  as a dependant ends (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
 - The marriage cannot be in the future, nor before the birth of either spouse.
 
 The wife is saved as a **Brouillon** and appears on the timeline as **Mariage**. She counts as a
@@ -707,6 +717,43 @@ While it is a draft or after a rejection, **Corriger** next to the child reopens
 submitted, it cannot be changed until the decision.
 
 ![The Naissance submitted for validation](./screenshots/57-enfant-soumis.png)
+
+### End a dependant's status (Mettre fin à la qualité de dépendant)
+
+For **Administration du personnel** and its head of service. A wife or a child stops being a
+dependant on one of these causes, each proved by its own piece:
+
+| Cause | For | Piece to attach |
+| --- | --- | --- |
+| **Décès** (death) | the wife or a child | Acte de décès |
+| **Divorce** | the wife | Jugement de divorce |
+| **Mariage de l'enfant** (the child marries) | a child | Acte de mariage |
+
+On the agent's summary, click **Fin de qualité** next to the dependant (it shows only on a
+validated dependant). Choose the cause and enter its date, as written on the piece: the form
+names the piece to attach. Click **Enregistrer**.
+
+![Ending a child's status for her marriage](./screenshots/59-fin-qualite-ajouter.png)
+
+The end is saved as a **Brouillon** and appears on the timeline as **Fin de qualité de
+dépendant**. Until it is validated, the dependant still counts. Attach the piece to that event on
+the agent's [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then
+click **Soumettre**: it goes to your superior (see [Validations](#8-validations)). While it is a
+draft or after a rejection, **Corriger** next to the end reopens the form.
+
+![The end saved as a draft](./screenshots/60-fin-qualite-brouillon.png)
+
+- The date cannot be in the future, nor before the marriage (for the wife) or the birth (for a
+  child).
+- A dependant ends once; the end of a dependant that is not validated yet is refused: correct or
+  leave its entry instead.
+- **25 years**: nothing to enter. A child stops being a dependant on the day of its 25th
+  birthday (the age limit of the general parameters), whatever the reason; the dashboard warns
+  90 days before.
+- **Remarriage**: once the wife's end is validated, **Ajouter l'épouse** shows again. The new
+  marriage cannot precede the end of the previous one.
+
+![A divorced wife, shown in grey; a new wife can be recorded](./screenshots/61-epouse-divorcee.png)
 
 ## 7. Agents' supporting documents (Pièces des agents)
 
@@ -832,7 +879,7 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 ## 8. Validations
 
 Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
-advancement, wife and child entered in SyRH is a **saisie** (an entry) that goes through these steps:
+advancement, wife, child and end of a dependant's status entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.

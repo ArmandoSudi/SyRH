@@ -732,6 +732,66 @@ with sync_playwright() as p:
         page.locator("[data-test=validation-confirmer]").click()
         page.locator("[data-test=validations-vide]").wait_for()
 
+    # --- End of dependant status (creates one: take these against the scratch servers) --
+    FIN_SHOTS = {"58-echeances-enfants", "59-fin-qualite-ajouter", "60-fin-qualite-brouillon",
+                 "61-epouse-divorcee"}  # fmt: skip
+    if not only or only & FIN_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/")
+        page.locator("[data-test=echeance-enfant]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "58-echeances-enfants")
+
+        # A child marries: record the end, attach the certificate, submit.
+        mukendi = agent_id("ARPTC/0001/2008")
+        page.goto(f"{BASE}/agents/{mukendi}")
+        sarah = page.locator("[data-test=fiche-enfant]", has_text="Sarah")
+        sarah.locator("[data-test=fiche-fin-ajouter]").click()
+        page.locator("[data-test=fin-dialog]").wait_for()
+        page.locator("#fin-motif-mariage_enfant").click()
+        page.locator("[data-test=fin-date] input").fill("12/07/2025")
+        page.keyboard.press("Escape")
+        shot(page, "59-fin-qualite-ajouter")
+        page.locator("[data-test=fin-enregistrer]").click()
+        page.locator("[data-test=fiche-fin-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "60-fin-qualite-brouillon")
+        evenements = api("GET", f"/api/agents/{mukendi}/evenements/")
+        fin = one(evenements, modele="findependance")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        document = api("POST", f"/api/agents/{mukendi}/documents/", multipart={
+            "type_document": str(one(types_document, code="AMA")["id"]),
+            "fichier": {"name": "Acte de mariage Sarah Mukendi.pdf",
+                        "mimeType": "application/pdf",
+                        "buffer": b"%PDF-1.4 acte de mariage Sarah Mukendi"},
+        })  # fmt: skip
+        api("POST", f"/api/agents/{mukendi}/evenements/findependance/{fin['id']}/pieces/",
+            data={"document": document["id"]})  # fmt: skip
+        page.reload()
+        page.locator("[data-test=fiche-etape-soumettre]").first.click()
+        page.locator("[data-test=fiche-fin-statut]", has_text="Soumise").wait_for()
+
+        # A divorced wife: shown as ended, and a new wife can be added.
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0005/2012')}")
+        page.locator("[data-test=fiche-fin]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "61-epouse-divorcee")
+
+        # The chef de service validates the child's end.
+        logout(page)
+        login(page, "demo.chef-personnel")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

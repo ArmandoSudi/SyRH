@@ -211,7 +211,7 @@ class DemoDocumentsTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("14 pièces déposées", out.getvalue())
+        self.assertIn("16 pièces déposées", out.getvalue())
         rows = Document.objects.select_related("type_document")
         self.assertEqual({row.type_mime for row in rows}, {"application/pdf", "image/png"})
         self.assertTrue(any(row.type_document.confidentiel for row in rows))
@@ -243,7 +243,7 @@ class DemoLinksTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("13 pièces jointes à des événements", out.getvalue())
+        self.assertIn("15 pièces jointes à des événements", out.getvalue())
 
         def statuses(matricule):
             agent = Agent.objects.get(matricule=matricule)
@@ -341,7 +341,7 @@ class DemoCircuitTests(TestCase):
     def test_demo_children_already_dependants(self):
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("3 enfants créés", out.getvalue())
+        self.assertIn("4 enfants créés", out.getvalue())
         pere = Agent.objects.get(matricule="ARPTC/0001/2008")
         self.assertEqual(
             [e.prenom for e in pere.enfants_a_charge(date.today())], ["Daniel", "Sarah"]
@@ -351,3 +351,23 @@ class DemoCircuitTests(TestCase):
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 enfants créés", out.getvalue())
+
+    @override_settings(DEBUG=True)
+    def test_a_demo_divorce_and_a_child_near_25(self):
+        from apps.agents.dependants import echeances_enfants
+        from apps.referentiels.models import Cle, Parametre
+
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("1 fins de qualité de dépendant créées", out.getvalue())
+        bahati = Agent.objects.get(matricule="ARPTC/0005/2012")
+        self.assertIsNone(bahati.conjoint_a_charge(date.today()))
+        self.assertEqual(bahati.conjoint_a_charge(date(2020, 1, 1)).nom, "Kavira")
+        Parametre.objects.get_or_create(cle=Cle.AGE_LIMITE_ENFANT, defaults={
+            "valeur": 25, "date_ouverture": date(2000, 1, 1)})  # fmt: skip
+        rows = echeances_enfants(date.today(), 90)
+        self.assertEqual([(e.prenom, (jour - date.today()).days) for e, jour in rows],
+                         [("David", 45)])  # fmt: skip
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 fins de qualité de dépendant créées", out.getvalue())
