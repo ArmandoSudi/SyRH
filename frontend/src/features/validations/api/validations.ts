@@ -1,0 +1,93 @@
+import { request } from '@/shared/utils/http'
+
+/** An operation's status in the workflow (validation workflow D7). */
+export type StatutOperation = 'brouillon' | 'soumise' | 'a_approuver' | 'validee' | 'rejetee'
+
+export type Boite = 'a_valider' | 'mes_saisies' | 'suivi'
+
+/** One operation on the Validations page (D18, D20). */
+export interface Operation {
+  id: number
+  type_operation: string
+  type_libelle: string
+  statut: StatutOperation
+  statut_libelle: string
+  agent: { id: number; matricule: string; nom: string }
+  auteur: { id: number; nom: string } | null
+  /** Where it waits: the superior's validation or the directeur's approval. */
+  etape: 'validation' | 'approbation' | null
+  /** The author's unit, where the operation was entered. */
+  unite: { id: number; code: string; nom: string } | null
+  approbation_requise: boolean
+  date_creation: string
+  date_soumission: string | null
+  /** Days since the last step, while pending. */
+  jours_attente: number | null
+  dernier_motif: string | null
+  /** What still blocks it, such as missing pieces. */
+  problemes: string[]
+  peut_decider: boolean
+  peut_soumettre: boolean
+}
+
+export interface Decision {
+  id: number
+  etape: string
+  etape_libelle: string
+  resultat: string
+  resultat_libelle: string
+  motif: string
+  approbation_incluse: boolean
+  auteur: string | null
+  date_creation: string
+}
+
+export interface OperationDetail extends Operation {
+  decisions: Decision[]
+}
+
+/** Whether a kind of operation also needs the Direction RH's approval (D9). */
+export interface RegleApprobation {
+  id: number
+  type_operation: string
+  type_libelle: string
+  approbation_direction_rh: boolean
+  date_modification: string
+}
+
+const BASE = '/api/validations/'
+
+export function listOperations(boite: Boite): Promise<Operation[]> {
+  return request<Operation[]>(`${BASE}?boite=${boite}`)
+}
+
+export function fetchOperation(id: number): Promise<OperationDetail> {
+  return request<OperationDetail>(`${BASE}${id}/`)
+}
+
+export function fetchCompteur(): Promise<{ a_valider: number }> {
+  return request<{ a_valider: number }>(`${BASE}compteur/`)
+}
+
+export function soumettre(id: number): Promise<Operation> {
+  return request<Operation>(`${BASE}${id}/soumettre/`, { method: 'POST' })
+}
+
+export function valider(id: number): Promise<Operation> {
+  return request<Operation>(`${BASE}${id}/valider/`, { method: 'POST' })
+}
+
+export function rejeter(id: number, motif: string): Promise<Operation> {
+  return request<Operation>(`${BASE}${id}/rejeter/`, { method: 'POST', body: { motif } })
+}
+
+export function listRegles(): Promise<RegleApprobation[]> {
+  return request<RegleApprobation[]>(`${BASE}regles/`)
+}
+
+export function changerRegle(id: number, approbation: boolean): Promise<RegleApprobation> {
+  return request<RegleApprobation>(`${BASE}regles/${id}/`, {
+    method: 'PATCH',
+    body: { approbation_direction_rh: approbation },
+  })
+}

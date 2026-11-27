@@ -23,7 +23,7 @@ const CDI = { id: 1, code: 'CDI', nom: 'CDI', duree_determinee: false, periode_e
 const CDD = { id: 2, code: 'CDD', nom: 'CDD', duree_determinee: true, periode_essai: true, ...P }
 const UNITE = { id: 5, code: 'DRH', nom: 'Direction RH', type: 'direction', type_libelle: 'Direction',
   parent: null, site: { id: 1, code: 'KIN', nom: 'Kinshasa' }, ...P } as const // prettier-ignore
-const FONCTION = { id: 6, code: 'DIR', nom: 'Directeur', nature: 'responsabilite', nature_libelle: 'Responsabilité', ...P } as const // prettier-ignore
+const FONCTION = { id: 6, code: 'DIR', nom: 'Directeur', nature: 'responsabilite', nature_libelle: 'Responsabilité', niveau_hierarchique: 4, niveau_hierarchique_libelle: 'Directeur', ...P } as const // prettier-ignore
 const GRADE = { id: 7, categorie: 1, code: 'A1', nom: 'Attaché', rang: 1, ...P }
 const ECHELON = { id: 8, grade: 7, numero: 1, libelle: 'A1 — Échelon 1', ...P }
 

@@ -88,6 +88,7 @@ function signIn(...permissions: string[]) {
     email: '',
     groups: ['Gestion de carrière'],
     permissions: ['accounts.access_agents', ...permissions],
+    agent: null,
   }
 }
 

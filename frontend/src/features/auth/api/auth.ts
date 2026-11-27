@@ -10,6 +10,8 @@ export interface User {
   groups: string[]
   /** Every permission the user holds, as "app_label.codename", sorted. */
   permissions: string[]
+  /** The agent this account stands for, which places it in the validation circuit. */
+  agent: { id: number; matricule: string; nom: string } | null
 }
 
 export function login(username: string, password: string): Promise<User> {

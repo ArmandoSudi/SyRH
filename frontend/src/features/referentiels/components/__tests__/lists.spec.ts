@@ -17,6 +17,8 @@ const FONCTIONS: Fonction[] = [
     nom: 'Chef de service',
     nature: 'responsabilite',
     nature_libelle: 'Responsabilité',
+    niveau_hierarchique: null,
+    niveau_hierarchique_libelle: null,
     ...PERIODE,
   },
   {
@@ -25,6 +27,8 @@ const FONCTIONS: Fonction[] = [
     nom: 'Ingénieur télécoms',
     nature: 'execution',
     nature_libelle: 'Exécution',
+    niveau_hierarchique: null,
+    niveau_hierarchique_libelle: null,
     ...PERIODE,
   },
   {
@@ -33,6 +37,8 @@ const FONCTIONS: Fonction[] = [
     nom: 'Juriste',
     nature: 'execution',
     nature_libelle: 'Exécution',
+    niveau_hierarchique: null,
+    niveau_hierarchique_libelle: null,
     ...PERIODE,
   },
 ]

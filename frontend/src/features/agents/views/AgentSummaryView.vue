@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
+import { useToast } from 'primevue/usetoast'
 
 import {
   fetchAgentDetail,
@@ -16,6 +17,7 @@ import {
   MODELE_LIBELLE,
   cheminUnite,
   chronologie,
+  type EtapeChronologie,
   detailEvenement,
   etatPieces,
   formatAge,
@@ -25,6 +27,13 @@ import {
 import { statutSeverity } from '@/features/agents/components/statuts'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { fetchUnites, type Unite } from '@/features/referentiels/api/referentiels'
+import { soumettre } from '@/features/validations/api/validations'
+import {
+  messagesErreur,
+  modifiable,
+  statutOperationSeverity,
+} from '@/features/validations/components/statuts'
+import { useValidationsStore } from '@/features/validations/stores/validations'
 import { formatDate, localDate } from '@/shared/utils/dates'
 import { ApiError } from '@/shared/utils/http'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
@@ -36,6 +45,8 @@ import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
  */
 const route = useRoute()
 const auth = useAuthStore()
+const toast = useToast()
+const validations = useValidationsStore()
 
 const agent = ref<AgentDetail | null>(null)
 const evenements = ref<EvenementEtat[]>([])
@@ -96,6 +107,39 @@ function imprimer() {
 }
 
 const etapes = computed(() => chronologie(evenements.value))
+
+/** The author submits a draft or rejected step from the timeline (validation D21). */
+function peutSoumettre(etape: EtapeChronologie): boolean {
+  const operation = etape.operation
+  return !!operation && operation.auteur === auth.user?.id && modifiable(operation.statut)
+}
+
+const soumission = ref<number | null>(null)
+
+async function soumettreEtape(etape: EtapeChronologie) {
+  if (!etape.operation || !agent.value) return
+  soumission.value = etape.operation.id
+  try {
+    await soumettre(etape.operation.id)
+    toast.add({
+      severity: 'success',
+      summary: 'Saisie soumise.',
+      detail: etape.libelle,
+      life: 4000,
+    })
+    void validations.rafraichir()
+    await charger(agent.value.id)
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: 'La saisie ne peut pas être soumise',
+      detail: messagesErreur(e).join(' '),
+      life: 8000,
+    })
+  } finally {
+    soumission.value = null
+  }
+}
 
 const chemin = computed(() => {
   const affectation = agent.value?.affectation_actuelle
@@ -194,6 +238,27 @@ const coordonnees = computed<[string, string][]>(() => {
           </div>
         </dl>
       </header>
+
+      <Message
+        v-if="agent.engagement"
+        :severity="agent.engagement.statut === 'rejetee' ? 'error' : 'warn'"
+        :closable="false"
+        class="sy-no-print"
+        data-test="fiche-engagement-validation"
+      >
+        <template v-if="agent.engagement.statut === 'rejetee'">
+          L'engagement a été rejeté : « {{ agent.engagement.dernier_motif }} ». Corrigez-le puis
+          soumettez-le à nouveau depuis la chronologie.
+        </template>
+        <template v-else-if="agent.engagement.statut === 'brouillon'">
+          L'engagement est un brouillon : joignez ses pièces puis soumettez-le pour validation. Il
+          n'entre en vigueur qu'une fois validé.
+        </template>
+        <template v-else>
+          L'engagement est {{ agent.engagement.statut_libelle.toLowerCase() }} : il entre en vigueur
+          une fois validé.
+        </template>
+      </Message>
 
       <div class="grille">
         <section class="sy-card" data-test="fiche-poste">
@@ -307,7 +372,30 @@ const coordonnees = computed<[string, string][]>(() => {
                 :severity="etape.manquantes ? 'warn' : 'success'"
                 data-test="fiche-etape-pieces"
               />
+              <Tag
+                v-if="etape.operation && etape.operation.statut !== 'validee'"
+                :value="etape.operation.statut_libelle"
+                :severity="statutOperationSeverity(etape.operation.statut)"
+                data-test="fiche-etape-validation"
+              />
+              <Button
+                v-if="peutSoumettre(etape)"
+                label="Soumettre"
+                icon="pi pi-send"
+                size="small"
+                class="sy-no-print soumettre"
+                :loading="soumission === etape.operation?.id"
+                data-test="fiche-etape-soumettre"
+                @click="soumettreEtape(etape)"
+              />
             </div>
+            <p
+              v-if="etape.operation?.statut === 'rejetee' && etape.operation.dernier_motif"
+              class="motif"
+              data-test="fiche-etape-motif"
+            >
+              Rejetée : « {{ etape.operation.dernier_motif }} »
+            </p>
             <ul class="lignes">
               <li v-for="ligne in etape.lignes" :key="ligne.cle" data-test="fiche-ligne">
                 <span class="sy-muted">{{ MODELE_LIBELLE[ligne.modele] }} :</span>
@@ -330,6 +418,16 @@ const coordonnees = computed<[string, string][]>(() => {
 </template>
 
 <style scoped>
+.soumettre {
+  margin-left: auto;
+}
+
+.motif {
+  margin: var(--sy-space-1) 0 0;
+  color: var(--sy-danger);
+  font-size: 0.88rem;
+}
+
 .page {
   display: flex;
   flex-direction: column;

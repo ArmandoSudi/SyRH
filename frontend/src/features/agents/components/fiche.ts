@@ -1,5 +1,5 @@
 import type { Anciennete } from '@/features/agents/api/agents'
-import type { EvenementEtat } from '@/features/agents/api/evenements'
+import type { EvenementEtat, OperationEvenement } from '@/features/agents/api/evenements'
 import type { Unite } from '@/features/referentiels/api/referentiels'
 import { formatDate } from '@/shared/utils/dates'
 
@@ -59,6 +59,8 @@ export interface EtapeChronologie {
   libelle: string
   lignes: EvenementEtat[]
   manquantes: number
+  /** The step's operation, null when entered before the workflow (validation D21). */
+  operation: OperationEvenement | null
 }
 
 /**
@@ -73,13 +75,21 @@ export function chronologie(evenements: EvenementEtat[]): EtapeChronologie[] {
     const cle = `${evenement.date}-${genre}`
     let etape = parCle.get(cle)
     if (!etape) {
-      etape = { cle, date: evenement.date, libelle: 'Engagement', lignes: [], manquantes: 0 }
+      etape = {
+        cle,
+        date: evenement.date,
+        libelle: 'Engagement',
+        lignes: [],
+        manquantes: 0,
+        operation: null,
+      }
       parCle.set(cle, etape)
       etapes.push(etape)
     }
     if (evenement.evenement) etape.libelle = evenement.evenement_libelle
     etape.lignes.push(evenement)
     etape.manquantes += evenement.manquantes.length
+    etape.operation ??= evenement.operation
   }
   return etapes
 }

@@ -16,6 +16,7 @@ const marie: authApi.User = {
   email: 'mkabila@example.org',
   groups: [],
   permissions: [],
+  agent: null,
 }
 
 describe('auth store', () => {
@@ -93,6 +94,7 @@ describe('auth store', () => {
       ...marie,
       groups: ['Rémunération'],
       permissions: ['accounts.access_agents', 'accounts.access_paie'],
+      agent: null,
     })
     const auth = useAuthStore()
 

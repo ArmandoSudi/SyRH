@@ -28,6 +28,7 @@ function evenement(values: Partial<EvenementEtat>): EvenementEtat {
     pieces: [],
     autres: [],
     autres_confidentielles: 0,
+    operation: null,
     ...values,
   }
 }

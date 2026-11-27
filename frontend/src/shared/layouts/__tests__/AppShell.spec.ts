@@ -5,16 +5,18 @@ import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as authApi from '@/features/auth/api/auth'
+import * as validationsApi from '@/features/validations/api/validations'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
 
 import AppShell from '../AppShell.vue'
 
 vi.mock('@/features/auth/api/auth')
+vi.mock('@/features/validations/api/validations')
 
 const page = { template: '<div data-test="page">page</div>' }
 
-async function mountAs(permissions: string[], url = '/') {
+async function mountAs(permissions: string[], url = '/', compteur = 0) {
   vi.mocked(authApi.login).mockResolvedValue({
     id: 1,
     username: 'u',
@@ -23,7 +25,9 @@ async function mountAs(permissions: string[], url = '/') {
     email: '',
     groups: permissions.length ? ['Profil'] : [],
     permissions,
+    agent: null,
   })
+  vi.mocked(validationsApi.fetchCompteur).mockResolvedValue({ a_valider: compteur })
   await useAuthStore().login('u', 'p')
 
   const router = createRouter({
@@ -67,7 +71,14 @@ describe('AppShell', () => {
       MODULE_PERMISSIONS.referentiels,
     ])
 
-    expect(menu(wrapper)).toEqual(['/', '/agents', '/agents/pieces', '/paie', '/referentiels'])
+    expect(menu(wrapper)).toEqual([
+      '/',
+      '/agents',
+      '/agents/pieces',
+      '/validations',
+      '/paie',
+      '/referentiels',
+    ])
     expect(wrapper.find('.group').exists()).toBe(true)
   })
 
@@ -79,7 +90,13 @@ describe('AppShell', () => {
 
   it('shows the audit log to its readers only', async () => {
     const reader = await mountAs([MODULE_PERMISSIONS.agents, MODULE_PERMISSIONS.audit])
-    expect(menu(reader.wrapper)).toEqual(['/', '/agents', '/agents/pieces', '/audit'])
+    expect(menu(reader.wrapper)).toEqual([
+      '/',
+      '/agents',
+      '/agents/pieces',
+      '/validations',
+      '/audit',
+    ])
 
     setActivePinia(createPinia())
     const other = await mountAs([MODULE_PERMISSIONS.agents, MODULE_PERMISSIONS.carriere])
@@ -129,5 +146,20 @@ describe('AppShell top-bar search', () => {
   it('is hidden without the Agents module', async () => {
     const { wrapper } = await mountAs([MODULE_PERMISSIONS.referentiels])
     expect(wrapper.find('[data-test="topbar-search"]').exists()).toBe(false)
+  })
+
+  it('counts the operations to validate next to Validations', async () => {
+    const { wrapper } = await mountAs([MODULE_PERMISSIONS.agents!], '/', 3)
+    expect(validationsApi.fetchCompteur).toHaveBeenCalled()
+    expect(wrapper.get('[data-test="menu-badge"]').text()).toBe('3')
+  })
+
+  it('shows no badge when nothing waits, and asks nothing without the Agents module', async () => {
+    const { wrapper } = await mountAs([MODULE_PERMISSIONS.agents!])
+    expect(wrapper.find('[data-test="menu-badge"]').exists()).toBe(false)
+    vi.mocked(validationsApi.fetchCompteur).mockClear()
+    setActivePinia(createPinia())
+    await mountAs([MODULE_PERMISSIONS.paie!])
+    expect(validationsApi.fetchCompteur).not.toHaveBeenCalled()
   })
 })
