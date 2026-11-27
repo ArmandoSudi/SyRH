@@ -13,6 +13,7 @@ from .models import (
     Coordonnees,
     Document,
     Enfant,
+    FinDependance,
     PieceJointe,
 )
 from .validation import ouvrir_operation
@@ -38,6 +39,17 @@ class CoordonneesInline(admin.StackedInline):
     ]
 
 
+class FinColumn:
+    """The end of the dependant's status, read-only (end of dependant status D1)."""
+
+    @admin.display(description="fin de qualité")
+    def fin(self, row):
+        fin = getattr(row, "fin", None) if row.pk else None
+        if fin is None:
+            return "—"
+        return f"{fin.get_motif_display()} le {fin.date_fin:%d/%m/%Y}"
+
+
 class ValidationColumn:
     """The status of the row's operation, read-only (validation workflow D12, D16)."""
 
@@ -50,7 +62,7 @@ class ValidationColumn:
         return row.operation.get_statut_display()
 
 
-class ConjointInline(ValidationColumn, admin.StackedInline):
+class ConjointInline(FinColumn, ValidationColumn, admin.StackedInline):
     """An agent's wife, on the agent page (wife D1). Never deleted; a new wife opens
     her Mariage operation (wife D7)."""
 
@@ -58,14 +70,14 @@ class ConjointInline(ValidationColumn, admin.StackedInline):
     extra = 0
     can_delete = False
     fields = ["nom", "postnom", "prenom", "date_naissance", "lieu_naissance", "date_mariage",
-              "validation"]  # fmt: skip
-    readonly_fields = ["validation"]
+              "validation", "fin"]  # fmt: skip
+    readonly_fields = ["validation", "fin"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("agent", "operation")
+        return super().get_queryset(request).select_related("agent", "operation", "fin")
 
 
-class EnfantInline(ValidationColumn, admin.TabularInline):
+class EnfantInline(FinColumn, ValidationColumn, admin.TabularInline):
     """An agent's children, on the agent page (children D1). Never deleted; a new
     child opens its Naissance operation (children D8)."""
 
@@ -73,11 +85,11 @@ class EnfantInline(ValidationColumn, admin.TabularInline):
     extra = 0
     can_delete = False
     fields = ["nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance",
-              "validation"]  # fmt: skip
-    readonly_fields = ["validation"]
+              "validation", "fin"]  # fmt: skip
+    readonly_fields = ["validation", "fin"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("agent", "operation")
+        return super().get_queryset(request).select_related("agent", "operation", "fin")
 
 
 class ContratInline(ValidationColumn, admin.TabularInline):
@@ -371,6 +383,24 @@ class EnfantAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False  # added on the agent page, which opens its operation
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(FinDependance)
+class FinDependanceAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Ends of dependant status (end of dependant status D1): read and corrected here;
+    recorded in the app, which opens their operation."""
+
+    list_display = ["__str__", "agent", "motif", "date_fin"]
+    search_fields = ["agent__matricule", "agent__nom", "conjoint__nom", "enfant__nom"]
+    list_select_related = ["agent", "conjoint__agent", "enfant__agent"]
+    fields = ["agent", "conjoint", "enfant", "motif", "date_fin"]
+    readonly_fields = ["agent", "conjoint", "enfant"]
+
+    def has_add_permission(self, request):
+        return False  # recorded in the app, which opens its operation
 
     def has_delete_permission(self, request, obj=None):
         return False
