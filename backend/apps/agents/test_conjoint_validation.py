@@ -80,8 +80,12 @@ class EventTests(Base):
     def test_a_dependant_only_once_validated(self):
         row, operation = self.epouse()
         self.acte(row)
-        self.assertIsNone(Agent.objects.get(pk=self.mari.pk).conjoint_valide())
+        self.assertIsNone(
+            Agent.objects.get(pk=self.mari.pk).conjoint_a_charge(timezone.localdate())
+        )
         services.valider(services.soumettre(operation, self.attache), self.chef_bureau)
-        self.assertEqual(Agent.objects.get(pk=self.mari.pk).conjoint_valide(), row)
+        self.assertEqual(
+            Agent.objects.get(pk=self.mari.pk).conjoint_a_charge(timezone.localdate()), row
+        )
         prefetched = prefetch_evenements(Agent.objects.filter(pk=self.mari.pk)).get()
-        self.assertEqual(prefetched.conjoint_valide(), row)
+        self.assertEqual(prefetched.conjoint_a_charge(timezone.localdate()), row)

@@ -15,7 +15,7 @@ from datetime import date
 
 from django.db.models import Model
 
-from apps.referentiels.models import PieceRequise
+from apps.referentiels.models import PieceRequise, TypeDocument
 
 from .evenements import EvenementAgent, evenement_de, evenements_de, prefetch_evenements
 from .models import Agent, Document
@@ -68,6 +68,8 @@ def _etat(evenement: EvenementAgent, exigences, lisibles: set[int] | None) -> Et
     documents = [lien.document for lien in actifs if not lien.document.retire]
     readable = (lambda doc: True) if lisibles is None else (lambda doc: doc.pk in lisibles)
     pieces, codes = [], set()
+    # End of dependant status D5: the cause names a mandatory piece of its own.
+    exigee = getattr(evenement.objet, "piece_exigee", "")
     if evenement.evenement:
         for row in exigences:
             code = row.type_document.code
@@ -81,12 +83,21 @@ def _etat(evenement: EvenementAgent, exigences, lisibles: set[int] | None) -> Et
                 EtatPiece(
                     code=code,
                     nom=row.type_document.nom,
-                    obligatoire=row.obligatoire,
+                    obligatoire=row.obligatoire or code == exigee,
                     satisfaite=bool(matching),
                     documents=[doc for doc in matching if readable(doc)],
                     confidentielles=sum(1 for doc in matching if not readable(doc)),
                 )
             )
+    if exigee and exigee not in codes:
+        codes.add(exigee)
+        matching = [doc for doc in documents if doc.type_document.code == exigee]
+        type_document = TypeDocument.objects.ouvertes(evenement.date).filter(code=exigee).first()
+        pieces.insert(0, EtatPiece(
+            code=exigee, nom=type_document.nom if type_document else exigee, obligatoire=True,
+            satisfaite=bool(matching), documents=[doc for doc in matching if readable(doc)],
+            confidentielles=sum(1 for doc in matching if not readable(doc)),
+        ))  # fmt: skip
     others = [doc for doc in documents if doc.type_document.code not in codes]
     return EtatPieces(
         evenement=evenement,

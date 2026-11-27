@@ -17,6 +17,7 @@ from .models import (
     Coordonnees,
     Document,
     Enfant,
+    FinDependance,
     StatutAgent,
     validee,
 )
@@ -411,12 +412,34 @@ class EnfantEvenementSerializer(EnfantSerializer):
         fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance"]
 
 
+class FinDependanceEvenementSerializer(serializers.ModelSerializer):
+    """The end of a dependant's status on the timeline (end of dependant status D15)."""
+
+    motif_libelle = serializers.CharField(source="get_motif_display", read_only=True)
+    dependant = serializers.SerializerMethodField()
+    lien = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FinDependance
+        fields = ["id", "motif", "motif_libelle", "date_fin", "dependant", "lien"]
+
+    def get_dependant(self, row) -> str:
+        d = row.dependant
+        return " ".join(part for part in (d.nom, d.postnom, d.prenom) if part)
+
+    def get_lien(self, row) -> str:
+        if row.conjoint_id:
+            return "Épouse"
+        return "Fille" if row.enfant.sexe == "F" else "Fils"
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
     "classement": ClassementActuelSerializer,
     "conjoint": ConjointEvenementSerializer,
     "enfant": EnfantEvenementSerializer,
+    "findependance": FinDependanceEvenementSerializer,
 }
 
 

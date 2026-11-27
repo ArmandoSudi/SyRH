@@ -332,7 +332,7 @@ class DemoCircuitTests(TestCase):
     def test_a_demo_wife_already_a_dependant(self):
         call_command("create_demo_agents", stdout=StringIO())
         agent = Agent.objects.get(matricule="ARPTC/0001/2008")
-        self.assertEqual(agent.conjoint_valide().nom, "Mbuyi")
+        self.assertEqual(agent.conjoint_a_charge(date.today()).nom, "Mbuyi")
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 épouses créées", out.getvalue())
@@ -343,9 +343,11 @@ class DemoCircuitTests(TestCase):
         call_command("create_demo_agents", stdout=out)
         self.assertIn("3 enfants créés", out.getvalue())
         pere = Agent.objects.get(matricule="ARPTC/0001/2008")
-        self.assertEqual([e.prenom for e in pere.enfants_valides()], ["Daniel", "Sarah"])
+        self.assertEqual(
+            [e.prenom for e in pere.enfants_a_charge(date.today())], ["Daniel", "Sarah"]
+        )
         mere = Agent.objects.get(matricule="ARPTC/0002/2008")
-        self.assertEqual([e.prenom for e in mere.enfants_valides()], ["Michée"])
+        self.assertEqual([e.prenom for e in mere.enfants_a_charge(date.today())], ["Michée"])
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 enfants créés", out.getvalue())

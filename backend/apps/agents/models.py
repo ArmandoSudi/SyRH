@@ -67,6 +67,20 @@ def validee(row) -> bool:
     return row.operation_id is None or row.operation.statut == StatutOperation.VALIDEE
 
 
+def fin_de(dependant) -> "FinDependance | None":
+    """A dependant's end, recorded whatever its status, or None (select `fin`)."""
+    try:
+        return dependant.fin
+    except models.ObjectDoesNotExist:
+        return None
+
+
+def fin_au(dependant, jour: date) -> bool:
+    """Whether a dependant has a validated end on or before a day (end of status D8)."""
+    fin = fin_de(dependant)
+    return fin is not None and validee(fin) and fin.date_fin <= jour
+
+
 def check_operation_libre(row, errors: dict[str, list[str]]) -> None:
     """The rows of a submitted operation are frozen, in the admin too (D16)."""
     if row.pk is None:
@@ -235,13 +249,27 @@ class Agent(BaseModel):
             return StatutAgent.EN_VALIDATION
         return StatutAgent.SANS_CONTRAT
 
-    def conjoint_valide(self) -> "Conjoint | None":
-        """The agent's wife once her Mariage is validated, else None (wife D7)."""
-        return next(iter(self.validees("conjoints")), None)
+    def conjoint_a_charge(self, jour: date) -> "Conjoint | None":
+        """The wife who is a dependant on a day: validated, without a validated end on
+        or before it (end of dependant status D8; wife D7)."""
+        return next((c for c in self.validees("conjoints") if not fin_au(c, jour)), None)
 
-    def enfants_valides(self) -> list["Enfant"]:
-        """The agent's children whose Naissance is validated, oldest first (children D10)."""
-        return sorted(self.validees("enfants"), key=lambda e: (e.date_naissance, e.pk))
+    def enfants_a_charge(self, jour: date) -> list["Enfant"]:
+        """The children who are dependants on a day, oldest first: validated, without a
+        validated end on or before it, under the age limit read on that day (D8, D9)."""
+        from apps.referentiels.models import Cle, Parametre, ParametreManquant
+
+        from .durees import age_au
+
+        rows = [e for e in self.validees("enfants") if not fin_au(e, jour)]
+        if rows:
+            try:
+                limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
+            except ParametreManquant:
+                limite = None
+            if limite is not None:
+                rows = [e for e in rows if age_au(e.date_naissance, jour) < limite]
+        return sorted(rows, key=lambda e: (e.date_naissance, e.pk))
 
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
@@ -1378,6 +1406,11 @@ class FinDependance(BaseModel):
     def date_evenement(self) -> date:
         return self.date_fin
 
+    @property
+    def piece_exigee(self) -> str:
+        """The code of the piece the cause requires (D5)."""
+        return self.PIECE_DU_MOTIF.get(self.motif, "")
+
     def check_rules(self) -> None:
         """The cause allowed, the dependant of this agent and validated, one end each,
         the dates, fixed links, frozen while submitted (D2 to D4, validation D16)."""
@@ -1592,7 +1625,8 @@ class Document(BaseModel):
 
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
-MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant")
+MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
+                     "findependance")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."
