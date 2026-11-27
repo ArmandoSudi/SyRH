@@ -16,7 +16,7 @@ from .engagement import (
     engager,
     matricule_suivant,
 )
-from .models import Affectation, Agent, Classement, CompteBancaire, Conjoint, Contrat
+from .models import Affectation, Agent, Classement, CompteBancaire, Conjoint, Contrat, Enfant
 from .recherche import AgentPagination, RechercheSerializer, rechercher
 from .serializers import AgentDetailSerializer, AgentSerializer, ComptesBancairesSerializer
 
@@ -112,7 +112,9 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
         )
         conjoints = Conjoint.objects.select_related("operation")
         return queryset.select_related("coordonnees").prefetch_related(
-            Prefetch("contrats", queryset=contrats), Prefetch("conjoints", queryset=conjoints)
+            Prefetch("contrats", queryset=contrats),
+            Prefetch("conjoints", queryset=conjoints),
+            Prefetch("enfants", queryset=Enfant.objects.select_related("operation")),
         )
 
     @action(

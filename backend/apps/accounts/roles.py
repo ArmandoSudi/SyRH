@@ -188,9 +188,11 @@ PIECE_JOINTE_EDIT_PERMISSIONS = tuple(
 )
 AGENT_FILE_EDIT_PERMISSIONS = AGENT_DOCUMENT_EDIT_PERMISSIONS + PIECE_JOINTE_EDIT_PERMISSIONS
 
-# Dependants, entered by Administration du personnel (wife D9, ADM-12).
+# Dependants, entered by Administration du personnel (wife D9, children D11, ADM-12, ADM-13).
 DEPENDANT_EDIT_PERMISSIONS = tuple(
-    f"agents.{action}_conjoint" for action in ("view", "add", "change")
+    f"agents.{action}_{model}"
+    for model in ("conjoint", "enfant")
+    for action in ("view", "add", "change")
 )
 
 # What the Gestion de carrière profiles edit on the agent record.

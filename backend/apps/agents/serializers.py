@@ -196,6 +196,7 @@ class AgentDetailSerializer(AgentSerializer):
     contrat_actuel = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoint = serializers.SerializerMethodField()
+    enfants = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -211,6 +212,7 @@ class AgentDetailSerializer(AgentSerializer):
             "contrat_actuel",
             "engagement",
             "conjoint",
+            "enfants",
             "contrats",
             "affectations",
             "classements",
@@ -249,6 +251,11 @@ class AgentDetailSerializer(AgentSerializer):
         if conjoint is None:
             return None
         return {**ConjointSerializer(conjoint).data, "operation": operation_json(conjoint)}
+
+    def get_enfants(self, agent) -> list[dict]:
+        """The agent's children, oldest first, with their operations (children D12)."""
+        rows = sorted(agent.enfants.all(), key=lambda e: (e.date_naissance, e.pk))
+        return [{**EnfantSerializer(row).data, "operation": operation_json(row)} for row in rows]
 
     def get_age(self, agent) -> int:
         return age_au(agent.date_naissance, self.context["aujourdhui"])
