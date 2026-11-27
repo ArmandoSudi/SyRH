@@ -101,6 +101,7 @@ class AgentApiTests(TestCase):
                 "age": 40,
                 "anciennete": None,
                 "contrat_actuel": None,
+                "engagement": None,
                 "contrats": [],
                 "affectations": [],
                 "classements": [],

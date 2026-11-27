@@ -74,6 +74,8 @@ class Operation(BaseModel):
         verbose_name_plural = "opérations à valider"
         ordering = ["-date_creation", "-id"]
         default_permissions = NO_DELETE
+        # D18: the Suivi tab, every pending operation, for the Direction RH.
+        permissions = [("suivre_operations", "Suivre toutes les opérations en attente")]
         constraints = [
             models.CheckConstraint(
                 condition=Q(statut__in=StatutOperation.values),

@@ -5,7 +5,8 @@ from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -137,6 +138,50 @@ class InForceTests(Base):
         body = client.get("/api/agents/?statut=en_validation").json()
         self.assertEqual([row["id"] for row in body["results"]], [agent.pk])
         self.assertEqual(body["results"][0]["statut"], "en_validation")
+
+
+class ApiTests(Base):
+    def client_for(self, user):
+        client = APIClient()
+        client.force_authenticate(user)
+        return client
+
+    def test_the_detail_carries_the_pending_hiring(self):
+        agent, operation = self.embauche()
+        body = self.client_for(self.attache).get(f"/api/agents/{agent.pk}/").json()
+        self.assertEqual((body["engagement"]["id"], body["engagement"]["statut"]),
+                         (operation.pk, "brouillon"))  # fmt: skip
+        self.valider(operation)
+        body = self.client_for(self.attache).get(f"/api/agents/{agent.pk}/").json()
+        self.assertIsNone(body["engagement"])
+        self.assertEqual(body["statut"], "actif")
+
+    def test_queries_do_not_grow_with_pending_events(self):
+        agent = self.attache.agent
+        client = self.client_for(self.attache)
+        urls = [f"/api/agents/{agent.pk}/", f"/api/agents/{agent.pk}/evenements/",
+                "/api/agents/?statut=actif"]  # fmt: skip
+
+        def counts():
+            found = []
+            for url in urls:
+                client.get(url)  # the user's permissions get cached on the first request
+                with CaptureQueriesContext(connection) as ctx:
+                    self.assertEqual(client.get(url).status_code, 200)
+                found.append(len(ctx.captured_queries))
+            return found
+
+        def mutation(day, unite):
+            row = Affectation.objects.create(agent=agent, unite=unite, fonction=self.f_atb,
+                                             date_effet=date(2026, 2, day))  # fmt: skip
+            operation = services.soumettre(ouvrir_operation(row, self.attache), self.attache)
+            services.rejeter(operation, self.chef_bureau, "Unité à vérifier, merci.")
+
+        mutation(1, self.baut)
+        before = counts()
+        mutation(2, self.bcar)
+        mutation(3, self.baut)
+        self.assertEqual(counts(), before)
 
 
 class OpeningTests(Base):

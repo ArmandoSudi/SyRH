@@ -6,11 +6,22 @@ from rest_framework import serializers
 class UserSerializer(serializers.ModelSerializer):
     groups = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
+    agent = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
-        fields = ["id", "username", "first_name", "last_name", "email", "groups", "permissions"]
+        fields = ["id", "username", "first_name", "last_name", "email", "groups", "permissions",
+                  "agent"]  # fmt: skip
         read_only_fields = fields
+
+    def get_agent(self, user) -> dict | None:
+        """The agent this account stands for, which places it in the validation circuit
+        (validation workflow D2, D19)."""
+        agent = user.agent
+        if agent is None:
+            return None
+        noms = " ".join(part for part in (agent.nom, agent.postnom, agent.prenom) if part)
+        return {"id": agent.pk, "matricule": agent.matricule, "nom": noms}
 
     def get_groups(self, user) -> list[str]:
         return sorted(user.groups.values_list("name", flat=True))
