@@ -92,3 +92,14 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and earlier phases.
 | Several wives (customary marriages) | One wife per agent (D3), as the Family Code recognises monogamous marriage; to confirm with the Direction RH. |
 | Does the marriage need to fall during the agent's employment? | No: a wife married before the hiring is recorded with her real marriage date. |
 | Which fields does pay need for the wife (profession, employer)? | None now; Milestone 6 adds what the allowances need. |
+
+## Found during implementation
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| D13 | `Evenement.MARIAGE` and the demo requirement of the Acte de mariage (`AMA`) already existed (document types, phase 1.5); only `TypeOperation.MARIAGE` is new. | The reference data had listed the dependants' events ahead of time. |
+| D14 | `Conjoint.agent` is a foreign key with a unique constraint on the agent, not a one-to-one field. | Phase 2.14 turns it into "one wife without an end" without changing the field. |
+| D15 | The admin's Épouses page reads and corrects; a wife is added only on the agent page (inline) or in the app, both opening her operation. | A wife added elsewhere would escape the workflow. |
+| D16 | The agent detail prefetches the wife with her operation: five queries instead of four, still fixed. | The Dépendants card reads it from the detail (D10). |
+| D17 | Demo: the chef of Service Administration du personnel (`ARPTC/0015/2017`) joins the demo agents; `demo.personnel` is linked to `ARPTC/0007/2015` and `demo.chef-personnel` to her; `ARPTC/0001/2008` has a wife entered before the workflow, with her certificate. | The walkthrough needs the Administration du personnel circuit. |
+
