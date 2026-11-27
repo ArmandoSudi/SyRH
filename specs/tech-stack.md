@@ -81,11 +81,28 @@ specs/              this constitution
 - **Django + DRF.** Django gives us the ORM, migrations, admin, auth and permissions that an HR
   back office needs. DRF exposes the JSON API consumed by the Vue app.
 - **One app per domain**, under `backend/apps/`: `accounts`, `core`, `audit`, `referentiels`,
-  `agents`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
+  `agents`, `validations`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
   them.
   An app owns its tables; other apps reference them by foreign key and never duplicate them.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
-  `get_user_model()`.
+  `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
+  circuit reads the user's post through it.
+- **Validation workflow** (`apps/validations`, roadmap 2.11): an `Operation` (kind, agent,
+  status, author) moves from `brouillon` to `soumise`, `a_approuver` when its kind needs the
+  Direction RH's approval (`RegleApprobation`), then `validee`, or `rejetee` with a reason; every
+  step is an immutable `Decision`. `circuit.validateurs(user, jour)` finds the author's superiors:
+  going up from the author's unit, the nearest holders of a higher `Fonction.niveau_hierarchique`
+  (directeur 4, chef de service 3, chef de bureau 2, attaché de bureau 1), computed when read.
+  `services.soumettre / valider / rejeter` lock the operation and refuse in French; the app that
+  owns an operation's rows registers its checks in `services.verifications` (the agents app checks
+  the pieces).
+- **In force means validated.** `Contrat`, `Affectation` and `Classement` carry an optional
+  `operation`; a row counts only when it has none (entered before the workflow) or its operation
+  is validated (`agents.models.VALIDEE`, `validee(row)`, `Agent.validees()`). Every "in force"
+  reader uses it: `contrat_au`, `affectation_au`, `classement_au`, `statut_au`, `with_statut`,
+  `date_engagement`, seniority, the list filters. Pending rows still take part in the overlap
+  rules, and are frozen while their operation is submitted. A new kind of operation adds its
+  rows' `operation` field, its filter and its checks.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates

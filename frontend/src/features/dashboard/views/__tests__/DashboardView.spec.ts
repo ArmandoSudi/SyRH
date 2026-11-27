@@ -19,6 +19,7 @@ async function mountWithGroups(groups: string[]) {
     email: '',
     groups,
     permissions: [],
+    agent: null,
   })
   await useAuthStore().login('u', 'p')
   return mount(DashboardView, { global: { plugins: [PrimeVue] } })

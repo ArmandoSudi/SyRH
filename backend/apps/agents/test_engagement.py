@@ -87,7 +87,16 @@ class HiringTests(Base):
         self.assertEqual((contrat.type_contrat, contrat.date_debut), (self.cdi, date(2026, 1, 5)))
         self.assertEqual(agent.affectations.get().date_effet, date(2026, 1, 5))
         self.assertEqual(agent.classements.get().date_effet, date(2026, 1, 5))
-        self.assertEqual(body["date_engagement"], "2026-01-05")
+        # A draft until validated (validation workflow D13 to D15).
+        self.assertIsNone(body["date_engagement"])
+        self.assertEqual(body["statut"], "en_validation")
+        operation = agent.operations.get()
+        self.assertEqual((operation.type_operation, operation.statut, operation.auteur),
+                         ("engagement", "brouillon", self.carriere))  # fmt: skip
+        self.assertEqual(
+            {row.operation for row in (contrat, agent.affectations.get(), agent.classements.get())},
+            {operation},
+        )
         # Entered at hiring, but read by the Direction RH only (Q35).
         self.assertNotIn("coordonnees", body)
 

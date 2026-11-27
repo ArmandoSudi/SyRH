@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import InputText from 'primevue/inputtext'
 
@@ -8,6 +8,7 @@ import UserMenu from '@/features/auth/components/UserMenu.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import AccessDenied from '@/shared/layouts/AccessDenied.vue'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
+import { useValidationsStore } from '@/features/validations/stores/validations'
 
 interface NavItem {
   to: string
@@ -15,6 +16,8 @@ interface NavItem {
   icon: string
   /** Permission needed to see the entry; none means every signed-in user. */
   permission?: string
+  /** A count shown next to the label (validation workflow D20). */
+  badge?: () => number
 }
 
 const mainNav: NavItem[] = [
@@ -25,6 +28,13 @@ const mainNav: NavItem[] = [
     label: 'Pièces des agents',
     icon: 'pi pi-folder-open',
     permission: MODULE_PERMISSIONS.agents,
+  },
+  {
+    to: '/validations',
+    label: 'Validations',
+    icon: 'pi pi-check-square',
+    permission: MODULE_PERMISSIONS.agents,
+    badge: () => validations.aValider,
   },
   {
     to: '/carriere',
@@ -72,6 +82,16 @@ const adminNav: NavItem[] = [
 
 const route = useRoute()
 const auth = useAuthStore()
+const validations = useValidationsStore()
+
+// The menu's count of operations to validate, refreshed on each page change.
+watch(
+  () => [route.fullPath, auth.can(MODULE_PERMISSIONS.agents)] as const,
+  ([, agents]) => {
+    if (agents) void validations.rafraichir()
+  },
+  { immediate: true },
+)
 
 // Only the modules the user may open; the API refuses the others on its own.
 const visibleMain = computed(() => mainNav.filter((item) => auth.can(item.permission)))
@@ -100,6 +120,13 @@ function rechercher() {
         <RouterLink v-for="item in visibleMain" :key="item.to" :to="item.to" :title="item.label">
           <i :class="item.icon" aria-hidden="true" />
           <span>{{ item.label }}</span>
+          <span
+            v-if="item.badge && item.badge() > 0"
+            class="badge"
+            :aria-label="`${item.badge()} à valider`"
+            data-test="menu-badge"
+            >{{ item.badge() }}</span
+          >
         </RouterLink>
 
         <template v-if="visibleAdmin.length">
@@ -213,6 +240,20 @@ nav a.router-link-exact-active {
   color: var(--sy-on-inverse);
 }
 
+nav a .badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border-radius: var(--sy-radius-pill);
+  background: var(--sy-lime);
+  color: var(--sy-on-lime);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 .group {
   margin: var(--sy-space-5) 0 var(--sy-space-2);
   padding: 0 0.85rem;
@@ -322,8 +363,20 @@ nav a.router-link-exact-active {
   }
 
   nav a {
+    position: relative;
     justify-content: center;
     padding: 0.75rem 0;
+  }
+
+  /* The count stays visible on the narrow menu, over the icon's corner. */
+  nav a .badge {
+    display: inline-grid;
+    position: absolute;
+    top: 0.15rem;
+    right: 0.35rem;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    font-size: 0.65rem;
   }
 
   .main {

@@ -22,7 +22,7 @@ from apps.referentiels.edition import as_drf_errors
 
 from .models import MODELES_EVENEMENT, Agent, Document, PieceJointe
 from .pieces import etats_pieces_de
-from .serializers import JoindreSerializer, etat_json
+from .serializers import JoindreSerializer, derniers_motifs, etat_json
 
 PIECE_INTROUVABLE = "Cette pièce n'existe pas dans le dossier de l'agent."
 
@@ -68,7 +68,12 @@ class EvenementViewSet(viewsets.ViewSet):
 
     def list(self, request, agent_pk=None):
         agent = self.agent()
-        return Response([etat_json(e) for e in etats_pieces_de(agent.pk, request.user)])
+        etats = etats_pieces_de(agent.pk, request.user)
+        rejetees = [e.evenement.objet.operation_id for e in etats
+                    if e.evenement.objet.operation_id
+                    and e.evenement.objet.operation.statut == "rejetee"]  # fmt: skip
+        motifs = derniers_motifs(rejetees)
+        return Response([etat_json(e, motifs) for e in etats])
 
     def joindre(self, request, agent_pk=None, modele=None, objet_id=None):
         agent = self.agent()

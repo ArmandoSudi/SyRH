@@ -19,6 +19,7 @@ import AttachDocumentDialog from '@/features/agents/components/AttachDocumentDia
 import { useDocumentReferences } from '@/features/agents/composables/useDocumentReferences'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { formatDate } from '@/shared/utils/dates'
+import { modifiable, statutOperationSeverity } from '@/features/validations/components/statuts'
 
 /**
  * An agent's events and the pieces they require (documents on events D23, D24): one card
@@ -36,6 +37,11 @@ const emit = defineEmits<{ change: [] }>()
 const auth = useAuthStore()
 const toast = useToast()
 const peutJoindre = computed(() => auth.can('agents.add_piecejointe'))
+
+/** Pieces change only while the event's operation is a draft or rejected (validation D17). */
+function ouvert(e: EvenementEtat): boolean {
+  return !e.operation || modifiable(e.operation.statut)
+}
 const peutRetirer = computed(() => auth.can('agents.change_piecejointe'))
 const peutDeposer = computed(() => peutJoindre.value && auth.can('agents.add_document'))
 
@@ -161,6 +167,12 @@ async function detacher(e: EvenementEtat, document: PieceEvenement) {
           <p class="sy-muted libelle">{{ e.libelle }}</p>
         </div>
         <Tag
+          v-if="e.operation && e.operation.statut !== 'validee'"
+          :value="e.operation.statut_libelle"
+          :severity="statutOperationSeverity(e.operation.statut)"
+          data-test="evenement-validation"
+        />
+        <Tag
           v-if="e.evenement"
           :value="statut(e)"
           :severity="e.complet ? 'success' : 'warn'"
@@ -168,6 +180,11 @@ async function detacher(e: EvenementEtat, document: PieceEvenement) {
         />
       </header>
 
+      <p v-if="!ouvert(e)" class="sy-muted note" data-test="evenement-fige">
+        <i class="pi pi-lock" aria-hidden="true" />
+        Saisie {{ e.operation?.statut === 'validee' ? 'validée' : 'en cours de validation' }} : ses
+        pièces ne changent plus.
+      </p>
       <p v-if="!e.evenement" class="sy-muted note">
         Fait partie de l'engagement : ses pièces sont celles du contrat.
       </p>
@@ -191,7 +208,7 @@ async function detacher(e: EvenementEtat, document: PieceEvenement) {
                 {{ d.nom_original }}
               </a>
               <Button
-                v-if="peutRetirer"
+                v-if="peutRetirer && ouvert(e)"
                 icon="pi pi-times"
                 text
                 size="small"
@@ -212,7 +229,7 @@ async function detacher(e: EvenementEtat, document: PieceEvenement) {
             </span>
           </div>
           <Button
-            v-if="peutJoindre && !p.satisfaite"
+            v-if="peutJoindre && ouvert(e) && !p.satisfaite"
             label="Joindre"
             icon="pi pi-link"
             size="small"
@@ -231,7 +248,7 @@ async function detacher(e: EvenementEtat, document: PieceEvenement) {
             {{ d.nom_original }}
           </a>
           <Button
-            v-if="peutRetirer"
+            v-if="peutRetirer && ouvert(e)"
             icon="pi pi-times"
             text
             size="small"
@@ -246,7 +263,7 @@ async function detacher(e: EvenementEtat, document: PieceEvenement) {
         </span>
       </div>
       <Button
-        v-if="peutJoindre && e.evenement"
+        v-if="peutJoindre && ouvert(e) && e.evenement"
         label="Joindre une autre pièce"
         icon="pi pi-plus"
         size="small"

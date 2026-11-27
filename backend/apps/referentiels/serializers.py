@@ -101,6 +101,9 @@ class FonctionSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
     """A job function with its nature and the nature's French label (fonctions D16)."""
 
     nature_libelle = serializers.CharField(source="get_nature_display", read_only=True)
+    niveau_hierarchique_libelle = serializers.CharField(
+        source="get_niveau_hierarchique_display", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = Fonction
@@ -110,6 +113,8 @@ class FonctionSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
             "nom",
             "nature",
             "nature_libelle",
+            "niveau_hierarchique",
+            "niveau_hierarchique_libelle",
             "date_ouverture",
             "date_fermeture",
             *BASE_FIELDS,

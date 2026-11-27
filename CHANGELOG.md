@@ -3,6 +3,25 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-11-27
+
+- ARPTC answers: the validation hierarchy follows the author's function (directeur, chef de
+  service, chef de bureau, attaché de bureau), only Direction RH staff use SyRH for now, and a
+  département is a direction.
+- Validation workflow (roadmap 2.11): every hiring, renewal, mutation, promotion and échelon
+  advancement is a draft, submitted to the author's superior, validated or rejected with a reason,
+  and approved by the directeur when its type requires it (a setting in Référentiels → Circuits de
+  validation).
+- Only validated entries are in force: a new hire shows « Engagement à valider » until then.
+  Missing pieces block submission, and a submitted entry and its pieces are frozen.
+- New **Validations** page (À valider, Mes saisies, Suivi for the Direction RH) with a count in
+  the menu; the agent summary shows each event's status and a **Soumettre** button.
+- Functions get a hierarchical level and user accounts a link to their agent, set by the
+  administrator in `/admin/`. Run `migrate`; for the demo, rerun `create_demo_users` and
+  `create_demo_agents` (new account `demo.chef-bureau-carriere`).
+- User guide: new Validations section and screenshots; hiring screenshots retaken.
+<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 -->
+
 ## 2026-11-26
 
 - ARPTC answers recorded: 21 open questions settled and 5 partly answered, with the organigramme

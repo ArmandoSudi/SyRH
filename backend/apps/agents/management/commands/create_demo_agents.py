@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.management.commands.create_demo_users import lier_comptes_demo
 from apps.agents.documents import create_document
 from apps.agents.management.commands.demo_files import pdf, png
 from apps.agents.models import (
@@ -46,6 +47,9 @@ AGENTS = [
     ("ARPTC/0010/2020", "Ngalula", "Ntumba", "Rachel", "F", date(1993, 10, 27), "Kinshasa"),
     ("ARPTC/0011/2022", "Kabeya", "Mulumba", "Olivier", "M", date(1995, 5, 3), "Kinshasa"),
     ("ARPTC/0012/2024", "Uwimana", "", "Aline", "F", date(1996, 8, 21), "Kigali", "Rwandaise"),
+    # The validation circuit's bureau (validation workflow): its chef and an attaché.
+    ("ARPTC/0013/2019", "Kalala", "Mbombo", "Henriette", "F", date(1983, 2, 9), "Kinshasa"),
+    ("ARPTC/0014/2021", "Kanku", "Tshimanga", "Benjamin", "M", date(1994, 9, 16), "Kinshasa"),
 ]
 
 # Fictional contact details by matricule (contact details D19): phones that
@@ -115,6 +119,14 @@ COORDONNEES = {
         "adresse": "Boulevard du 30 Juin 150", "commune": "Gombe", "ville": "Kinshasa",
         "telephone": "+243 82 000 1101", "courriel": "o.kabeya@arptc.example",
     },
+    "ARPTC/0013/2019": {
+        "adresse": "Avenue des Huileries 21", "commune": "Lingwala", "ville": "Kinshasa",
+        "telephone": "+243 81 000 1301", "courriel": "h.kalala@arptc.example",
+    },
+    "ARPTC/0014/2021": {
+        "adresse": "Avenue Kabinda 8", "commune": "Kinshasa", "ville": "Kinshasa",
+        "telephone": "+243 82 000 1401",
+    },
 }  # fmt: skip
 
 # Contracts by matricule (contract D20): type code, first day, last day, last day of
@@ -147,6 +159,8 @@ CONTRATS = {
         ("CDD", date(2022, 7, 1), date(2024, 6, 30), date(2022, 9, 30)),
         ("CDD", date(2024, 7, 1), date(2027, 6, 30), None),
     ],
+    "ARPTC/0013/2019": [("CDI", date(2019, 3, 1), None, None)],
+    "ARPTC/0014/2021": [("CDI", date(2021, 10, 1), None, date(2021, 12, 31))],
 }  # fmt: skip
 
 # Assignments by matricule (position history D22): effective date, unit code,
@@ -180,6 +194,8 @@ AFFECTATIONS = {
         (date(2024, 1, 1), "DT-POS-REG", "CE"),
     ],
     "ARPTC/0011/2022": [(date(2022, 7, 1), "DRH-REM-PAI", "CPT")],
+    "ARPTC/0013/2019": [(date(2019, 3, 1), "DRH-CAR-GES", "CB")],
+    "ARPTC/0014/2021": [(date(2021, 10, 1), "DRH-CAR-GES", "ATB")],
 }
 
 # Classifications by matricule (position history D22): effective date, grade code,
@@ -202,6 +218,8 @@ CLASSEMENTS = {
     # A promotion already decided, effective in 2027: not current yet.
     "ARPTC/0010/2020": [(date(2020, 9, 1), "AT2", 1), (date(2027, 1, 1), "AT1", 1)],
     "ARPTC/0011/2022": [(date(2022, 7, 1), "AGM", 2)],
+    "ARPTC/0013/2019": [(date(2019, 3, 1), "ATP", 1)],
+    "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
 }
 
 
@@ -211,6 +229,8 @@ CLASSEMENTS = {
 # ARPTC/0012/2024 has none.
 COMPTES_BANCAIRES = {
     "ARPTC/0001/2008": [(date(2015, 1, 1), "BCF", "05100 0001001")],
+    "ARPTC/0013/2019": [(date(2019, 3, 1), "BCF", "05100 0001013")],
+    "ARPTC/0014/2021": [(date(2021, 10, 1), "BCF", "05100 0001014")],
     # A change of bank already announced, effective in 2027: not current yet.
     "ARPTC/0002/2008": [
         (date(2015, 1, 1), "BCF", "05100 0001002"),
@@ -423,12 +443,14 @@ class Command(BaseCommand):
                     if row is not None and not row.retire:
                         row.retirer(motif)
 
+            liens_comptes = lier_comptes_demo()
+
         done = (
             f"Agents de démonstration prêts : {created} créés, "
             f"{contacts} fiches de coordonnées créées, {contracts} contrats créés, "
             f"{assignments} affectations créées, {classifications} classements créés, "
             f"{accounts} comptes bancaires créés, {documents} pièces déposées, "
-            f"{links} pièces jointes à des événements."
+            f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent."
         )
         self.stdout.write(self.style.SUCCESS(done))
 

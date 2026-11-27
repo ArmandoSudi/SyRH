@@ -48,6 +48,13 @@ class AccountAuditMixin:
 @admin.register(User)
 class AuditedUserAdmin(AccountAuditMixin, UserAdmin):
     audit_m2m = ("groups", "user_permissions")
+    autocomplete_fields = ["agent"]
+    list_display = [*UserAdmin.list_display, "agent"]
+    list_select_related = ["agent"]
+    fieldsets = [
+        *UserAdmin.fieldsets,
+        ("Circuit de validation", {"fields": ["agent"]}),
+    ]
 
     def user_change_password(self, request, id, form_url=""):
         # Django's password form saves outside save_model: log it here, masked.

@@ -68,6 +68,9 @@ export interface Fonction extends Periode {
   nature: Nature
   /** "Responsabilité" or "Exécution" */
   nature_libelle: string
+  /** Level in the validation circuit, 4 directeur to 1 attaché de bureau (validation D1). */
+  niveau_hierarchique: number | null
+  niveau_hierarchique_libelle: string | null
 }
 
 /** A contract type and the rules phase 2.3 reads from it (contract types D17). */
@@ -151,11 +154,7 @@ export interface Banque extends Periode {
 
 /** The general parameters later phases read (general parameters D2). */
 export type CleParametre =
-  | 'age_limite_enfant'
-  | 'enfants_max'
-  | 'age_retraite'
-  | 'duree_carriere'
-  | 'taille_max_piece'
+  'age_limite_enfant' | 'enfants_max' | 'age_retraite' | 'duree_carriere' | 'taille_max_piece'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {

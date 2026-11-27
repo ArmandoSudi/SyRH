@@ -222,6 +222,7 @@ describe('AgentListView', () => {
       email: '',
       groups: ['Gestion de carrière'],
       permissions: ['accounts.access_agents', 'agents.add_agent'],
+      agent: null,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-nouveau"]').attributes('href')).toBe('/agents/nouveau')

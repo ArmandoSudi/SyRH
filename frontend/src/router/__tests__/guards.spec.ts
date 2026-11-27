@@ -20,6 +20,7 @@ const marie: authApi.User = {
   email: '',
   groups: [],
   permissions: [],
+  agent: null,
 }
 
 const page = { template: '<div />' }

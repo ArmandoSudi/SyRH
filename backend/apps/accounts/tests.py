@@ -87,6 +87,7 @@ class LoginTests(AuthTestCase):
                 "email": "mkabila@example.org",
                 "groups": [],
                 "permissions": [],
+                "agent": None,
             },
         )
 

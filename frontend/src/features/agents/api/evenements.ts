@@ -1,3 +1,4 @@
+import type { StatutOperation } from '@/features/validations/api/validations'
 import { request } from '@/shared/utils/http'
 
 /** A document as an event lists it, with the link that attaches it (documents on events D21). */
@@ -43,6 +44,18 @@ export interface DetailsEvenement {
   categorie_code?: string
 }
 
+/** The operation an event belongs to; null for rows entered before the workflow
+ * (validation workflow D19). */
+export interface OperationEvenement {
+  id: number
+  type_operation: string
+  statut: StatutOperation
+  statut_libelle: string
+  /** The user who entered it, the only one who submits it. */
+  auteur: number | null
+  dernier_motif: string | null
+}
+
 /** One event of an agent with its pieces and status (documents on events D21). */
 export interface EvenementEtat {
   cle: string
@@ -60,6 +73,7 @@ export interface EvenementEtat {
   pieces: PieceExigee[]
   autres: PieceEvenement[]
   autres_confidentielles: number
+  operation: OperationEvenement | null
 }
 
 function base(agentId: number): string {

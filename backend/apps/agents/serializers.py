@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.core.models import BASE_FIELDS
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.models import TypeDocument
+from apps.validations.models import Decision, StatutOperation
 
 from .durees import age_au, anciennete_au
 from .models import (
@@ -14,6 +15,7 @@ from .models import (
     Coordonnees,
     Document,
     StatutAgent,
+    validee,
 )
 
 AFFECTATION_FIELDS = [
@@ -190,6 +192,7 @@ class AgentDetailSerializer(AgentSerializer):
     age = serializers.SerializerMethodField()
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
+    engagement = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -203,6 +206,7 @@ class AgentDetailSerializer(AgentSerializer):
             "age",
             "anciennete",
             "contrat_actuel",
+            "engagement",
             "contrats",
             "affectations",
             "classements",
@@ -227,6 +231,13 @@ class AgentDetailSerializer(AgentSerializer):
     def get_contrat_actuel(self, agent):
         row = agent.contrat_au(self.context["aujourdhui"])
         return ContratEvenementSerializer(row).data if row else None
+
+    def get_engagement(self, agent) -> dict | None:
+        """The hiring's operation while it is not validated, else None (validation D19)."""
+        contrats = sorted(agent.contrats.all(), key=lambda row: row.date_debut)
+        if not contrats or validee(contrats[0]):
+            return None
+        return operation_json(contrats[0])
 
     def get_age(self, agent) -> int:
         return age_au(agent.date_naissance, self.context["aujourdhui"])
@@ -350,9 +361,44 @@ DETAILS_EVENEMENT = {
 }
 
 
-def etat_json(etat) -> dict:
-    """One event with its required pieces and status (documents on events D21), and
-    the fields of what it records (agent summary page D6)."""
+def operation_json(row, motifs: dict[int, str] | None = None) -> dict | None:
+    """The operation of an event row (validation workflow D19): None for rows entered
+    before the workflow, which count as validated. `motifs` maps rejected operations
+    to their last reason; without it the reason is read here."""
+    operation = row.operation if row.operation_id else None
+    if operation is None:
+        return None
+    motif = None
+    if operation.statut == StatutOperation.REJETEE:
+        if motifs is not None:
+            motif = motifs.get(operation.pk)
+        else:
+            motif = derniers_motifs([operation.pk]).get(operation.pk)
+    return {
+        "id": operation.pk,
+        "type_operation": operation.type_operation,
+        "statut": operation.statut,
+        "statut_libelle": operation.get_statut_display(),
+        "auteur": operation.auteur_id,
+        "dernier_motif": motif,
+    }
+
+
+def derniers_motifs(operations: list[int]) -> dict[int, str]:
+    """The last rejection reason of each operation, in one query."""
+    motifs: dict[int, str] = {}
+    rows = Decision.objects.filter(operation_id__in=operations, resultat="rejetee").order_by(
+        "date_creation", "id"
+    )
+    for operation_id, motif in rows.values_list("operation_id", "motif"):
+        motifs[operation_id] = motif
+    return motifs
+
+
+def etat_json(etat, motifs: dict[int, str] | None = None) -> dict:
+    """One event with its required pieces and status (documents on events D21), the
+    fields of what it records (agent summary page D6) and its operation (validation
+    workflow D19)."""
     evenement = etat.evenement
     return {
         "cle": evenement.cle,
@@ -378,6 +424,7 @@ def etat_json(etat) -> dict:
         ],
         "autres": [piece_json(doc, etat.liens) for doc in etat.autres],
         "autres_confidentielles": etat.autres_confidentielles,
+        "operation": operation_json(evenement.objet, motifs),
     }
 
 

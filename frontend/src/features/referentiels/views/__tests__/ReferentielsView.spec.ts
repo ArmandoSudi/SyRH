@@ -84,6 +84,8 @@ const FONCTIONS: Fonction[] = [
     nom: 'Chef de service',
     nature: 'responsabilite',
     nature_libelle: 'Responsabilité',
+    niveau_hierarchique: 3,
+    niveau_hierarchique_libelle: 'Chef de service',
     ...PERIODE,
   },
   {
@@ -92,6 +94,8 @@ const FONCTIONS: Fonction[] = [
     nom: 'Analyste régulation',
     nature: 'execution',
     nature_libelle: 'Exécution',
+    niveau_hierarchique: null,
+    niveau_hierarchique_libelle: null,
     date_ouverture: '2024-01-01',
     date_fermeture: null,
   },
@@ -101,6 +105,8 @@ const FONCTIONS: Fonction[] = [
     nom: 'Juriste',
     nature: 'execution',
     nature_libelle: 'Exécution',
+    niveau_hierarchique: null,
+    niveau_hierarchique_libelle: null,
     ...PERIODE,
   },
 ]
@@ -492,9 +498,9 @@ describe('ReferentielsView', () => {
 
       expect(api.fetchFonctions).toHaveBeenCalledWith({ date: localDate(new Date()) })
       expect(table(wrapper)).toEqual([
-        ['CS', 'Chef de service', 'Responsabilité', '01/01/2015', '—'],
-        ['CE', 'Analyste régulation', 'Exécution', '01/01/2024', '—'],
-        ['JUR', 'Juriste', 'Exécution', '01/01/2015', '—'],
+        ['CS', 'Chef de service', 'Responsabilité', 'Chef de service', '01/01/2015', '—'],
+        ['CE', 'Analyste régulation', 'Exécution', '—', '01/01/2024', '—'],
+        ['JUR', 'Juriste', 'Exécution', '—', '01/01/2015', '—'],
       ])
       expect(wrapper.find('[data-test="fonctions"] .p-tag').exists()).toBe(true)
     })
@@ -872,11 +878,11 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'parametres'
     })
 
-    it('comes last, after the banks tab', async () => {
+    it('comes after the banks tab, before the validation circuits', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(9)
-      expect(tabs.slice(-2)).toEqual(['Banques', 'Paramètres'])
+      expect(tabs).toHaveLength(10)
+      expect(tabs.slice(-3)).toEqual(['Banques', 'Paramètres', 'Circuits de validation'])
     })
 
     it('lists every parameter of today, in order, with "Non renseigné" when missing', async () => {
@@ -927,6 +933,7 @@ describe('ReferentielsView', () => {
         email: '',
         groups: ['Gestion de carrière'],
         permissions,
+        agent: null,
       }
     }
 

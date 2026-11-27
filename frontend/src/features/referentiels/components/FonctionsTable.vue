@@ -136,6 +136,11 @@ const {
         <Tag :value="data.nature_libelle" :severity="NATURE_SEVERITY[data.nature as Nature]" />
       </template>
     </Column>
+    <Column header="Niveau hiérarchique">
+      <template #body="{ data }">
+        <span data-test="fonction-niveau">{{ data.niveau_hierarchique_libelle ?? '—' }}</span>
+      </template>
+    </Column>
     <Column header="Ouverture">
       <template #body="{ data }">
         <span class="sy-num nowrap">{{ formatDate(data.date_ouverture) }}</span>

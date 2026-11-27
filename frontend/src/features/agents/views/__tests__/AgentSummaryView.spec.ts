@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
+import ToastService from 'primevue/toastservice'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as api from '@/features/agents/api/agents'
 import * as evenementsApi from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as referentiels from '@/features/referentiels/api/referentiels'
+import * as validationsApi from '@/features/validations/api/validations'
 import { ApiError } from '@/shared/utils/http'
 
 import AgentSummaryView from '../AgentSummaryView.vue'
@@ -15,6 +17,7 @@ import AgentSummaryView from '../AgentSummaryView.vue'
 vi.mock('@/features/agents/api/agents')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
+vi.mock('@/features/validations/api/validations')
 
 const AGENT: api.AgentDetail = {
   id: 7,
@@ -73,6 +76,7 @@ const AGENT: api.AgentDetail = {
     date_fin: null,
     fin_periode_essai: '2008-04-01',
   },
+  engagement: null,
 }
 
 const EVENEMENTS: evenementsApi.EvenementEtat[] = [
@@ -96,6 +100,7 @@ const EVENEMENTS: evenementsApi.EvenementEtat[] = [
     pieces: [],
     autres: [],
     autres_confidentielles: 0,
+    operation: null,
   },
   {
     cle: 'contrat-1',
@@ -118,6 +123,7 @@ const EVENEMENTS: evenementsApi.EvenementEtat[] = [
     pieces: [],
     autres: [],
     autres_confidentielles: 0,
+    operation: null,
   },
   {
     cle: 'affectation-2',
@@ -133,6 +139,7 @@ const EVENEMENTS: evenementsApi.EvenementEtat[] = [
     pieces: [],
     autres: [],
     autres_confidentielles: 0,
+    operation: null,
   },
 ]
 
@@ -151,6 +158,7 @@ function signIn(...permissions: string[]) {
     email: '',
     groups: ['Gestion de carrière'],
     permissions: ['accounts.access_agents', ...permissions],
+    agent: null,
   }
 }
 
@@ -165,7 +173,7 @@ async function mountAt(url: string) {
   })
   await router.push(url)
   await router.isReady()
-  const wrapper = mount(AgentSummaryView, { global: { plugins: [PrimeVue, router] } })
+  const wrapper = mount(AgentSummaryView, { global: { plugins: [PrimeVue, ToastService, router] } })
   await flushPromises()
   return { wrapper, router }
 }
@@ -293,5 +301,66 @@ describe('AgentSummaryView', () => {
     vi.mocked(api.fetchAgentDetail).mockRejectedValue(new Error('Erreur réseau'))
     const { wrapper } = await mountAt('/agents/7')
     expect(wrapper.find('[data-test="fiche-error"]').text()).toContain('Erreur réseau')
+  })
+
+  describe('validation (validation workflow D21)', () => {
+    const operation = (statut: validationsApi.StatutOperation, auteur = 1) => ({
+      id: 30,
+      type_operation: 'engagement',
+      statut,
+      statut_libelle: { brouillon: 'Brouillon', soumise: 'Soumise', rejetee: 'Rejetée' }[
+        statut as 'brouillon'
+      ],
+      auteur,
+      dernier_motif: statut === 'rejetee' ? 'Le contrat n’est pas signé.' : null,
+    })
+    const avec = (op: ReturnType<typeof operation>) =>
+      EVENEMENTS.map((e) =>
+        e.evenement === 'engagement' || e.evenement === null ? { ...e, operation: op } : e,
+      )
+
+    it('tags pending steps and offers Soumettre to their author only', async () => {
+      vi.mocked(evenementsApi.listEvenements).mockResolvedValue(avec(operation('brouillon')))
+      const { wrapper } = await mountAt('/agents/7')
+      const tags = wrapper.findAll('[data-test="fiche-etape-validation"]').map((t) => t.text())
+      expect(tags).toEqual(['Brouillon'])
+      expect(wrapper.findAll('[data-test="fiche-etape-soumettre"]')).toHaveLength(1)
+
+      vi.mocked(evenementsApi.listEvenements).mockResolvedValue(avec(operation('brouillon', 2)))
+      const other = await mountAt('/agents/7')
+      expect(other.wrapper.find('[data-test="fiche-etape-soumettre"]').exists()).toBe(false)
+
+      vi.mocked(evenementsApi.listEvenements).mockResolvedValue(avec(operation('soumise')))
+      const sent = await mountAt('/agents/7')
+      expect(sent.wrapper.find('[data-test="fiche-etape-soumettre"]').exists()).toBe(false)
+    })
+
+    it('shows the rejection reason and submits again', async () => {
+      vi.mocked(evenementsApi.listEvenements).mockResolvedValue(avec(operation('rejetee')))
+      vi.mocked(validationsApi.soumettre).mockResolvedValue({} as validationsApi.Operation)
+      vi.mocked(validationsApi.fetchCompteur).mockResolvedValue({ a_valider: 0 })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.get('[data-test="fiche-etape-motif"]').text()).toContain(
+        'Le contrat n’est pas signé.',
+      )
+      await wrapper.get('[data-test="fiche-etape-soumettre"]').trigger('click')
+      await flushPromises()
+      expect(validationsApi.soumettre).toHaveBeenCalledWith(30)
+      expect(api.fetchAgentDetail).toHaveBeenCalledTimes(2)
+    })
+
+    it('says when the hiring is not validated yet', async () => {
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        engagement: operation('brouillon'),
+      })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.get('[data-test="fiche-engagement-validation"]').text()).toContain('brouillon')
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue(AGENT)
+      const validated = await mountAt('/agents/7')
+      expect(validated.wrapper.find('[data-test="fiche-engagement-validation"]').exists()).toBe(
+        false,
+      )
+    })
   })
 })

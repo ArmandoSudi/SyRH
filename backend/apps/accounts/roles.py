@@ -198,6 +198,14 @@ AGENT_RECORD_EDIT_PERMISSIONS = (
     + AGENT_FILE_EDIT_PERMISSIONS
 )
 
+# Validation workflow D9, D18: the Direction RH follows every pending operation and sets
+# which kinds it must approve.
+VALIDATION_DRH_PERMISSIONS = (
+    "validations.suivre_operations",
+    "validations.view_regleapprobation",
+    "validations.change_regleapprobation",
+)
+
 # Group name -> Django permissions beyond module access. These groups work in
 # Django admin, so their demo accounts get "Statut équipe".
 EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
@@ -212,7 +220,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS,
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
-    "Direction RH": COORDONNEES_READ_PERMISSIONS,
+    "Direction RH": COORDONNEES_READ_PERMISSIONS + VALIDATION_DRH_PERMISSIONS,
 }
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,

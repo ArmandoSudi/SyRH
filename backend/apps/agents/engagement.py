@@ -17,6 +17,7 @@ from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import Echelon, Fonction, TypeContrat, UniteOrganisationnelle
 
 from .models import Affectation, Agent, Classement, Contrat, Coordonnees
+from .validation import ouvrir_engagement
 
 IDENTITE = ("matricule", "nom", "postnom", "prenom", "sexe", "date_naissance",
             "lieu_naissance", "nationalite")  # fmt: skip
@@ -127,21 +128,23 @@ def engager(data: dict, auteur) -> Agent:
             row = Coordonnees(agent=agent if saved else None, **coordonnees, **authors)
             _check(row, errors, "coordonnees", save=saved)
 
+        # Validation workflow D13: the hiring is one operation, in brouillon.
+        operation = ouvrir_engagement(agent, auteur) if saved else None
         contrat = data["contrat"]
         debut = contrat["date_debut"]
         contrat_ok = _check(
-            Contrat(agent=agent if saved else None, **contrat, **authors),
+            Contrat(agent=agent if saved else None, operation=operation, **contrat, **authors),
             errors, "contrat", save=saved,
         )  # fmt: skip
         positions = saved and contrat_ok  # the positions' rules read the saved contract
         affectation = data["affectation"]
         _check(
-            Affectation(agent=agent if positions else None, date_effet=debut, **affectation,
-                        **authors),
+            Affectation(agent=agent if positions else None, date_effet=debut, operation=operation,
+                        **affectation, **authors),
             errors, "affectation", save=positions,
         )  # fmt: skip
         _check(
-            Classement(agent=agent if positions else None, date_effet=debut,
+            Classement(agent=agent if positions else None, date_effet=debut, operation=operation,
                        echelon=data["classement"]["echelon"], **authors),
             errors, "classement", save=positions,
         )  # fmt: skip

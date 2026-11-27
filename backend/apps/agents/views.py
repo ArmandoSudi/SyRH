@@ -93,12 +93,13 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
         if self.action == "comptes_bancaires":
             comptes = CompteBancaire.objects.select_related("banque").order_by("date_effet")
             return Agent.objects.prefetch_related(Prefetch("comptes_bancaires", queryset=comptes))
-        affectations = Affectation.objects.select_related("unite", "fonction").order_by(
-            "date_effet"
-        )
-        classements = Classement.objects.select_related("echelon__grade__categorie").order_by(
-            "date_effet"
-        )
+        # Each row with its operation: only validated rows are in force (validation D14).
+        affectations = Affectation.objects.select_related(
+            "unite", "fonction", "operation"
+        ).order_by("date_effet")
+        classements = Classement.objects.select_related(
+            "echelon__grade__categorie", "operation"
+        ).order_by("date_effet")
         base = rechercher(self.recherche()) if self.action == "list" else super().get_queryset()
         queryset = base.prefetch_related(
             Prefetch("affectations", queryset=affectations),
@@ -106,7 +107,9 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
         )
         if self.action != "retrieve":
             return queryset
-        contrats = Contrat.objects.select_related("type_contrat").order_by("date_debut")
+        contrats = Contrat.objects.select_related("type_contrat", "operation").order_by(
+            "date_debut"
+        )
         return queryset.select_related("coordonnees").prefetch_related(
             Prefetch("contrats", queryset=contrats)
         )

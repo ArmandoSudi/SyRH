@@ -61,9 +61,9 @@ def anciennete_au(agent: Agent, jour: date) -> Anciennete | None:
     It runs to the day while a contract is in force or a later one is signed (gaps
     between contracts count); once the last contract has ended, it stops after its
     last day. None before hiring and without contract. Reads prefetched contracts
-    when present.
+    when present. Only validated contracts count (validation workflow D14).
     """
-    contrats = list(agent.contrats.all())
+    contrats = agent.validees("contrats")
     debuts = [c.date_debut for c in contrats]
     if not debuts or min(debuts) > jour:
         return None

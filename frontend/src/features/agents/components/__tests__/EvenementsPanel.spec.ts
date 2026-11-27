@@ -75,6 +75,7 @@ function engagement(values: Partial<EvenementEtat> = {}): EvenementEtat {
     ],
     autres: [],
     autres_confidentielles: 0,
+    operation: null,
     ...values,
   }
 }
@@ -93,6 +94,7 @@ const AFFECTATION: EvenementEtat = {
   pieces: [],
   autres: [],
   autres_confidentielles: 0,
+  operation: null,
 }
 
 function doc(id: number, code: string, nom: string): Document {
@@ -128,6 +130,7 @@ function signIn(...permissions: string[]) {
     email: '',
     groups: ['Gestion de carrière'],
     permissions: ['accounts.access_agents', ...permissions],
+    agent: null,
   }
 }
 
@@ -302,5 +305,34 @@ describe('EvenementsPanel', () => {
     vi.mocked(api.listEvenements).mockResolvedValue([])
     wrapper = await mountPanel()
     expect(wrapper.find('[data-test="evenements-vide"]').exists()).toBe(true)
+  })
+
+  it('freezes the pieces of a submitted or validated event (validation workflow D17)', async () => {
+    signIn(...EDITOR)
+    const operation = {
+      id: 5,
+      type_operation: 'engagement',
+      statut: 'soumise' as const,
+      statut_libelle: 'Soumise',
+      auteur: 1,
+      dernier_motif: null,
+    }
+    vi.mocked(api.listEvenements).mockResolvedValue([
+      engagement({ operation }),
+      { ...AFFECTATION, operation },
+    ])
+    const wrapper = await mountPanel()
+    expect(wrapper.find('[data-test="piece-joindre"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="piece-detacher"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="evenement-joindre"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-test="evenement-fige"]')).toHaveLength(2)
+    expect(wrapper.get('[data-test="evenement-validation"]').text()).toBe('Soumise')
+
+    vi.mocked(api.listEvenements).mockResolvedValue([
+      engagement({ operation: { ...operation, statut: 'rejetee', statut_libelle: 'Rejetée' } }),
+    ])
+    const rejected = await mountPanel()
+    expect(rejected.find('[data-test="piece-joindre"]').exists()).toBe(true)
+    expect(rejected.find('[data-test="evenement-fige"]').exists()).toBe(false)
   })
 })

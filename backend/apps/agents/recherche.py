@@ -15,7 +15,7 @@ from rest_framework.pagination import PageNumberPagination
 
 from apps.referentiels.models import Fonction, Grade, UniteOrganisationnelle
 
-from .models import Affectation, Agent, Classement, StatutAgent
+from .models import VALIDEE, Affectation, Agent, Classement, StatutAgent
 
 TAILLE_MAX = 100
 STATUT_INCONNU = "Statut inconnu : {valeur}. Valeurs possibles : {valeurs}."
@@ -86,9 +86,11 @@ def rechercher(params: dict) -> QuerySet[Agent]:
         )
 
     if params.get("unite") or params.get("fonction"):
-        affectation = Affectation.objects.filter(
-            agent=OuterRef("pk"), date_effet__lte=jour
-        ).order_by("-date_effet")
+        affectation = (
+            Affectation.objects.filter(VALIDEE)
+            .filter(agent=OuterRef("pk"), date_effet__lte=jour)
+            .order_by("-date_effet")
+        )
         queryset = queryset.annotate(
             unite_au=Subquery(affectation.values("unite_id")[:1]),
             fonction_au=Subquery(affectation.values("fonction_id")[:1]),
@@ -99,8 +101,10 @@ def rechercher(params: dict) -> QuerySet[Agent]:
             queryset = queryset.filter(fonction_au=params["fonction"].pk)
 
     if params.get("grade"):
-        classement = Classement.objects.filter(agent=OuterRef("pk"), date_effet__lte=jour).order_by(
-            "-date_effet"
+        classement = (
+            Classement.objects.filter(VALIDEE)
+            .filter(agent=OuterRef("pk"), date_effet__lte=jour)
+            .order_by("-date_effet")
         )
         queryset = queryset.annotate(
             grade_au=Subquery(classement.values("echelon__grade_id")[:1])

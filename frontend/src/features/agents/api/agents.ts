@@ -1,6 +1,7 @@
+import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { request } from '@/shared/utils/http'
 
-export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'sans_contrat'
+export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'en_validation' | 'sans_contrat'
 
 /** The assignment in force at the list's date (position history D20). */
 export interface AffectationActuelle {
@@ -135,6 +136,8 @@ export interface AgentDetail extends AgentResume {
   age: number
   anciennete: Anciennete | null
   contrat_actuel: ContratResume | null
+  /** The hiring's operation while it is not validated (validation workflow D19). */
+  engagement: OperationEvenement | null
 }
 
 /** One agent with their whole file (agent summary page). */

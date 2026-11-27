@@ -10,6 +10,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 
+from apps.accounts.management.commands.create_demo_users import EXTRA_DEMO
+
 from .models import ModuleAccess
 from .permissions import HasModuleAccess
 from .roles import ADMIN_GROUP, EXTRA_PERMISSIONS, GROUPS, MODULES, sync_groups
@@ -197,7 +199,10 @@ class DemoUsersCommandTests(TestCase):
         self.run_command()
 
         users = get_user_model().objects.filter(username__startswith="demo.")
-        self.assertEqual(users.count(), len(GROUPS))
+        # One per profile, plus the chef de bureau of the validation circuit.
+        self.assertEqual(users.count(), len(GROUPS) + len(EXTRA_DEMO))
+        chef = users.get(username="demo.chef-bureau-carriere")
+        self.assertEqual(list(chef.groups.values_list("name", flat=True)), ["Gestion de carrière"])
         for name, (slug, _) in GROUPS.items():
             user = users.get(username=f"demo.{slug}")
             self.assertEqual(list(user.groups.values_list("name", flat=True)), [name])
@@ -211,7 +216,8 @@ class DemoUsersCommandTests(TestCase):
         self.run_command()
 
         self.assertEqual(
-            get_user_model().objects.filter(username__startswith="demo.").count(), len(GROUPS)
+            get_user_model().objects.filter(username__startswith="demo.").count(),
+            len(GROUPS) + len(EXTRA_DEMO),
         )
 
     @override_settings(DEBUG=False)

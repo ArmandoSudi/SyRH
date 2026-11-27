@@ -18,7 +18,9 @@ Requirement IDs below (`SOC-01`, `CAR-06`, ...) refer to the cahier des charges.
 | Social | Issues care vouchers and checks the hospital's monthly invoice against them |
 | Formation | Records the training each agent receives |
 
-Supporting roles: HR service heads (validation), HR management (approval, dashboards), internal
+For now only the staff of the Direction des Ressources Humaines use SyRH (2026-11-26).
+
+Supporting roles: HR heads of bureau and service and the HR directeur (validation), HR management (approval, dashboards), internal
 audit (read-only), system administrators (accounts and settings, no access to pay amounts).
 
 ## The agent lifecycle we cover
@@ -103,7 +105,9 @@ answers recorded in [`docs/questions-ouvertes.md`](../docs/questions-ouvertes.md
 | Medical cover | No ceiling (2026-11-26) |
 | Bank transfer file | Excel with the columns name, account number, amount (2026-11-26) |
 | Functions | Attaché de bureau, chef de bureau, chef de service, directeur; editable in SyRH (2026-11-26) |
-| Validation | By the author's superior: chef de bureau for an attaché de bureau, chef de service for a chef de bureau, directeur for a chef de service; approval by HR management is configurable per type of operation (2026-11-26) |
+| Validation | By the author's superior: chef de bureau for an attaché de bureau, chef de service for a chef de bureau, directeur for a chef de service; the directeur makes no entry, being in charge of all of HR; the level comes from the author's function (directeur > chef de service > chef de bureau > attaché de bureau); approval by HR management is configurable per type of operation (2026-11-26) |
+| SyRH users | For now, only the staff of the Direction des Ressources Humaines (2026-11-26) |
+| Organisation chart | At ARPTC a département is a direction: no separate département level; bureaux are missing from the chart and HR adds them by hand (2026-11-26) |
 | Expected headcount | 500 agents, 30 interns, 20 day labourers, 30 SyRH users (2026-11-26) |
 
 ## Out of scope

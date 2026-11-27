@@ -40,6 +40,7 @@ async function signInWith(permissions: string[]) {
     email: '',
     groups: ['Auditeur'],
     permissions,
+    agent: null,
   })
   await useAuthStore().login('auditeur', 'x')
 }

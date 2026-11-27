@@ -15,7 +15,8 @@ from .test_evenements import requise
 from .test_pieces_jointes import Base
 
 FIELDS = {"cle", "modele", "id", "evenement", "evenement_libelle", "date", "libelle", "details",
-          "complet", "manquantes", "pieces", "autres", "autres_confidentielles"}  # fmt: skip
+          "complet", "manquantes", "pieces", "autres", "autres_confidentielles",
+          "operation"}  # fmt: skip
 
 
 class ApiBase(Base):
