@@ -239,6 +239,10 @@ class Agent(BaseModel):
         """The agent's wife once her Mariage is validated, else None (wife D7)."""
         return next(iter(self.validees("conjoints")), None)
 
+    def enfants_valides(self) -> list["Enfant"]:
+        """The agent's children whose Naissance is validated, oldest first (children D10)."""
+        return sorted(self.validees("enfants"), key=lambda e: (e.date_naissance, e.pk))
+
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
         return self._au("affectations", jour)
@@ -983,6 +987,12 @@ CONJOINT_NEVER_DELETED = "Une épouse n'est jamais supprimée : corrigez-la."
 MARIAGE_FUTUR = "La date du mariage ne peut pas être dans le futur."
 MARIAGE_AVANT_NAISSANCE = "Le mariage ne peut pas précéder la naissance de {qui}."
 
+ENFANT_DOUBLON = "Cet enfant est déjà enregistré pour l'agent {matricule}."
+ENFANT_AGE_LIMITE = "Un enfant de {n} ans révolus n'est plus à charge."
+ENFANT_AVANT_AGENT = "La naissance de l'enfant ne peut pas précéder celle de l'agent."
+ENFANT_AGENT_FIXED = "Un enfant ne peut pas passer à un autre agent."
+ENFANT_NEVER_DELETED = "Un enfant n'est jamais supprimé : corrigez-le."
+
 
 class Conjoint(BaseModel):
     """An agent's wife, recorded on a marriage certificate (wife D1 to D4, ADM-12).
@@ -1112,6 +1122,146 @@ class Conjoint(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(CONJOINT_NEVER_DELETED)
+
+
+class Enfant(BaseModel):
+    """A child of an agent, male or female, recorded on a birth certificate (children
+    D1 to D5, ADM-13).
+
+    No maximum number (ADM-17, Q34); a child is recorded once, under one parent
+    (D2). A dependant only once its Naissance operation is validated (validation
+    workflow D14). Never deleted.
+    """
+
+    module = "agents"
+
+    Sexe = Agent.Sexe
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="enfants"
+    )
+    nom = models.CharField("nom", max_length=100)
+    postnom = models.CharField("postnom", max_length=100, blank=True)
+    prenom = models.CharField("prénom", max_length=100, blank=True)
+    sexe = models.CharField("sexe", max_length=1, choices=Agent.Sexe.choices)
+    date_naissance = models.DateField(
+        "date de naissance", help_text="Telle qu'elle figure sur l'acte de naissance."
+    )
+    lieu_naissance = models.CharField("lieu de naissance", max_length=150)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="enfants",
+    )  # validation workflow D12
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )  # documents on events D6
+
+    class Meta:
+        verbose_name = "enfant"
+        verbose_name_plural = "enfants"
+        ordering = ["agent", "date_naissance", "id"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(nom__regex=r"\S") & Q(lieu_naissance__regex=r"\S"),
+                name="enfant_nom_renseigne",
+                violation_error_message="Le nom et le lieu de naissance sont obligatoires.",
+            ),
+            models.CheckConstraint(
+                condition=Q(date_naissance__gte=EARLIEST_BIRTH),
+                name="enfant_naissance_apres_1900",
+                violation_error_message="La date de naissance doit être après 1900.",
+            ),
+            models.CheckConstraint(
+                condition=Q(sexe__in=["M", "F"]),
+                name="enfant_sexe_valide",
+                violation_error_message="Le sexe est masculin ou féminin.",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        noms = " ".join(part for part in (self.nom, self.postnom, self.prenom) if part)
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{noms}, enfant de {matricule}"
+
+    @property
+    def evenement(self) -> str | None:
+        """Always a Naissance (children D6)."""
+        from apps.referentiels.models import Evenement
+
+        return Evenement.NAISSANCE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_naissance
+
+    def normalise(self) -> None:
+        for name in ("nom", "postnom", "prenom", "lieu_naissance"):
+            setattr(self, name, " ".join((getattr(self, name) or "").split()))
+
+    def doublon(self) -> "Enfant | None":
+        """The same child already recorded under any agent (D2): same names and
+        birth date, ignoring case; spaces are collapsed by normalise()."""
+        if not (self.nom and isinstance(self.date_naissance, date)):
+            return None
+        rows = type(self)._base_manager.filter(
+            nom__iexact=self.nom, postnom__iexact=self.postnom or "",
+            prenom__iexact=self.prenom or "", date_naissance=self.date_naissance,
+        ).select_related("agent")  # fmt: skip
+        if self.pk is not None:
+            rows = rows.exclude(pk=self.pk)
+        return rows.first()
+
+    def check_rules(self) -> None:
+        """Recorded once, the dates, the age limit, the agent fixed, frozen while
+        submitted (D2 to D5, validation D16)."""
+        from apps.referentiels.models import Cle, Parametre, ParametreManquant
+
+        from .durees import age_au
+
+        errors: dict[str, list[str]] = {}
+        agent = self.agent if self.agent_id else None
+        today = timezone.localdate()
+        naissance = self.date_naissance
+        if isinstance(naissance, date):
+            if naissance > today:
+                errors["date_naissance"] = [BIRTH_FUTURE]
+            elif agent is not None and naissance < agent.date_naissance:
+                errors["date_naissance"] = [ENFANT_AVANT_AGENT]
+            elif self._state.adding:
+                try:
+                    limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, today)
+                except ParametreManquant:
+                    limite = None
+                if limite is not None and age_au(naissance, today) >= limite:
+                    errors["date_naissance"] = [ENFANT_AGE_LIMITE.format(n=limite)]
+        autre = self.doublon()
+        if autre is not None:
+            message = ENFANT_DOUBLON.format(matricule=autre.agent.matricule)
+            errors.setdefault("nom", []).append(message)
+        if agent_change(self):
+            errors["agent"] = [ENFANT_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.normalise()
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(ENFANT_NEVER_DELETED)
 
 
 def chemin_document(instance, filename) -> str:
@@ -1270,7 +1420,7 @@ class Document(BaseModel):
 
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
-MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint")
+MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant")
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."

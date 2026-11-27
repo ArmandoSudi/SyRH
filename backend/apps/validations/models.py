@@ -26,6 +26,7 @@ class TypeOperation(models.TextChoices):
     PROMOTION = "promotion", "Promotion"
     MUTATION = "mutation", "Mutation ou changement de fonction"
     MARIAGE = "mariage", "Mariage"  # wife D5
+    NAISSANCE = "naissance", "Naissance"  # children D6
 
 
 class StatutOperation(models.TextChoices):

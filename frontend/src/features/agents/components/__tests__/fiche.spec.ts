@@ -59,6 +59,14 @@ describe('small formatters', () => {
 })
 
 describe('detailEvenement', () => {
+  it('names a child with its sex (children D6)', () => {
+    const details = { id: 3, nom: 'Mbuyi', postnom: '', prenom: 'Grâce', sexe: 'F' as const }
+    expect(detailEvenement(evenement({ modele: 'enfant', details }))).toBe('Fille : Mbuyi Grâce')
+    expect(
+      detailEvenement(evenement({ modele: 'enfant', details: { ...details, sexe: 'M' } })),
+    ).toBe('Fils : Mbuyi Grâce')
+  })
+
   it('describes each kind of row', () => {
     const contrat = {
       id: 1,

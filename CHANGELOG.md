@@ -24,7 +24,12 @@ the work is merged.
   **Dépendants** card on the summary; refused for a female agent, one per agent. She is a
   Mariage event needing the marriage certificate, and a dependant once validated. Run `migrate`;
   for the demo, rerun `create_demo_agents` and `create_demo_users`.
-<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 88e2799 6eceb64 35371be 4ca99a2 c2be15a 3280bd3 1077930 -->
+- Children (roadmap 2.13): Administration du personnel records each child of a male or female
+  agent, with no maximum, from the **Dépendants** card, which lists them with their age. A child
+  is recorded once across agents and refused past the age limit; it is a Naissance event needing
+  the birth certificate, and a dependant once validated. Run `migrate`; for the demo, rerun
+  `create_demo_agents`.
+<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 88e2799 6eceb64 35371be 4ca99a2 c2be15a 3280bd3 1077930 28d6014 67e3dcc 56ba500 7156929 2d27278 204347e de8f51b -->
 
 ## 2026-11-26
 

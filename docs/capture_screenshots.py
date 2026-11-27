@@ -673,6 +673,65 @@ with sync_playwright() as p:
         page.locator("[data-test=validation-confirmer]").click()
         page.locator("[data-test=validations-vide]").wait_for()
 
+    # --- Children (creates one: take these against the scratch servers) --------
+    ENFANT_SHOTS = {"54-fiche-enfants", "55-enfant-ajouter", "56-enfant-brouillon",
+                    "57-enfant-soumis"}  # fmt: skip
+    if not only or only & ENFANT_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0001/2008')}")
+        page.locator("[data-test=fiche-enfant]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "54-fiche-enfants")
+
+        # A female agent: add her child, attach the certificate, submit.
+        mbuyi = agent_id("ARPTC/0004/2011")
+        page.goto(f"{BASE}/agents/{mbuyi}")
+        page.locator("[data-test=fiche-enfant-ajouter]").click()
+        page.locator("[data-test=enfant-dialog]").wait_for()
+        page.locator("[data-test=e-nom]").fill("Mbuyi")
+        page.locator("[data-test=e-postnom]").fill("Kabedi")
+        page.locator("[data-test=e-prenom]").fill("Naomie")
+        page.locator("#enfant-sexe-F").click()
+        page.locator("[data-test=e-naissance] input").fill("14/03/2019")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=e-lieu]").fill("Kinshasa")
+        shot(page, "55-enfant-ajouter")
+        page.locator("[data-test=enfant-enregistrer]").click()
+        page.locator("[data-test=fiche-enfant-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "56-enfant-brouillon")
+        evenements = api("GET", f"/api/agents/{mbuyi}/evenements/")
+        naissance = one(evenements, modele="enfant")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        document = api("POST", f"/api/agents/{mbuyi}/documents/", multipart={
+            "type_document": str(one(types_document, code="ANA")["id"]),
+            "fichier": {"name": "Acte de naissance Naomie Mbuyi.pdf",
+                        "mimeType": "application/pdf",
+                        "buffer": b"%PDF-1.4 acte de naissance Naomie Mbuyi"},
+        })  # fmt: skip
+        api("POST", f"/api/agents/{mbuyi}/evenements/enfant/{naissance['id']}/pieces/",
+            data={"document": document["id"]})  # fmt: skip
+        page.reload()
+        page.locator("[data-test=fiche-etape-soumettre]").first.click()
+        page.locator("[data-test=fiche-enfant-statut]", has_text="Soumise").wait_for()
+        page.locator("[data-test=fiche-chronologie]").scroll_into_view_if_needed()
+        shot(page, "57-enfant-soumis")
+
+        # The chef de service validates it.
+        logout(page)
+        login(page, "demo.chef-personnel")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

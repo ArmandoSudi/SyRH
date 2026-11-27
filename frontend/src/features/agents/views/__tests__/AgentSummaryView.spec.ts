@@ -78,6 +78,7 @@ const AGENT: api.AgentDetail = {
   },
   engagement: null,
   conjoint: null,
+  enfants: [],
 }
 
 const EVENEMENTS: evenementsApi.EvenementEtat[] = [
@@ -423,6 +424,72 @@ describe('AgentSummaryView', () => {
       })
       const sent = await mountAt('/agents/7')
       expect(sent.wrapper.find('[data-test="fiche-conjoint-corriger"]').exists()).toBe(false)
+    })
+  })
+
+  describe('dependants (children D13)', () => {
+    const operation = (statut: 'brouillon' | 'soumise' | 'validee', statut_libelle: string) => ({
+      id: 10,
+      type_operation: 'naissance',
+      statut,
+      statut_libelle,
+      auteur: 1,
+      dernier_motif: null,
+    })
+    const ENFANT: api.Enfant = {
+      id: 5,
+      nom: 'Mbuyi',
+      postnom: '',
+      prenom: 'Grâce',
+      sexe: 'F',
+      date_naissance: '2016-02-03',
+      lieu_naissance: 'Kinshasa',
+      age: 9,
+      operation: operation('brouillon', 'Brouillon'),
+    }
+    const AINE: api.Enfant = {
+      ...ENFANT,
+      id: 6,
+      prenom: 'Paul',
+      sexe: 'M',
+      date_naissance: '2012-01-01',
+      age: 13,
+      operation: operation('validee', 'Validée'),
+    }
+    const EDITOR = ['agents.add_enfant', 'agents.change_enfant']
+
+    it('lists the children with their age and status, under the wife', async () => {
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, enfants: [AINE, ENFANT] })
+      const { wrapper } = await mountAt('/agents/7')
+      const rows = wrapper.findAll('[data-test="fiche-enfant"]')
+      expect(rows.map((r) => r.text().split(' ')[0])).toEqual(['Mbuyi', 'Mbuyi'])
+      expect(rows[0]!.text()).toContain('Né le 01/01/2012 à Kinshasa, 13 ans')
+      expect(rows[1]!.text()).toContain('Née le 03/02/2016')
+      expect(wrapper.get('[data-test="fiche-dependants-liste"]').text()).toContain('Fils')
+      expect(wrapper.findAll('[data-test="fiche-enfant-statut"]').map((t) => t.text())).toEqual([
+        'Brouillon',
+      ])
+      expect(wrapper.find('[data-test="fiche-dependants-vide"]').exists()).toBe(false)
+    })
+
+    it('offers Ajouter un enfant to its editors, for a female agent too', async () => {
+      const reader = await mountAt('/agents/7')
+      expect(reader.wrapper.find('[data-test="fiche-enfant-ajouter"]').exists()).toBe(false)
+      signIn(...EDITOR)
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, sexe: 'F' })
+      const editor = await mountAt('/agents/7')
+      expect(editor.wrapper.find('[data-test="fiche-enfant-ajouter"]').exists()).toBe(true)
+    })
+
+    it('offers Corriger only on a draft or rejected child', async () => {
+      signIn(...EDITOR)
+      const soumis = { ...ENFANT, id: 7, operation: operation('soumise', 'Soumise') }
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        enfants: [AINE, ENFANT, soumis],
+      })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.findAll('[data-test="fiche-enfant-corriger"]')).toHaveLength(1)
     })
   })
 })

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.core.models import BASE_FIELDS
@@ -15,6 +16,7 @@ from .models import (
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
     StatutAgent,
     validee,
 )
@@ -195,6 +197,7 @@ class AgentDetailSerializer(AgentSerializer):
     contrat_actuel = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoint = serializers.SerializerMethodField()
+    enfants = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -210,6 +213,7 @@ class AgentDetailSerializer(AgentSerializer):
             "contrat_actuel",
             "engagement",
             "conjoint",
+            "enfants",
             "contrats",
             "affectations",
             "classements",
@@ -248,6 +252,16 @@ class AgentDetailSerializer(AgentSerializer):
         if conjoint is None:
             return None
         return {**ConjointSerializer(conjoint).data, "operation": operation_json(conjoint)}
+
+    def get_enfants(self, agent) -> list[dict]:
+        """The agent's children, oldest first, with their operations (children D12)."""
+        rows = sorted(agent.enfants.all(), key=lambda e: (e.date_naissance, e.pk))
+        today = timezone.localdate()
+        return [
+            {**EnfantSerializer(row).data, "age": age_au(row.date_naissance, today),
+             "operation": operation_json(row)}
+            for row in rows
+        ]  # fmt: skip
 
     def get_age(self, agent) -> int:
         return age_au(agent.date_naissance, self.context["aujourdhui"])
@@ -381,11 +395,28 @@ class ConjointEvenementSerializer(ConjointSerializer):
                   "date_mariage"]  # fmt: skip
 
 
+class EnfantSerializer(BaseModelSerializer):
+    """An agent's child (children D1, D12)."""
+
+    class Meta:
+        model = Enfant
+        fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance",
+                  *BASE_FIELDS]  # fmt: skip
+
+
+class EnfantEvenementSerializer(EnfantSerializer):
+    """The child on the agent's timeline (children D6)."""
+
+    class Meta(EnfantSerializer.Meta):
+        fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance"]
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
     "classement": ClassementActuelSerializer,
     "conjoint": ConjointEvenementSerializer,
+    "enfant": EnfantEvenementSerializer,
 }
 
 
