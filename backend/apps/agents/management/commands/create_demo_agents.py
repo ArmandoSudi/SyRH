@@ -20,6 +20,7 @@ from apps.agents.models import (
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
     PieceJointe,
 )
 from apps.referentiels.models import (
@@ -274,6 +275,10 @@ DOCUMENTS = {
     "ARPTC/0001/2008": [
         ("AMA", "Acte de mariage Mukendi.pdf", date(2001, 7, 21),
          ("pdf", "Acte de mariage", "Patrick Mukendi Kalonji et Tshiela Mbuyi"), None),
+        ("ANA", "Acte de naissance Daniel Mukendi.pdf", date(2003, 5, 20),
+         ("pdf", "Acte de naissance", "Daniel Mukendi Kalonji, né le 10/05/2003"), None),
+        ("ANA", "Acte de naissance Sarah Mukendi.pdf", date(2008, 10, 1),
+         ("pdf", "Acte de naissance", "Sarah Mukendi Tshiela, née le 22/09/2008"), None),
         ("CJ", "Extrait de casier judiciaire 2014.pdf", date(2014, 11, 20),
          ("pdf", "Extrait de casier judiciaire", "Néant"), None),
         ("CTR", "Contrat Mukendi 2008.pdf", date(2008, 3, 1),
@@ -316,6 +321,8 @@ LIENS = {
         ("Diplôme de licence en droit.pdf", "contrat", date(2015, 1, 1)),
         ("Extrait de casier judiciaire 2014.pdf", "contrat", date(2015, 1, 1)),
         ("Acte de mariage Mukendi.pdf", "conjoint", date(2001, 7, 21)),
+        ("Acte de naissance Daniel Mukendi.pdf", "enfant", date(2003, 5, 10)),
+        ("Acte de naissance Sarah Mukendi.pdf", "enfant", date(2008, 9, 22)),
     ],
     "ARPTC/0002/2008": [
         ("Contrat Nsimba 2008.pdf", "contrat", date(2015, 1, 1)),
@@ -334,13 +341,28 @@ RETRAITS_APRES_LIENS = {
     "Décision d'affectation trésorerie.pdf": "Version non signée : à remplacer par l'originale.",
 }
 EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
-                  "conjoint": "date_mariage"}  # fmt: skip
+                  "conjoint": "date_mariage", "enfant": "date_naissance"}  # fmt: skip
 
 # Wives by matricule (wife D1): entered before the workflow, so already dependants.
 CONJOINTS = {
     "ARPTC/0001/2008": {"nom": "Mbuyi", "postnom": "Tshiela", "prenom": "Marie",
                         "date_naissance": date(1976, 3, 12), "lieu_naissance": "Kananga",
                         "date_mariage": date(2001, 7, 21)},
+}  # fmt: skip
+
+# Children by matricule (children D1): entered before the workflow, so already
+# dependants. A female agent's child counts too.
+ENFANTS = {
+    "ARPTC/0001/2008": [
+        {"nom": "Mukendi", "postnom": "Kalonji", "prenom": "Daniel", "sexe": "M",
+         "date_naissance": date(2003, 5, 10), "lieu_naissance": "Kinshasa"},
+        {"nom": "Mukendi", "postnom": "Tshiela", "prenom": "Sarah", "sexe": "F",
+         "date_naissance": date(2008, 9, 22), "lieu_naissance": "Kinshasa"},
+    ],
+    "ARPTC/0002/2008": [
+        {"nom": "Nsimba", "postnom": "Lukau", "prenom": "Michée", "sexe": "M",
+         "date_naissance": date(2012, 4, 15), "lieu_naissance": "Matadi"},
+    ],
 }  # fmt: skip
 
 
@@ -379,7 +401,7 @@ class Command(BaseCommand):
 
         created = contacts = contracts = assignments = classifications = accounts = documents = (
             links
-        ) = conjoints = 0
+        ) = conjoints = enfants = 0
         with transaction.atomic():
             for matricule, nom, postnom, prenom, sexe, naissance, lieu, *nationalite in AGENTS:
                 agent, new = Agent.objects.get_or_create(
@@ -463,6 +485,13 @@ class Command(BaseCommand):
                     if new:
                         self.stdout.write(f"créé  {row}")
                     conjoints += int(new)
+                for values in ENFANTS.get(matricule, []):
+                    row, new = Enfant.objects.get_or_create(
+                        agent=agent, date_naissance=values["date_naissance"], defaults=values
+                    )
+                    if new:
+                        self.stdout.write(f"créé  {row}")
+                    enfants += int(new)
                 for code, nom, jour, recipe, motif in DOCUMENTS.get(matricule, []):
                     documents += self.document(agent, code, nom, jour, recipe, motif)
                 for nom, modele, jour in LIENS.get(matricule, []):
@@ -479,6 +508,7 @@ class Command(BaseCommand):
             f"{contacts} fiches de coordonnées créées, {contracts} contrats créés, "
             f"{assignments} affectations créées, {classifications} classements créés, "
             f"{accounts} comptes bancaires créés, {conjoints} épouses créées, "
+            f"{enfants} enfants créés, "
             f"{documents} pièces déposées, "
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent."
         )
@@ -488,7 +518,7 @@ class Command(BaseCommand):
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
         model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
-                 "conjoint": Conjoint}[modele]  # fmt: skip
+                 "conjoint": Conjoint, "enfant": Enfant}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(

@@ -465,7 +465,7 @@ describe('AgentSummaryView', () => {
       expect(rows.map((r) => r.text().split(' ')[0])).toEqual(['Mbuyi', 'Mbuyi'])
       expect(rows[0]!.text()).toContain('Né le 01/01/2012 à Kinshasa, 13 ans')
       expect(rows[1]!.text()).toContain('Née le 03/02/2016')
-      expect(wrapper.get('[data-test="fiche-enfants"]').text()).toContain('Fils')
+      expect(wrapper.get('[data-test="fiche-dependants-liste"]').text()).toContain('Fils')
       expect(wrapper.findAll('[data-test="fiche-enfant-statut"]').map((t) => t.text())).toEqual([
         'Brouillon',
       ])

@@ -569,8 +569,10 @@ profile that opens Agents can read it.
   renseignées" when they are still missing. Only the **Direction RH** sees this card.
 - **Compte bancaire**: the account pay goes to. Only **Rémunération** and **Direction RH** see
   this card.
-- **Dépendants**: the agent's wife, with her status while she is not validated, or "Aucun
-  dépendant enregistré" (see [Record an agent's wife](#record-an-agents-wife-enregistrer-lépouse)).
+- **Dépendants**: the agent's wife, then the children from the eldest, each with their date and
+  place of birth, the children's age, and their status while they are not validated; or "Aucun
+  dépendant enregistré" (see [Record an agent's wife](#record-an-agents-wife-enregistrer-lépouse)
+  and [Record a child](#record-a-child-enregistrer-un-enfant)).
 - **Chronologie**: every event of the file, newest first, each with what it changed and whether
   its supporting pieces are all attached (**Complet**) or how many are missing. The contract,
   assignment and classification entered at hiring sit together under **Engagement**. An event
@@ -673,6 +675,38 @@ While she is a draft or after a rejection, **Corriger** reopens the form. Once s
 cannot be changed until the decision.
 
 ![The Mariage submitted for validation](./screenshots/53-conjoint-soumis.png)
+
+### Record a child (Enregistrer un enfant)
+
+For **Administration du personnel** and its head of service, on receipt of the birth certificate.
+The children of a female agent count as well as those of a male agent, and there is no maximum
+number. Open the agent's summary: the **Dépendants** card shows **Ajouter un enfant**.
+
+![The Dépendants card with a wife and two children](./screenshots/54-fiche-enfants.png)
+
+Enter the child's names, sex, date and place of birth, as written on the certificate, and click
+**Enregistrer**.
+
+![Adding a child](./screenshots/55-enfant-ajouter.png)
+
+- A child is recorded once: when both parents are agents, record the child under one of them
+  only. SyRH refuses a child with the same names and date of birth already recorded, and names
+  the agent who has it.
+- The birth cannot be in the future, nor before the agent's birth.
+- A child who has already reached the age limit (25 completed years, see the general parameters)
+  is no longer a dependant and is refused.
+
+The child is saved as a **Brouillon** and appears on the timeline as **Naissance**. It counts as
+a dependant only once validated. Attach the **Acte de naissance** to the Naissance event on the
+agent's [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then
+click **Soumettre** on the timeline: it goes to your superior (see [Validations](#8-validations)).
+
+![The child saved as a draft](./screenshots/56-enfant-brouillon.png)
+
+While it is a draft or after a rejection, **Corriger** next to the child reopens the form. Once
+submitted, it cannot be changed until the decision.
+
+![The Naissance submitted for validation](./screenshots/57-enfant-soumis.png)
 
 ## 7. Agents' supporting documents (Pièces des agents)
 
@@ -798,7 +832,7 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 ## 8. Validations
 
 Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
-advancement and wife entered in SyRH is a **saisie** (an entry) that goes through these steps:
+advancement, wife and child entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.

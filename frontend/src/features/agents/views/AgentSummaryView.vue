@@ -396,28 +396,32 @@ const coordonnees = computed<[string, string][]>(() => {
             <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>
             Dépendants
           </h2>
-          <dl v-if="agent.conjoint" class="liste" data-test="fiche-conjoint">
-            <dt>Épouse</dt>
-            <dd>
-              {{
-                [agent.conjoint.nom, agent.conjoint.postnom, agent.conjoint.prenom]
-                  .filter(Boolean)
-                  .join(' ')
-              }}
-              <Tag
-                v-if="agent.conjoint.operation && agent.conjoint.operation.statut !== 'validee'"
-                :value="agent.conjoint.operation.statut_libelle"
-                :severity="statutOperationSeverity(agent.conjoint.operation.statut)"
-                data-test="fiche-conjoint-statut"
-              />
-              <span class="bloc sy-muted">
-                Née le {{ formatDate(agent.conjoint.date_naissance) }} à
-                {{ agent.conjoint.lieu_naissance }}, mariée le
-                {{ formatDate(agent.conjoint.date_mariage) }}
-              </span>
-            </dd>
-          </dl>
-          <dl v-if="agent.enfants.length" class="liste" data-test="fiche-enfants">
+          <dl
+            v-if="agent.conjoint || agent.enfants.length"
+            class="liste"
+            data-test="fiche-dependants-liste"
+          >
+            <template v-if="agent.conjoint">
+              <dt>Épouse</dt>
+              <dd data-test="fiche-conjoint">
+                {{
+                  [agent.conjoint.nom, agent.conjoint.postnom, agent.conjoint.prenom]
+                    .filter(Boolean)
+                    .join(' ')
+                }}
+                <Tag
+                  v-if="agent.conjoint.operation && agent.conjoint.operation.statut !== 'validee'"
+                  :value="agent.conjoint.operation.statut_libelle"
+                  :severity="statutOperationSeverity(agent.conjoint.operation.statut)"
+                  data-test="fiche-conjoint-statut"
+                />
+                <span class="bloc sy-muted">
+                  Née le {{ formatDate(agent.conjoint.date_naissance) }} à
+                  {{ agent.conjoint.lieu_naissance }}, mariée le
+                  {{ formatDate(agent.conjoint.date_mariage) }}
+                </span>
+              </dd>
+            </template>
             <template v-for="enfant in agent.enfants" :key="enfant.id">
               <dt>{{ enfant.sexe === 'F' ? 'Fille' : 'Fils' }}</dt>
               <dd data-test="fiche-enfant">
