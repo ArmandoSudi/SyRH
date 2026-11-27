@@ -191,7 +191,7 @@ AGENT_FILE_EDIT_PERMISSIONS = AGENT_DOCUMENT_EDIT_PERMISSIONS + PIECE_JOINTE_EDI
 # Dependants, entered by Administration du personnel (wife D9, children D11, ADM-12, ADM-13).
 DEPENDANT_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_{model}"
-    for model in ("conjoint", "enfant")
+    for model in ("conjoint", "enfant", "findependance")
     for action in ("view", "add", "change")
 )
 

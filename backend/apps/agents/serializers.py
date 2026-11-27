@@ -1,4 +1,3 @@
-from django.utils import timezone
 from rest_framework import serializers
 
 from apps.core.models import BASE_FIELDS
@@ -19,6 +18,7 @@ from .models import (
     Enfant,
     FinDependance,
     StatutAgent,
+    fin_de,
     validee,
 )
 
@@ -197,7 +197,7 @@ class AgentDetailSerializer(AgentSerializer):
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
-    conjoint = serializers.SerializerMethodField()
+    conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
@@ -213,7 +213,7 @@ class AgentDetailSerializer(AgentSerializer):
             "anciennete",
             "contrat_actuel",
             "engagement",
-            "conjoint",
+            "conjoints",
             "enfants",
             "contrats",
             "affectations",
@@ -247,20 +247,25 @@ class AgentDetailSerializer(AgentSerializer):
             return None
         return operation_json(contrats[0])
 
-    def get_conjoint(self, agent) -> dict | None:
-        """The agent's wife with her operation, whatever its status (wife D10)."""
-        conjoint = next(iter(agent.conjoints.all()), None)
-        if conjoint is None:
-            return None
-        return {**ConjointSerializer(conjoint).data, "operation": operation_json(conjoint)}
+    def get_conjoints(self, agent) -> list[dict]:
+        """The agent's wives, by marriage date, each with her operation and her end, if
+        any (wife D10, end of dependant status D10, D12)."""
+        rows = sorted(agent.conjoints.all(), key=lambda c: (c.date_mariage, c.pk))
+        return [{**ConjointSerializer(row).data, "operation": operation_json(row),
+                 "fin": fin_json(row)} for row in rows]  # fmt: skip
 
     def get_enfants(self, agent) -> list[dict]:
-        """The agent's children, oldest first, with their operations (children D12)."""
+        """The agent's children, oldest first, with their operations, their end and the
+        day they reach the age limit (children D12, end of dependant status D12)."""
+        from .dependants import date_limite, limite_au
+
         rows = sorted(agent.enfants.all(), key=lambda e: (e.date_naissance, e.pk))
-        today = timezone.localdate()
+        today = self.context["aujourdhui"]
+        limite = limite_au(today) if rows else None
         return [
             {**EnfantSerializer(row).data, "age": age_au(row.date_naissance, today),
-             "operation": operation_json(row)}
+             "date_limite": date_limite(row.date_naissance, limite),
+             "operation": operation_json(row), "fin": fin_json(row)}
             for row in rows
         ]  # fmt: skip
 
@@ -441,6 +446,15 @@ DETAILS_EVENEMENT = {
     "enfant": EnfantEvenementSerializer,
     "findependance": FinDependanceEvenementSerializer,
 }
+
+
+def fin_json(dependant) -> dict | None:
+    """A dependant's end with its operation, whatever its status, or None (D12)."""
+    fin = fin_de(dependant)
+    if fin is None:
+        return None
+    return {"id": fin.pk, "motif": fin.motif, "motif_libelle": fin.get_motif_display(),
+            "date_fin": fin.date_fin, "operation": operation_json(fin)}  # fmt: skip
 
 
 def operation_json(row, motifs: dict[int, str] | None = None) -> dict | None:

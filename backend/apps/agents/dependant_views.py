@@ -4,6 +4,8 @@ POST  /api/agents/<agent>/conjoint/        add the wife; opens her Mariage opera
 PATCH /api/agents/<agent>/conjoint/<id>/   correct her while a draft or rejected
 POST  /api/agents/<agent>/enfants/         add a child; opens its Naissance operation
 PATCH /api/agents/<agent>/enfants/<id>/    correct it while a draft or rejected
+POST  /api/agents/<agent>/fins-dependance/        end a dependant's status
+PATCH /api/agents/<agent>/fins-dependance/<id>/   correct the end while a draft or rejected
 
 Administration du personnel and its chef de service write; dependants are read
 with the agent detail.
@@ -22,7 +24,7 @@ from apps.core.mixins import request_author
 from apps.referentiels.edition import as_drf_errors
 from apps.validations.models import MODIFIABLES
 
-from .models import Agent, Conjoint, Enfant
+from .models import Agent, Conjoint, Enfant, FinDependance
 from .serializers import ConjointSerializer, EnfantSerializer, operation_json
 from .validation import ouvrir_operation
 
@@ -52,7 +54,10 @@ class DependantViewSet(viewsets.ViewSet):
         return get_object_or_404(Agent, pk=self.kwargs["agent_pk"])
 
     def write_serializer(self, *args, **kwargs) -> serializers.ModelSerializer:
-        meta = type("Meta", (), {"model": self.model, "fields": self.writable})
+        # The model's rules decide, with their French messages: no DRF unique validators.
+        extra = {name: {"validators": []} for name in self.writable}
+        meta = type("Meta", (), {"model": self.model, "fields": self.writable,
+                                 "extra_kwargs": extra})  # fmt: skip
         cls = type("WriteSerializer", (serializers.ModelSerializer,), {"Meta": meta})
         return cls(*args, **kwargs)
 
@@ -109,3 +114,22 @@ class EnfantViewSet(DependantViewSet):
     read_serializer = EnfantSerializer
     refus = "Vous ne pouvez pas enregistrer l'enfant d'un agent."
     en_validation = "Cet enfant est en cours de validation ou validé : il ne se corrige plus ici."
+
+
+class FinDependanceReadSerializer(serializers.ModelSerializer):
+    motif_libelle = serializers.CharField(source="get_motif_display", read_only=True)
+
+    class Meta:
+        model = FinDependance
+        fields = ["id", "conjoint", "enfant", "motif", "motif_libelle", "date_fin"]
+
+
+class FinDependanceViewSet(DependantViewSet):
+    model = FinDependance
+    writable = ["conjoint", "enfant", "motif", "date_fin"]
+    read_serializer = FinDependanceReadSerializer
+    refus = "Vous ne pouvez pas enregistrer la fin de la qualité de dépendant."
+    en_validation = (
+        "Cette fin de qualité de dépendant est en cours de validation ou validée : elle ne se "
+        "corrige plus ici."
+    )

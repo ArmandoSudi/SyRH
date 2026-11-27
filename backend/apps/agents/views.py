@@ -1,12 +1,13 @@
 from django.db.models import Prefetch
 from django.utils import timezone
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.accounts.permissions import HasModuleAccess
 from apps.core.mixins import request_author
 
+from .dependants import echeances_enfants
 from .engagement import (
     AnneeSerializer,
     DoublonsSerializer,
@@ -19,6 +20,10 @@ from .engagement import (
 from .models import Affectation, Agent, Classement, CompteBancaire, Conjoint, Contrat, Enfant
 from .recherche import AgentPagination, RechercheSerializer, rechercher
 from .serializers import AgentDetailSerializer, AgentSerializer, ComptesBancairesSerializer
+
+
+class EcheancesSerializer(serializers.Serializer):
+    jours = serializers.IntegerField(min_value=1, max_value=366, default=90)
 
 
 class AgentViewSet(viewsets.ReadOnlyModelViewSet):
@@ -66,6 +71,24 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
             AgentSerializer(rows, many=True, context=self.get_serializer_context()).data
         )
 
+    @action(detail=False, methods=["get"], url_path="echeances-enfants")
+    def echeances_enfants(self, request):
+        """GET /api/agents/echeances-enfants/?jours=90: the children who reach the age
+        limit soon (end of dependant status D14)."""
+        params = EcheancesSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        today = timezone.localdate()
+        rows = echeances_enfants(today, params.validated_data["jours"])
+        return Response([
+            {"id": e.pk, "nom": e.nom, "postnom": e.postnom, "prenom": e.prenom,
+             "sexe": e.sexe, "date_naissance": e.date_naissance, "date_limite": jour,
+             "jours_restants": (jour - today).days,
+             "agent": {"id": e.agent_id, "matricule": e.agent.matricule,
+                       "nom": " ".join(p for p in (e.agent.nom, e.agent.postnom,
+                                                   e.agent.prenom) if p)}}
+            for e, jour in rows
+        ])  # fmt: skip
+
     def get_queryset_for_detail(self):
         action, self.action = self.action, "retrieve"
         try:
@@ -110,11 +133,13 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
         contrats = Contrat.objects.select_related("type_contrat", "operation").order_by(
             "date_debut"
         )
-        conjoints = Conjoint.objects.select_related("operation")
+        conjoints = Conjoint.objects.select_related("operation", "fin__operation")
         return queryset.select_related("coordonnees").prefetch_related(
             Prefetch("contrats", queryset=contrats),
             Prefetch("conjoints", queryset=conjoints),
-            Prefetch("enfants", queryset=Enfant.objects.select_related("operation")),
+            Prefetch(
+                "enfants", queryset=Enfant.objects.select_related("operation", "fin__operation")
+            ),
         )
 
     @action(
