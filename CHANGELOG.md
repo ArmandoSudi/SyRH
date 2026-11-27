@@ -20,7 +20,11 @@ the work is merged.
   administrator in `/admin/`. Run `migrate`; for the demo, rerun `create_demo_users` and
   `create_demo_agents` (new account `demo.chef-bureau-carriere`).
 - User guide: new Validations section and screenshots; hiring screenshots retaken.
-<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 -->
+- Wife (roadmap 2.12): Administration du personnel records an agent's wife from a new
+  **Dépendants** card on the summary; refused for a female agent, one per agent. She is a
+  Mariage event needing the marriage certificate, and a dependant once validated. Run `migrate`;
+  for the demo, rerun `create_demo_agents` and `create_demo_users`.
+<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 88e2799 6eceb64 35371be 4ca99a2 c2be15a 3280bd3 1077930 -->
 
 ## 2026-11-26
 
