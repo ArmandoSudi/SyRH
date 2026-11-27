@@ -27,7 +27,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_creates_valid_agents_once(self):
-        self.assertIn("14 créés", self.run_command())
+        self.assertIn("15 créés", self.run_command())
         for obj in Agent.objects.all():
             obj.full_clean()  # every rule holds
         self.assertEqual(set(Agent.objects.values_list("sexe", flat=True)), {"M", "F"})
@@ -42,10 +42,10 @@ class DemoAgentsTests(TestCase):
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
 
     @override_settings(DEBUG=True)
-    def test_gives_thirteen_agents_valid_contact_details_once(self):
-        self.assertIn("13 fiches de coordonnées créées", self.run_command())
+    def test_gives_fourteen_agents_valid_contact_details_once(self):
+        self.assertIn("14 fiches de coordonnées créées", self.run_command())
         rows = Coordonnees.objects.all()
-        self.assertEqual(rows.count(), 13)
+        self.assertEqual(rows.count(), 14)
         for row in rows:
             row.full_clean()  # every rule holds
         self.assertEqual(
@@ -68,7 +68,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_types_then_valid_contracts_once(self):
-        self.assertIn("18 contrats créés", self.run_command())
+        self.assertIn("19 contrats créés", self.run_command())
         for row in Contrat.objects.select_related("type_contrat"):
             row.full_clean()  # every rule holds, the type open on the start date
 
@@ -98,8 +98,8 @@ class DemoAgentsTests(TestCase):
     @override_settings(DEBUG=True)
     def test_loads_the_reference_data_then_valid_positions_once(self):
         out = self.run_command()
-        self.assertIn("17 affectations créées", out)
-        self.assertIn("19 classements créés", out)
+        self.assertIn("18 affectations créées", out)
+        self.assertIn("20 classements créés", out)
         for model in (Affectation, Classement):
             for row in model.objects.all():
                 row.full_clean()  # references open and the date under contract
@@ -160,7 +160,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_banks_then_valid_accounts_once(self):
-        self.assertIn("16 comptes bancaires créés", self.run_command())
+        self.assertIn("17 comptes bancaires créés", self.run_command())
         for row in CompteBancaire.objects.all():
             row.full_clean()  # format, bank open on the date, number held by one agent
         numbers = CompteBancaire.objects.values_list("banque_id", "numero", "agent_id")
@@ -211,7 +211,7 @@ class DemoDocumentsTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("11 pièces déposées", out.getvalue())
+        self.assertIn("12 pièces déposées", out.getvalue())
         rows = Document.objects.select_related("type_document")
         self.assertEqual({row.type_mime for row in rows}, {"application/pdf", "image/png"})
         self.assertTrue(any(row.type_document.confidentiel for row in rows))
@@ -243,7 +243,7 @@ class DemoLinksTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("10 pièces jointes à des événements", out.getvalue())
+        self.assertIn("11 pièces jointes à des événements", out.getvalue())
 
         def statuses(matricule):
             agent = Agent.objects.get(matricule=matricule)
@@ -326,3 +326,13 @@ class DemoCircuitTests(TestCase):
         self.assertEqual(chain("demo.chef-bureau-carriere"), ["demo.chef-carriere"])
         self.assertEqual(chain("demo.chef-carriere"), ["demo.direction"])
         self.assertEqual(chain("demo.direction"), [])
+        self.assertEqual(chain("demo.personnel"), ["demo.chef-personnel"])
+
+    @override_settings(DEBUG=True)
+    def test_a_demo_wife_already_a_dependant(self):
+        call_command("create_demo_agents", stdout=StringIO())
+        agent = Agent.objects.get(matricule="ARPTC/0001/2008")
+        self.assertEqual(agent.conjoint_valide().nom, "Mbuyi")
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 épouses créées", out.getvalue())

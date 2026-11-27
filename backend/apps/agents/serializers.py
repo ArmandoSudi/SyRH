@@ -11,6 +11,7 @@ from .models import (
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
@@ -193,6 +194,7 @@ class AgentDetailSerializer(AgentSerializer):
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
+    conjoint = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -207,6 +209,7 @@ class AgentDetailSerializer(AgentSerializer):
             "anciennete",
             "contrat_actuel",
             "engagement",
+            "conjoint",
             "contrats",
             "affectations",
             "classements",
@@ -238,6 +241,13 @@ class AgentDetailSerializer(AgentSerializer):
         if not contrats or validee(contrats[0]):
             return None
         return operation_json(contrats[0])
+
+    def get_conjoint(self, agent) -> dict | None:
+        """The agent's wife with her operation, whatever its status (wife D10)."""
+        conjoint = next(iter(agent.conjoints.all()), None)
+        if conjoint is None:
+            return None
+        return {**ConjointSerializer(conjoint).data, "operation": operation_json(conjoint)}
 
     def get_age(self, agent) -> int:
         return age_au(agent.date_naissance, self.context["aujourdhui"])
@@ -354,10 +364,28 @@ def piece_json(document, liens: dict[int, int]) -> dict:
     }
 
 
+class ConjointSerializer(BaseModelSerializer):
+    """An agent's wife (wife D1, D10)."""
+
+    class Meta:
+        model = Conjoint
+        fields = ["id", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+                  "date_mariage", *BASE_FIELDS]  # fmt: skip
+
+
+class ConjointEvenementSerializer(ConjointSerializer):
+    """The wife on the agent's timeline (wife D5)."""
+
+    class Meta(ConjointSerializer.Meta):
+        fields = ["id", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+                  "date_mariage"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
     "classement": ClassementActuelSerializer,
+    "conjoint": ConjointEvenementSerializer,
 }
 
 

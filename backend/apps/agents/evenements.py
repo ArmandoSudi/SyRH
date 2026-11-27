@@ -14,7 +14,7 @@ from django.db.models import Model, Prefetch
 
 from apps.referentiels.models import Evenement
 
-from .models import Affectation, Agent, Classement, Contrat, PieceJointe
+from .models import Affectation, Agent, Classement, Conjoint, Contrat, PieceJointe
 
 
 @dataclass
@@ -62,6 +62,12 @@ def prefetch_evenements(queryset):
             .order_by("date_effet"),
         ),
         Prefetch(
+            "conjoints",
+            queryset=Conjoint.objects.select_related("agent", "operation").prefetch_related(
+                Prefetch("pieces_jointes", queryset=liens)
+            ),
+        ),
+        Prefetch(
             "classements",
             queryset=Classement.objects.select_related(
                 "echelon__grade__categorie", "agent", "operation"
@@ -104,7 +110,11 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
         events.append(EvenementAgent(row, "classement", kind, row.date_effet))
         previous = row
 
-    order = {"contrat": 0, "affectation": 1, "classement": 2}
+    # Wife D5: a Mariage, dated on the marriage.
+    for row in agent.conjoints.all():
+        events.append(EvenementAgent(row, "conjoint", Evenement.MARIAGE, row.date_mariage))
+
+    order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3}
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 

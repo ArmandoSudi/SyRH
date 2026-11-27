@@ -67,7 +67,7 @@ The MVP goal: one reliable, historised agent record.
   author cannot validate: their superior does, by function (chef de bureau, chef de service,
   directeur), and approval by HR management is configurable per type of operation (`TRA-01`,
   `TRA-02`, `Q20`, `Q23`). Builds the MVP assumptions of `Q21`, `Q22` and `Q24` to `Q26`.
-- [ ] **2.12 Wife** — recorded on a marriage certificate; refused for a female agent's husband
+- [x] **2.12 Wife** — recorded on a marriage certificate; refused for a female agent's husband
   (`ADM-12`).
 - [ ] **2.13 Children** — recorded on a birth certificate, with no maximum number
   (`ADM-13`, `ADM-17`, `Q34`).

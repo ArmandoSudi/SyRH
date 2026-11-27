@@ -77,6 +77,7 @@ const AGENT: api.AgentDetail = {
     fin_periode_essai: '2008-04-01',
   },
   engagement: null,
+  conjoint: null,
 }
 
 const EVENEMENTS: evenementsApi.EvenementEtat[] = [
@@ -361,6 +362,67 @@ describe('AgentSummaryView', () => {
       expect(validated.wrapper.find('[data-test="fiche-engagement-validation"]').exists()).toBe(
         false,
       )
+    })
+  })
+
+  describe('dependants (wife D11)', () => {
+    const CONJOINT: api.Conjoint = {
+      id: 4,
+      nom: 'Mbuyi',
+      postnom: 'Kanku',
+      prenom: 'Ruth',
+      date_naissance: '1985-05-02',
+      lieu_naissance: 'Kananga',
+      date_mariage: '2010-08-14',
+      operation: {
+        id: 9,
+        type_operation: 'mariage',
+        statut: 'brouillon',
+        statut_libelle: 'Brouillon',
+        auteur: 1,
+        dernier_motif: null,
+      },
+    }
+    const EDITOR = ['agents.add_conjoint', 'agents.change_conjoint']
+
+    it('says when no dependant is recorded, and offers to add the wife to its editors', async () => {
+      const reader = await mountAt('/agents/7')
+      expect(reader.wrapper.get('[data-test="fiche-dependants-vide"]').text()).toBe(
+        'Aucun dépendant enregistré.',
+      )
+      expect(reader.wrapper.find('[data-test="fiche-conjoint-ajouter"]').exists()).toBe(false)
+      signIn(...EDITOR)
+      const editor = await mountAt('/agents/7')
+      expect(editor.wrapper.find('[data-test="fiche-conjoint-ajouter"]').exists()).toBe(true)
+    })
+
+    it('never offers a wife for a female agent', async () => {
+      signIn(...EDITOR)
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, sexe: 'F' })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.find('[data-test="fiche-conjoint-ajouter"]').exists()).toBe(false)
+    })
+
+    it('shows the wife with her status, and Corriger while she is a draft', async () => {
+      signIn(...EDITOR)
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, conjoint: CONJOINT })
+      const { wrapper } = await mountAt('/agents/7')
+      expect(wrapper.get('[data-test="fiche-conjoint"]').text()).toContain('Mbuyi Kanku Ruth')
+      expect(wrapper.get('[data-test="fiche-conjoint-statut"]').text()).toBe('Brouillon')
+      expect(wrapper.find('[data-test="fiche-conjoint-ajouter"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="fiche-conjoint-corriger"]').exists()).toBe(true)
+
+      const soumise = {
+        ...CONJOINT.operation!,
+        statut: 'soumise' as const,
+        statut_libelle: 'Soumise',
+      }
+      vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+        ...AGENT,
+        conjoint: { ...CONJOINT, operation: soumise },
+      })
+      const sent = await mountAt('/agents/7')
+      expect(sent.wrapper.find('[data-test="fiche-conjoint-corriger"]').exists()).toBe(false)
     })
   })
 })

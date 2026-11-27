@@ -235,6 +235,10 @@ class Agent(BaseModel):
             return StatutAgent.EN_VALIDATION
         return StatutAgent.SANS_CONTRAT
 
+    def conjoint_valide(self) -> "Conjoint | None":
+        """The agent's wife once her Mariage is validated, else None (wife D7)."""
+        return next(iter(self.validees("conjoints")), None)
+
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
         return self._au("affectations", jour)
@@ -972,6 +976,144 @@ DOCUMENT_FIXED_FIELDS = (
 )  # fmt: skip
 
 
+EPOUX_EXCLU = "L'époux d'une agente n'est pas pris en compte comme dépendant."
+CONJOINT_UNIQUE = "Cet agent a déjà une épouse enregistrée."
+CONJOINT_AGENT_FIXED = "Une épouse ne peut pas passer à un autre agent."
+CONJOINT_NEVER_DELETED = "Une épouse n'est jamais supprimée : corrigez-la."
+MARIAGE_FUTUR = "La date du mariage ne peut pas être dans le futur."
+MARIAGE_AVANT_NAISSANCE = "Le mariage ne peut pas précéder la naissance de {qui}."
+
+
+class Conjoint(BaseModel):
+    """An agent's wife, recorded on a marriage certificate (wife D1 to D4, ADM-12).
+
+    Refused for a female agent: her husband is never a dependant. One wife per
+    agent until phase 2.14 records the end of the status. A dependant only once
+    her Mariage operation is validated (validation workflow D14). Never deleted.
+    """
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="conjoints"
+    )
+    nom = models.CharField("nom", max_length=100)
+    postnom = models.CharField("postnom", max_length=100, blank=True)
+    prenom = models.CharField("prénom", max_length=100, blank=True)
+    date_naissance = models.DateField("date de naissance")
+    lieu_naissance = models.CharField("lieu de naissance", max_length=150)
+    date_mariage = models.DateField(
+        "date du mariage", help_text="Telle qu'elle figure sur l'acte de mariage."
+    )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="conjoints",
+    )  # validation workflow D12
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )  # documents on events D6
+
+    class Meta:
+        verbose_name = "épouse"
+        verbose_name_plural = "épouses"
+        ordering = ["agent", "date_mariage"]
+        default_permissions = NO_DELETE
+        constraints = [
+            # D3; phase 2.14 limits it to the wife whose status has not ended.
+            models.UniqueConstraint(
+                fields=["agent"], name="conjoint_un_par_agent",
+                violation_error_message=CONJOINT_UNIQUE,
+            ),
+            models.CheckConstraint(
+                condition=Q(nom__regex=r"\S") & Q(lieu_naissance__regex=r"\S"),
+                name="conjoint_nom_renseigne",
+                violation_error_message="Le nom et le lieu de naissance sont obligatoires.",
+            ),
+            models.CheckConstraint(
+                condition=Q(date_mariage__gte=F("date_naissance")),
+                name="conjoint_mariage_apres_naissance",
+                violation_error_message=MARIAGE_AVANT_NAISSANCE.format(qui="l'épouse"),
+            ),
+            models.CheckConstraint(
+                condition=Q(date_naissance__gte=EARLIEST_BIRTH),
+                name="conjoint_naissance_apres_1900",
+                violation_error_message="La date de naissance doit être après 1900.",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        noms = " ".join(part for part in (self.nom, self.postnom, self.prenom) if part)
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{noms}, épouse de {matricule}"
+
+    @property
+    def evenement(self) -> str | None:
+        """Always a Mariage (wife D5)."""
+        from apps.referentiels.models import Evenement
+
+        return Evenement.MARIAGE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_mariage
+
+    def normalise(self) -> None:
+        for name in ("nom", "postnom", "prenom", "lieu_naissance"):
+            setattr(self, name, " ".join((getattr(self, name) or "").split()))
+
+    def check_rules(self) -> None:
+        """A female agent's husband, a second wife, the dates, the agent fixed, frozen
+        while submitted (D2 to D4, validation D16)."""
+        errors: dict[str, list[str]] = {}
+        agent = self.agent if self.agent_id else None
+        today = timezone.localdate()
+        if agent is not None and agent.sexe == Agent.Sexe.FEMININ:
+            errors["agent"] = [EPOUX_EXCLU]
+        elif agent is not None:
+            others = type(self)._base_manager.filter(agent_id=self.agent_id)
+            if self.pk is not None:
+                others = others.exclude(pk=self.pk)
+            if others.exists():
+                errors["agent"] = [CONJOINT_UNIQUE]
+        naissance, mariage = self.date_naissance, self.date_mariage
+        if isinstance(naissance, date) and naissance > today:
+            errors["date_naissance"] = [BIRTH_FUTURE]
+        if isinstance(mariage, date):
+            if mariage > today:
+                errors.setdefault("date_mariage", []).append(MARIAGE_FUTUR)
+            elif isinstance(naissance, date) and mariage < naissance:
+                errors.setdefault("date_mariage", []).append(
+                    MARIAGE_AVANT_NAISSANCE.format(qui="l'épouse")
+                )
+            elif agent is not None and mariage < agent.date_naissance:
+                errors.setdefault("date_mariage", []).append(
+                    MARIAGE_AVANT_NAISSANCE.format(qui="l'agent")
+                )
+        if agent_change(self):
+            errors["agent"] = [CONJOINT_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.normalise()
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(CONJOINT_NEVER_DELETED)
+
+
 def chemin_document(instance, filename) -> str:
     """documents/<yyyy>/<mm>/<uuid>, never the original name (D4)."""
     now = timezone.now()
@@ -1128,7 +1270,7 @@ class Document(BaseModel):
 
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
-MODELES_EVENEMENT = ("contrat", "affectation", "classement")
+MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint")
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."

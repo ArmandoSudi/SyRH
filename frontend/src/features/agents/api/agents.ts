@@ -138,6 +138,43 @@ export interface AgentDetail extends AgentResume {
   contrat_actuel: ContratResume | null
   /** The hiring's operation while it is not validated (validation workflow D19). */
   engagement: OperationEvenement | null
+  /** The agent's wife, whatever her status, or null (wife D10). */
+  conjoint: Conjoint | null
+}
+
+/** The fields of a wife a user enters (wife D1). */
+export interface ConjointSaisie {
+  nom: string
+  postnom: string
+  prenom: string
+  /** YYYY-MM-DD. */
+  date_naissance: string | null
+  lieu_naissance: string
+  /** YYYY-MM-DD. */
+  date_mariage: string | null
+}
+
+/** An agent's wife with her operation (wife D10). */
+export interface Conjoint extends ConjointSaisie {
+  id: number
+  operation: OperationEvenement | null
+}
+
+/** Adds the agent's wife; opens her Mariage operation in draft (wife D7). */
+export function ajouterConjoint(agentId: number, data: ConjointSaisie): Promise<Conjoint> {
+  return request<Conjoint>(`/api/agents/${agentId}/conjoint/`, { method: 'POST', body: data })
+}
+
+/** Corrects the wife while she is a draft or rejected (wife D10). */
+export function corrigerConjoint(
+  agentId: number,
+  id: number,
+  data: Partial<ConjointSaisie>,
+): Promise<Conjoint> {
+  return request<Conjoint>(`/api/agents/${agentId}/conjoint/${id}/`, {
+    method: 'PATCH',
+    body: data,
+  })
 }
 
 /** One agent with their whole file (agent summary page). */

@@ -188,6 +188,11 @@ PIECE_JOINTE_EDIT_PERMISSIONS = tuple(
 )
 AGENT_FILE_EDIT_PERMISSIONS = AGENT_DOCUMENT_EDIT_PERMISSIONS + PIECE_JOINTE_EDIT_PERMISSIONS
 
+# Dependants, entered by Administration du personnel (wife D9, ADM-12).
+DEPENDANT_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_conjoint" for action in ("view", "add", "change")
+)
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -216,8 +221,10 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Gestion de carrière": (
         REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS
     ),
-    "Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS,
-    "Chef de service — Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS,
+    "Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS,
+    "Chef de service — Administration du personnel": (
+        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS
+    ),
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Direction RH": COORDONNEES_READ_PERMISSIONS + VALIDATION_DRH_PERMISSIONS,

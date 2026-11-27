@@ -24,6 +24,7 @@ import {
   formatAnciennete,
   nomComplet,
 } from '@/features/agents/components/fiche'
+import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import { statutSeverity } from '@/features/agents/components/statuts'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { fetchUnites, type Unite } from '@/features/referentiels/api/referentiels'
@@ -107,6 +108,22 @@ function imprimer() {
 }
 
 const etapes = computed(() => chronologie(evenements.value))
+
+// Dependants (wife D11): Administration du personnel adds and corrects the wife.
+const conjointDialogue = ref(false)
+const peutAjouterConjoint = computed(
+  () =>
+    auth.can('agents.add_conjoint') && agent.value?.sexe === 'M' && agent.value.conjoint === null,
+)
+const peutCorrigerConjoint = computed(() => {
+  const c = agent.value?.conjoint
+  return auth.can('agents.change_conjoint') && !!c?.operation && modifiable(c.operation.statut)
+})
+
+async function conjointEnregistre() {
+  toast.add({ severity: 'success', summary: 'Épouse enregistrée.', life: 4000 })
+  if (agent.value) await charger(agent.value.id)
+}
 
 /** The author submits a draft or rejected step from the timeline (validation D21). */
 function peutSoumettre(etape: EtapeChronologie): boolean {
@@ -355,6 +372,65 @@ const coordonnees = computed<[string, string][]>(() => {
           </dl>
           <p v-else class="sy-muted">Aucun compte en vigueur.</p>
         </section>
+        <section class="sy-card" data-test="fiche-dependants">
+          <h2 class="sy-card-title titre-carte">
+            <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>
+            Dépendants
+          </h2>
+          <dl v-if="agent.conjoint" class="liste" data-test="fiche-conjoint">
+            <dt>Épouse</dt>
+            <dd>
+              {{
+                [agent.conjoint.nom, agent.conjoint.postnom, agent.conjoint.prenom]
+                  .filter(Boolean)
+                  .join(' ')
+              }}
+              <Tag
+                v-if="agent.conjoint.operation && agent.conjoint.operation.statut !== 'validee'"
+                :value="agent.conjoint.operation.statut_libelle"
+                :severity="statutOperationSeverity(agent.conjoint.operation.statut)"
+                data-test="fiche-conjoint-statut"
+              />
+              <span class="bloc sy-muted">
+                Née le {{ formatDate(agent.conjoint.date_naissance) }} à
+                {{ agent.conjoint.lieu_naissance }}, mariée le
+                {{ formatDate(agent.conjoint.date_mariage) }}
+              </span>
+            </dd>
+          </dl>
+          <p v-else class="sy-muted" data-test="fiche-dependants-vide">
+            Aucun dépendant enregistré.
+          </p>
+          <div class="actions-carte sy-no-print">
+            <Button
+              v-if="peutAjouterConjoint"
+              label="Ajouter l'épouse"
+              icon="pi pi-plus"
+              size="small"
+              severity="secondary"
+              outlined
+              data-test="fiche-conjoint-ajouter"
+              @click="conjointDialogue = true"
+            />
+            <Button
+              v-if="peutCorrigerConjoint"
+              label="Corriger"
+              icon="pi pi-pencil"
+              size="small"
+              severity="secondary"
+              outlined
+              data-test="fiche-conjoint-corriger"
+              @click="conjointDialogue = true"
+            />
+          </div>
+          <ConjointDialog
+            v-if="peutAjouterConjoint || peutCorrigerConjoint"
+            v-model:visible="conjointDialogue"
+            :agent-id="agent.id"
+            :conjoint="agent.conjoint"
+            @enregistre="conjointEnregistre"
+          />
+        </section>
       </div>
 
       <section class="sy-card chronologie-carte" data-test="fiche-chronologie">
@@ -418,6 +494,16 @@ const coordonnees = computed<[string, string][]>(() => {
 </template>
 
 <style scoped>
+.actions-carte {
+  display: flex;
+  gap: var(--sy-space-2);
+  margin-top: var(--sy-space-3);
+}
+
+.actions-carte:empty {
+  display: none;
+}
+
 .soumettre {
   margin-left: auto;
 }

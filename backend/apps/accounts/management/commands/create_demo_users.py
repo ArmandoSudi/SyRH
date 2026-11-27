@@ -20,6 +20,9 @@ COMPTES_AGENTS = {
     "demo.chef-bureau-carriere": "ARPTC/0013/2019",
     "demo.chef-carriere": "ARPTC/0002/2008",
     "demo.direction": "ARPTC/0001/2008",
+    # Service Administration du personnel (wife): an assistant and the chef de service.
+    "demo.personnel": "ARPTC/0007/2015",
+    "demo.chef-personnel": "ARPTC/0015/2017",
 }
 
 
