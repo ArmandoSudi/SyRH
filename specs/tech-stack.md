@@ -105,7 +105,9 @@ specs/              this constitution
   rows' `operation` field, its filter and its checks.
 - **Dependants are event records under the workflow** (roadmap 2.12): `agents.Conjoint` is an
   event model (`MODELES_EVENEMENT`, a Mariage dated on the marriage) with its own `operation`;
-  `Agent.conjoint_valide()` reads a validated wife. Children (2.13) follow the same pattern.
+  `Agent.conjoint_valide()` reads a validated wife. Children (2.13) follow the same pattern:
+  `agents.Enfant` (a Naissance dated on the birth), `Agent.enfants_valides()`. Both are written
+  through one `DependantViewSet` (`apps/agents/dependant_views.py`).
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates

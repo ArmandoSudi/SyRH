@@ -69,7 +69,7 @@ The MVP goal: one reliable, historised agent record.
   `TRA-02`, `Q20`, `Q23`). Builds the MVP assumptions of `Q21`, `Q22` and `Q24` to `Q26`.
 - [x] **2.12 Wife** — recorded on a marriage certificate; refused for a female agent's husband
   (`ADM-12`).
-- [ ] **2.13 Children** — recorded on a birth certificate, with no maximum number
+- [x] **2.13 Children** — recorded on a birth certificate, with no maximum number
   (`ADM-13`, `ADM-17`, `Q34`).
 - [ ] **2.14 End of dependant status** — death, divorce, a child's marriage, a child reaching
   25 completed years, with no extension (`ADM-15`, `ADM-16`, `Q1`).

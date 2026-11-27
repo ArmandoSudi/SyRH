@@ -101,3 +101,9 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and earlier phases.
 
 | # | Decision | Reason |
 | --- | --- | --- |
+| D15 | The duplicate-child message shows under the **Nom** field, so the form displays it in place. | The rule compares the names; a general message would sit far from them. |
+| D16 | The age limit is checked only when a child is added, not when a draft is corrected. | A recorded child's end of status belongs to phase 2.14. |
+| D17 | The wife's and the children's API share one `DependantViewSet` (`conjoint_views.py` renamed `dependant_views.py`). | The two endpoints differ only by model, fields and messages. |
+| D18 | The agent detail returns each child's `age`, computed by the server on the day. | The same rule as the agent's age (completed years), shown on the card. |
+| D19 | The wife and the children sit in one list on the Dépendants card. | Two lists left their label columns misaligned. |
+| D20 | Demo: `ARPTC/0001/2008` has two children and `ARPTC/0002/2008`, a female agent, one, all entered before the workflow with their birth certificates. | The card and the screenshots show both cases. |
