@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.accounts.management.commands.create_demo_users import lier_comptes_demo
 from apps.agents.documents import create_document
+from apps.agents.durees import ajoute_mois
 from apps.agents.management.commands.demo_files import pdf, png
 from apps.agents.models import (
     Affectation,
@@ -21,6 +22,7 @@ from apps.agents.models import (
     Coordonnees,
     Document,
     Enfant,
+    FinDependance,
     PieceJointe,
 )
 from apps.referentiels.models import (
@@ -307,6 +309,10 @@ DOCUMENTS = {
         ("CTR", "Contrat Tshibangu.pdf", date(2015, 3, 1),
          ("pdf", "Contrat de travail", "Didier Tshibangu"),
          "Déposée sur le mauvais agent : contrat de M. Tshibangu."),
+        ("AMA", "Acte de mariage Bahati.pdf", date(2009, 5, 16),
+         ("pdf", "Acte de mariage", "Josué Bahati Mugisha et Esther Kavira Muhindo"), None),
+        ("JDV", "Jugement de divorce Bahati.pdf", date(2021, 3, 12),
+         ("pdf", "Jugement de divorce", "Bahati Mugisha c. Kavira Muhindo"), None),
     ],
 }  # fmt: skip
 
@@ -335,19 +341,26 @@ LIENS = {
     "ARPTC/0005/2012": [
         ("Décision de mutation Goma.pdf", "affectation", date(2019, 1, 1)),
         ("Décision de mutation Goma.pdf", "classement", date(2019, 1, 1)),
+        ("Acte de mariage Bahati.pdf", "conjoint", date(2009, 5, 16)),
+        ("Jugement de divorce Bahati.pdf", "findependance", date(2021, 3, 12)),
     ],
 }
 RETRAITS_APRES_LIENS = {
     "Décision d'affectation trésorerie.pdf": "Version non signée : à remplacer par l'originale.",
 }
 EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
-                  "conjoint": "date_mariage", "enfant": "date_naissance"}  # fmt: skip
+                  "conjoint": "date_mariage", "enfant": "date_naissance",
+                  "findependance": "date_fin"}  # fmt: skip
 
 # Wives by matricule (wife D1): entered before the workflow, so already dependants.
 CONJOINTS = {
     "ARPTC/0001/2008": {"nom": "Mbuyi", "postnom": "Tshiela", "prenom": "Marie",
                         "date_naissance": date(1976, 3, 12), "lieu_naissance": "Kananga",
                         "date_mariage": date(2001, 7, 21)},
+    # Divorced in 2021 (FINS): no longer a dependant; the agent may remarry.
+    "ARPTC/0005/2012": {"nom": "Kavira", "postnom": "Muhindo", "prenom": "Esther",
+                        "date_naissance": date(1984, 4, 10), "lieu_naissance": "Goma",
+                        "date_mariage": date(2009, 5, 16)},
 }  # fmt: skip
 
 # Children by matricule (children D1): entered before the workflow, so already
@@ -364,6 +377,15 @@ ENFANTS = {
          "date_naissance": date(2012, 4, 15), "lieu_naissance": "Matadi"},
     ],
 }  # fmt: skip
+
+# A child who reaches 25 in 45 days from the day the command first runs, for the
+# dashboard's deadlines (end of dependant status D14).
+ENFANT_PROCHE_25 = ("ARPTC/0003/2010", {"nom": "Ilunga", "postnom": "Kasongo", "prenom": "David",
+                                        "sexe": "M", "lieu_naissance": "Lubumbashi"})  # fmt: skip
+
+# Ends of dependant status (end of dependant status D1), entered before the workflow:
+# matricule -> the wife's marriage date, cause, end date.
+FINS = {"ARPTC/0005/2012": [(date(2009, 5, 16), FinDependance.Motif.DIVORCE, date(2021, 3, 12))]}
 
 
 def demo_file(recipe: tuple) -> bytes:
@@ -401,7 +423,7 @@ class Command(BaseCommand):
 
         created = contacts = contracts = assignments = classifications = accounts = documents = (
             links
-        ) = conjoints = enfants = 0
+        ) = conjoints = enfants = fins = 0
         with transaction.atomic():
             for matricule, nom, postnom, prenom, sexe, naissance, lieu, *nationalite in AGENTS:
                 agent, new = Agent.objects.get_or_create(
@@ -485,13 +507,25 @@ class Command(BaseCommand):
                     if new:
                         self.stdout.write(f"créé  {row}")
                     conjoints += int(new)
-                for values in ENFANTS.get(matricule, []):
+                enfants_demo = list(ENFANTS.get(matricule, []))
+                if matricule == ENFANT_PROCHE_25[0]:
+                    naissance = ajoute_mois(timezone.localdate() + timedelta(days=45), -12 * 25)
+                    enfants_demo.append({**ENFANT_PROCHE_25[1], "date_naissance": naissance})
+                for values in enfants_demo:
                     row, new = Enfant.objects.get_or_create(
-                        agent=agent, date_naissance=values["date_naissance"], defaults=values
+                        agent=agent, nom=values["nom"], prenom=values["prenom"], defaults=values
                     )
                     if new:
                         self.stdout.write(f"créé  {row}")
                     enfants += int(new)
+                for mariage, motif, jour in FINS.get(matricule, []):
+                    epouse = Conjoint.objects.get(agent=agent, date_mariage=mariage)
+                    row, new = FinDependance.objects.get_or_create(
+                        conjoint=epouse, defaults={"agent": agent, "motif": motif, "date_fin": jour}
+                    )
+                    if new:
+                        self.stdout.write(f"créé  {row}")
+                    fins += int(new)
                 for code, nom, jour, recipe, motif in DOCUMENTS.get(matricule, []):
                     documents += self.document(agent, code, nom, jour, recipe, motif)
                 for nom, modele, jour in LIENS.get(matricule, []):
@@ -508,7 +542,7 @@ class Command(BaseCommand):
             f"{contacts} fiches de coordonnées créées, {contracts} contrats créés, "
             f"{assignments} affectations créées, {classifications} classements créés, "
             f"{accounts} comptes bancaires créés, {conjoints} épouses créées, "
-            f"{enfants} enfants créés, "
+            f"{enfants} enfants créés, {fins} fins de qualité de dépendant créées, "
             f"{documents} pièces déposées, "
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent."
         )
@@ -518,7 +552,8 @@ class Command(BaseCommand):
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
         model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
-                 "conjoint": Conjoint, "enfant": Enfant}[modele]  # fmt: skip
+                 "conjoint": Conjoint, "enfant": Enfant,
+                 "findependance": FinDependance}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(

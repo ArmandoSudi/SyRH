@@ -138,8 +138,8 @@ export interface AgentDetail extends AgentResume {
   contrat_actuel: ContratResume | null
   /** The hiring's operation while it is not validated (validation workflow D19). */
   engagement: OperationEvenement | null
-  /** The agent's wife, whatever her status, or null (wife D10). */
-  conjoint: Conjoint | null
+  /** The agent's wives by marriage date, whatever their status (end of dependant status D12). */
+  conjoints: Conjoint[]
   /** The agent's children, oldest first, whatever their status (children D12). */
   enfants: Enfant[]
 }
@@ -160,6 +160,67 @@ export interface ConjointSaisie {
 export interface Conjoint extends ConjointSaisie {
   id: number
   operation: OperationEvenement | null
+  /** The end of her dependant status, whatever its status, or null. */
+  fin: FinDependance | null
+}
+
+export type MotifFin = 'deces' | 'divorce' | 'mariage_enfant'
+
+/** The end of a dependant's status with its operation (end of dependant status D12). */
+export interface FinDependance {
+  id: number
+  motif: MotifFin
+  motif_libelle: string
+  /** YYYY-MM-DD. */
+  date_fin: string
+  operation: OperationEvenement | null
+}
+
+/** What a user enters to end a dependant's status: the wife or the child, never both. */
+export interface FinDependanceSaisie {
+  conjoint?: number | null
+  enfant?: number | null
+  motif: MotifFin | ''
+  /** YYYY-MM-DD. */
+  date_fin: string | null
+}
+
+/** Records the end of a dependant's status; opens its operation in draft (D6). */
+export function ajouterFin(agentId: number, data: FinDependanceSaisie): Promise<FinDependance> {
+  return request<FinDependance>(`/api/agents/${agentId}/fins-dependance/`, {
+    method: 'POST',
+    body: data,
+  })
+}
+
+/** Corrects the end while it is a draft or rejected (D12). */
+export function corrigerFin(
+  agentId: number,
+  id: number,
+  data: Partial<FinDependanceSaisie>,
+): Promise<FinDependance> {
+  return request<FinDependance>(`/api/agents/${agentId}/fins-dependance/${id}/`, {
+    method: 'PATCH',
+    body: data,
+  })
+}
+
+/** A child who reaches the age limit soon (end of dependant status D14). */
+export interface EcheanceEnfant {
+  id: number
+  nom: string
+  postnom: string
+  prenom: string
+  sexe: 'M' | 'F'
+  date_naissance: string
+  date_limite: string
+  jours_restants: number
+  agent: { id: number; matricule: string; nom: string }
+}
+
+/** The children in force who reach the age limit within `jours` days, soonest first. */
+export function fetchEcheancesEnfants(jours = 90): Promise<EcheanceEnfant[]> {
+  return request<EcheanceEnfant[]>(`/api/agents/echeances-enfants/?jours=${jours}`)
 }
 
 /** Adds the agent's wife; opens her Mariage operation in draft (wife D7). */
@@ -197,7 +258,10 @@ export interface Enfant extends EnfantSaisie {
   date_naissance: string
   /** Completed years today. */
   age: number
+  /** The day it reaches the age limit, or null without a limit (D9). */
+  date_limite: string | null
   operation: OperationEvenement | null
+  fin: FinDependance | null
 }
 
 /** Adds a child; opens its Naissance operation in draft (children D8). */

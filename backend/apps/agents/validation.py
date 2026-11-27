@@ -46,7 +46,8 @@ def ouvrir_operation(row: Model, auteur) -> Operation:
 
 def lignes(operation: Operation) -> list[Model]:
     return [*operation.contrats.all(), *operation.affectations.all(), *operation.classements.all(),
-            *operation.conjoints.all(), *operation.enfants.all()]  # fmt: skip
+            *operation.conjoints.all(), *operation.enfants.all(),
+            *operation.fins_dependance.all()]  # fmt: skip
 
 
 def verifier_pieces(operation: Operation) -> list[str]:

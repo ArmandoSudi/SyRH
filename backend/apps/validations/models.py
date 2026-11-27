@@ -27,6 +27,7 @@ class TypeOperation(models.TextChoices):
     MUTATION = "mutation", "Mutation ou changement de fonction"
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
+    FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
 
 
 class StatutOperation(models.TextChoices):

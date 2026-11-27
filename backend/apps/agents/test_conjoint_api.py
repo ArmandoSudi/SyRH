@@ -82,14 +82,14 @@ class ConjointApiTests(Base):
         self.assertEqual(other.status_code, 403)
 
     def test_the_detail_carries_the_wife_for_every_reader(self):
-        self.assertIsNone(
-            self.api(self.attache).get(f"/api/agents/{self.mari.pk}/").json()["conjoint"]
+        self.assertEqual(
+            self.api(self.attache).get(f"/api/agents/{self.mari.pk}/").json()["conjoints"], []
         )
         self.api(self.attache).post(self.url(), self.DATA, format="json")
         for user in (self.attache, member("social", "Social")):
             body = self.api(user).get(f"/api/agents/{self.mari.pk}/").json()
-            self.assertEqual(body["conjoint"]["nom"], "Mbuyi")
-            self.assertEqual(body["conjoint"]["operation"]["statut"], "brouillon")
+            self.assertEqual(body["conjoints"][0]["nom"], "Mbuyi")
+            self.assertEqual(body["conjoints"][0]["operation"]["statut"], "brouillon")
         events = self.api(self.attache).get(f"/api/agents/{self.mari.pk}/evenements/").json()
         mariage = next(e for e in events if e["modele"] == "conjoint")
         self.assertEqual((mariage["evenement"], mariage["details"]["nom"]), ("mariage", "Mbuyi"))

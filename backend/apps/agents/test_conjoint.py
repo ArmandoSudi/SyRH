@@ -59,8 +59,6 @@ class ConjointTests(TestCase):
         epouse(self.homme).save()
         self.assertEqual(errors_of(epouse(self.homme, nom="Autre").save),
                          {"agent": [CONJOINT_UNIQUE]})  # fmt: skip
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            Conjoint._base_manager.bulk_create([epouse(self.homme, nom="Autre")])
 
     def test_dates(self):
         demain = timezone.localdate() + timedelta(days=1)

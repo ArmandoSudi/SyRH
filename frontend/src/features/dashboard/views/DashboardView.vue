@@ -4,6 +4,7 @@ import DataTable from 'primevue/datatable'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 
+import EcheancesEnfantsCard from '@/features/agents/components/EcheancesEnfantsCard.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 
 import DonutChart, { type DonutSegment } from '@/shared/ui/DonutChart.vue'
@@ -98,6 +99,9 @@ const sparkline = [38, 52, 44, 70, 58, 86, 64]
     <Message v-if="!auth.hasProfile" severity="warn" :closable="false" data-test="no-profile">
       Aucun profil ne vous est attribué. Contactez l'administrateur du système.
     </Message>
+
+    <!-- Real data (end of dependant status D14); the rest is demonstration data. -->
+    <EcheancesEnfantsCard v-if="auth.can('accounts.access_agents')" />
 
     <p class="demo">
       <Tag severity="secondary" value="Données de démonstration" />

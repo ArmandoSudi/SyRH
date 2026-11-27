@@ -87,9 +87,12 @@ class EventTests(Base):
         for row, operation in ((cadet, op_cadet), (aine, op_aine)):
             self.acte(row)
             services.valider(services.soumettre(operation, self.attache), self.chef_bureau)
-        self.assertEqual(Agent.objects.get(pk=self.parent.pk).enfants_valides(), [aine, cadet])
+        self.assertEqual(
+            Agent.objects.get(pk=self.parent.pk).enfants_a_charge(timezone.localdate()),
+            [aine, cadet],
+        )
         prefetched = prefetch_evenements(Agent.objects.filter(pk=self.parent.pk)).get()
-        self.assertEqual(prefetched.enfants_valides(), [aine, cadet])
+        self.assertEqual(prefetched.enfants_a_charge(timezone.localdate()), [aine, cadet])
 
     def test_events_query_count_fixed(self):
         def count():

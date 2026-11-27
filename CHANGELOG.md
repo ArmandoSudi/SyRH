@@ -29,7 +29,13 @@ the work is merged.
   is recorded once across agents and refused past the age limit; it is a Naissance event needing
   the birth certificate, and a dependant once validated. Run `migrate`; for the demo, rerun
   `create_demo_agents`.
-<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 88e2799 6eceb64 35371be 4ca99a2 c2be15a 3280bd3 1077930 28d6014 67e3dcc 56ba500 7156929 2d27278 204347e de8f51b -->
+- End of dependant status (roadmap 2.14): **Fin de qualité** on a validated wife or child records
+  a death, a divorce or a child's marriage, with the piece of its cause, under the validation
+  workflow. A child stops counting at 25 with no entry; the dashboard lists children reaching 25
+  within 90 days; an agent can remarry once the previous wife's end is validated. The agent
+  detail now returns `conjoints` (every wife). Run `migrate`; for the demo, rerun
+  `create_demo_agents`.
+<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 88e2799 6eceb64 35371be 4ca99a2 c2be15a 3280bd3 1077930 28d6014 67e3dcc 56ba500 7156929 2d27278 204347e de8f51b bdc2b53 fd7239c 23f4862 bb7d246 4721a86 0e7baa8 cb4c029 -->
 
 ## 2026-11-26
 

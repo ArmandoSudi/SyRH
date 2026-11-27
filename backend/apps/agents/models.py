@@ -67,6 +67,20 @@ def validee(row) -> bool:
     return row.operation_id is None or row.operation.statut == StatutOperation.VALIDEE
 
 
+def fin_de(dependant) -> "FinDependance | None":
+    """A dependant's end, recorded whatever its status, or None (select `fin`)."""
+    try:
+        return dependant.fin
+    except models.ObjectDoesNotExist:
+        return None
+
+
+def fin_au(dependant, jour: date) -> bool:
+    """Whether a dependant has a validated end on or before a day (end of status D8)."""
+    fin = fin_de(dependant)
+    return fin is not None and validee(fin) and fin.date_fin <= jour
+
+
 def check_operation_libre(row, errors: dict[str, list[str]]) -> None:
     """The rows of a submitted operation are frozen, in the admin too (D16)."""
     if row.pk is None:
@@ -235,13 +249,27 @@ class Agent(BaseModel):
             return StatutAgent.EN_VALIDATION
         return StatutAgent.SANS_CONTRAT
 
-    def conjoint_valide(self) -> "Conjoint | None":
-        """The agent's wife once her Mariage is validated, else None (wife D7)."""
-        return next(iter(self.validees("conjoints")), None)
+    def conjoint_a_charge(self, jour: date) -> "Conjoint | None":
+        """The wife who is a dependant on a day: validated, without a validated end on
+        or before it (end of dependant status D8; wife D7)."""
+        return next((c for c in self.validees("conjoints") if not fin_au(c, jour)), None)
 
-    def enfants_valides(self) -> list["Enfant"]:
-        """The agent's children whose Naissance is validated, oldest first (children D10)."""
-        return sorted(self.validees("enfants"), key=lambda e: (e.date_naissance, e.pk))
+    def enfants_a_charge(self, jour: date) -> list["Enfant"]:
+        """The children who are dependants on a day, oldest first: validated, without a
+        validated end on or before it, under the age limit read on that day (D8, D9)."""
+        from apps.referentiels.models import Cle, Parametre, ParametreManquant
+
+        from .durees import age_au
+
+        rows = [e for e in self.validees("enfants") if not fin_au(e, jour)]
+        if rows:
+            try:
+                limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
+            except ParametreManquant:
+                limite = None
+            if limite is not None:
+                rows = [e for e in rows if age_au(e.date_naissance, jour) < limite]
+        return sorted(rows, key=lambda e: (e.date_naissance, e.pk))
 
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
@@ -981,7 +1009,10 @@ DOCUMENT_FIXED_FIELDS = (
 
 
 EPOUX_EXCLU = "L'époux d'une agente n'est pas pris en compte comme dépendant."
-CONJOINT_UNIQUE = "Cet agent a déjà une épouse enregistrée."
+CONJOINT_UNIQUE = (
+    "Cet agent a déjà une épouse à charge : enregistrez d'abord la fin de sa qualité de dépendante."
+)
+MARIAGE_AVANT_FIN = "Le mariage ne peut pas précéder la fin de la précédente union ({jour})."
 CONJOINT_AGENT_FIXED = "Une épouse ne peut pas passer à un autre agent."
 CONJOINT_NEVER_DELETED = "Une épouse n'est jamais supprimée : corrigez-la."
 MARIAGE_FUTUR = "La date du mariage ne peut pas être dans le futur."
@@ -992,6 +1023,17 @@ ENFANT_AGE_LIMITE = "Un enfant de {n} ans révolus n'est plus à charge."
 ENFANT_AVANT_AGENT = "La naissance de l'enfant ne peut pas précéder celle de l'agent."
 ENFANT_AGENT_FIXED = "Un enfant ne peut pas passer à un autre agent."
 ENFANT_NEVER_DELETED = "Un enfant n'est jamais supprimé : corrigez-le."
+
+FIN_UN_DEPENDANT = "Indiquez l'épouse ou l'enfant dont la qualité de dépendant prend fin."
+FIN_MOTIF_EPOUSE = "Le mariage d'un enfant ne concerne pas une épouse."
+FIN_MOTIF_ENFANT = "Un divorce ne concerne pas un enfant."
+FIN_AUTRE_AGENT = "Ce dépendant n'appartient pas à cet agent."
+FIN_NON_VALIDE = "Ce dépendant n'est pas encore validé : corrigez ou laissez sa saisie."
+FIN_DEJA = "La fin de la qualité de dépendant est déjà enregistrée pour ce dépendant."
+FIN_FUTURE = "La date de fin ne peut pas être dans le futur."
+FIN_AVANT_DEBUT = "La date de fin ne peut pas précéder {debut} ({jour})."
+FIN_FIXE = "Une fin de qualité de dépendant ne change ni d'agent ni de dépendant."
+FIN_NEVER_DELETED = "Une fin de qualité de dépendant n'est jamais supprimée : corrigez-la."
 
 
 class Conjoint(BaseModel):
@@ -1034,11 +1076,6 @@ class Conjoint(BaseModel):
         ordering = ["agent", "date_mariage"]
         default_permissions = NO_DELETE
         constraints = [
-            # D3; phase 2.14 limits it to the wife whose status has not ended.
-            models.UniqueConstraint(
-                fields=["agent"], name="conjoint_un_par_agent",
-                violation_error_message=CONJOINT_UNIQUE,
-            ),
             models.CheckConstraint(
                 condition=Q(nom__regex=r"\S") & Q(lieu_naissance__regex=r"\S"),
                 name="conjoint_nom_renseigne",
@@ -1085,11 +1122,20 @@ class Conjoint(BaseModel):
         if agent is not None and agent.sexe == Agent.Sexe.FEMININ:
             errors["agent"] = [EPOUX_EXCLU]
         elif agent is not None:
+            # End of dependant status D10: a new wife once every earlier one has ended.
             others = type(self)._base_manager.filter(agent_id=self.agent_id)
             if self.pk is not None:
                 others = others.exclude(pk=self.pk)
-            if others.exists():
+            fins = FinDependance._base_manager.filter(conjoint__in=others).filter(VALIDEE)
+            if others.exclude(fin__in=fins).exists():
                 errors["agent"] = [CONJOINT_UNIQUE]
+            else:
+                derniere = max((f.date_fin for f in fins), default=None)
+                if (derniere and isinstance(self.date_mariage, date)
+                        and self.date_mariage < derniere):  # fmt: skip
+                    errors.setdefault("date_mariage", []).append(
+                        MARIAGE_AVANT_FIN.format(jour=fr(derniere))
+                    )
         naissance, mariage = self.date_naissance, self.date_mariage
         if isinstance(naissance, date) and naissance > today:
             errors["date_naissance"] = [BIRTH_FUTURE]
@@ -1264,6 +1310,165 @@ class Enfant(BaseModel):
         raise PermissionError(ENFANT_NEVER_DELETED)
 
 
+class FinDependance(BaseModel):
+    """The end of a wife's or a child's dependant status: death, divorce, a child's
+    marriage (end of dependant status D1 to D5, ADM-15).
+
+    One per dependant, once it is validated; under the validation workflow like
+    every event. A child reaching the age limit needs no entry (D9). Never deleted.
+    """
+
+    module = "agents"
+
+    class Motif(models.TextChoices):
+        DECES = "deces", "Décès"
+        DIVORCE = "divorce", "Divorce"
+        MARIAGE_ENFANT = "mariage_enfant", "Mariage de l'enfant"
+
+    # D5: the piece each cause requires, fixed in code.
+    PIECE_DU_MOTIF = {Motif.DECES: "ADC", Motif.DIVORCE: "JDV", Motif.MARIAGE_ENFANT: "AMA"}
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="fins_dependance"
+    )
+    conjoint = models.OneToOneField(
+        Conjoint, verbose_name="épouse", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="fin",
+    )  # fmt: skip
+    enfant = models.OneToOneField(
+        Enfant, verbose_name="enfant", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="fin",
+    )  # fmt: skip
+    motif = models.CharField("motif", max_length=20, choices=Motif.choices)
+    date_fin = models.DateField(
+        "date de fin", help_text="Date du décès, du jugement de divorce ou du mariage."
+    )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="fins_dependance",
+    )  # validation workflow D12
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )  # documents on events D6
+
+    class Meta:
+        verbose_name = "fin de qualité de dépendant"
+        verbose_name_plural = "fins de qualité de dépendant"
+        ordering = ["agent", "date_fin", "id"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(conjoint__isnull=False, enfant__isnull=True)
+                | Q(conjoint__isnull=True, enfant__isnull=False),
+                name="fin_un_dependant",
+                violation_error_message=FIN_UN_DEPENDANT,
+            ),
+            models.CheckConstraint(
+                condition=Q(motif__in=["deces", "divorce", "mariage_enfant"]),
+                name="fin_motif_valide",
+                violation_error_message="Motif de fin inconnu.",
+            ),
+            models.CheckConstraint(
+                condition=~Q(motif="divorce", conjoint__isnull=True),
+                name="fin_divorce_epouse",
+                violation_error_message=FIN_MOTIF_ENFANT,
+            ),
+            models.CheckConstraint(
+                condition=~Q(motif="mariage_enfant", enfant__isnull=True),
+                name="fin_mariage_enfant",
+                violation_error_message=FIN_MOTIF_EPOUSE,
+            ),
+        ]  # fmt: skip
+
+    @property
+    def dependant(self) -> "Conjoint | Enfant | None":
+        if self.conjoint_id:
+            return self.conjoint
+        return self.enfant if self.enfant_id else None
+
+    def __str__(self):
+        dependant = self.dependant
+        return f"Fin de qualité de dépendant : {dependant} ({self.get_motif_display().lower()})"
+
+    @property
+    def evenement(self) -> str | None:
+        """Always a Fin de qualité de dépendant (D6)."""
+        from apps.referentiels.models import Evenement
+
+        return Evenement.FIN_DEPENDANCE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_fin
+
+    @property
+    def piece_exigee(self) -> str:
+        """The code of the piece the cause requires (D5)."""
+        return self.PIECE_DU_MOTIF.get(self.motif, "")
+
+    def check_rules(self) -> None:
+        """The cause allowed, the dependant of this agent and validated, one end each,
+        the dates, fixed links, frozen while submitted (D2 to D4, validation D16)."""
+        errors: dict[str, list[str]] = {}
+        dependant = self.dependant
+        champ = "conjoint" if self.conjoint_id else "enfant"
+        if dependant is None or (self.conjoint_id and self.enfant_id):
+            errors["__all__"] = [FIN_UN_DEPENDANT]
+        else:
+            if self.motif == self.Motif.DIVORCE and self.enfant_id:
+                errors["motif"] = [FIN_MOTIF_ENFANT]
+            elif self.motif == self.Motif.MARIAGE_ENFANT and self.conjoint_id:
+                errors["motif"] = [FIN_MOTIF_EPOUSE]
+            if self.agent_id and dependant.agent_id != self.agent_id:
+                errors[champ] = [FIN_AUTRE_AGENT]
+            elif not validee(dependant):
+                errors[champ] = [FIN_NON_VALIDE]
+            else:
+                autres = type(self)._base_manager.filter(**{f"{champ}_id": dependant.pk})
+                if self.pk is not None:
+                    autres = autres.exclude(pk=self.pk)
+                if autres.exists():
+                    errors[champ] = [FIN_DEJA]
+            fin = self.date_fin
+            if isinstance(fin, date):
+                if fin > timezone.localdate():
+                    errors["date_fin"] = [FIN_FUTURE]
+                else:
+                    debut, quoi = (
+                        (dependant.date_mariage, "le mariage") if self.conjoint_id
+                        else (dependant.date_naissance, "la naissance")
+                    )  # fmt: skip
+                    if fin < debut:
+                        errors["date_fin"] = [FIN_AVANT_DEBUT.format(debut=quoi, jour=fr(debut))]
+        if self.pk is not None:
+            old = type(self)._base_manager.filter(pk=self.pk).values(
+                "agent_id", "conjoint_id", "enfant_id"
+            ).first()  # fmt: skip
+            now = {"agent_id": self.agent_id, "conjoint_id": self.conjoint_id,
+                   "enfant_id": self.enfant_id}  # fmt: skip
+            if old is not None and old != now:
+                errors["__all__"] = [*errors.get("__all__", []), FIN_FIXE]
+        check_operation_libre(self, errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(FIN_NEVER_DELETED)
+
+
 def chemin_document(instance, filename) -> str:
     """documents/<yyyy>/<mm>/<uuid>, never the original name (D4)."""
     now = timezone.now()
@@ -1420,7 +1625,8 @@ class Document(BaseModel):
 
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
-MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant")
+MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
+                     "findependance")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."

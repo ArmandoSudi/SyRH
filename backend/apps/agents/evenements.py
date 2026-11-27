@@ -14,7 +14,16 @@ from django.db.models import Model, Prefetch
 
 from apps.referentiels.models import Evenement
 
-from .models import Affectation, Agent, Classement, Conjoint, Contrat, Enfant, PieceJointe
+from .models import (
+    Affectation,
+    Agent,
+    Classement,
+    Conjoint,
+    Contrat,
+    Enfant,
+    FinDependance,
+    PieceJointe,
+)
 
 
 @dataclass
@@ -63,15 +72,21 @@ def prefetch_evenements(queryset):
         ),
         Prefetch(
             "conjoints",
-            queryset=Conjoint.objects.select_related("agent", "operation").prefetch_related(
-                Prefetch("pieces_jointes", queryset=liens)
-            ),
+            queryset=Conjoint.objects.select_related(
+                "agent", "operation", "fin__operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
             "enfants",
-            queryset=Enfant.objects.select_related("agent", "operation").prefetch_related(
-                Prefetch("pieces_jointes", queryset=liens)
-            ),
+            queryset=Enfant.objects.select_related(
+                "agent", "operation", "fin__operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
+            "fins_dependance",
+            queryset=FinDependance.objects.select_related(
+                "agent", "operation", "conjoint__agent", "enfant__agent"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
             "classements",
@@ -124,7 +139,12 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     for row in agent.enfants.all():
         events.append(EvenementAgent(row, "enfant", Evenement.NAISSANCE, row.date_naissance))
 
-    order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4}
+    # End of dependant status D6: dated on the end.
+    for row in agent.fins_dependance.all():
+        events.append(EvenementAgent(row, "findependance", Evenement.FIN_DEPENDANCE, row.date_fin))
+
+    order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
+             "findependance": 5}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 
