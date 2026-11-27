@@ -4,6 +4,7 @@ history D22, bank account D19)."""
 from datetime import date
 from io import StringIO
 
+from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 
@@ -26,7 +27,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_creates_valid_agents_once(self):
-        self.assertIn("12 créés", self.run_command())
+        self.assertIn("14 créés", self.run_command())
         for obj in Agent.objects.all():
             obj.full_clean()  # every rule holds
         self.assertEqual(set(Agent.objects.values_list("sexe", flat=True)), {"M", "F"})
@@ -41,10 +42,10 @@ class DemoAgentsTests(TestCase):
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
 
     @override_settings(DEBUG=True)
-    def test_gives_eleven_agents_valid_contact_details_once(self):
-        self.assertIn("11 fiches de coordonnées créées", self.run_command())
+    def test_gives_thirteen_agents_valid_contact_details_once(self):
+        self.assertIn("13 fiches de coordonnées créées", self.run_command())
         rows = Coordonnees.objects.all()
-        self.assertEqual(rows.count(), 11)
+        self.assertEqual(rows.count(), 13)
         for row in rows:
             row.full_clean()  # every rule holds
         self.assertEqual(
@@ -67,7 +68,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_types_then_valid_contracts_once(self):
-        self.assertIn("16 contrats créés", self.run_command())
+        self.assertIn("18 contrats créés", self.run_command())
         for row in Contrat.objects.select_related("type_contrat"):
             row.full_clean()  # every rule holds, the type open on the start date
 
@@ -97,8 +98,8 @@ class DemoAgentsTests(TestCase):
     @override_settings(DEBUG=True)
     def test_loads_the_reference_data_then_valid_positions_once(self):
         out = self.run_command()
-        self.assertIn("15 affectations créées", out)
-        self.assertIn("17 classements créés", out)
+        self.assertIn("17 affectations créées", out)
+        self.assertIn("19 classements créés", out)
         for model in (Affectation, Classement):
             for row in model.objects.all():
                 row.full_clean()  # references open and the date under contract
@@ -159,7 +160,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_banks_then_valid_accounts_once(self):
-        self.assertIn("14 comptes bancaires créés", self.run_command())
+        self.assertIn("16 comptes bancaires créés", self.run_command())
         for row in CompteBancaire.objects.all():
             row.full_clean()  # format, bank open on the date, number held by one agent
         numbers = CompteBancaire.objects.values_list("banque_id", "numero", "agent_id")
@@ -300,3 +301,28 @@ class LoadAgentsTests(TestCase):
         before = (Agent.objects.count(), EntreeAudit.objects.count())
         self.assertIn("0 créés, 60 déjà présents", self.run_command())
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
+
+
+class DemoCircuitTests(TestCase):
+    """The validation circuit of the demo accounts (validation workflow)."""
+
+    @override_settings(DEBUG=True)
+    def test_demo_accounts_sit_in_the_hr_circuit(self):
+        from django.utils import timezone
+
+        from apps.validations import circuit
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        users = {
+            u.username: u for u in get_user_model().objects.filter(username__startswith="demo.")
+        }
+        jour = timezone.localdate()
+
+        def chain(username):
+            return [u.username for u in circuit.validateurs(users[username], jour)]
+
+        self.assertEqual(chain("demo.carriere"), ["demo.chef-bureau-carriere"])
+        self.assertEqual(chain("demo.chef-bureau-carriere"), ["demo.chef-carriere"])
+        self.assertEqual(chain("demo.chef-carriere"), ["demo.direction"])
+        self.assertEqual(chain("demo.direction"), [])

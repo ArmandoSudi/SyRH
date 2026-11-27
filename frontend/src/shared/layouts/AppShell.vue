@@ -363,8 +363,20 @@ nav a .badge {
   }
 
   nav a {
+    position: relative;
     justify-content: center;
     padding: 0.75rem 0;
+  }
+
+  /* The count stays visible on the narrow menu, over the icon's corner. */
+  nav a .badge {
+    display: inline-grid;
+    position: absolute;
+    top: 0.15rem;
+    right: 0.35rem;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    font-size: 0.65rem;
   }
 
   .main {

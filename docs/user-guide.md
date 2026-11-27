@@ -6,7 +6,7 @@ find your way around, and use the screens that are available today.
 > **Where the application stands (November 2026).** The foundations are in place: sign-in,
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent. The
+> each agent, and the validation of every entry. The
 > business modules (Agents, Carrière, Présences, Paie, Social, Formation) appear in the menu but
 > are not built yet. The dashboard shows demonstration figures only.
 
@@ -22,10 +22,11 @@ in **bold**.
 5. [Reference data (Référentiels)](#5-reference-data-référentiels)
 6. [Agents](#6-agents)
 7. [Agents' supporting documents (Pièces des agents)](#7-agents-supporting-documents-pièces-des-agents)
-8. [The audit log (Journal d'audit)](#8-the-audit-log-journal-daudit)
-9. [System status (Système)](#9-system-status-système)
-10. [Using SyRH on a smaller screen](#10-using-syrh-on-a-smaller-screen)
-11. [Common questions](#11-common-questions)
+8. [Validations](#8-validations)
+9. [The audit log (Journal d'audit)](#9-the-audit-log-journal-daudit)
+10. [System status (Système)](#10-system-status-système)
+11. [Using SyRH on a smaller screen](#11-using-syrh-on-a-smaller-screen)
+12. [Common questions](#12-common-questions)
 
 ---
 
@@ -82,8 +83,8 @@ in the HR department). Modules you have no access to are simply not shown.
 
 The menu has two parts:
 
-- the business modules: **Tableau de bord**, **Agents**, **Carrière**, **Présences**, **Paie**,
-  **Social**, **Formation**;
+- the business modules: **Tableau de bord**, **Agents**, **Pièces des agents**, **Validations**,
+  **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
 - under **Administration**: **Référentiels**, **Journal d'audit**, **Système**, **Design**.
 
 The module you are in is highlighted in black. Click the **SyRH** logo to go back to the
@@ -93,7 +94,8 @@ For example, a user with the **Social** profile only sees Agents, Social and Ré
 
 ![The side menu of a Social user: Tableau de bord, Agents, Social, Référentiels](./screenshots/15-menu-social.png)
 
-Which profile sees which module:
+Which profile sees which module (everyone who opens Agents also sees **Pièces des agents** and
+**Validations**):
 
 | Profile | Modules in the menu (besides Tableau de bord) |
 | --- | --- |
@@ -275,7 +277,13 @@ The **Fonctions** tab lists the job functions an agent can hold, with their **Co
 
 Posts of responsibility come first, then the others, each in alphabetical order.
 
+The **Niveau hiérarchique** column places a function in the [validation circuit](#8-validations):
+**Directeur**, **Chef de service**, **Chef de bureau** or **Attaché de bureau**, from the highest.
+A function without a level counts as attaché de bureau: its holder validates nothing.
+
 ![The Fonctions tab](./screenshots/14b-fonctions.png)
+
+![The hierarchical level of each function](./screenshots/42-fonctions-niveaux.png)
 
 **Search for a fonction.** Type part of a code or name in the **Code ou nom** field. Capitals and
 accents do not matter: "ingenieur" finds "Ingénieur télécoms".
@@ -486,7 +494,7 @@ Gestion de carrière.
 A reorganisation, a reform, a rename or a merger is recorded by closing the old row on a date and
 opening the new one, never by deleting it, so the history stays readable. The administration site
 (`/admin/`) still offers the same lists to the administrator, as a fallback. Every change is recorded in the
-[audit log](#8-the-audit-log-journal-daudit).
+[audit log](#9-the-audit-log-journal-daudit).
 
 ## 6. Agents
 
@@ -527,7 +535,12 @@ Until careers are recorded in SyRH (exits, suspensions), the status comes from t
 | **En activité** | A contract is in force on the date |
 | **À venir** | The first contract starts after the date |
 | **Sans contrat en cours** | Contracts before the date, none in force on it |
+| **Engagement à valider** | Hired in SyRH, but the hiring is not [validated](#8-validations) yet |
 | **Sans contrat** | No contract recorded |
+
+Only validated entries count: until its hiring is validated, a new agent has no service,
+function, grade or seniority, and a mutation or promotion waiting for validation leaves the
+previous post in force.
 
 ![Every status, on 1 January 2018](./screenshots/33-agents-statuts.png)
 
@@ -558,9 +571,17 @@ profile that opens Agents can read it.
   this card.
 - **Chronologie**: every event of the file, newest first, each with what it changed and whether
   its supporting pieces are all attached (**Complet**) or how many are missing. The contract,
-  assignment and classification entered at hiring sit together under **Engagement**.
+  assignment and classification entered at hiring sit together under **Engagement**. An event
+  not validated yet also shows its status (**Brouillon**, **Soumise**, **À approuver**,
+  **Rejetée**) and, when it was rejected, the reason. The author of a draft or a rejected event
+  sees **Soumettre** next to it (see [Validations](#8-validations)).
 
 ![The timeline of an agent](./screenshots/41-fiche-chronologie.png)
+
+While the hiring is not validated, a banner above the cards says so, and the age is the only
+figure in the header.
+
+![A new agent whose hiring is still a draft](./screenshots/44-fiche-brouillon.png)
 
 **Pièces** opens the agent's [documents and events](#7-agents-supporting-documents-pièces-des-agents),
 where the missing pieces are attached; **Fiche de l'agent** there brings you back.
@@ -612,8 +633,14 @@ still missing. Attach them with **Joindre** (see [Events and their required piec
 
 ![The new agent, with the hiring pieces to attach](./screenshots/39-engager-pieces.png)
 
+The hiring is saved as a **Brouillon** (draft): the agent shows as **Engagement à valider** and
+is not in force yet. Once every mandatory piece is attached, open the agent's summary and click
+**Soumettre** on the Engagement: it goes to your superior for [validation](#8-validations).
+
 Corrections to an agent, later contracts and new posts are still made in the administration site
-(`/admin/`) for now. The **Direction RH** corrects contact details there, on the **Coordonnées**
+(`/admin/`) for now. A contract, assignment or classification added there is also a draft, to
+submit from the agent's summary; one already submitted cannot be changed until it is validated or
+rejected. The **Direction RH** corrects contact details there, on the **Coordonnées**
 page, and enters those missing.
 
 ## 7. Agents' supporting documents (Pièces des agents)
@@ -694,7 +721,9 @@ contract.
 Each event lists the pieces it requires, as set in **Référentiels → Pièces justificatives**, with
 a tick when one is attached and an empty circle when it is missing. The tag at the top right says
 **Complet** or how many mandatory pieces are missing. Optional pieces never count as missing.
-When validation arrives in SyRH, an event with missing pieces will not be validated.
+An event with missing pieces cannot be submitted nor validated. Once submitted, its pieces are
+frozen: **Joindre** and the removal disappear, and the card says why. They open again if the
+entry is rejected.
 
 ![The hiring of an agent, missing the diploma](./screenshots/27-evenements.png)
 
@@ -735,7 +764,77 @@ The others see **Pièce confidentielle fournie**.
 Attaching and removing are done by **Gestion de carrière** and **Administration du personnel**
 (and their heads of service); everyone who opens **Agents** sees the events and their status.
 
-## 8. The audit log (Journal d'audit)
+## 8. Validations
+
+Who enters does not validate. Every hiring, contract renewal, mutation, promotion and échelon
+advancement entered in SyRH is a **saisie** (an entry) that goes through these steps:
+
+1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
+2. **Soumise**: the author submits it to their superior.
+3. **À approuver**: for the types that need it, the directeur approves it for the Direction RH.
+4. **Validée**: the entry is in force: the agent's status, post, grade and seniority use it.
+
+At steps 2 and 3, the entry can be **Rejetée** with a reason. It goes back to its author, who
+corrects it and submits it again.
+
+**Who validates.** The superior of the author, by function: an attaché de bureau's entry goes to
+the chef de bureau of their bureau, a chef de bureau's to the chef de service, a chef de
+service's to the directeur. SyRH finds them from the post of each person: their unit and their
+function's [hierarchical level](#fonctions). When a post is vacant, the entry goes to the next
+level up. The directeur makes no entries. The author never validates their own entry, whatever
+their function.
+
+For this, each user account must be linked to its agent. The **Administrateur système** sets it
+in the administration site (`/admin/`), on the user's page, under **Circuit de validation**.
+
+The **Validations** entry of the side menu shows how many entries wait for you.
+
+### Submit an entry and follow it
+
+Open the agent's summary and click **Soumettre** on the event, or use **Validations → Mes
+saisies**. SyRH refuses while a mandatory piece is missing, and names it.
+
+**Mes saisies** lists everything you entered, with its status. A rejected entry shows the reason:
+correct what it says (the pieces on the agent's documents page, the dates in the administration
+site), then click **Soumettre** again.
+
+![Mes saisies: an entry rejected with its reason, another validated](./screenshots/47-mes-saisies.png)
+
+### Validate or reject
+
+**À valider** lists the entries waiting for you: the type, the agent, the author and their unit,
+the date and how long it has waited, and whether its pieces are complete. Open the agent's
+summary or **Voir les pièces** to check them.
+
+![The entries waiting for a chef de bureau](./screenshots/45-validations-a-valider.png)
+
+- **Valider** asks for confirmation. The entry is in force at once, or goes to the directeur when
+  its type needs the approval of the Direction RH. When the directeur validates, the same click
+  approves it.
+- **Rejeter** asks for the reason, in ten characters at least. The author sees it.
+
+![Rejecting with a reason](./screenshots/46-validations-rejet.png)
+
+The directeur sees the entries to approve in the same tab, with **Approuver**.
+
+![Approving for the Direction RH](./screenshots/49-validations-approuver.png)
+
+### Follow every entry (Direction RH)
+
+**Suivi**, for the Direction RH only, lists every entry waiting, where it waits (**Validation** or
+**Approbation Direction RH**), the author's unit and for how long.
+
+![Suivi: every entry waiting](./screenshots/48-validations-suivi.png)
+
+### Which types need the Direction RH's approval
+
+In **Référentiels → Circuits de validation**, the Direction RH chooses, for each type of entry,
+whether the directeur must approve it after the superior. Everyone can read it. A change applies
+to the entries submitted afterwards. At first, the hiring and the promotion need it.
+
+![The approval rule of each type of entry](./screenshots/43-circuits-validation.png)
+
+## 9. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,
 and the values before and after. Nobody can change or delete an entry.
@@ -774,7 +873,7 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 9. System status (Système)
+## 10. System status (Système)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
@@ -785,7 +884,7 @@ the state of the API and the database version. If SyRH cannot reach its server, 
 The **Design** entry, also for the system administrator, shows the colours and components SyRH is
 built with. End users do not need it.
 
-## 10. Using SyRH on a smaller screen
+## 11. Using SyRH on a smaller screen
 
 On a narrow window or a tablet, the side menu shrinks to icons. Hover over an icon to see the
 module's name. The agent search field is hidden, and the buttons of the Référentiels screen move
@@ -793,7 +892,7 @@ to their own line.
 
 ![Référentiels on a narrow screen: the side menu shows icons only](./screenshots/21-narrow-screen.png)
 
-## 11. Common questions
+## 12. Common questions
 
 **I forgot my password.**
 Ask the system administrator to set a new one, then change it from your account menu
@@ -816,12 +915,22 @@ Administrateur système for most lists, Rémunération for the banks (see
 [Who changes the reference data](#who-changes-the-reference-data)). Ask one of them if a value is
 wrong.
 
+**SyRH refuses to submit: "Aucun supérieur hiérarchique ne peut valider cette saisie".**
+No superior was found above your post: you are the directeur, or your post (assignment) is
+missing. Ask the Direction RH to check your post, or ask a colleague to enter it.
+
+**SyRH says my account is not linked to an agent.**
+Ask the system administrator to link your account to your agent record.
+
+**An entry waits for a colleague who is absent.**
+There are no deputies yet. The Direction RH sees it in **Validations → Suivi**.
+
 **Can I change or delete an audit log entry?**
 No. The log is permanent, and nobody can change it, not even the administrator.
 
 ---
 
-*Screenshots taken on 19 November 2026 with the demonstration data and accounts
+*Screenshots taken from 19 November 2026 with the demonstration data and accounts
 (`create_demo_users`, `create_demo_organisation`, `create_demo_classification`,
 `create_demo_fonctions`, `create_demo_types_contrat`, `create_demo_pieces`). To retake them,
 see `docs/capture_screenshots.py`.*

@@ -30,6 +30,8 @@ UNITES = [
     ("DRH-SOC", "Service Social", T.SERVICE, "DRH", "KIN"),
     ("DRH-ADM", "Service Administration du personnel", T.SERVICE, "DRH", "KIN"),
     ("DRH-CAR", "Service Gestion de carrière", T.SERVICE, "DRH", "KIN"),
+    # The bureau of the validation circuit's demo accounts (validation workflow).
+    ("DRH-CAR-GES", "Bureau Gestion des carrières", T.BUREAU, "DRH-CAR", "KIN"),
     ("DRH-FOR", "Service Formation", T.SERVICE, "DRH", "KIN"),
     ("DT", "Direction technique", T.DIRECTION, None, "KIN"),
     ("DT-TEL", "Département Télécommunications", T.DEPARTEMENT, "DT", "KIN"),

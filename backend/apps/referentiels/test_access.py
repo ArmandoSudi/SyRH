@@ -1778,7 +1778,7 @@ class DemoFonctionsTests(TestCase):
     def test_creates_a_valid_list_once(self):
         output = self.run_command()
 
-        self.assertIn("13 créées", output)
+        self.assertIn("14 créées", output)
         for obj in Fonction.objects.all():
             obj.full_clean()  # every rule holds
         today = timezone.localdate()
