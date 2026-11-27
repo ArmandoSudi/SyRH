@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.core.models import BASE_FIELDS
@@ -255,7 +256,12 @@ class AgentDetailSerializer(AgentSerializer):
     def get_enfants(self, agent) -> list[dict]:
         """The agent's children, oldest first, with their operations (children D12)."""
         rows = sorted(agent.enfants.all(), key=lambda e: (e.date_naissance, e.pk))
-        return [{**EnfantSerializer(row).data, "operation": operation_json(row)} for row in rows]
+        today = timezone.localdate()
+        return [
+            {**EnfantSerializer(row).data, "age": age_au(row.date_naissance, today),
+             "operation": operation_json(row)}
+            for row in rows
+        ]  # fmt: skip
 
     def get_age(self, agent) -> int:
         return age_au(agent.date_naissance, self.context["aujourdhui"])

@@ -44,6 +44,8 @@ export function detailEvenement(evenement: EvenementEtat): string {
       return `Grade ${d.grade_code} — ${d.grade_nom}, échelon ${d.echelon_numero} (catégorie ${d.categorie_code})`
     case 'conjoint':
       return [d.nom, d.postnom, d.prenom].filter(Boolean).join(' ')
+    case 'enfant':
+      return `${d.sexe === 'F' ? 'Fille' : 'Fils'} : ${[d.nom, d.postnom, d.prenom].filter(Boolean).join(' ')}`
   }
 }
 
@@ -53,6 +55,7 @@ export const MODELE_LIBELLE: Record<EvenementEtat['modele'], string> = {
   affectation: 'Affectation',
   classement: 'Classement',
   conjoint: 'Épouse',
+  enfant: 'Enfant',
 }
 
 /** One step of the timeline: the rows of one event on one day (D5). */

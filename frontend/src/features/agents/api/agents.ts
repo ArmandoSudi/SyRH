@@ -140,6 +140,8 @@ export interface AgentDetail extends AgentResume {
   engagement: OperationEvenement | null
   /** The agent's wife, whatever her status, or null (wife D10). */
   conjoint: Conjoint | null
+  /** The agent's children, oldest first, whatever their status (children D12). */
+  enfants: Enfant[]
 }
 
 /** The fields of a wife a user enters (wife D1). */
@@ -175,6 +177,41 @@ export function corrigerConjoint(
     method: 'PATCH',
     body: data,
   })
+}
+
+/** The fields of a child a user enters (children D1). */
+export interface EnfantSaisie {
+  nom: string
+  postnom: string
+  prenom: string
+  sexe: 'M' | 'F' | ''
+  /** YYYY-MM-DD. */
+  date_naissance: string | null
+  lieu_naissance: string
+}
+
+/** An agent's child with its age and operation (children D12). */
+export interface Enfant extends EnfantSaisie {
+  id: number
+  sexe: 'M' | 'F'
+  date_naissance: string
+  /** Completed years today. */
+  age: number
+  operation: OperationEvenement | null
+}
+
+/** Adds a child; opens its Naissance operation in draft (children D8). */
+export function ajouterEnfant(agentId: number, data: EnfantSaisie): Promise<Enfant> {
+  return request<Enfant>(`/api/agents/${agentId}/enfants/`, { method: 'POST', body: data })
+}
+
+/** Corrects a child while it is a draft or rejected (children D12). */
+export function corrigerEnfant(
+  agentId: number,
+  id: number,
+  data: Partial<EnfantSaisie>,
+): Promise<Enfant> {
+  return request<Enfant>(`/api/agents/${agentId}/enfants/${id}/`, { method: 'PATCH', body: data })
 }
 
 /** One agent with their whole file (agent summary page). */

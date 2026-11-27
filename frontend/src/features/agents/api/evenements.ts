@@ -22,7 +22,7 @@ export interface PieceExigee {
   confidentielles: number
 }
 
-export type ModeleEvenement = 'contrat' | 'affectation' | 'classement' | 'conjoint'
+export type ModeleEvenement = 'contrat' | 'affectation' | 'classement' | 'conjoint' | 'enfant'
 
 /** What an event records (agent summary page D6). */
 export interface DetailsEvenement {
@@ -47,6 +47,9 @@ export interface DetailsEvenement {
   postnom?: string
   prenom?: string
   date_mariage?: string
+  // enfant (children D6)
+  sexe?: 'M' | 'F'
+  date_naissance?: string
 }
 
 /** The operation an event belongs to; null for rows entered before the workflow

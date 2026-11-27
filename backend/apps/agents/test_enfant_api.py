@@ -88,6 +88,7 @@ class EnfantApiTests(Base):
             body = self.api(user).get(detail).json()
             self.assertEqual([e["prenom"] for e in body["enfants"]], ["Aîné", "Grâce"])
             self.assertEqual(body["enfants"][0]["operation"]["statut"], "brouillon")
+            self.assertGreaterEqual(body["enfants"][0]["age"], 13)
         events = self.api(self.attache).get(f"/api/agents/{self.parent.pk}/evenements/").json()
         naissance = next(e for e in events if e["modele"] == "enfant")
         self.assertEqual(naissance["evenement"], "naissance")

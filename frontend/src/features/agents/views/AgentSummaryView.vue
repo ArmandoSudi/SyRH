@@ -10,6 +10,7 @@ import {
   fetchAgentDetail,
   fetchComptesBancaires,
   type AgentDetail,
+  type Enfant,
   type ComptesBancaires,
 } from '@/features/agents/api/agents'
 import { listEvenements, type EvenementEtat } from '@/features/agents/api/evenements'
@@ -25,6 +26,7 @@ import {
   nomComplet,
 } from '@/features/agents/components/fiche'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
+import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
 import { statutSeverity } from '@/features/agents/components/statuts'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { fetchUnites, type Unite } from '@/features/referentiels/api/referentiels'
@@ -122,6 +124,23 @@ const peutCorrigerConjoint = computed(() => {
 
 async function conjointEnregistre() {
   toast.add({ severity: 'success', summary: 'Épouse enregistrée.', life: 4000 })
+  if (agent.value) await charger(agent.value.id)
+}
+
+// Children D13: any agent's children, added and corrected by Administration du personnel.
+const enfantDialogue = ref(false)
+const enfantChoisi = ref<Enfant | null>(null)
+const peutAjouterEnfant = computed(() => auth.can('agents.add_enfant'))
+const peutCorrigerEnfant = (enfant: Enfant) =>
+  auth.can('agents.change_enfant') && !!enfant.operation && modifiable(enfant.operation.statut)
+
+function ouvrirEnfant(enfant: Enfant | null) {
+  enfantChoisi.value = enfant
+  enfantDialogue.value = true
+}
+
+async function enfantEnregistre() {
+  toast.add({ severity: 'success', summary: 'Enfant enregistré.', life: 4000 })
   if (agent.value) await charger(agent.value.id)
 }
 
@@ -398,7 +417,40 @@ const coordonnees = computed<[string, string][]>(() => {
               </span>
             </dd>
           </dl>
-          <p v-else class="sy-muted" data-test="fiche-dependants-vide">
+          <dl v-if="agent.enfants.length" class="liste" data-test="fiche-enfants">
+            <template v-for="enfant in agent.enfants" :key="enfant.id">
+              <dt>{{ enfant.sexe === 'F' ? 'Fille' : 'Fils' }}</dt>
+              <dd data-test="fiche-enfant">
+                {{ nomComplet(enfant) }}
+                <Tag
+                  v-if="enfant.operation && enfant.operation.statut !== 'validee'"
+                  :value="enfant.operation.statut_libelle"
+                  :severity="statutOperationSeverity(enfant.operation.statut)"
+                  data-test="fiche-enfant-statut"
+                />
+                <Button
+                  v-if="peutCorrigerEnfant(enfant)"
+                  label="Corriger"
+                  icon="pi pi-pencil"
+                  size="small"
+                  text
+                  class="sy-no-print"
+                  data-test="fiche-enfant-corriger"
+                  @click="ouvrirEnfant(enfant)"
+                />
+                <span class="bloc sy-muted">
+                  {{ enfant.sexe === 'F' ? 'Née' : 'Né' }} le
+                  {{ formatDate(enfant.date_naissance) }} à {{ enfant.lieu_naissance }},
+                  {{ formatAge(enfant.age) }}
+                </span>
+              </dd>
+            </template>
+          </dl>
+          <p
+            v-if="!agent.conjoint && !agent.enfants.length"
+            class="sy-muted"
+            data-test="fiche-dependants-vide"
+          >
             Aucun dépendant enregistré.
           </p>
           <div class="actions-carte sy-no-print">
@@ -422,6 +474,16 @@ const coordonnees = computed<[string, string][]>(() => {
               data-test="fiche-conjoint-corriger"
               @click="conjointDialogue = true"
             />
+            <Button
+              v-if="peutAjouterEnfant"
+              label="Ajouter un enfant"
+              icon="pi pi-plus"
+              size="small"
+              severity="secondary"
+              outlined
+              data-test="fiche-enfant-ajouter"
+              @click="ouvrirEnfant(null)"
+            />
           </div>
           <ConjointDialog
             v-if="peutAjouterConjoint || peutCorrigerConjoint"
@@ -429,6 +491,13 @@ const coordonnees = computed<[string, string][]>(() => {
             :agent-id="agent.id"
             :conjoint="agent.conjoint"
             @enregistre="conjointEnregistre"
+          />
+          <EnfantDialog
+            v-if="auth.can('agents.add_enfant') || auth.can('agents.change_enfant')"
+            v-model:visible="enfantDialogue"
+            :agent-id="agent.id"
+            :enfant="enfantChoisi"
+            @enregistre="enfantEnregistre"
           />
         </section>
       </div>
