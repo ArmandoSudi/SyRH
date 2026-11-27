@@ -11,6 +11,7 @@ from .models import (
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
@@ -354,10 +355,28 @@ def piece_json(document, liens: dict[int, int]) -> dict:
     }
 
 
+class ConjointSerializer(BaseModelSerializer):
+    """An agent's wife (wife D1, D10)."""
+
+    class Meta:
+        model = Conjoint
+        fields = ["id", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+                  "date_mariage", *BASE_FIELDS]  # fmt: skip
+
+
+class ConjointEvenementSerializer(ConjointSerializer):
+    """The wife on the agent's timeline (wife D5)."""
+
+    class Meta(ConjointSerializer.Meta):
+        fields = ["id", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+                  "date_mariage"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
     "classement": ClassementActuelSerializer,
+    "conjoint": ConjointEvenementSerializer,
 }
 
 

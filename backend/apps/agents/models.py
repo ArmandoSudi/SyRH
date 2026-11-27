@@ -235,6 +235,10 @@ class Agent(BaseModel):
             return StatutAgent.EN_VALIDATION
         return StatutAgent.SANS_CONTRAT
 
+    def conjoint_valide(self) -> "Conjoint | None":
+        """The agent's wife once her Mariage is validated, else None (wife D7)."""
+        return next(iter(self.validees("conjoints")), None)
+
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
         return self._au("affectations", jour)
@@ -1266,7 +1270,7 @@ class Document(BaseModel):
 
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
-MODELES_EVENEMENT = ("contrat", "affectation", "classement")
+MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint")
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."
