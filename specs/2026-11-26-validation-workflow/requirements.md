@@ -141,3 +141,18 @@ earlier phases.
 | `Q26` — follow-up views for the Direction RH | The Suivi tab: pending operations by step and service, with their days waiting (D18). |
 | Which kinds need approval by the Direction RH | Engagement and Promotion (D9), until the Direction RH changes the parameter. |
 | May a chef de bureau enter for agents of another bureau? | Yes: routing follows the author, not the agent concerned (D3). |
+
+## Found during implementation
+
+| # | Decision | Reason |
+| --- | --- | --- |
+| D22 | Holders of a post are read with `Affectation.objects.en_vigueur(jour)`: each agent's latest validated assignment on the day, while under a validated contract. Inactive accounts are skipped like vacant posts. | A superior whose contract has ended, or whose account is disabled, cannot validate. |
+| D23 | Only the author submits; a decision is never taken by the author, checked before the hierarchy. | D8 made explicit: a superior entering for a subordinate does not decide on it. |
+| D24 | The "under contract" rule of an assignment or classification counts every contract, validated or not. | A pending hiring holds its own assignment and classification. |
+| D25 | Bank accounts are not operations: `compte_bancaire_au` reads every row. | Out of scope; bank account phase rules unchanged. |
+| D26 | The pieces lock reads the operation's status from the database; rows without an operation (entered before the workflow) keep their pieces open. | The event object attached to a link may be stale; existing files still need their missing pieces. |
+| D27 | A row of the hiring added once the Engagement was submitted or validated opens a new Engagement operation of its own. | A submitted operation cannot change under its validator (D16). |
+| D28 | The Suivi tab needs `validations.suivre_operations`; the rules are changed with `validations.change_regleapprobation`; both are given to the Direction RH. The rules are a "Circuits de validation" tab of Référentiels, a list of switches, served by `/api/validations/regles/`. | The generic flat-list screen edits dated rows; a rule has no dates. |
+| D29 | The days waiting count from the operation's last step; the unit shown is the author's. | One figure per row, the one the Direction RH follows (`Q26`). |
+| D30 | Demo: an "Attaché de bureau" function, a Bureau Gestion des carrières with its chef (`ARPTC/0013/2019`) and an attaché (`ARPTC/0014/2021`), and the account `demo.chef-bureau-carriere`; `demo.carriere`, `demo.chef-carriere` and `demo.direction` are linked to the attaché, the chef de service and the directeur. | The walkthrough needs every level of the circuit. |
+| D31 | The menu badge stays visible, over the icon, on the narrow menu. | The narrow menu hides labels, and the count with them. |

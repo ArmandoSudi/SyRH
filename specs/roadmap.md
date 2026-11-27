@@ -63,7 +63,7 @@ The MVP goal: one reliable, historised agent record.
 - [x] **2.9 Agent creation form** — hiring entry by Gestion de carrière (`CAR-01`, `CAR-02`).
 - [x] **2.10 Agent summary page** — identity, current position, computed age and seniority,
   full timeline (`SOC-05`, `SOC-07`).
-- [ ] **2.11 Validation workflow** — draft, submitted, validated, rejected with reason; the
+- [x] **2.11 Validation workflow** — draft, submitted, validated, rejected with reason; the
   author cannot validate: their superior does, by function (chef de bureau, chef de service,
   directeur), and approval by HR management is configurable per type of operation (`TRA-01`,
   `TRA-02`, `Q20`, `Q23`). Builds the MVP assumptions of `Q21`, `Q22` and `Q24` to `Q26`.

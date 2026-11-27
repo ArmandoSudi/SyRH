@@ -330,12 +330,16 @@ Questions à trancher :
   par agent ou par service, montant d'une facture hospitalière, congé au-delà du solde, autres ?
   - Concerne : ADM-09, ADM-10, SOC-M-15, SOC-M-16.
   - Hypothèse MVP : seuils paramétrables, vides au départ (aucune remontée).
+  - **État du SIRH (27 novembre 2026) :** pas de seuil ; seule l'approbation par type
+    d'opération est paramétrable (Référentiels → Circuits de validation).
 - [ ] **Q22 — Décisions signées hors du SIRH.** Quelles décisions relèvent du Directeur général ou
   d'une commission (engagement, promotion, sanction, révocation) ? Le SIRH doit-il faire circuler la
   demande jusqu'à la signature, ou seulement enregistrer la décision signée ?
   - Concerne : CAR-01, CAR-06, CAR-11, CAR-16.
   - Hypothèse MVP : le SIRH enregistre la décision signée (référence, date, signataire) avec sa
     pièce justificative.
+  - **État du SIRH (27 novembre 2026) :** rien ne circule hors de la Direction RH ; la décision
+    signée est jointe comme pièce justificative.
 - [x] **Q23 — Saisie faite par un chef de service.** Qui valide une saisie faite par le chef de
   service lui-même, puisque l'auteur ne peut pas valider ?
   - Concerne : TRA-01, section 3 (séparation des tâches).
@@ -349,16 +353,22 @@ Questions à trancher :
   combien de jours une saisie en attente doit-elle être signalée, ou passer au suppléant ?
   - Concerne : TRA-02, TRA-04.
   - Hypothèse MVP : suppléant désigné par paramétrage ; alerte après un délai paramétrable.
+  - **État du SIRH (27 novembre 2026) :** pas de suppléant ; un poste vacant est sauté et la
+    saisie remonte au niveau suivant ; l'onglet Suivi montre depuis combien de jours elle attend.
 - [ ] **Q25 — Rejet et correction.** Après un rejet motivé, l'auteur corrige-t-il la même saisie et
   la soumet-il à nouveau, ou en crée-t-il une nouvelle ? La saisie rejetée reste-t-elle consultable ?
   - Concerne : TRA-01, TRA-10.
   - Hypothèse MVP : l'auteur corrige et soumet à nouveau la même saisie ; chaque rejet et son motif
     restent dans l'historique.
+  - **État du SIRH (27 novembre 2026) :** construit selon l'hypothèse : l'auteur corrige la même
+    saisie et la soumet à nouveau ; chaque rejet et son motif restent dans l'historique.
 - [ ] **Q26 — Suivi des processus par la Direction RH.** Quelles vues attend-elle pour superviser
   sans tout revoir : saisies en attente par étape et par service, ancienneté des attentes, rejets et
   leurs motifs, exceptions (pièces manquantes, échéances dépassées, écarts de paie inexpliqués) ?
   - Concerne : TRA-08, REM-12 à REM-17.
   - Hypothèse MVP : un tableau des saisies en attente par étape et par service, avec leur ancienneté.
+  - **État du SIRH (27 novembre 2026) :** l'onglet Suivi de la page Validations liste les saisies
+    en attente, leur étape, l'unité de l'auteur et depuis combien de jours.
 
 ## 7. Points rédigés sans confirmation
 
