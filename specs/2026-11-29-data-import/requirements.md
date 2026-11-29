@@ -97,3 +97,12 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and earlier phases.
 
 | # | Decision | Reason |
 | --- | --- | --- |
+| D17 | The example row is the one whose matricule is `EXEMPLE`, not "the second row": a user who deletes it does not lose their first agent. | D3 without guessing rows. |
+| D18 | Each sheet's rows are processed by agent then date, whatever the file order, so a history entered newest first still passes the rules that read the earlier rows. | Contracts and assignments check what was saved before them. |
+| D19 | A row whose agent was refused is reported with « Non vérifiée : l'agent … est refusé (feuille « Agents », ligne n) », one line per row. | The user sees every row that waits on the agent's correction. |
+| D20 | Each row is saved in its own savepoint inside the import's transaction, so one refused row does not break the others' checks. | All errors in one pass (D7). |
+| D21 | A file already imported is refused at the check as well as at the import, with the date and the author of the first import. | D14: the user learns it before reading a list of "matricule already used". |
+| D22 | 500 agents with their history take about 25 seconds; gunicorn and nginx get a 120-second timeout (`deploy/`), and the page says how long to wait. | One request does the whole check (D7); gunicorn's default 30 s was too close. |
+| D23 | Authors are not looked up for each row (`full_clean(exclude=["cree_par", "modifie_par"])`). | The importing user is known; it saved about a tenth of the queries. |
+| D24 | `ApiError` keeps the response body, so the page reads the errors returned with a `400` import. | The import answers `400` with the same result as the check (D8). |
+| D25 | `manage.py fichiers_import_demo` writes the demo files (`docs/demo/`) and, with `--agents N`, a volume file. | The demo files follow the demo reference codes. |

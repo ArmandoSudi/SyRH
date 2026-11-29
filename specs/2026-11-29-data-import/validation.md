@@ -83,12 +83,12 @@ Also check: French text with correct accents everywhere.
 
 ## 6. Definition of done
 
-- [ ] Parts 1 to 5 pass.
-- [ ] Nothing listed as out of scope slipped in: no update of existing agents, no pieces, no bank
+- [x] Parts 1 to 5 pass.
+- [x] Nothing listed as out of scope slipped in: no update of existing agents, no pieces, no bank
       accounts, no CSV.
-- [ ] Any decision changed during implementation is recorded under "Found during
+- [x] Any decision changed during implementation is recorded under "Found during
       implementation" in `requirements.md`.
-- [ ] `tech-stack.md` lists `openpyxl` and the import package.
-- [ ] **2.15 Data import** is ticked in `roadmap.md`.
-- [ ] `/changelog` has been run on the branch.
-- [ ] The branch is one reviewable change, per the roadmap's working rules.
+- [x] `tech-stack.md` lists `openpyxl` and the import package.
+- [x] **2.15 Data import** is ticked in `roadmap.md`.
+- [x] `/changelog` has been run on the branch.
+- [x] The branch is one reviewable change, per the roadmap's working rules.
