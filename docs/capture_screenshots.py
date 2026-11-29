@@ -792,6 +792,33 @@ with sync_playwright() as p:
         page.locator("[data-test=validation-confirmer]").click()
         page.locator("[data-test=validations-vide]").wait_for()
 
+    # --- Data import (imports the demo file: take these against the scratch servers) --
+    IMPORT_SHOTS = {"62-import-page", "63-import-erreurs", "64-import-pret", "65-import-fait"}
+    if not only or only & IMPORT_SHOTS:
+        demo = REPO / "docs" / "demo"
+        logout(page)
+        login(page, "demo.direction")
+        page.goto(f"{BASE}/agents/import")
+        page.locator("[data-test=import-modele]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "62-import-page")
+        page.locator("[data-test=import-fichier]").set_input_files(
+            str(demo / "import-dossiers-erreurs.xlsx")
+        )
+        page.locator("[data-test=import-verifier]").click()
+        page.locator("[data-test=import-erreurs]").wait_for()
+        shot(page, "63-import-erreurs", full_page=True)
+        page.locator("[data-test=import-fichier]").set_input_files(
+            str(demo / "import-dossiers.xlsx")
+        )
+        page.locator("[data-test=import-verifier]").click()
+        page.locator("[data-test=import-pret]").wait_for()
+        shot(page, "64-import-pret")
+        page.locator("[data-test=import-importer]").click()
+        page.locator("[data-test=import-historique]").wait_for()
+        page.locator("[data-test=import-enregistre]").wait_for()
+        shot(page, "65-import-fait")
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

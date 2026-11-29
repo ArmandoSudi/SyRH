@@ -187,6 +187,10 @@ onMounted(chargerHistorique)
         />
       </div>
 
+      <p v-if="enCours" class="sy-muted" data-test="import-attente">
+        {{ enCours === 'verifier' ? 'Vérification' : 'Import' }} en cours : comptez une demi-minute
+        pour 500 agents.
+      </p>
       <Message v-if="erreurFichier" severity="error" :closable="false" data-test="import-erreur">
         {{ erreurFichier }}
       </Message>

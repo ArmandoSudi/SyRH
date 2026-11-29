@@ -150,7 +150,8 @@ class _Import:
         """full_clean() then save, in a savepoint so a refused row leaves no trace."""
         try:
             with transaction.atomic():
-                row.full_clean()
+                # The authors are the importing user, known to exist: not looked up per row.
+                row.full_clean(exclude=["cree_par", "modifie_par"])
                 row.save()
         except ValidationError as error:
             self.erreurs_de(ligne, feuille, error)
