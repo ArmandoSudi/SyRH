@@ -5,6 +5,7 @@ through its model's full_clean() and save(). A dry run (verifier=True), or a run
 with any error, rolls everything back: nothing is half imported.
 """
 
+import hashlib
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -20,9 +21,18 @@ from apps.referentiels.models import (
     fr,
 )
 
-from ..models import Affectation, Agent, Classement, Conjoint, Contrat, Coordonnees, Enfant
+from ..models import (
+    Affectation,
+    Agent,
+    Classement,
+    Conjoint,
+    Contrat,
+    Coordonnees,
+    Enfant,
+    ImportDossiers,
+)
 from .colonnes import AFFECTATIONS, AGENTS, CLASSEMENTS, CONTRATS, ENFANTS, EPOUSES, Feuille
-from .lecture import Ligne, lire
+from .lecture import FichierInvalide, Ligne, lire
 
 IDENTITE = ("matricule", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance")
 COORDONNEES = ("adresse", "commune", "ville", "telephone", "telephone_secondaire", "courriel",
@@ -33,6 +43,7 @@ AGENT_ABSENT = "Aucun agent de ce matricule dans la feuille « Agents »."
 AGENT_REFUSE = "Non vérifiée : l'agent {matricule} est refusé (feuille « Agents », ligne {ligne})."
 CODE_INCONNU = "Code inconnu : « {code} »."
 CODE_FERME = "Le code « {code} » n'est pas ouvert le {jour}."
+DEJA_IMPORTE = "Ce fichier a déjà été importé le {jour} par {auteur}."
 ECHELON_INCONNU = "Le grade « {grade} » n'a pas d'échelon {numero} ouvert le {jour}."
 
 COMPTES = ("agents", "coordonnees", "contrats", "affectations", "classements", "conjoints",
@@ -302,9 +313,18 @@ def _trier(erreurs: list[Erreur]) -> list[Erreur]:
     return sorted(erreurs, key=lambda e: (ordre.get(e.feuille, 99), e.ligne))
 
 
-def importer(contenu: bytes, auteur, *, verifier: bool = True) -> Resultat:
-    """Check (verifier=True) or import a filled template (D7, D8). Raises
-    FichierInvalide when the file is not the template."""
+def empreinte(contenu: bytes) -> str:
+    return hashlib.sha256(contenu).hexdigest()
+
+
+def importer(contenu: bytes, auteur, *, verifier: bool = True, nom_fichier: str = "") -> Resultat:
+    """Check (verifier=True) or import a filled template (D7, D8, D14). Raises
+    FichierInvalide when the file is not the template or was imported already."""
+    signature = empreinte(contenu)
+    deja = ImportDossiers.objects.select_related("cree_par").filter(empreinte=signature).first()
+    if deja is not None:
+        qui = deja.cree_par.get_full_name() or deja.cree_par.username if deja.cree_par else "?"
+        raise FichierInvalide(DEJA_IMPORTE.format(jour=fr(deja.date_creation.date()), auteur=qui))
     feuilles = lire(contenu)
     resultat = Resultat()
     try:
@@ -312,6 +332,10 @@ def importer(contenu: bytes, auteur, *, verifier: bool = True) -> Resultat:
             _Import(feuilles, auteur, resultat).executer()
             if verifier or resultat.erreurs:
                 raise _Annule
+            ImportDossiers.objects.create(
+                nom_fichier=nom_fichier[:255] or "import.xlsx", empreinte=signature,
+                comptes=resultat.comptes, cree_par=auteur, modifie_par=auteur,
+            )  # fmt: skip
             resultat.enregistre = True
     except _Annule:
         pass

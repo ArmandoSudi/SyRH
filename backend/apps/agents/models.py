@@ -1780,3 +1780,31 @@ class PieceJointe(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(LIEN_NEVER_DELETED)
+
+
+class ImportDossiers(BaseModel):
+    """One take-over of existing files from the import template (data import D14).
+
+    Keeps who imported which file, when, and how many rows of each kind; the file
+    itself is not kept. Its SHA-256 refuses the same file twice. Never changed.
+    """
+
+    module = "agents"
+
+    nom_fichier = models.CharField("fichier", max_length=255)
+    empreinte = models.CharField("empreinte SHA-256", max_length=64, unique=True)
+    comptes = models.JSONField("lignes importées", default=dict)
+
+    class Meta:
+        verbose_name = "import de dossiers"
+        verbose_name_plural = "imports de dossiers"
+        ordering = ["-date_creation"]
+        default_permissions = ("view",)
+        permissions = [("importer_dossiers", "Importer les dossiers existants")]
+
+    def __str__(self):
+        return (
+            f"{self.nom_fichier} ({self.date_creation:%d/%m/%Y})"
+            if self.date_creation
+            else (self.nom_fichier)
+        )
