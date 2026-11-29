@@ -14,6 +14,7 @@ from .models import (
     Document,
     Enfant,
     FinDependance,
+    ImportDossiers,
     PieceJointe,
 )
 from .validation import ouvrir_operation
@@ -401,6 +402,25 @@ class FinDependanceAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False  # recorded in the app, which opens its operation
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ImportDossiers)
+class ImportDossiersAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """The imports of existing files (data import D14): read only."""
+
+    list_display = ["nom_fichier", "cree_par", "date_creation", "comptes"]
+    list_select_related = ["cree_par"]
+    readonly_fields = ["nom_fichier", "empreinte", "comptes", "cree_par", "date_creation"]
+    fields = readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

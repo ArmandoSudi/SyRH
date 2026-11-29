@@ -3,6 +3,17 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-11-29
+
+- Data import (roadmap 2.15): the Direction RH loads existing agents, their contracts,
+  assignments, classifications, wives and children from an Excel template downloaded from SyRH
+  (**Agents → Importer des dossiers**). **Vérifier** lists every error by sheet, row and column
+  without saving; **Importer** saves everything or nothing. Imported rows count as validated;
+  each import is journaled and the same file is refused twice. Milestone 2 is complete.
+- New backend dependency `openpyxl`: run `uv sync`, then `migrate`. The server needs the new
+  120-second timeout in `deploy/` (gunicorn and nginx), installed by `update.sh`.
+<!-- commits: f99dabd 82b380c 4cb917a 48c0a04 2583200 61f2d11 2500703 aa66382 -->
+
 ## 2026-11-27
 
 - ARPTC answers: the validation hierarchy follows the author's function (directeur, chef de

@@ -298,6 +298,14 @@ function noms(agent: AgentResume): string {
       >
         <i class="pi pi-user-plus" /> Nouvel agent
       </RouterLink>
+      <RouterLink
+        v-if="auth.can('agents.importer_dossiers')"
+        :to="{ name: 'agents-import' }"
+        class="p-button p-button-outlined p-button-secondary importer"
+        data-test="agents-import"
+      >
+        <i class="pi pi-file-import" /> Importer des dossiers
+      </RouterLink>
       <Button
         v-if="filtre"
         label="Effacer les filtres"
@@ -431,6 +439,12 @@ function noms(agent: AgentResume): string {
 .nouveau {
   order: 10;
   margin-left: auto;
+  gap: var(--sy-space-2);
+  text-decoration: none;
+}
+
+.importer {
+  order: 11;
   gap: var(--sy-space-2);
   text-decoration: none;
 }

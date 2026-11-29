@@ -73,7 +73,7 @@ The MVP goal: one reliable, historised agent record.
   (`ADM-13`, `ADM-17`, `Q34`).
 - [x] **2.14 End of dependant status** — death, divorce, a child's marriage, a child reaching
   25 completed years, with no extension (`ADM-15`, `ADM-16`, `Q1`).
-- [ ] **2.15 Data import** — load existing agents and dependants from a spreadsheet
+- [x] **2.15 Data import** — load existing agents and dependants from a spreadsheet
   (`REP-02`).
 
 **MVP checkpoint**: Gestion de carrière and Administration du personnel keep every agent's file

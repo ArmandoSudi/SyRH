@@ -34,6 +34,7 @@ the server.
 | Authentication | Django session cookie + CSRF | In place |
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
+| Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15) | In place |
 | Version control | Git | In place |
 
 ## Repository layout
@@ -113,6 +114,11 @@ specs/              this constitution
   validated end on or before the day, and for a child under `age_limite_enfant` on that day (the
   25-year end needs no entry). `apps/agents/dependants.py` lists the children reaching the limit
   soon.
+- **Data import** (roadmap 2.15): `apps/agents/importation/` holds the template's columns
+  (`colonnes.py`), its generation (`modele.py`), the reading of a filled one (`lecture.py`) and
+  `importer()` (`import_.py`), which runs every row through its model's `full_clean()` and
+  `save()` in one transaction, rolled back for a dry run or on any error. Imported rows have no
+  operation: they count as validated. `agents.ImportDossiers` journals each import.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates
@@ -378,7 +384,7 @@ Decide these when the roadmap reaches them, then record the choice above.
 | Topic | Needed for |
 | --- | --- |
 | PDF generation for payslips and certificates | Payslip and document phases |
-| Excel export library | Bank transfer file, reports |
+| Excel export (bank transfer file, reports) | Pay and report phases; `openpyxl` is already in place |
 | Background jobs and scheduled alerts | Alerts phase |
 | Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |

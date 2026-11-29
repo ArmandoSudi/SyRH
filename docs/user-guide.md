@@ -755,6 +755,45 @@ draft or after a rejection, **Corriger** next to the end reopens the form.
 
 ![A divorced wife, shown in grey; a new wife can be recorded](./screenshots/61-epouse-divorcee.png)
 
+### Import existing files (Importer les dossiers existants)
+
+For the **Direction RH**, once, when SyRH goes live: the agents already at the ARPTC are loaded
+from a spreadsheet instead of being hired one by one. On the **Agents** page, click **Importer
+des dossiers**.
+
+![The import page](./screenshots/62-import-page.png)
+
+1. **Télécharger le modèle** downloads an Excel file with one sheet per kind of row: **Agents**
+   (identity and, if known, contact details), **Contrats**, **Affectations**, **Classements**,
+   **Épouses**, **Enfants**. Every other sheet names its agent by matricule, so an agent can
+   have several contracts, assignments and classifications, from the oldest. The grey line of
+   each sheet is an example: SyRH ignores it. The **Codes** sheet lists the contract types,
+   units, functions, grades and échelons to use. Copy the existing files into it; dates are
+   written `JJ/MM/AAAA`.
+2. Choose the filled file and click **Vérifier**. SyRH checks every row with the same rules as
+   the screens, saves nothing, and lists each error with its sheet, its row (as Excel numbers it)
+   and its column. A row whose agent is refused is not checked further. Correct the file and
+   check it again. For 500 agents, count half a minute.
+
+![The errors of a file](./screenshots/63-import-erreurs.png)
+
+3. When the check finds no error, it shows how many rows of each kind will be saved, and
+   **Importer** becomes available. Choosing another file requires a new check.
+
+![A file ready to import](./screenshots/64-import-pret.png)
+
+4. **Importer** saves everything, or nothing if an error appears. The imported agents, their
+   history and their dependants count as already validated: they do not go through
+   [Validations](#8-validations). Each row is recorded in the audit with your name.
+
+![The import done and the list of imports](./screenshots/65-import-fait.png)
+
+- The import only adds agents: a matricule already in SyRH, or twice in the file, is refused.
+  Agents keep the matricule written in the file; the next one suggested at hiring follows them.
+- The same file cannot be imported twice. **Imports effectués** lists every import with its
+  date, its author and what it saved.
+- Scanned pieces are attached afterwards on each agent's [documents page](#7-agents-supporting-documents-pièces-des-agents).
+
 ## 7. Agents' supporting documents (Pièces des agents)
 
 **Pièces des agents** keeps the scanned copy of each agent's supporting documents: signed

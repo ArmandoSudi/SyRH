@@ -213,6 +213,9 @@ VALIDATION_DRH_PERMISSIONS = (
     "validations.change_regleapprobation",
 )
 
+# Data import D12: the take-over of existing files, supervised by the Direction RH.
+IMPORT_PERMISSIONS = ("agents.importer_dossiers", "agents.view_importdossiers")
+
 # Group name -> Django permissions beyond module access. These groups work in
 # Django admin, so their demo accounts get "Statut équipe".
 EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
@@ -229,7 +232,9 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
-    "Direction RH": COORDONNEES_READ_PERMISSIONS + VALIDATION_DRH_PERMISSIONS,
+    "Direction RH": (
+        COORDONNEES_READ_PERMISSIONS + VALIDATION_DRH_PERMISSIONS + IMPORT_PERMISSIONS
+    ),
 }
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
