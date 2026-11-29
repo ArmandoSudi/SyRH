@@ -10,12 +10,15 @@ export type FieldErrors = Record<string, string[]>
 export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: FieldErrors
+  /** The parsed response body, for answers richer than field errors (data import D8). */
+  readonly body: unknown
 
-  constructor(status: number, message: string, fieldErrors: FieldErrors = {}) {
+  constructor(status: number, message: string, fieldErrors: FieldErrors = {}, body?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.fieldErrors = fieldErrors
+    this.body = body
   }
 }
 
@@ -78,7 +81,7 @@ function apiErrorFrom(status: number, body: unknown): ApiError {
     }
   }
   if (isRecord(body)) walk(body, '')
-  return new ApiError(status, message, fieldErrors)
+  return new ApiError(status, message, fieldErrors, body)
 }
 
 async function toApiError(response: Response): Promise<ApiError> {

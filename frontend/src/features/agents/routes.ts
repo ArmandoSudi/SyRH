@@ -22,6 +22,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Fiche de l'agent", permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'agents/import',
+    name: 'agents-import',
+    component: () => import('./views/ImportDossiersView.vue'),
+    meta: { title: 'Import des dossiers', permission: 'agents.importer_dossiers' },
+  },
+  {
     path: 'agents/pieces',
     name: 'agents-pieces',
     component: () => import('./views/AgentDocumentsView.vue'),
