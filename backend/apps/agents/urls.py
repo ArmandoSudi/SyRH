@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
+from .import_views import HistoriqueView, ImporterView, ModeleView, VerifierView
 from .views import AgentViewSet
 
 router = SimpleRouter()
@@ -24,6 +25,11 @@ fin_detail = FinDependanceViewSet.as_view({"patch": "partial_update"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
+    # Data import D15, before the router so "import" is not read as an agent id.
+    path("import/", ImporterView.as_view(), name="agents-import"),
+    path("import/modele/", ModeleView.as_view(), name="agents-import-modele"),
+    path("import/verifier/", VerifierView.as_view(), name="agents-import-verifier"),
+    path("import/historique/", HistoriqueView.as_view(), name="agents-import-historique"),
     path("<int:agent_pk>/documents/", documents, name="agents-documents"),
     path("<int:agent_pk>/documents/<int:pk>/fichier/", fichier, name="agents-document-fichier"),
     path("<int:agent_pk>/documents/<int:pk>/retrait/", retrait, name="agents-document-retrait"),
