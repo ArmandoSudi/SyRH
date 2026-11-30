@@ -17,6 +17,7 @@ The demo password is read from demo-users.md.
 import os
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
@@ -147,6 +148,19 @@ with sync_playwright() as p:
     page.wait_for_timeout(400)
     shot(page, "33-agents-statuts")
     page.keyboard.press("Escape")
+
+    # --- Agent summary (Direction RH opens Paie, so the bank account shows) ----
+    page.goto(f"{BASE}/agents/8")
+    page.locator("[data-test=fiche-chronologie]").wait_for()
+    page.wait_for_load_state("networkidle")
+    shot(page, "40-fiche")
+    timeline = page.locator("[data-test=fiche-chronologie]")
+    timeline.scroll_into_view_if_needed()
+    box = timeline.bounding_box()
+    viewport = page.viewport_size
+    top = max(box["y"] - 20, 0)
+    shot(page, "41-fiche-chronologie", clip={"x": 0, "y": top, "width": viewport["width"],
+                                             "height": min(box["height"] + 40, viewport["height"] - top)})  # fmt: skip
 
     # Dark theme
     page.goto(f"{BASE}/")
@@ -480,6 +494,330 @@ with sync_playwright() as p:
         shot(page, "39-engager-pieces")
         logout(page)
         login(page, "demo.social")
+
+    # --- Validation workflow (creates entries: take these against the scratch servers) --
+    VALIDATION_SHOTS = {"42-fonctions-niveaux", "43-circuits-validation", "44-fiche-brouillon",
+                        "45-validations-a-valider", "46-validations-rejet", "47-mes-saisies",
+                        "48-validations-suivi", "49-validations-approuver"}  # fmt: skip
+
+    def api(method: str, path: str, **kw):
+        """Call the API with the page's session, as the screens do."""
+        token = next((c["value"] for c in ctx.cookies() if c["name"] == "csrftoken"), "")
+        if not token:
+            page.request.get(f"{BASE}/api/auth/csrf/")
+            token = next(c["value"] for c in ctx.cookies() if c["name"] == "csrftoken")
+        response = page.request.fetch(f"{BASE}{path}", method=method,
+                                      headers={"X-CSRFToken": token, "Referer": BASE}, **kw)  # fmt: skip
+        assert response.ok, (path, response.status, response.text())
+        return response.json()
+
+    def one(rows, **match):
+        return next(r for r in rows if all(r.get(k) == v for k, v in match.items()))
+
+    if not only or only & VALIDATION_SHOTS:
+        logout(page)
+        login(page, "demo.direction")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-fonctions]").click()
+        page.locator("[data-test=fonctions] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "42-fonctions-niveaux")
+        page.locator("[data-test=tab-validations]").click()
+        page.locator("[data-test=regles] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "43-circuits-validation")
+
+        # The attaché hires an agent and attaches every mandatory piece, through the API.
+        logout(page)
+        login(page, "demo.carriere")
+        today = date.today().isoformat()
+        unites = api("GET", "/api/referentiels/unites/")
+        fonctions = api("GET", "/api/referentiels/fonctions/")
+        types = api("GET", "/api/referentiels/types-contrat/")
+        grades = api("GET", "/api/referentiels/grades/")
+        attache = one(grades, code="AT2")["id"]
+        echelons = [e for e in api("GET", "/api/referentiels/echelons/") if e["grade"] == attache]
+        matricule = api("GET", f"/api/agents/matricule-suivant/?annee={today[:4]}")["matricule"]
+        agent = api("POST", "/api/agents/", data={
+            "matricule": matricule, "nom": "Lunda", "postnom": "Mwamba", "prenom": "Sarah",
+            "sexe": "F", "date_naissance": "1996-05-14", "lieu_naissance": "Kinshasa",
+            "contrat": {"type_contrat": one(types, code="CDI")["id"], "date_debut": today},
+            "affectation": {"unite": one(unites, code="DRH-CAR-GES")["id"],
+                            "fonction": one(fonctions, code="ATB")["id"]},
+            "classement": {"echelon": echelons[0]["id"]},
+        })  # fmt: skip
+        evenements = api("GET", f"/api/agents/{agent['id']}/evenements/")
+        engagement = one(evenements, evenement="engagement")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        for piece in engagement["pieces"]:
+            if not piece["obligatoire"]:
+                continue
+            document = api("POST", f"/api/agents/{agent['id']}/documents/", multipart={
+                "type_document": str(one(types_document, code=piece["code"])["id"]),
+                "fichier": {"name": f"{piece['code']} Lunda.pdf", "mimeType": "application/pdf",
+                            "buffer": b"%PDF-1.4 demo " + piece["code"].encode()},
+            })  # fmt: skip
+            api("POST", f"/api/agents/{agent['id']}/evenements/contrat/{engagement['id']}/pieces/",
+                data={"document": document["id"]})  # fmt: skip
+        page.goto(f"{BASE}/agents/{agent['id']}")
+        page.locator("[data-test=fiche-etape-soumettre]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "44-fiche-brouillon")
+        page.locator("[data-test=fiche-etape-soumettre]").click()
+        page.locator("[data-test=fiche-etape-validation]", has_text="Soumise").wait_for()
+
+        # The chef de bureau rejects it with a reason.
+        logout(page)
+        login(page, "demo.chef-bureau-carriere")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=validation-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "45-validations-a-valider")
+        page.locator("[data-test=action-rejeter]").first.click()
+        page.locator("[data-test=rejet-motif]").fill(
+            "Le diplôme joint n'est pas certifié conforme : joignez la copie certifiée."
+        )
+        shot(page, "46-validations-rejet")
+        page.locator("[data-test=rejet-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
+        # The attaché finds the reason in Mes saisies and submits again.
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=tab-mes-saisies]").click()
+        page.locator("[data-test=validation-motif]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "47-mes-saisies")
+        page.locator("[data-test=action-soumettre]").first.click()
+        page.locator("[data-test=validation-statut]", has_text="Soumise").first.wait_for()
+
+        # The chef de bureau validates; the Engagement goes to the directeur.
+        logout(page)
+        login(page, "demo.chef-bureau-carriere")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
+        logout(page)
+        login(page, "demo.direction")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=tab-suivi]").click()
+        page.locator("[data-test=validation-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "48-validations-suivi")
+        page.locator("[data-test=tab-a-valider]").click()
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-dialog]").wait_for()
+        shot(page, "49-validations-approuver")
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
+    # --- The wife (creates one: take these against the scratch servers) --------
+    CONJOINT_SHOTS = {"50-fiche-dependants", "51-conjoint-ajouter", "52-conjoint-brouillon",
+                      "53-conjoint-soumis"}  # fmt: skip
+    if not only or only & CONJOINT_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0001/2008')}")
+        page.locator("[data-test=fiche-conjoint]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "50-fiche-dependants")
+
+        # A male agent without a wife: add her, attach the certificate, submit.
+        ilunga = agent_id("ARPTC/0003/2010")
+        page.goto(f"{BASE}/agents/{ilunga}")
+        page.locator("[data-test=fiche-conjoint-ajouter]").click()
+        page.locator("[data-test=conjoint-dialog]").wait_for()
+        page.locator("[data-test=c-nom]").fill("Mujinga")
+        page.locator("[data-test=c-postnom]").fill("Kabange")
+        page.locator("[data-test=c-prenom]").fill("Thérèse")
+        page.locator("[data-test=c-naissance] input").fill("03/02/1972")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=c-lieu]").fill("Lubumbashi")
+        page.locator("[data-test=c-mariage] input").fill("17/06/1995")
+        page.keyboard.press("Escape")
+        shot(page, "51-conjoint-ajouter")
+        page.locator("[data-test=conjoint-enregistrer]").click()
+        page.locator("[data-test=fiche-conjoint-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "52-conjoint-brouillon")
+        evenements = api("GET", f"/api/agents/{ilunga}/evenements/")
+        mariage = one(evenements, modele="conjoint")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        document = api("POST", f"/api/agents/{ilunga}/documents/", multipart={
+            "type_document": str(one(types_document, code="AMA")["id"]),
+            "fichier": {"name": "Acte de mariage Ilunga.pdf", "mimeType": "application/pdf",
+                        "buffer": b"%PDF-1.4 acte de mariage Ilunga"},
+        })  # fmt: skip
+        api("POST", f"/api/agents/{ilunga}/evenements/conjoint/{mariage['id']}/pieces/",
+            data={"document": document["id"]})  # fmt: skip
+        page.reload()
+        page.locator("[data-test=fiche-etape-soumettre]").first.click()
+        page.locator("[data-test=fiche-conjoint-statut]", has_text="Soumise").wait_for()
+        page.locator("[data-test=fiche-chronologie]").scroll_into_view_if_needed()
+        shot(page, "53-conjoint-soumis")
+
+        # The chef de service validates it.
+        logout(page)
+        login(page, "demo.chef-personnel")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
+    # --- Children (creates one: take these against the scratch servers) --------
+    ENFANT_SHOTS = {"54-fiche-enfants", "55-enfant-ajouter", "56-enfant-brouillon",
+                    "57-enfant-soumis"}  # fmt: skip
+    if not only or only & ENFANT_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0001/2008')}")
+        page.locator("[data-test=fiche-enfant]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "54-fiche-enfants")
+
+        # A female agent: add her child, attach the certificate, submit.
+        mbuyi = agent_id("ARPTC/0004/2011")
+        page.goto(f"{BASE}/agents/{mbuyi}")
+        page.locator("[data-test=fiche-enfant-ajouter]").click()
+        page.locator("[data-test=enfant-dialog]").wait_for()
+        page.locator("[data-test=e-nom]").fill("Mbuyi")
+        page.locator("[data-test=e-postnom]").fill("Kabedi")
+        page.locator("[data-test=e-prenom]").fill("Naomie")
+        page.locator("#enfant-sexe-F").click()
+        page.locator("[data-test=e-naissance] input").fill("14/03/2019")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=e-lieu]").fill("Kinshasa")
+        shot(page, "55-enfant-ajouter")
+        page.locator("[data-test=enfant-enregistrer]").click()
+        page.locator("[data-test=fiche-enfant-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "56-enfant-brouillon")
+        evenements = api("GET", f"/api/agents/{mbuyi}/evenements/")
+        naissance = one(evenements, modele="enfant")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        document = api("POST", f"/api/agents/{mbuyi}/documents/", multipart={
+            "type_document": str(one(types_document, code="ANA")["id"]),
+            "fichier": {"name": "Acte de naissance Naomie Mbuyi.pdf",
+                        "mimeType": "application/pdf",
+                        "buffer": b"%PDF-1.4 acte de naissance Naomie Mbuyi"},
+        })  # fmt: skip
+        api("POST", f"/api/agents/{mbuyi}/evenements/enfant/{naissance['id']}/pieces/",
+            data={"document": document["id"]})  # fmt: skip
+        page.reload()
+        page.locator("[data-test=fiche-etape-soumettre]").first.click()
+        page.locator("[data-test=fiche-enfant-statut]", has_text="Soumise").wait_for()
+        page.locator("[data-test=fiche-chronologie]").scroll_into_view_if_needed()
+        shot(page, "57-enfant-soumis")
+
+        # The chef de service validates it.
+        logout(page)
+        login(page, "demo.chef-personnel")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
+    # --- End of dependant status (creates one: take these against the scratch servers) --
+    FIN_SHOTS = {"58-echeances-enfants", "59-fin-qualite-ajouter", "60-fin-qualite-brouillon",
+                 "61-epouse-divorcee"}  # fmt: skip
+    if not only or only & FIN_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/")
+        page.locator("[data-test=echeance-enfant]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "58-echeances-enfants")
+
+        # A child marries: record the end, attach the certificate, submit.
+        mukendi = agent_id("ARPTC/0001/2008")
+        page.goto(f"{BASE}/agents/{mukendi}")
+        sarah = page.locator("[data-test=fiche-enfant]", has_text="Sarah")
+        sarah.locator("[data-test=fiche-fin-ajouter]").click()
+        page.locator("[data-test=fin-dialog]").wait_for()
+        page.locator("#fin-motif-mariage_enfant").click()
+        page.locator("[data-test=fin-date] input").fill("12/07/2025")
+        page.keyboard.press("Escape")
+        shot(page, "59-fin-qualite-ajouter")
+        page.locator("[data-test=fin-enregistrer]").click()
+        page.locator("[data-test=fiche-fin-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "60-fin-qualite-brouillon")
+        evenements = api("GET", f"/api/agents/{mukendi}/evenements/")
+        fin = one(evenements, modele="findependance")
+        types_document = api("GET", "/api/referentiels/types-document/")
+        document = api("POST", f"/api/agents/{mukendi}/documents/", multipart={
+            "type_document": str(one(types_document, code="AMA")["id"]),
+            "fichier": {"name": "Acte de mariage Sarah Mukendi.pdf",
+                        "mimeType": "application/pdf",
+                        "buffer": b"%PDF-1.4 acte de mariage Sarah Mukendi"},
+        })  # fmt: skip
+        api("POST", f"/api/agents/{mukendi}/evenements/findependance/{fin['id']}/pieces/",
+            data={"document": document["id"]})  # fmt: skip
+        page.reload()
+        page.locator("[data-test=fiche-etape-soumettre]").first.click()
+        page.locator("[data-test=fiche-fin-statut]", has_text="Soumise").wait_for()
+
+        # A divorced wife: shown as ended, and a new wife can be added.
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0005/2012')}")
+        page.locator("[data-test=fiche-fin]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-dependants]").scroll_into_view_if_needed()
+        shot(page, "61-epouse-divorcee")
+
+        # The chef de service validates the child's end.
+        logout(page)
+        login(page, "demo.chef-personnel")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=action-valider]").first.click()
+        page.locator("[data-test=validation-confirmer]").click()
+        page.locator("[data-test=validations-vide]").wait_for()
+
+    # --- Data import (imports the demo file: take these against the scratch servers) --
+    IMPORT_SHOTS = {"62-import-page", "63-import-erreurs", "64-import-pret", "65-import-fait"}
+    if not only or only & IMPORT_SHOTS:
+        demo = REPO / "docs" / "demo"
+        logout(page)
+        login(page, "demo.direction")
+        page.goto(f"{BASE}/agents/import")
+        page.locator("[data-test=import-modele]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "62-import-page")
+        page.locator("[data-test=import-fichier]").set_input_files(
+            str(demo / "import-dossiers-erreurs.xlsx")
+        )
+        page.locator("[data-test=import-verifier]").click()
+        page.locator("[data-test=import-erreurs]").wait_for()
+        shot(page, "63-import-erreurs", full_page=True)
+        page.locator("[data-test=import-fichier]").set_input_files(
+            str(demo / "import-dossiers.xlsx")
+        )
+        page.locator("[data-test=import-verifier]").click()
+        page.locator("[data-test=import-pret]").wait_for()
+        shot(page, "64-import-pret")
+        page.locator("[data-test=import-importer]").click()
+        page.locator("[data-test=import-historique]").wait_for()
+        page.locator("[data-test=import-enregistre]").wait_for()
+        shot(page, "65-import-fait")
 
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)

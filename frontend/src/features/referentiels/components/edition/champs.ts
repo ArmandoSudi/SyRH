@@ -14,7 +14,7 @@ export interface Champ {
   genre: Genre
   requis?: boolean
   aide?: string
-  choix?: { value: string; label: string }[]
+  choix?: { value: string | number; label: string }[]
   /** For a parent field: the table to pick from. */
   source?: Source
   /** For a parent field: which rows fit the form's other values (a unit's level). */
@@ -43,6 +43,14 @@ export interface Edition {
   /** True when replacing a row carries its children over: show the preview (D9, D16). */
   suite?: boolean
 }
+
+/** A function's level in the validation circuit, highest first (validation workflow D1). */
+export const NIVEAUX_HIERARCHIQUES: { value: number; label: string }[] = [
+  { value: 4, label: 'Directeur' },
+  { value: 3, label: 'Chef de service' },
+  { value: 2, label: 'Chef de bureau' },
+  { value: 1, label: 'Attaché de bureau' },
+]
 
 const CODE: Champ = { nom: 'code', libelle: 'Code', genre: 'texte', requis: true }
 const NOM: Champ = { nom: 'nom', libelle: 'Nom', genre: 'texte', requis: true }
@@ -105,6 +113,13 @@ export const EDITIONS: Record<TableEditable, Edition> = {
           { value: 'responsabilite', label: 'Responsabilité' },
           { value: 'execution', label: 'Exécution' },
         ],
+      },
+      {
+        nom: 'niveau_hierarchique',
+        libelle: 'Niveau hiérarchique',
+        genre: 'choix',
+        aide: 'Place dans le circuit de validation. Sans niveau, la fonction compte comme attaché de bureau.',
+        choix: NIVEAUX_HIERARCHIQUES,
       },
     ],
   },

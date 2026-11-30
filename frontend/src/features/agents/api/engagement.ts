@@ -27,7 +27,7 @@ export function engager(engagement: Engagement): Promise<AgentResume> {
   return request<AgentResume>('/api/agents/', { method: 'POST', body: engagement })
 }
 
-/** The next matricule in the bulletin style for a hiring year (D6). */
+/** The next matricule, AR/0000/25, for a hiring year (D6, Q5). */
 export async function matriculeSuivant(annee: number): Promise<string> {
   const body = await request<{ matricule: string }>(`/api/agents/matricule-suivant/?annee=${annee}`)
   return body.matricule

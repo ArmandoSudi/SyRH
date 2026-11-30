@@ -7,6 +7,7 @@ import * as dashboard from '@/features/dashboard/routes'
 import * as design from '@/features/design/routes'
 import * as referentiels from '@/features/referentiels/routes'
 import * as systeme from '@/features/systeme/routes'
+import * as validations from '@/features/validations/routes'
 import AppShell from '@/shared/layouts/AppShell.vue'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
 
@@ -42,6 +43,7 @@ const router = createRouter({
       children: [
         ...dashboard.routes,
         ...agents.routes,
+        ...validations.routes,
         ...upcoming,
         ...referentiels.routes,
         ...audit.routes,

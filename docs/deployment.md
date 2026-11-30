@@ -8,7 +8,7 @@ GitHub by hand for now; a CI/CD pipeline will later run the same update script.
 | Machine | Ubuntu 26.04 on the local network, `192.168.1.67` |
 | Address | <http://192.168.1.67:8080> (port 80 belongs to the GLPI container already on the machine) |
 | Code | `/srv/syrh`, a clone of `https://github.com/ArmandoSudi/SyRH.git` (public, so no key), owned by `armando` |
-| Backend | gunicorn on `127.0.0.1:8001`, systemd unit `syrh` ([`deploy/syrh.service`](../deploy/syrh.service)) |
+| Backend | gunicorn on `127.0.0.1:8001`, systemd unit `syrh` ([`deploy/syrh.service`](../deploy/syrh.service)); a 120 s timeout, in gunicorn and nginx, for the data import of about 500 agents |
 | Frontend | the built Vue app (`frontend/dist`), served by nginx with `/api`, `/admin` and `/static` ([`deploy/nginx-syrh.conf`](../deploy/nginx-syrh.conf)) |
 | Database | PostgreSQL 18, database and role `syrh`, local only |
 | Secrets | `/srv/syrh/backend/.env` and `~/syrh-secrets.env`, both readable by `armando` only, never committed |

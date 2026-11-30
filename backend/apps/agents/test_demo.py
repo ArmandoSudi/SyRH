@@ -4,6 +4,7 @@ history D22, bank account D19)."""
 from datetime import date
 from io import StringIO
 
+from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 
@@ -26,7 +27,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_creates_valid_agents_once(self):
-        self.assertIn("12 créés", self.run_command())
+        self.assertIn("15 créés", self.run_command())
         for obj in Agent.objects.all():
             obj.full_clean()  # every rule holds
         self.assertEqual(set(Agent.objects.values_list("sexe", flat=True)), {"M", "F"})
@@ -41,10 +42,10 @@ class DemoAgentsTests(TestCase):
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
 
     @override_settings(DEBUG=True)
-    def test_gives_eleven_agents_valid_contact_details_once(self):
-        self.assertIn("11 fiches de coordonnées créées", self.run_command())
+    def test_gives_fourteen_agents_valid_contact_details_once(self):
+        self.assertIn("14 fiches de coordonnées créées", self.run_command())
         rows = Coordonnees.objects.all()
-        self.assertEqual(rows.count(), 11)
+        self.assertEqual(rows.count(), 14)
         for row in rows:
             row.full_clean()  # every rule holds
         self.assertEqual(
@@ -67,7 +68,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_types_then_valid_contracts_once(self):
-        self.assertIn("16 contrats créés", self.run_command())
+        self.assertIn("19 contrats créés", self.run_command())
         for row in Contrat.objects.select_related("type_contrat"):
             row.full_clean()  # every rule holds, the type open on the start date
 
@@ -97,8 +98,8 @@ class DemoAgentsTests(TestCase):
     @override_settings(DEBUG=True)
     def test_loads_the_reference_data_then_valid_positions_once(self):
         out = self.run_command()
-        self.assertIn("15 affectations créées", out)
-        self.assertIn("17 classements créés", out)
+        self.assertIn("18 affectations créées", out)
+        self.assertIn("20 classements créés", out)
         for model in (Affectation, Classement):
             for row in model.objects.all():
                 row.full_clean()  # references open and the date under contract
@@ -159,7 +160,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_banks_then_valid_accounts_once(self):
-        self.assertIn("14 comptes bancaires créés", self.run_command())
+        self.assertIn("17 comptes bancaires créés", self.run_command())
         for row in CompteBancaire.objects.all():
             row.full_clean()  # format, bank open on the date, number held by one agent
         numbers = CompteBancaire.objects.values_list("banque_id", "numero", "agent_id")
@@ -210,7 +211,7 @@ class DemoDocumentsTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("11 pièces déposées", out.getvalue())
+        self.assertIn("16 pièces déposées", out.getvalue())
         rows = Document.objects.select_related("type_document")
         self.assertEqual({row.type_mime for row in rows}, {"application/pdf", "image/png"})
         self.assertTrue(any(row.type_document.confidentiel for row in rows))
@@ -242,7 +243,7 @@ class DemoLinksTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("10 pièces jointes à des événements", out.getvalue())
+        self.assertIn("15 pièces jointes à des événements", out.getvalue())
 
         def statuses(matricule):
             agent = Agent.objects.get(matricule=matricule)
@@ -300,3 +301,73 @@ class LoadAgentsTests(TestCase):
         before = (Agent.objects.count(), EntreeAudit.objects.count())
         self.assertIn("0 créés, 60 déjà présents", self.run_command())
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
+
+
+class DemoCircuitTests(TestCase):
+    """The validation circuit of the demo accounts (validation workflow)."""
+
+    @override_settings(DEBUG=True)
+    def test_demo_accounts_sit_in_the_hr_circuit(self):
+        from django.utils import timezone
+
+        from apps.validations import circuit
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        users = {
+            u.username: u for u in get_user_model().objects.filter(username__startswith="demo.")
+        }
+        jour = timezone.localdate()
+
+        def chain(username):
+            return [u.username for u in circuit.validateurs(users[username], jour)]
+
+        self.assertEqual(chain("demo.carriere"), ["demo.chef-bureau-carriere"])
+        self.assertEqual(chain("demo.chef-bureau-carriere"), ["demo.chef-carriere"])
+        self.assertEqual(chain("demo.chef-carriere"), ["demo.direction"])
+        self.assertEqual(chain("demo.direction"), [])
+        self.assertEqual(chain("demo.personnel"), ["demo.chef-personnel"])
+
+    @override_settings(DEBUG=True)
+    def test_a_demo_wife_already_a_dependant(self):
+        call_command("create_demo_agents", stdout=StringIO())
+        agent = Agent.objects.get(matricule="ARPTC/0001/2008")
+        self.assertEqual(agent.conjoint_a_charge(date.today()).nom, "Mbuyi")
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 épouses créées", out.getvalue())
+
+    @override_settings(DEBUG=True)
+    def test_demo_children_already_dependants(self):
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("4 enfants créés", out.getvalue())
+        pere = Agent.objects.get(matricule="ARPTC/0001/2008")
+        self.assertEqual(
+            [e.prenom for e in pere.enfants_a_charge(date.today())], ["Daniel", "Sarah"]
+        )
+        mere = Agent.objects.get(matricule="ARPTC/0002/2008")
+        self.assertEqual([e.prenom for e in mere.enfants_a_charge(date.today())], ["Michée"])
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 enfants créés", out.getvalue())
+
+    @override_settings(DEBUG=True)
+    def test_a_demo_divorce_and_a_child_near_25(self):
+        from apps.agents.dependants import echeances_enfants
+        from apps.referentiels.models import Cle, Parametre
+
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("1 fins de qualité de dépendant créées", out.getvalue())
+        bahati = Agent.objects.get(matricule="ARPTC/0005/2012")
+        self.assertIsNone(bahati.conjoint_a_charge(date.today()))
+        self.assertEqual(bahati.conjoint_a_charge(date(2020, 1, 1)).nom, "Kavira")
+        Parametre.objects.get_or_create(cle=Cle.AGE_LIMITE_ENFANT, defaults={
+            "valeur": 25, "date_ouverture": date(2000, 1, 1)})  # fmt: skip
+        rows = echeances_enfants(date.today(), 90)
+        self.assertEqual([(e.prenom, (jour - date.today()).days) for e, jour in rows],
+                         [("David", 45)])  # fmt: skip
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 fins de qualité de dépendant créées", out.getvalue())

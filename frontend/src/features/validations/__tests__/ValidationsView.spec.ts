@@ -1,0 +1,260 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import ToastService from 'primevue/toastservice'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { useAuthStore } from '@/features/auth/stores/auth'
+import * as api from '@/features/validations/api/validations'
+import {
+  formatAttente,
+  messagesErreur,
+  modifiable,
+} from '@/features/validations/components/statuts'
+import { ApiError } from '@/shared/utils/http'
+
+import ValidationsView from '../views/ValidationsView.vue'
+import ReglesApprobation from '../components/ReglesApprobation.vue'
+
+vi.mock('@/features/validations/api/validations')
+
+function operation(overrides: Partial<api.Operation> = {}): api.Operation {
+  return {
+    id: 1,
+    type_operation: 'mutation',
+    type_libelle: 'Mutation ou changement de fonction',
+    statut: 'soumise',
+    statut_libelle: 'Soumise',
+    agent: { id: 7, matricule: 'AR/0007/26', nom: 'Mukendi Patrick' },
+    auteur: { id: 2, nom: 'Kabongo Élodie' },
+    etape: 'validation',
+    unite: { id: 3, code: 'BCAR', nom: 'Bureau carrières' },
+    approbation_requise: false,
+    date_creation: '2026-11-20T09:00:00Z',
+    date_soumission: '2026-11-25T09:00:00Z',
+    jours_attente: 2,
+    dernier_motif: null,
+    problemes: [],
+    peut_decider: true,
+    peut_soumettre: false,
+    ...overrides,
+  }
+}
+
+function signIn(...permissions: string[]) {
+  useAuthStore().user = {
+    id: 1,
+    username: 'chef',
+    first_name: '',
+    last_name: '',
+    email: '',
+    groups: ['Gestion de carrière'],
+    permissions: ['accounts.access_agents', ...permissions],
+    agent: { id: 9, matricule: 'AR/0009/20', nom: 'Chef' },
+  }
+}
+
+async function mountView(component: object = ValidationsView) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/agents/:id', name: 'agents-fiche', component: { template: '<div />' } },
+      { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  const wrapper = mount(component, {
+    global: { plugins: [PrimeVue, ToastService, router] },
+    attachTo: document.body,
+  })
+  await flushPromises()
+  return wrapper
+}
+
+function stubBrowser() {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+}
+
+describe('ValidationsView', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    stubBrowser()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(api.listOperations).mockResolvedValue([operation()])
+    vi.mocked(api.fetchCompteur).mockResolvedValue({ a_valider: 1 })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('opens on À valider, with the rows and their actions', async () => {
+    const wrapper = await mountView()
+    expect(api.listOperations).toHaveBeenCalledWith('a_valider')
+    const ligne = wrapper.get('[data-test="validation-ligne"]').text()
+    expect(ligne).toContain('Mutation ou changement de fonction')
+    expect(ligne).toContain('Mukendi Patrick')
+    expect(wrapper.get('[data-test="validation-statut"]').text()).toBe('Validation')
+    expect(wrapper.get('[data-test="attente"]').text()).toContain('2 jours')
+    expect(wrapper.find('[data-test="action-valider"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="action-rejeter"]').exists()).toBe(true)
+  })
+
+  it('hides Suivi outside the Direction RH', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.find('[data-test="tab-suivi"]').exists()).toBe(false)
+    signIn('validations.suivre_operations')
+    const drh = await mountView()
+    expect(drh.find('[data-test="tab-suivi"]').exists()).toBe(true)
+  })
+
+  it('lists my entries with their rejection reason and Soumettre', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({
+        statut: 'rejetee',
+        statut_libelle: 'Rejetée',
+        etape: null,
+        dernier_motif: 'Date d’effet erronée.',
+        peut_decider: false,
+        peut_soumettre: true,
+        jours_attente: null,
+      }),
+    ])
+    vi.mocked(api.soumettre).mockResolvedValue(operation())
+    const wrapper = await mountView()
+    await wrapper.get('[data-test="tab-mes-saisies"]').trigger('click')
+    await flushPromises()
+    expect(api.listOperations).toHaveBeenLastCalledWith('mes_saisies')
+    expect(wrapper.get('[data-test="validation-statut"]').text()).toBe('Rejetée')
+    expect(wrapper.get('[data-test="validation-motif"]').text()).toContain('Date d’effet erronée.')
+    await wrapper.get('[data-test="action-soumettre"]').trigger('click')
+    await flushPromises()
+    expect(api.soumettre).toHaveBeenCalledWith(1)
+  })
+
+  it('validates after confirmation and refreshes the count', async () => {
+    vi.mocked(api.valider).mockResolvedValue(operation({ statut: 'validee' }))
+    const wrapper = await mountView()
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(api.valider).not.toHaveBeenCalled()
+    ;(document.querySelector('[data-test="validation-confirmer"]') as HTMLElement).click()
+    await flushPromises()
+    expect(api.valider).toHaveBeenCalledWith(1)
+    expect(api.fetchCompteur).toHaveBeenCalled()
+    expect(api.listOperations).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows why a validation is refused', async () => {
+    vi.mocked(api.valider).mockRejectedValue(
+      new ApiError(400, 'HTTP 400', { non_field_errors: ['Engagement : pièces manquantes.'] }),
+    )
+    const wrapper = await mountView()
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    ;(document.querySelector('[data-test="validation-confirmer"]') as HTMLElement).click()
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-erreur"]')?.textContent).toContain(
+      'pièces manquantes',
+    )
+  })
+
+  it('rejects only with a reason', async () => {
+    vi.mocked(api.rejeter).mockResolvedValue(operation({ statut: 'rejetee' }))
+    const wrapper = await mountView()
+    await wrapper.get('[data-test="action-rejeter"]').trigger('click')
+    await flushPromises()
+    const confirmer = () =>
+      (document.querySelector('[data-test="rejet-confirmer"]') as HTMLElement).click()
+    confirmer()
+    await flushPromises()
+    expect(api.rejeter).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-test="rejet-dialog"]')?.textContent).toContain(
+      '10 caractères',
+    )
+    const motif = document.querySelector('[data-test="rejet-motif"]') as HTMLTextAreaElement
+    motif.value = 'La date ne correspond pas à la décision.'
+    motif.dispatchEvent(new Event('input'))
+    confirmer()
+    await flushPromises()
+    expect(api.rejeter).toHaveBeenCalledWith(1, 'La date ne correspond pas à la décision.')
+  })
+
+  it('says when nothing waits', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([])
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-test="validations-vide"]').text()).toBe('Aucune saisie à valider.')
+  })
+})
+
+describe('ReglesApprobation', () => {
+  const REGLES: api.RegleApprobation[] = [
+    { id: 1, type_operation: 'engagement', type_libelle: 'Engagement',
+      approbation_direction_rh: true, date_modification: '2026-11-26T00:00:00Z' },
+    { id: 2, type_operation: 'mutation', type_libelle: 'Mutation ou changement de fonction',
+      approbation_direction_rh: false, date_modification: '2026-11-26T00:00:00Z' },
+  ] // prettier-ignore
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    stubBrowser()
+    setActivePinia(createPinia())
+    vi.mocked(api.listRegles).mockResolvedValue(REGLES)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('is read-only outside the Direction RH', async () => {
+    signIn()
+    const wrapper = await mountView(ReglesApprobation)
+    const switches = wrapper.findAll('[data-test="regle-approbation"] input')
+    expect(switches).toHaveLength(2)
+    expect(switches.every((s) => (s.element as HTMLInputElement).disabled)).toBe(true)
+  })
+
+  it('lets the Direction RH change a rule', async () => {
+    signIn('validations.change_regleapprobation')
+    vi.mocked(api.changerRegle).mockResolvedValue({ ...REGLES[1]!, approbation_direction_rh: true })
+    const wrapper = await mountView(ReglesApprobation)
+    await wrapper.findAll('[data-test="regle-approbation"] input')[1]!.trigger('change')
+    await flushPromises()
+    expect(api.changerRegle).toHaveBeenCalledWith(2, true)
+  })
+})
+
+describe('validation helpers', () => {
+  it('formats the waiting time', () => {
+    expect([formatAttente(null), formatAttente(0), formatAttente(1), formatAttente(4)]).toEqual([
+      '—',
+      "Aujourd'hui",
+      '1 jour',
+      '4 jours',
+    ])
+  })
+
+  it('tells which statuses the author may still change', () => {
+    expect(['brouillon', 'rejetee', 'soumise', 'a_approuver', 'validee'].map((s) =>
+      modifiable(s as api.StatutOperation))).toEqual([true, true, false, false, false]) // prettier-ignore
+  })
+
+  it('collects every message of a refusal', () => {
+    expect(messagesErreur(new ApiError(400, 'x', { motif: ['Trop court.'] }))).toEqual([
+      'Trop court.',
+    ])
+    expect(messagesErreur(new ApiError(403, 'Refusé.'))).toEqual(['Refusé.'])
+  })
+})

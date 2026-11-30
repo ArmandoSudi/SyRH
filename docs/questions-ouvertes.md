@@ -1,16 +1,22 @@
 # Questions ouvertes — SIRH ARPTC
 
-État au 17 novembre 2026. Ces questions n'ont pas encore de réponse ; elles complètent le
+État au 26 novembre 2026. Ces questions complètent le
 [cahier des charges](cahier-des-charges-sirh-arptc.md) (section 13). Cocher une question et noter la
 réponse sous elle quand elle est tranchée, puis reporter la règle dans le cahier des charges.
+
+Les réponses de l'ARPTC du 26 novembre 2026 sont notées sous leur question. Une question cochée est
+tranchée ; une **réponse partielle** laisse la question ouverte, avec ce qui reste à préciser.
 
 En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'hypothèse indiquée.
 
 ## 1. Dépendants
 
-- [ ] **Q1 — Enfants à charge au-delà de 25 ans.** Le droit est-il prolongé pour études ?
+- [x] **Q1 — Enfants à charge au-delà de 25 ans.** Le droit est-il prolongé pour études ?
   - Concerne : ADM-15, ADM-16.
   - Hypothèse MVP : aucune prolongation, fin du droit à 25 ans.
+  - **Réponse (26 novembre 2026) :** l'enfant est pris en charge jusqu'à 25 ans révolus. À 25 ans,
+    la prise en charge prend fin, quelle que soit la raison (pas de prolongation pour études). Un
+    enfant qui se marie n'est plus pris en charge non plus.
 
 ## 2. Carrière et sortie
 
@@ -19,61 +25,103 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : section 2.2, CAR-16.
   - Hypothèse MVP : référentiel des motifs paramétrable, avec décès, démission et retraite au départ.
     Appliquée par la roadmap 1.6 (motifs de sortie).
-- [ ] **Q3 — Mise en disponibilité et 30 ans de carrière.** La période de mise en disponibilité
+  - **Réponse partielle (26 novembre 2026) :** les motifs de sortie sont le licenciement, la
+    révocation, l'inaptitude, le décès et la retraite.
+  - Reste à préciser : la démission, prévue en section 2.2 du cahier des charges, n'est pas dans
+    cette liste : reste-t-elle un motif de sortie ?
+- [x] **Q3 — Mise en disponibilité et 30 ans de carrière.** La période de mise en disponibilité
   compte-t-elle dans les 30 ans, comme celle de détachement ?
   - Concerne : section 2.3, CAR-14, SOC-07.
   - Hypothèse MVP : indicateur « compte dans l'ancienneté » par type de suspension. Appliquée par
     la roadmap 1.6 : la mise en disponibilité ne compte pas dans les données de démonstration.
-- [ ] **Q4 — Portée de « l'agent ne bénéficie de rien ».** La règle s'applique-t-elle à la mise en
+  - **Réponse (26 novembre 2026) :** pendant la mise en disponibilité, l'ancienneté de l'agent est
+    suspendue : cette période ne compte pas dans les 30 ans de carrière.
+- [x] **Q4 — Portée de « l'agent ne bénéficie de rien ».** La règle s'applique-t-elle à la mise en
   disponibilité comme au détachement ? Suspend-elle aussi les bons de soins des dépendants ?
   - Concerne : section 2.3, CAR-08.
   - Hypothèse MVP : paie, allocations familiales et bons de soins suspendus dans les deux cas,
     dépendants compris.
-- [ ] **Q5 — Format du matricule.** Faut-il le générer automatiquement sous la forme
+  - **Réponse (26 novembre 2026) :** un agent mis en disponibilité ou en détachement ne bénéficie
+    d'aucun avantage de l'ARPTC : ni avantage financier (salaire, primes…), ni service comme la
+    prise en charge médicale, pour lui comme pour ses dépendants.
+- [x] **Q5 — Format du matricule.** Faut-il le générer automatiquement sous la forme
   préfixe / numéro d'ordre / année d'engagement, comme sur le bulletin fourni ?
   - Concerne : SOC-01.
+  - **Réponse (26 novembre 2026) :** le SIRH génère le matricule à l'enregistrement de l'agent, et
+    les RH peuvent le modifier. Forme : `AR/0000/25`, où `0000` est un numéro qui s'incrémente à
+    chaque recrutement et `25` les deux derniers chiffres de l'année d'engagement.
 
 ## 3. Rémunération
 
-- [ ] **Q6 — Prime d'ancienneté et prime d'annuité.** S'agit-il de la même prime ? Selon quel barème
+- [x] **Q6 — Prime d'ancienneté et prime d'annuité.** S'agit-il de la même prime ? Selon quel barème
   évolue-t-elle ?
   - Concerne : CAR-10, REM-26.
-- [ ] **Q7 — Composantes liées au grade.** Lesquelles dépendent du grade : salaire de base, logement,
+  - **Réponse (26 novembre 2026) :** la prime d'ancienneté et la prime d'annuité sont la même prime.
+    Son barème est paramétrable par grade.
+- [x] **Q7 — Composantes liées au grade.** Lesquelles dépendent du grade : salaire de base, logement,
   transport, autres ?
   - Concerne : REM-24.
+  - **Réponse (26 novembre 2026) :** toutes les composantes du salaire dépendent du grade et se
+    paramètrent par grade.
 - [ ] **Q8 — Transport pendant la maladie et la maternité.** Est-il retenu au prorata des jours
   d'absence ? Le reste du salaire est-il maintenu en totalité, sans limite de durée ?
   - Concerne : ADM-05, ADM-06, REM-27.
   - Hypothèse MVP : retenue au prorata des jours, reste du salaire maintenu.
-- [ ] **Q9 — CNSS avec affiliation « en cours ».** La quote-part ouvrière est-elle nulle tant que
+  - **Réponse partielle (26 novembre 2026) :** pendant le congé de maternité, d'une durée de trois
+    mois, le transport est retenu en totalité. Le congé de maladie, d'un jour à six mois, fait aussi
+    l'objet d'une retenue sur salaire pendant la période du congé.
+  - Reste à préciser : pendant le congé de maladie, la retenue porte-t-elle sur le transport seul ou
+    sur tout le salaire, et au prorata des jours d'absence ?
+- [x] **Q9 — CNSS avec affiliation « en cours ».** La quote-part ouvrière est-elle nulle tant que
   l'affiliation n'est pas faite, puis régularisée ?
   - Concerne : REM-03, section 7.6.
-- [ ] **Q10 — Liste complète des gains et retenues.** Quelles autres rubriques peuvent figurer sur un
+  - **Réponse (26 novembre 2026) :** oui : la quote-part ouvrière est nulle tant que l'affiliation
+    n'est pas faite, puis elle est régularisée.
+- [x] **Q10 — Liste complète des gains et retenues.** Quelles autres rubriques peuvent figurer sur un
   bulletin : intérim, heures supplémentaires, allocations familiales, prêts, avances ?
   - Concerne : REM-01, REM-30.
-- [ ] **Q11 — Valeurs des barèmes.** Grille salariale, prime d'intérim, majorations des heures
+  - **Réponse (26 novembre 2026) :** oui : intérim, heures supplémentaires, allocations familiales,
+    prêts et avances. Les rubriques se gèrent dans le système, qui permet d'en ajouter ou d'en
+    retirer.
+- [x] **Q11 — Valeurs des barèmes.** Grille salariale, prime d'intérim, majorations des heures
   supplémentaires, allocations familiales, cotisation syndicale, taux de CNSS et barème de l'IPR.
   - Concerne : REM-23. Ce sont des paramètres à renseigner dans le système, non à coder.
+  - **Réponse (26 novembre 2026) :** les valeurs dépendent du grade.
 
 ## 4. Social
 
-- [ ] **Q12 — Plafonds de prise en charge médicale.** Existe-t-il des plafonds, et une quote-part à
+- [x] **Q12 — Plafonds de prise en charge médicale.** Existe-t-il des plafonds, et une quote-part à
   charge de l'agent ?
   - Concerne : SOC-M-05, SOC-M-18.
+  - **Réponse (26 novembre 2026) :** il n'y a pas de plafond de prise en charge médicale.
+  - Reste à préciser : une quote-part reste-t-elle à charge de l'agent ?
 - [ ] **Q13 — Hôpitaux et prestataires conventionnés.** Combien sont-ils, et dans quel format
   transmettent-ils la facture et la grille tarifaire ?
   - Concerne : SOC-M-07, SOC-M-09, SOC-M-11.
+  - **Réponse partielle (26 novembre 2026) :** les hôpitaux transmettent leurs factures et leurs
+    grilles tarifaires sous format Excel. L'ARPTC veut saisir les tarifs dans le SIRH, puis
+    rapprocher chaque fin de mois les factures soumises.
+  - Reste à préciser :
+    - le format complet des fichiers (colonnes), que l'ARPTC définira plus tard ;
+    - le nombre d'hôpitaux et de prestataires conventionnés.
 
 ## 5. Technique et organisation
 
-- [ ] **Q14 — Logiciels existants à interfacer.** Y a-t-il un logiciel de paie et un logiciel
+- [x] **Q14 — Logiciels existants à interfacer.** Y a-t-il un logiciel de paie et un logiciel
   comptable en place ? Quel mode de liaison avec la pointeuse : interface directe ou import de fichier ?
   - Concerne : ADM-01, REM-22, TEC-04, REP-01.
-- [ ] **Q15 — Effectif chiffré.** Nombre d'agents, de stagiaires, de journaliers et d'utilisateurs du
+  - **Réponse (26 novembre 2026) :** prévoir seulement la saisie des jours d'absence d'un agent,
+    pour le calcul de son salaire. Cette saisie est faite par l'Administration du personnel.
+- [x] **Q15 — Effectif chiffré.** Nombre d'agents, de stagiaires, de journaliers et d'utilisateurs du
   SIRH.
   - Concerne : NF-08, NF-09.
-- [ ] **Q16 — Modèle du fichier Excel de virement.** Quelles colonnes chaque banque attend-elle ?
+  - **Réponse (26 novembre 2026) :** 500 agents, 30 stagiaires, 20 journaliers et 30 utilisateurs du
+    SIRH. Pour l'instant, seuls les agents de la Direction des Ressources Humaines utilisent le
+    SIRH.
+- [x] **Q16 — Modèle du fichier Excel de virement.** Quelles colonnes chaque banque attend-elle ?
   - Concerne : REM-20, REM-28.
+  - **Réponse (26 novembre 2026) :** la banque attend un fichier Excel avec les colonnes : nom,
+    numéro de compte, montant.
 - [ ] **Q27 — Organigramme de l'ARPTC.** Quelles sont les directions, départements, services et
   bureaux, avec leur sigle, et quels sont les sites (siège et représentations provinciales) ?
   Existe-t-il un niveau entre la direction et le département (division) ? La Direction générale
@@ -82,6 +130,32 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : quatre niveaux ; la Direction générale et chaque représentation
     provinciale sont enregistrées comme des directions. Les RH saisissent la structure réelle
     dans l'administration.
+  - **Réponse partielle (26 novembre 2026) :** l'organigramme de l'ARPTC a été transmis :
+    - Collège, puis Président, avec le Secrétariat du Président ;
+    - rattachés au Président : Cellule d'Études, Audit Interne, Guichet Unique, Communications &
+      Relations Publiques ;
+    - neuf directions, chacune avec ses unités :
+      - Direction Technique des Télécoms : Agences, Assignation de fréquences, Planification du
+        Spectre, Numérotation & Autres Ressources, Normalisation & Agrément ;
+      - Direction de Régulation Marchés Télécoms : Opérateurs et Prestataires, Interconnexion &
+        Tarification, Ingénierie ;
+      - Direction Économie et Prospectives : Observatoire du Marché, Service Universel des Télécoms,
+        Études et Prospectives ;
+      - Direction de Régulation Postale : Opérateurs et Prestataires, Service Universel ;
+      - Direction Systèmes Informatiques : Réseaux & Systèmes informatiques, Maintenance & Gestion
+        de Matériels informatiques, Développement d'Applications & de la Base de données ;
+      - Direction de Réglementation Affaires Juridiques : Réglementation, Veille Juridique et
+        Documentation, Affaires Juridiques ;
+      - Direction de Ressources Humaines : Gestion du Personnel, Gestion des Carrières ;
+      - Direction des Finances : Contrôle de Gestion, Trésorerie Générale, Services Généraux ;
+      - Direction Relations Internationales : Télécoms, Poste.
+  - Reste à préciser :
+    - le niveau des unités sous les directions (service ou bureau) ;
+    - le sigle de chaque unité, et les sites (siège et représentations provinciales) ;
+    - la place du Collège, du Président et des cellules rattachées dans la structure du SIRH.
+  - **Précision (26 novembre 2026) :** à l'ARPTC, département et direction désignent le même
+    niveau : il n'y a pas de niveau département distinct sous les directions. Les bureaux ne
+    figurent pas sur l'organigramme : les RH les ajoutent à la main dans le SIRH.
 - [ ] **Q28 — Grille de classification de l'ARPTC.** Quelles sont les catégories et les grades,
   avec leur sigle et leur ordre, et combien d'échelons compte chaque grade ? Un grade
   appartient-il toujours à une seule catégorie ? Les échelons sont-ils numérotés à partir de 1
@@ -90,13 +164,17 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : trois niveaux imbriqués (catégorie, grade, échelon), chaque grade
     dans une seule catégorie, échelons numérotés par grade. Les RH saisissent la grille réelle
     dans l'administration.
-- [ ] **Q29 — Liste des fonctions de l'ARPTC.** Quelles sont les fonctions, avec leur sigle et
+- [x] **Q29 — Liste des fonctions de l'ARPTC.** Quelles sont les fonctions, avec leur sigle et
   leur intitulé, et lesquelles sont des postes de responsabilité (direction d'une unité ou d'une
   équipe) ? Une fonction exige-t-elle une catégorie ou un grade minimum ?
   - Concerne : section 4.1 (fonctions), section 4.2 (position), CAR-08, CAR-09, roadmap 1.3.
   - Hypothèse en attendant : une liste plate, chaque fonction de nature « responsabilité » ou
     « exécution », sans lien avec la grille. Les RH saisissent la liste réelle dans
     l'administration.
+  - **Réponse (26 novembre 2026) :** les fonctions sont : attaché de bureau, chef de bureau, chef de
+    service, directeur. Elles se gèrent dans le système.
+  - Reste à préciser : le sigle de chaque fonction, et si une fonction exige une catégorie ou un
+    grade minimum.
 - [ ] **Q30 — Types de contrat de l'ARPTC.** Existe-t-il d'autres types que CDI, CDD, stage et
   journalier (apprentissage, consultance, détachement entrant) ? Lesquels exigent une date de fin,
   et lesquels admettent une période d'essai ? Quelle est la durée de la période d'essai, dépend-elle
@@ -122,14 +200,17 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : les quatre motifs de la section 2.2 et les deux positions de la
     section 2.3 ; pas de paramètre de préavis. La Gestion de carrière et l'administrateur
     saisissent la liste réelle dans l'administration.
-- [ ] **Q33 — Banques de l'ARPTC.** Par quelles banques les agents sont-ils payés, avec quel sigle
+- [x] **Q33 — Banques de l'ARPTC.** Par quelles banques les agents sont-ils payés, avec quel sigle
   et quel code SWIFT/BIC ? La Gestion de carrière doit-elle pouvoir ajouter une banque quand elle
   enregistre le compte d'un nouvel agent ?
   - Concerne : section 4.1 (banques), REM-20, REM-28, roadmap 1.7.
   - Hypothèse en attendant : une liste fictive de démonstration ; la Rémunération et
     l'administrateur saisissent la liste réelle dans l'administration. Le modèle du fichier de
     virement attend la réponse à Q16.
-- [ ] **Q34 — Valeurs des paramètres généraux.** Quel est le nombre maximal d'enfants pris en
+  - **Réponse (26 novembre 2026) :** les banques font partie des paramètres gérés dans le système.
+    Un agent a une banque et un numéro de compte.
+  - Reste à préciser : le code SWIFT/BIC de chaque banque, et qui peut ajouter une banque.
+- [x] **Q34 — Valeurs des paramètres généraux.** Quel est le nombre maximal d'enfants pris en
   charge, et depuis quand chaque valeur (âge limite des enfants, nombre maximal, âge de la
   retraite, durée de carrière) s'applique-t-elle ? L'Administration du personnel ou la
   Rémunération doivent-elles modifier elles-mêmes les paramètres des dépendants ? Les délais
@@ -138,13 +219,22 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : 25, 65 et 30 ans ; un nombre maximal fictif en démonstration ; la
     Gestion de carrière et l'administrateur saisissent les valeurs dans l'administration ; les
     délais d'alerte sont tranchés par la roadmap 4.2.
-- [ ] **Q35 — Coordonnées des agents.** L'Administration du personnel doit-elle aussi modifier
+  - **Réponse (26 novembre 2026) :** il n'y a pas de nombre maximal d'enfants enregistrés comme
+    dépendants. En revanche, six enfants au plus bénéficient de la prime de scolarité, versée pour
+    chaque enfant à la rentrée scolaire de septembre, dont le montant dépend du grade du parent.
+  - Reste à préciser : la date d'effet de chaque valeur, qui modifie les paramètres des dépendants,
+    et si les délais d'alerte sont des paramètres.
+- [x] **Q35 — Coordonnées des agents.** L'Administration du personnel doit-elle aussi modifier
   l'adresse, les téléphones, le courriel et la personne à contacter en cas d'urgence ? Tous les
   services doivent-ils voir l'adresse et les téléphones d'un agent, ou seulement les services RH
   qui en ont besoin ? Un agent peut-il avoir plusieurs personnes à contacter en cas d'urgence ?
   - Concerne : section 4.2 (coordonnées), roadmap 2.2.
   - Hypothèse en attendant : la Gestion de carrière et son chef de service les modifient ; tous
     les profils qui ouvrent le module Agents les lisent ; une seule personne à contacter.
+  - **Réponse (26 novembre 2026) :** seule la Direction RH a accès à l'adresse et aux numéros de
+    téléphone d'un agent.
+  - Reste à préciser : qui saisit et modifie les coordonnées, et si un agent peut avoir plusieurs
+    personnes à contacter en cas d'urgence.
 - [ ] **Q36 — Format des numéros de compte.** Quel est le format du numéro de compte de chaque
   banque (longueur, chiffres seuls, clé de contrôle, RIB ou IBAN) ? Qui valide le compte d'un
   agent, et la Gestion de carrière doit-elle le saisir à l'engagement ?
@@ -152,7 +242,7 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : lettres majuscules, chiffres, espaces et tirets, de 5 à 34
     caractères ; la Rémunération et son chef de service saisissent les comptes ; la validation
     vient avec la roadmap 2.11.
-- [ ] **Q37 — Pièces confidentielles.** Quels types de pièce sont confidentiels (certificat
+- [x] **Q37 — Pièces confidentielles.** Quels types de pièce sont confidentiels (certificat
   médical, pièce d'identité, autres) et quels profils doivent les lire ? Le nom du fichier
   déposé peut-il apparaître dans le journal d'audit pour tous ses lecteurs ?
   - Concerne : NF-03, TRA-03, roadmap 2.6.
@@ -160,11 +250,16 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     la Direction RH ; la pièce d'identité par la Gestion de carrière, l'Administration du
     personnel, leurs chefs de service et la Direction RH ; le nom du fichier reste visible dans
     le journal d'audit.
-- [ ] **Q38 — Analyse antivirus des pièces.** Les fichiers déposés doivent-ils passer par un
+  - **Réponse (26 novembre 2026) :** la confidentialité se paramètre : chaque type de pièce peut
+    être marqué confidentiel, à tout moment.
+  - Reste à préciser : le nom du fichier déposé peut-il apparaître dans le journal d'audit pour tous
+    ses lecteurs ?
+- [x] **Q38 — Analyse antivirus des pièces.** Les fichiers déposés doivent-ils passer par un
   antivirus sur le serveur de l'ARPTC avant d'être enregistrés ?
   - Concerne : TRA-03, NF-03, déploiement en production.
   - Hypothèse en attendant : aucune analyse dans SyRH ; seuls les PDF, JPEG et PNG, reconnus à
     leur contenu, sont acceptés, et ils ne sont jamais servis sous un autre type.
+  - **Réponse (26 novembre 2026) :** pas d'analyse antivirus.
 
 - [ ] **Q39 — Pièces d'un renouvellement et d'un avancement.** Quelles pièces exige le
   renouvellement d'un contrat ? Et l'avancement d'échelon dans le même grade : faut-il toujours
@@ -173,6 +268,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : SOC-04, CAR-02, CAR-06, CAR-08, roadmap 2.7.
   - Hypothèse en attendant : renouvellement, contrat signé obligatoire ; avancement, décision
     facultative ; changement de fonction et mutation, un seul événement.
+  - **Réponse partielle (26 novembre 2026) :** un changement de fonction exige une pièce de
+    mutation.
+  - Reste à préciser : les pièces du renouvellement d'un contrat, et si l'avancement d'échelon exige
+    toujours une décision.
 
 ## 6. Circuits de validation
 
@@ -215,7 +314,7 @@ Conséquences attendues pour le SIRH :
 
 Questions à trancher :
 
-- [ ] **Q20 — Opérations soumises à l'approbation de la Direction RH.** Pour quels types
+- [x] **Q20 — Opérations soumises à l'approbation de la Direction RH.** Pour quels types
   d'opération le circuit s'arrête-t-il au chef de service, et pour lesquels faut-il en plus
   l'approbation de la Direction RH ?
   - Concerne : TRA-01, TRA-02, section 3.
@@ -224,35 +323,52 @@ Questions à trancher :
     sortie, la clôture de la paie et le plan de formation. Les congés, absences, heures
     supplémentaires, dépendants, bons de soins et inscriptions à une formation prévue s'arrêtent au
     chef de service.
+  - **Réponse (26 novembre 2026) :** le fait qu'une opération doive être soumise à la Direction RH
+    est paramétrable, par type d'opération.
 - [ ] **Q21 — Seuils de remontée à la Direction RH.** Au-delà de quels seuils une opération
   courante doit-elle être approuvée par la Direction RH : plafond mensuel d'heures supplémentaires
   par agent ou par service, montant d'une facture hospitalière, congé au-delà du solde, autres ?
   - Concerne : ADM-09, ADM-10, SOC-M-15, SOC-M-16.
   - Hypothèse MVP : seuils paramétrables, vides au départ (aucune remontée).
+  - **État du SIRH (27 novembre 2026) :** pas de seuil ; seule l'approbation par type
+    d'opération est paramétrable (Référentiels → Circuits de validation).
 - [ ] **Q22 — Décisions signées hors du SIRH.** Quelles décisions relèvent du Directeur général ou
   d'une commission (engagement, promotion, sanction, révocation) ? Le SIRH doit-il faire circuler la
   demande jusqu'à la signature, ou seulement enregistrer la décision signée ?
   - Concerne : CAR-01, CAR-06, CAR-11, CAR-16.
   - Hypothèse MVP : le SIRH enregistre la décision signée (référence, date, signataire) avec sa
     pièce justificative.
-- [ ] **Q23 — Saisie faite par un chef de service.** Qui valide une saisie faite par le chef de
+  - **État du SIRH (27 novembre 2026) :** rien ne circule hors de la Direction RH ; la décision
+    signée est jointe comme pièce justificative.
+- [x] **Q23 — Saisie faite par un chef de service.** Qui valide une saisie faite par le chef de
   service lui-même, puisque l'auteur ne peut pas valider ?
   - Concerne : TRA-01, section 3 (séparation des tâches).
   - Hypothèse MVP : la Direction RH.
+  - **Réponse (26 novembre 2026) :** la validation suit la hiérarchie : la saisie d'un attaché de
+    bureau est validée par le chef de bureau, celle d'un chef de bureau par le chef de service,
+    celle d'un chef de service par le directeur. Le niveau hiérarchique est donné par la **fonction**
+    de l'agent qui saisit, du plus haut au plus bas : directeur, chef de service, chef de bureau,
+    attaché de bureau. Le directeur ne fait pas de saisie : il est responsable de l'ensemble des RH.
 - [ ] **Q24 — Suppléants et délais.** Qui valide en l'absence du chef de service ? Au bout de
   combien de jours une saisie en attente doit-elle être signalée, ou passer au suppléant ?
   - Concerne : TRA-02, TRA-04.
   - Hypothèse MVP : suppléant désigné par paramétrage ; alerte après un délai paramétrable.
+  - **État du SIRH (27 novembre 2026) :** pas de suppléant ; un poste vacant est sauté et la
+    saisie remonte au niveau suivant ; l'onglet Suivi montre depuis combien de jours elle attend.
 - [ ] **Q25 — Rejet et correction.** Après un rejet motivé, l'auteur corrige-t-il la même saisie et
   la soumet-il à nouveau, ou en crée-t-il une nouvelle ? La saisie rejetée reste-t-elle consultable ?
   - Concerne : TRA-01, TRA-10.
   - Hypothèse MVP : l'auteur corrige et soumet à nouveau la même saisie ; chaque rejet et son motif
     restent dans l'historique.
+  - **État du SIRH (27 novembre 2026) :** construit selon l'hypothèse : l'auteur corrige la même
+    saisie et la soumet à nouveau ; chaque rejet et son motif restent dans l'historique.
 - [ ] **Q26 — Suivi des processus par la Direction RH.** Quelles vues attend-elle pour superviser
   sans tout revoir : saisies en attente par étape et par service, ancienneté des attentes, rejets et
   leurs motifs, exceptions (pièces manquantes, échéances dépassées, écarts de paie inexpliqués) ?
   - Concerne : TRA-08, REM-12 à REM-17.
   - Hypothèse MVP : un tableau des saisies en attente par étape et par service, avec leur ancienneté.
+  - **État du SIRH (27 novembre 2026) :** l'onglet Suivi de la page Validations liste les saisies
+    en attente, leur étape, l'unité de l'auteur et depuis combien de jours.
 
 ## 7. Points rédigés sans confirmation
 
@@ -274,7 +390,7 @@ Pour mémoire, ces points ont reçu une réponse et sont intégrés au cahier de
 | Pièce pour le conjoint | Acte de mariage |
 | Époux d'une agente | Non pris en compte comme dépendant |
 | Limite d'âge des enfants | 25 ans |
-| Nombre maximal d'enfants | Paramètre modifiable |
+| Nombre maximal d'enfants | Aucun pour les dépendants ; six au plus pour la prime de scolarité (Q34, 26 novembre 2026) |
 | Départ des 30 ans de carrière | Date d'engagement à l'ARPTC |
 | Détachement | Compte dans les 30 ans de carrière |
 | Mise en disponibilité | 2 ans, renouvelable une fois |
@@ -282,7 +398,7 @@ Pour mémoire, ces points ont reçu une réponse et sont intégrés au cahier de
 | Devise et paiement | USD uniquement, par virement bancaire |
 | Total brut du bulletin | Inclut la prime d'ancienneté |
 | Base de l'IPR | Salaire de base seul |
-| Pointeuse | Existe ; les absences sont saisies par l'Administration du personnel |
+| Pointeuse | Pas d'interface : l'Administration du personnel saisit les jours d'absence (Q14, 26 novembre 2026) |
 | Sites | Tous les sites |
 | Hébergement | Serveurs de l'ARPTC |
 | Portail agent | Versions ultérieures |

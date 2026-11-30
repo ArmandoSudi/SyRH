@@ -3,6 +3,75 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-11-29
+
+- Data import (roadmap 2.15): the Direction RH loads existing agents, their contracts,
+  assignments, classifications, wives and children from an Excel template downloaded from SyRH
+  (**Agents → Importer des dossiers**). **Vérifier** lists every error by sheet, row and column
+  without saving; **Importer** saves everything or nothing. Imported rows count as validated;
+  each import is journaled and the same file is refused twice. Milestone 2 is complete.
+- New backend dependency `openpyxl`: run `uv sync`, then `migrate`. The server needs the new
+  120-second timeout in `deploy/` (gunicorn and nginx), installed by `update.sh`.
+<!-- commits: f99dabd 82b380c 4cb917a 48c0a04 2583200 61f2d11 2500703 aa66382 -->
+
+## 2026-11-27
+
+- ARPTC answers: the validation hierarchy follows the author's function (directeur, chef de
+  service, chef de bureau, attaché de bureau), only Direction RH staff use SyRH for now, and a
+  département is a direction.
+- Validation workflow (roadmap 2.11): every hiring, renewal, mutation, promotion and échelon
+  advancement is a draft, submitted to the author's superior, validated or rejected with a reason,
+  and approved by the directeur when its type requires it (a setting in Référentiels → Circuits de
+  validation).
+- Only validated entries are in force: a new hire shows « Engagement à valider » until then.
+  Missing pieces block submission, and a submitted entry and its pieces are frozen.
+- New **Validations** page (À valider, Mes saisies, Suivi for the Direction RH) with a count in
+  the menu; the agent summary shows each event's status and a **Soumettre** button.
+- Functions get a hierarchical level and user accounts a link to their agent, set by the
+  administrator in `/admin/`. Run `migrate`; for the demo, rerun `create_demo_users` and
+  `create_demo_agents` (new account `demo.chef-bureau-carriere`).
+- User guide: new Validations section and screenshots; hiring screenshots retaken.
+- Wife (roadmap 2.12): Administration du personnel records an agent's wife from a new
+  **Dépendants** card on the summary; refused for a female agent, one per agent. She is a
+  Mariage event needing the marriage certificate, and a dependant once validated. Run `migrate`;
+  for the demo, rerun `create_demo_agents` and `create_demo_users`.
+- Children (roadmap 2.13): Administration du personnel records each child of a male or female
+  agent, with no maximum, from the **Dépendants** card, which lists them with their age. A child
+  is recorded once across agents and refused past the age limit; it is a Naissance event needing
+  the birth certificate, and a dependant once validated. Run `migrate`; for the demo, rerun
+  `create_demo_agents`.
+- End of dependant status (roadmap 2.14): **Fin de qualité** on a validated wife or child records
+  a death, a divorce or a child's marriage, with the piece of its cause, under the validation
+  workflow. A child stops counting at 25 with no entry; the dashboard lists children reaching 25
+  within 90 days; an agent can remarry once the previous wife's end is validated. The agent
+  detail now returns `conjoints` (every wife). Run `migrate`; for the demo, rerun
+  `create_demo_agents`.
+<!-- commits: 5782506 f2dee38 ca7fe96 0a9f210 91bab2a 90f6e6d 26d83a7 488beab c07da49 88e2799 6eceb64 35371be 4ca99a2 c2be15a 3280bd3 1077930 28d6014 67e3dcc 56ba500 7156929 2d27278 204347e de8f51b bdc2b53 fd7239c 23f4862 bb7d246 4721a86 0e7baa8 cb4c029 -->
+
+## 2026-11-26
+
+- ARPTC answers recorded: 21 open questions settled and 5 partly answered, with the organigramme
+  under Q27; the cahier des charges, `missions.md` and the roadmap now follow the settled rules.
+- The hiring form proposes matricules as `AR/0013/26` (Q5), continuing the earlier
+  `ARPTC/<n>/<year>` sequence.
+- Contact details are read and corrected by the Direction RH only (Q35): Gestion de carrière still
+  enters them at hiring; other profiles no longer get them in the agent detail or the audit log.
+  Run `migrate` so the group setup removes the old rights.
+<!-- commits: 4c644b7 a70c2d1 6492efe -->
+
+## 2026-11-23
+
+- Agent summary page (roadmap 2.10): `/agents/<id>` shows the agent's header (status, age,
+  seniority, hiring date), current post, identity, contact details and a dated timeline.
+- Age and seniority are computed by the server (`durees.py`) and returned by the agent detail,
+  with the contract in force; each event of the events endpoint now carries what it recorded.
+- The bank account card shows to Rémunération and Direction RH only; others never request it.
+- Agents list rows now open the summary; it links to the agent's Pièces page and back.
+- "Imprimer" prints the summary on A4 without menu or buttons; any page now prints in the
+  light theme, even from the dark one.
+- User guide: "The agent's summary (Fiche de l'agent)" with two screenshots.
+<!-- commits: fdb3226 eaa42e1 dd9600b 2fb76db 23f5900 7ac815a 8a4d4e5 6c47bf3 -->
+
 ## 2026-11-22
 
 - Bank account (roadmap 2.5): Rémunération and its chef add and correct accounts on a "Comptes

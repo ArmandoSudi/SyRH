@@ -15,6 +15,7 @@ import SortiesSuspensions from '@/features/referentiels/components/SortiesSuspen
 import SitesTable from '@/features/referentiels/components/SitesTable.vue'
 import TypesContratTable from '@/features/referentiels/components/TypesContratTable.vue'
 import { useReferentielsStore } from '@/features/referentiels/stores/referentiels'
+import ReglesApprobation from '@/features/validations/components/ReglesApprobation.vue'
 
 // Read-only: reference data is edited in Django admin until roadmap 1.9 (D27).
 const store = useReferentielsStore()
@@ -40,6 +41,7 @@ const store = useReferentielsStore()
         <Tab value="sorties" data-test="tab-sorties">Sorties et suspensions</Tab>
         <Tab value="banques" data-test="tab-banques">Banques</Tab>
         <Tab value="parametres" data-test="tab-parametres">Paramètres</Tab>
+        <Tab value="validations" data-test="tab-validations">Circuits de validation</Tab>
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="organisation">
@@ -68,6 +70,9 @@ const store = useReferentielsStore()
         </TabPanel>
         <TabPanel value="parametres">
           <ParametresTable />
+        </TabPanel>
+        <TabPanel value="validations">
+          <ReglesApprobation />
         </TabPanel>
       </TabPanels>
     </Tabs>

@@ -360,6 +360,8 @@ function isDisabled(champ: Champ): boolean {
           :options="champ.choix"
           option-label="label"
           option-value="value"
+          :show-clear="!champ.requis"
+          placeholder="—"
           :disabled="isDisabled(champ)"
           :invalid="Boolean(errors[champ.nom])"
           :data-test="`champ-${champ.nom}`"

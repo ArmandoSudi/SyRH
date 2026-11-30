@@ -5,13 +5,17 @@ from rest_framework.pagination import PageNumberPagination
 from apps.accounts.permissions import HasModuleAccess
 from apps.accounts.roles import MODULES, module_permission
 
-from .models import COMPTES, EntreeAudit
+from .models import COMPTES, COORDONNEES, EntreeAudit
 from .serializers import EntreeAuditDetailSerializer, EntreeAuditSerializer, FiltresSerializer
 
 
 def visible_scopes(user) -> list[str]:
-    """Modules whose entries the reader may see, plus account administration (D21)."""
-    return [m for m in MODULES if user.has_perm(module_permission(m))] + [COMPTES]
+    """Modules whose entries the reader may see, plus account administration (D21), plus
+    the contact details for those allowed to read them."""
+    scopes = [m for m in MODULES if user.has_perm(module_permission(m))] + [COMPTES]
+    if user.has_perm("agents.view_coordonnees"):
+        scopes.append(COORDONNEES)
+    return scopes
 
 
 class AuditPagination(PageNumberPagination):

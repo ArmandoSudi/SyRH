@@ -4,13 +4,17 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.referentiels.models import Fonction
+from apps.referentiels.models import Fonction, NiveauHierarchique
 
 OUVERTURE = date(2015, 1, 1)
 RENOMMAGE = date(2024, 1, 1)
 
 R = Fonction.Nature.RESPONSABILITE
 E = Fonction.Nature.EXECUTION
+N = NiveauHierarchique
+
+# Levels in the validation circuit (validation workflow D1, Q23); other functions have none.
+NIVEAUX = {"DIR": N.DIRECTEUR, "CS": N.CHEF_SERVICE, "CB": N.CHEF_BUREAU, "ATB": N.ATTACHE_BUREAU}
 
 # code, name, nature[, opening, closing]. Opening defaults to OUVERTURE.
 # A plausible list for development, not the ARPTC's real one (Q29).
@@ -20,6 +24,7 @@ FONCTIONS = [
     ("CDEP", "Chef de département", R),
     ("CS", "Chef de service", R),
     ("CB", "Chef de bureau", R),
+    ("ATB", "Attaché de bureau", E),
     ("ING", "Ingénieur télécoms", E),
     ("JUR", "Juriste", E),
     ("CPT", "Comptable", E),
@@ -58,6 +63,10 @@ class Command(BaseCommand):
                 if new:
                     self.stdout.write(f"créé  {fonction}")
                     created += 1
+                niveau = NIVEAUX.get(code)
+                if fonction.niveau_hierarchique != niveau:
+                    fonction.niveau_hierarchique = niveau
+                    fonction.save()
 
         done = f"Fonctions de démonstration prêtes : {created} créées."
         self.stdout.write(self.style.SUCCESS(done))

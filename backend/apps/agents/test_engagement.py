@@ -87,8 +87,18 @@ class HiringTests(Base):
         self.assertEqual((contrat.type_contrat, contrat.date_debut), (self.cdi, date(2026, 1, 5)))
         self.assertEqual(agent.affectations.get().date_effet, date(2026, 1, 5))
         self.assertEqual(agent.classements.get().date_effet, date(2026, 1, 5))
-        self.assertEqual(body["date_engagement"], "2026-01-05")
-        self.assertEqual(body["coordonnees"]["ville"], "Kinshasa")
+        # A draft until validated (validation workflow D13 to D15).
+        self.assertIsNone(body["date_engagement"])
+        self.assertEqual(body["statut"], "en_validation")
+        operation = agent.operations.get()
+        self.assertEqual((operation.type_operation, operation.statut, operation.auteur),
+                         ("engagement", "brouillon", self.carriere))  # fmt: skip
+        self.assertEqual(
+            {row.operation for row in (contrat, agent.affectations.get(), agent.classements.get())},
+            {operation},
+        )
+        # Entered at hiring, but read by the Direction RH only (Q35).
+        self.assertNotIn("coordonnees", body)
 
     def test_every_row_authored_and_audited(self):
         agent = Agent.objects.get(pk=self.post().json()["id"])
@@ -190,7 +200,8 @@ class EmptySuggestionTests(TestCase):
     def test_first_suggestion_without_any_agent(self):
         from .engagement import matricule_suivant
 
-        self.assertEqual(matricule_suivant(2026), "ARPTC/0001/2026")
+        self.assertEqual(matricule_suivant(2026), "AR/0001/26")
+        self.assertEqual(matricule_suivant(2008), "AR/0001/08")
 
 
 class SuggestionAndDuplicateTests(Base):
@@ -201,12 +212,23 @@ class SuggestionAndDuplicateTests(Base):
 
     def test_suggestion(self):
         url = f"{AGENTS}matricule-suivant/?annee=2026"
-        # The fixture holds ARPTC/0001/2020 and ARPTC/0002/2020.
-        self.assertEqual(self.get(url).json(), {"matricule": "ARPTC/0003/2026"})
-        for matricule in ("ARPTC/0012/2024", "ARPTC/0007/2015", "CHARGE/09999", "ARPTC-0500"):
+        # The fixture holds ARPTC/0001/2020 and ARPTC/0002/2020: the bulletin shape
+        # continues into the AR shape (Q5).
+        self.assertEqual(self.get(url).json(), {"matricule": "AR/0003/26"})
+        for matricule in (
+            "ARPTC/0012/2024",
+            "ARPTC/0007/2015",
+            "CHARGE/09999",
+            "ARPTC-0500",
+            "AR/500",
+            "ARX/0900/26",
+        ):
             Agent.objects.create(matricule=matricule, nom="X", sexe="M",
                                  date_naissance=date(1990, 1, 1), lieu_naissance="K")  # fmt: skip
-        self.assertEqual(self.get(url).json(), {"matricule": "ARPTC/0013/2026"})
+        self.assertEqual(self.get(url).json(), {"matricule": "AR/0013/26"})
+        Agent.objects.create(matricule="AR/0040/25", nom="X", sexe="M",
+                             date_naissance=date(1990, 1, 1), lieu_naissance="K")  # fmt: skip
+        self.assertEqual(self.get(url).json(), {"matricule": "AR/0041/26"})
         self.assertEqual(self.get(f"{AGENTS}matricule-suivant/").status_code, 400)
 
     def test_duplicates(self):

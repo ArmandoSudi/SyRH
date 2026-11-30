@@ -6,7 +6,7 @@ find your way around, and use the screens that are available today.
 > **Where the application stands (November 2026).** The foundations are in place: sign-in,
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent. The
+> each agent, and the validation of every entry. The
 > business modules (Agents, Carrière, Présences, Paie, Social, Formation) appear in the menu but
 > are not built yet. The dashboard shows demonstration figures only.
 
@@ -22,10 +22,11 @@ in **bold**.
 5. [Reference data (Référentiels)](#5-reference-data-référentiels)
 6. [Agents](#6-agents)
 7. [Agents' supporting documents (Pièces des agents)](#7-agents-supporting-documents-pièces-des-agents)
-8. [The audit log (Journal d'audit)](#8-the-audit-log-journal-daudit)
-9. [System status (Système)](#9-system-status-système)
-10. [Using SyRH on a smaller screen](#10-using-syrh-on-a-smaller-screen)
-11. [Common questions](#11-common-questions)
+8. [Validations](#8-validations)
+9. [The audit log (Journal d'audit)](#9-the-audit-log-journal-daudit)
+10. [System status (Système)](#10-system-status-système)
+11. [Using SyRH on a smaller screen](#11-using-syrh-on-a-smaller-screen)
+12. [Common questions](#12-common-questions)
 
 ---
 
@@ -57,7 +58,14 @@ it, whatever their profile.
 
 ![The dashboard, with the side menu on the left and the top bar](./screenshots/03-dashboard.png)
 
-The **Données de démonstration** label means the figures are examples: they are not calculated
+At the top, for every profile that opens Agents, **Enfants atteignant 25 ans** lists the
+children who reach 25 completed years within the next 90 days, soonest first, with their parent
+(a link to the agent's file) and the day. These are real data: a child stops being a dependant
+that day, without any entry (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
+
+![Children reaching 25 within 90 days](./screenshots/58-echeances-enfants.png)
+
+Below it, the **Données de démonstration** label means the figures are examples: they are not calculated
 from real data yet. The cards preview what the dashboard will show once the business modules are
 built:
 
@@ -82,8 +90,8 @@ in the HR department). Modules you have no access to are simply not shown.
 
 The menu has two parts:
 
-- the business modules: **Tableau de bord**, **Agents**, **Carrière**, **Présences**, **Paie**,
-  **Social**, **Formation**;
+- the business modules: **Tableau de bord**, **Agents**, **Pièces des agents**, **Validations**,
+  **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
 - under **Administration**: **Référentiels**, **Journal d'audit**, **Système**, **Design**.
 
 The module you are in is highlighted in black. Click the **SyRH** logo to go back to the
@@ -93,7 +101,8 @@ For example, a user with the **Social** profile only sees Agents, Social and Ré
 
 ![The side menu of a Social user: Tableau de bord, Agents, Social, Référentiels](./screenshots/15-menu-social.png)
 
-Which profile sees which module:
+Which profile sees which module (everyone who opens Agents also sees **Pièces des agents** and
+**Validations**):
 
 | Profile | Modules in the menu (besides Tableau de bord) |
 | --- | --- |
@@ -275,7 +284,13 @@ The **Fonctions** tab lists the job functions an agent can hold, with their **Co
 
 Posts of responsibility come first, then the others, each in alphabetical order.
 
+The **Niveau hiérarchique** column places a function in the [validation circuit](#8-validations):
+**Directeur**, **Chef de service**, **Chef de bureau** or **Attaché de bureau**, from the highest.
+A function without a level counts as attaché de bureau: its holder validates nothing.
+
 ![The Fonctions tab](./screenshots/14b-fonctions.png)
+
+![The hierarchical level of each function](./screenshots/42-fonctions-niveaux.png)
 
 **Search for a fonction.** Type part of a code or name in the **Code ou nom** field. Capitals and
 accents do not matter: "ingenieur" finds "Ingénieur télécoms".
@@ -486,7 +501,7 @@ Gestion de carrière.
 A reorganisation, a reform, a rename or a merger is recorded by closing the old row on a date and
 opening the new one, never by deleting it, so the history stays readable. The administration site
 (`/admin/`) still offers the same lists to the administrator, as a fallback. Every change is recorded in the
-[audit log](#8-the-audit-log-journal-daudit).
+[audit log](#9-the-audit-log-journal-daudit).
 
 ## 6. Agents
 
@@ -496,9 +511,9 @@ function or status. Every profile that opens Agents can use it.
 ![The agent list](./screenshots/31-agents.png)
 
 Each row shows the matricule, the name, the service (code and name), the function, the grade and
-échelon, and the status. Click a matricule or a name to open the agent's
-[documents and events](#7-agents-supporting-documents-pièces-des-agents). The list shows 25 agents
-a page; use the page numbers below it. **Trier par** sorts by name or by matricule.
+échelon, and the status. Click a matricule or a name to open the
+[agent's summary](#the-agents-summary-fiche-de-lagent). The list shows 25 agents a page; use the
+page numbers below it. **Trier par** sorts by name or by matricule.
 
 ### Search and filter
 
@@ -527,7 +542,12 @@ Until careers are recorded in SyRH (exits, suspensions), the status comes from t
 | **En activité** | A contract is in force on the date |
 | **À venir** | The first contract starts after the date |
 | **Sans contrat en cours** | Contracts before the date, none in force on it |
+| **Engagement à valider** | Hired in SyRH, but the hiring is not [validated](#8-validations) yet |
 | **Sans contrat** | No contract recorded |
+
+Only validated entries count: until its hiring is validated, a new agent has no service,
+function, grade or seniority, and a mutation or promotion waiting for validation leaves the
+previous post in force.
 
 ![Every status, on 1 January 2018](./screenshots/33-agents-statuts.png)
 
@@ -535,6 +555,53 @@ Until careers are recorded in SyRH (exits, suspensions), the status comes from t
 
 The **Rechercher un agent…** box at the top of every page opens this list: type a name or a
 matricule and press Entrée.
+
+### The agent's summary (Fiche de l'agent)
+
+Click an agent in the list to open their summary: the whole file on one page, read-only. Every
+profile that opens Agents can read it.
+
+![The summary of an agent](./screenshots/40-fiche.png)
+
+- **The header**: the name, the matricule, the status, the **age**, the **seniority** and the
+  hiring date. SyRH computes the age and the seniority on today's date: the age in completed
+  years, the seniority from the first day of the first contract (shown in years and months, or
+  "moins d'un mois"). Breaks between two contracts count; after the last contract has ended, the
+  seniority stops at its last day.
+- **Poste actuel**: the service with the units above it (for example `DT › DT-CTL`), the
+  function, the grade and échelon with the catégorie, and the contract in force with its end and
+  the end of the probation period.
+- **Identité**: what was entered at hiring.
+- **Coordonnées**: address, phones, email and the person to contact in an emergency; "Non
+  renseignées" when they are still missing. Only the **Direction RH** sees this card.
+- **Compte bancaire**: the account pay goes to. Only **Rémunération** and **Direction RH** see
+  this card.
+- **Dépendants**: the agent's wife, then the children from the eldest, each with their date and
+  place of birth, the children's age, and their status while they are not validated; or "Aucun
+  dépendant enregistré" (see [Record an agent's wife](#record-an-agents-wife-enregistrer-lépouse)
+  and [Record a child](#record-a-child-enregistrer-un-enfant)). A dependant whose status has
+  ended is shown in grey with the cause and the date, or « 25 ans révolus le … » for a child
+  past the age limit (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
+- **Chronologie**: every event of the file, newest first, each with what it changed and whether
+  its supporting pieces are all attached (**Complet**) or how many are missing. The contract,
+  assignment and classification entered at hiring sit together under **Engagement**. An event
+  not validated yet also shows its status (**Brouillon**, **Soumise**, **À approuver**,
+  **Rejetée**) and, when it was rejected, the reason. The author of a draft or a rejected event
+  sees **Soumettre** next to it (see [Validations](#8-validations)).
+
+![The timeline of an agent](./screenshots/41-fiche-chronologie.png)
+
+While the hiring is not validated, a banner above the cards says so, and the age is the only
+figure in the header.
+
+![A new agent whose hiring is still a draft](./screenshots/44-fiche-brouillon.png)
+
+**Pièces** opens the agent's [documents and events](#7-agents-supporting-documents-pièces-des-agents),
+where the missing pieces are attached; **Fiche de l'agent** there brings you back.
+
+**Imprimer** opens your browser's print window. The printout keeps the cards only, in the light
+theme, on A4, with the print date and your name at the bottom. Choose **Enregistrer au format
+PDF** as the printer to keep a PDF copy.
 
 ### Hire an agent (Engager un agent)
 
@@ -547,11 +614,12 @@ The form has five steps; **Suivant** moves on once the step's required fields ar
    ![Step 1, Identité](./screenshots/34-engager-identite.png)
 
 2. **Coordonnées**: address, phones, email, the person to contact in an emergency. Optional:
-   leave it empty to enter it later.
+   leave it empty to enter it later. Once the agent is saved, only the **Direction RH** sees
+   and corrects them.
 3. **Contrat**: the first day of the contract and its type. A fixed-term contract asks for its
    last day; a type with probation offers the end of the probation period. Once the start date
-   is set, SyRH proposes the **matricule** on step 1 (the next number, with the hiring year, as on
-   the payslip); you may change it.
+   is set, SyRH proposes the **matricule** on step 1, in the form `AR/0013/26`: the next number,
+   then the last two digits of the hiring year. You may change it.
 
    ![Step 3, Contrat](./screenshots/35-engager-contrat.png)
 
@@ -578,8 +646,153 @@ still missing. Attach them with **Joindre** (see [Events and their required piec
 
 ![The new agent, with the hiring pieces to attach](./screenshots/39-engager-pieces.png)
 
+The hiring is saved as a **Brouillon** (draft): the agent shows as **Engagement à valider** and
+is not in force yet. Once every mandatory piece is attached, open the agent's summary and click
+**Soumettre** on the Engagement: it goes to your superior for [validation](#8-validations).
+
 Corrections to an agent, later contracts and new posts are still made in the administration site
-(`/admin/`) for now.
+(`/admin/`) for now. A contract, assignment or classification added there is also a draft, to
+submit from the agent's summary; one already submitted cannot be changed until it is validated or
+rejected. The **Direction RH** corrects contact details there, on the **Coordonnées**
+page, and enters those missing.
+
+### Record an agent's wife (Enregistrer l'épouse)
+
+For **Administration du personnel** and its head of service, on receipt of the marriage
+certificate. Open the agent's summary: the **Dépendants** card shows **Ajouter l'épouse**.
+
+![The Dépendants card of a married agent](./screenshots/50-fiche-dependants.png)
+
+Enter her names, date and place of birth and the date of the marriage, as written on the
+certificate, and click **Enregistrer**.
+
+![Adding the wife](./screenshots/51-conjoint-ajouter.png)
+
+- A female agent's husband is never a dependant: the button does not show for a female agent,
+  and SyRH refuses it.
+- An agent has one wife at a time: once she is recorded, the button disappears until her status
+  as a dependant ends (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
+- The marriage cannot be in the future, nor before the birth of either spouse.
+
+The wife is saved as a **Brouillon** and appears on the timeline as **Mariage**. She counts as a
+dependant only once validated. Attach the **Acte de mariage** to the Mariage event on the agent's
+[documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then click
+**Soumettre** on the timeline: it goes to your superior (see [Validations](#8-validations)).
+
+![The wife saved as a draft](./screenshots/52-conjoint-brouillon.png)
+
+While she is a draft or after a rejection, **Corriger** reopens the form. Once submitted, she
+cannot be changed until the decision.
+
+![The Mariage submitted for validation](./screenshots/53-conjoint-soumis.png)
+
+### Record a child (Enregistrer un enfant)
+
+For **Administration du personnel** and its head of service, on receipt of the birth certificate.
+The children of a female agent count as well as those of a male agent, and there is no maximum
+number. Open the agent's summary: the **Dépendants** card shows **Ajouter un enfant**.
+
+![The Dépendants card with a wife and two children](./screenshots/54-fiche-enfants.png)
+
+Enter the child's names, sex, date and place of birth, as written on the certificate, and click
+**Enregistrer**.
+
+![Adding a child](./screenshots/55-enfant-ajouter.png)
+
+- A child is recorded once: when both parents are agents, record the child under one of them
+  only. SyRH refuses a child with the same names and date of birth already recorded, and names
+  the agent who has it.
+- The birth cannot be in the future, nor before the agent's birth.
+- A child who has already reached the age limit (25 completed years, see the general parameters)
+  is no longer a dependant and is refused.
+
+The child is saved as a **Brouillon** and appears on the timeline as **Naissance**. It counts as
+a dependant only once validated. Attach the **Acte de naissance** to the Naissance event on the
+agent's [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then
+click **Soumettre** on the timeline: it goes to your superior (see [Validations](#8-validations)).
+
+![The child saved as a draft](./screenshots/56-enfant-brouillon.png)
+
+While it is a draft or after a rejection, **Corriger** next to the child reopens the form. Once
+submitted, it cannot be changed until the decision.
+
+![The Naissance submitted for validation](./screenshots/57-enfant-soumis.png)
+
+### End a dependant's status (Mettre fin à la qualité de dépendant)
+
+For **Administration du personnel** and its head of service. A wife or a child stops being a
+dependant on one of these causes, each proved by its own piece:
+
+| Cause | For | Piece to attach |
+| --- | --- | --- |
+| **Décès** (death) | the wife or a child | Acte de décès |
+| **Divorce** | the wife | Jugement de divorce |
+| **Mariage de l'enfant** (the child marries) | a child | Acte de mariage |
+
+On the agent's summary, click **Fin de qualité** next to the dependant (it shows only on a
+validated dependant). Choose the cause and enter its date, as written on the piece: the form
+names the piece to attach. Click **Enregistrer**.
+
+![Ending a child's status for her marriage](./screenshots/59-fin-qualite-ajouter.png)
+
+The end is saved as a **Brouillon** and appears on the timeline as **Fin de qualité de
+dépendant**. Until it is validated, the dependant still counts. Attach the piece to that event on
+the agent's [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then
+click **Soumettre**: it goes to your superior (see [Validations](#8-validations)). While it is a
+draft or after a rejection, **Corriger** next to the end reopens the form.
+
+![The end saved as a draft](./screenshots/60-fin-qualite-brouillon.png)
+
+- The date cannot be in the future, nor before the marriage (for the wife) or the birth (for a
+  child).
+- A dependant ends once; the end of a dependant that is not validated yet is refused: correct or
+  leave its entry instead.
+- **25 years**: nothing to enter. A child stops being a dependant on the day of its 25th
+  birthday (the age limit of the general parameters), whatever the reason; the dashboard warns
+  90 days before.
+- **Remarriage**: once the wife's end is validated, **Ajouter l'épouse** shows again. The new
+  marriage cannot precede the end of the previous one.
+
+![A divorced wife, shown in grey; a new wife can be recorded](./screenshots/61-epouse-divorcee.png)
+
+### Import existing files (Importer les dossiers existants)
+
+For the **Direction RH**, once, when SyRH goes live: the agents already at the ARPTC are loaded
+from a spreadsheet instead of being hired one by one. On the **Agents** page, click **Importer
+des dossiers**.
+
+![The import page](./screenshots/62-import-page.png)
+
+1. **Télécharger le modèle** downloads an Excel file with one sheet per kind of row: **Agents**
+   (identity and, if known, contact details), **Contrats**, **Affectations**, **Classements**,
+   **Épouses**, **Enfants**. Every other sheet names its agent by matricule, so an agent can
+   have several contracts, assignments and classifications, from the oldest. The grey line of
+   each sheet is an example: SyRH ignores it. The **Codes** sheet lists the contract types,
+   units, functions, grades and échelons to use. Copy the existing files into it; dates are
+   written `JJ/MM/AAAA`.
+2. Choose the filled file and click **Vérifier**. SyRH checks every row with the same rules as
+   the screens, saves nothing, and lists each error with its sheet, its row (as Excel numbers it)
+   and its column. A row whose agent is refused is not checked further. Correct the file and
+   check it again. For 500 agents, count half a minute.
+
+![The errors of a file](./screenshots/63-import-erreurs.png)
+
+3. When the check finds no error, it shows how many rows of each kind will be saved, and
+   **Importer** becomes available. Choosing another file requires a new check.
+
+![A file ready to import](./screenshots/64-import-pret.png)
+
+4. **Importer** saves everything, or nothing if an error appears. The imported agents, their
+   history and their dependants count as already validated: they do not go through
+   [Validations](#8-validations). Each row is recorded in the audit with your name.
+
+![The import done and the list of imports](./screenshots/65-import-fait.png)
+
+- The import only adds agents: a matricule already in SyRH, or twice in the file, is refused.
+  Agents keep the matricule written in the file; the next one suggested at hiring follows them.
+- The same file cannot be imported twice. **Imports effectués** lists every import with its
+  date, its author and what it saved.
+- Scanned pieces are attached afterwards on each agent's [documents page](#7-agents-supporting-documents-pièces-des-agents).
 
 ## 7. Agents' supporting documents (Pièces des agents)
 
@@ -594,7 +807,7 @@ Who can see them: every profile that opens **Agents**. **Gestion de carrière** 
 ### Find an agent's documents
 
 Open **Pièces des agents** in the side menu. In the **Agent** field, type part of the matricule
-or of the name, then pick the agent in the list. Their documents show newest first, with the
+or of the name, then pick the agent in the list. (Or open the agent's summary and click **Pièces**.) Their documents show newest first, with the
 type, the file name and format, the date printed on the document, the size, and when and by whom
 it was added. The address of the page keeps the agent, so you can bookmark it or send it to a
 colleague.
@@ -659,7 +872,9 @@ contract.
 Each event lists the pieces it requires, as set in **Référentiels → Pièces justificatives**, with
 a tick when one is attached and an empty circle when it is missing. The tag at the top right says
 **Complet** or how many mandatory pieces are missing. Optional pieces never count as missing.
-When validation arrives in SyRH, an event with missing pieces will not be validated.
+An event with missing pieces cannot be submitted nor validated. Once submitted, its pieces are
+frozen: **Joindre** and the removal disappear, and the card says why. They open again if the
+entry is rejected.
 
 ![The hiring of an agent, missing the diploma](./screenshots/27-evenements.png)
 
@@ -700,7 +915,77 @@ The others see **Pièce confidentielle fournie**.
 Attaching and removing are done by **Gestion de carrière** and **Administration du personnel**
 (and their heads of service); everyone who opens **Agents** sees the events and their status.
 
-## 8. The audit log (Journal d'audit)
+## 8. Validations
+
+Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
+advancement, wife, child and end of a dependant's status entered in SyRH is a **saisie** (an entry) that goes through these steps:
+
+1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
+2. **Soumise**: the author submits it to their superior.
+3. **À approuver**: for the types that need it, the directeur approves it for the Direction RH.
+4. **Validée**: the entry is in force: the agent's status, post, grade and seniority use it.
+
+At steps 2 and 3, the entry can be **Rejetée** with a reason. It goes back to its author, who
+corrects it and submits it again.
+
+**Who validates.** The superior of the author, by function: an attaché de bureau's entry goes to
+the chef de bureau of their bureau, a chef de bureau's to the chef de service, a chef de
+service's to the directeur. SyRH finds them from the post of each person: their unit and their
+function's [hierarchical level](#fonctions). When a post is vacant, the entry goes to the next
+level up. The directeur makes no entries. The author never validates their own entry, whatever
+their function.
+
+For this, each user account must be linked to its agent. The **Administrateur système** sets it
+in the administration site (`/admin/`), on the user's page, under **Circuit de validation**.
+
+The **Validations** entry of the side menu shows how many entries wait for you.
+
+### Submit an entry and follow it
+
+Open the agent's summary and click **Soumettre** on the event, or use **Validations → Mes
+saisies**. SyRH refuses while a mandatory piece is missing, and names it.
+
+**Mes saisies** lists everything you entered, with its status. A rejected entry shows the reason:
+correct what it says (the pieces on the agent's documents page, the dates in the administration
+site), then click **Soumettre** again.
+
+![Mes saisies: an entry rejected with its reason, another validated](./screenshots/47-mes-saisies.png)
+
+### Validate or reject
+
+**À valider** lists the entries waiting for you: the type, the agent, the author and their unit,
+the date and how long it has waited, and whether its pieces are complete. Open the agent's
+summary or **Voir les pièces** to check them.
+
+![The entries waiting for a chef de bureau](./screenshots/45-validations-a-valider.png)
+
+- **Valider** asks for confirmation. The entry is in force at once, or goes to the directeur when
+  its type needs the approval of the Direction RH. When the directeur validates, the same click
+  approves it.
+- **Rejeter** asks for the reason, in ten characters at least. The author sees it.
+
+![Rejecting with a reason](./screenshots/46-validations-rejet.png)
+
+The directeur sees the entries to approve in the same tab, with **Approuver**.
+
+![Approving for the Direction RH](./screenshots/49-validations-approuver.png)
+
+### Follow every entry (Direction RH)
+
+**Suivi**, for the Direction RH only, lists every entry waiting, where it waits (**Validation** or
+**Approbation Direction RH**), the author's unit and for how long.
+
+![Suivi: every entry waiting](./screenshots/48-validations-suivi.png)
+
+### Which types need the Direction RH's approval
+
+In **Référentiels → Circuits de validation**, the Direction RH chooses, for each type of entry,
+whether the directeur must approve it after the superior. Everyone can read it. A change applies
+to the entries submitted afterwards. At first, the hiring and the promotion need it.
+
+![The approval rule of each type of entry](./screenshots/43-circuits-validation.png)
+
+## 9. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,
 and the values before and after. Nobody can change or delete an entry.
@@ -739,7 +1024,7 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 9. System status (Système)
+## 10. System status (Système)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
@@ -750,7 +1035,7 @@ the state of the API and the database version. If SyRH cannot reach its server, 
 The **Design** entry, also for the system administrator, shows the colours and components SyRH is
 built with. End users do not need it.
 
-## 10. Using SyRH on a smaller screen
+## 11. Using SyRH on a smaller screen
 
 On a narrow window or a tablet, the side menu shrinks to icons. Hover over an icon to see the
 module's name. The agent search field is hidden, and the buttons of the Référentiels screen move
@@ -758,7 +1043,7 @@ to their own line.
 
 ![Référentiels on a narrow screen: the side menu shows icons only](./screenshots/21-narrow-screen.png)
 
-## 11. Common questions
+## 12. Common questions
 
 **I forgot my password.**
 Ask the system administrator to set a new one, then change it from your account menu
@@ -781,12 +1066,22 @@ Administrateur système for most lists, Rémunération for the banks (see
 [Who changes the reference data](#who-changes-the-reference-data)). Ask one of them if a value is
 wrong.
 
+**SyRH refuses to submit: "Aucun supérieur hiérarchique ne peut valider cette saisie".**
+No superior was found above your post: you are the directeur, or your post (assignment) is
+missing. Ask the Direction RH to check your post, or ask a colleague to enter it.
+
+**SyRH says my account is not linked to an agent.**
+Ask the system administrator to link your account to your agent record.
+
+**An entry waits for a colleague who is absent.**
+There are no deputies yet. The Direction RH sees it in **Validations → Suivi**.
+
 **Can I change or delete an audit log entry?**
 No. The log is permanent, and nobody can change it, not even the administrator.
 
 ---
 
-*Screenshots taken on 19 November 2026 with the demonstration data and accounts
+*Screenshots taken from 19 November 2026 with the demonstration data and accounts
 (`create_demo_users`, `create_demo_organisation`, `create_demo_classification`,
 `create_demo_fonctions`, `create_demo_types_contrat`, `create_demo_pieces`). To retake them,
 see `docs/capture_screenshots.py`.*

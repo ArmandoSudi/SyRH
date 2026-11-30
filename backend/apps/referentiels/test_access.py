@@ -197,8 +197,10 @@ class PermissionTests(TestCase):
         )
         # Administration du personnel reads the documents admin page (document storage D15).
         personnel = {"Administration du personnel", "Chef de service — Administration du personnel"}
-        self.assertEqual(staff, EDITORS | BANK_EDITORS | personnel)
-        self.assertTrue(EDITORS | BANK_EDITORS | personnel <= set(GROUPS))
+        # The Direction RH corrects contact details on their admin page (Q35).
+        direction = {"Direction RH"}
+        self.assertEqual(staff, EDITORS | BANK_EDITORS | personnel | direction)
+        self.assertTrue(EDITORS | BANK_EDITORS | personnel | direction <= set(GROUPS))
 
     def test_editors_hold_view_add_change_on_parameters(self):
         self.assertEqual(len(PARAMETRE_EDIT_PERMISSIONS), 3)
@@ -1776,7 +1778,7 @@ class DemoFonctionsTests(TestCase):
     def test_creates_a_valid_list_once(self):
         output = self.run_command()
 
-        self.assertIn("13 créées", output)
+        self.assertIn("14 créées", output)
         for obj in Fonction.objects.all():
             obj.full_clean()  # every rule holds
         today = timezone.localdate()

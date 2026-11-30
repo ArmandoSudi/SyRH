@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.referentiels",
     "apps.agents",
+    "apps.validations",
 ]
 
 MIDDLEWARE = [

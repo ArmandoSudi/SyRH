@@ -1,0 +1,185 @@
+"""The validation workflow (roadmap 2.11). See specs/2026-11-26-validation-workflow.
+
+An Operation is one entry to validate: a hiring, a renewal, a mutation... It moves
+from brouillon to soumise, then a_approuver when the Direction RH must approve its
+kind, then validee; soumise and a_approuver may end in rejetee, and a rejected
+operation is corrected and submitted again (D6, D7). Every step is a Decision,
+never changed or deleted. Who may decide is computed when read (circuit.py, D4).
+"""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+
+from apps.core.models import NO_DELETE, BaseModel
+
+DECISION_FIGEE = "Une décision n'est jamais modifiée ni supprimée."
+
+
+class TypeOperation(models.TextChoices):
+    """The kinds of operation under the workflow; the values are those of
+    referentiels.Evenement. Later phases add theirs (dependants, absences...)."""
+
+    ENGAGEMENT = "engagement", "Engagement"
+    RENOUVELLEMENT = "renouvellement", "Renouvellement de contrat"
+    AVANCEMENT = "avancement", "Avancement d'échelon"
+    PROMOTION = "promotion", "Promotion"
+    MUTATION = "mutation", "Mutation ou changement de fonction"
+    MARIAGE = "mariage", "Mariage"  # wife D5
+    NAISSANCE = "naissance", "Naissance"  # children D6
+    FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
+
+
+class StatutOperation(models.TextChoices):
+    BROUILLON = "brouillon", "Brouillon"
+    SOUMISE = "soumise", "Soumise"
+    A_APPROUVER = "a_approuver", "À approuver"
+    VALIDEE = "validee", "Validée"
+    REJETEE = "rejetee", "Rejetée"
+
+
+EN_COURS = (StatutOperation.SOUMISE, StatutOperation.A_APPROUVER)
+MODIFIABLES = (StatutOperation.BROUILLON, StatutOperation.REJETEE)
+
+
+class Operation(BaseModel):
+    """One entry under the workflow, about one agent (D6)."""
+
+    module = "agents"
+
+    type_operation = models.CharField(
+        "type d'opération", max_length=30, choices=TypeOperation.choices
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="operations"
+    )
+    statut = models.CharField(
+        "statut", max_length=20, choices=StatutOperation.choices, default=StatutOperation.BROUILLON
+    )
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="auteur",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="operations",
+        help_text="Celui qui a saisi l'opération : lui seul la soumet, il ne la valide jamais.",
+    )
+    approbation_requise = models.BooleanField(
+        "approbation de la Direction RH",
+        default=False,
+        help_text="Lue sur la règle de son type au moment de la soumission (D9).",
+    )
+    date_soumission = models.DateTimeField("date de soumission", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "opération à valider"
+        verbose_name_plural = "opérations à valider"
+        ordering = ["-date_creation", "-id"]
+        default_permissions = NO_DELETE
+        # D18: the Suivi tab, every pending operation, for the Direction RH.
+        permissions = [("suivre_operations", "Suivre toutes les opérations en attente")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(statut__in=StatutOperation.values),
+                name="operation_statut_valide",
+                violation_error_message="Statut inconnu.",
+            ),
+            models.CheckConstraint(
+                condition=Q(type_operation__in=TypeOperation.values),
+                name="operation_type_valide",
+                violation_error_message="Type d'opération inconnu.",
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{self.get_type_operation_display()} — {matricule} ({self.get_statut_display()})"
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("Une opération n'est jamais supprimée.")
+
+
+class Decision(BaseModel):
+    """One step of an operation: its submission, validation, approval or rejection,
+    with its author (cree_par) and time (date_creation). Never changed (D6)."""
+
+    module = "agents"
+
+    class Etape(models.TextChoices):
+        SOUMISSION = "soumission", "Soumission"
+        VALIDATION = "validation", "Validation"
+        APPROBATION = "approbation", "Approbation de la Direction RH"
+
+    class Resultat(models.TextChoices):
+        SOUMISE = "soumise", "Soumise"
+        VALIDEE = "validee", "Validée"
+        APPROUVEE = "approuvee", "Approuvée"
+        REJETEE = "rejetee", "Rejetée"
+
+    operation = models.ForeignKey(
+        Operation, verbose_name="opération", on_delete=models.PROTECT, related_name="decisions"
+    )
+    etape = models.CharField("étape", max_length=20, choices=Etape.choices)
+    resultat = models.CharField("résultat", max_length=20, choices=Resultat.choices)
+    motif = models.TextField("motif", blank=True)
+    approbation_incluse = models.BooleanField(
+        "approbation incluse",
+        default=False,
+        help_text="Validée par un directeur : la même décision vaut approbation (D10).",
+    )
+
+    class Meta:
+        verbose_name = "décision"
+        verbose_name_plural = "décisions"
+        ordering = ["date_creation", "id"]
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(resultat="rejetee") | Q(motif__regex=r"\S"),
+                name="decision_rejet_motive",
+                violation_error_message="Un rejet doit être motivé.",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_etape_display()} : {self.get_resultat_display()}"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(DECISION_FIGEE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(DECISION_FIGEE)
+
+
+class RegleApprobation(BaseModel):
+    """Whether a kind of operation also needs the Direction RH's approval (D9, Q20)."""
+
+    module = "referentiels"
+
+    type_operation = models.CharField(
+        "type d'opération", max_length=30, choices=TypeOperation.choices, unique=True
+    )
+    approbation_direction_rh = models.BooleanField(
+        "approbation par la Direction RH",
+        default=False,
+        help_text="Après la validation par le supérieur, le directeur doit encore approuver.",
+    )
+
+    class Meta:
+        verbose_name = "règle d'approbation"
+        verbose_name_plural = "règles d'approbation"
+        ordering = ["type_operation"]
+        default_permissions = ("view", "change")
+
+    def __str__(self):
+        oui = "oui" if self.approbation_direction_rh else "non"
+        return f"{self.get_type_operation_display()} : approbation Direction RH {oui}"
+
+    @classmethod
+    def requise(cls, type_operation: str) -> bool:
+        return cls.objects.filter(
+            type_operation=type_operation, approbation_direction_rh=True
+        ).exists()

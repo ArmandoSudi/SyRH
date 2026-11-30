@@ -1,6 +1,7 @@
+import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { request } from '@/shared/utils/http'
 
-export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'sans_contrat'
+export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'en_validation' | 'sans_contrat'
 
 /** The assignment in force at the list's date (position history D20). */
 export interface AffectationActuelle {
@@ -83,4 +84,221 @@ export function searchAgents(params: RechercheAgents = {}): Promise<Page<AgentRe
 /** One agent by id. */
 export function fetchAgent(id: number): Promise<AgentResume> {
   return request<AgentResume>(`/api/agents/${id}/`)
+}
+
+/** A contract as the agent's file shows it (contract D19, agent summary page D7). */
+export interface ContratResume {
+  id: number
+  type_contrat: number
+  type_code: string
+  type_nom: string
+  date_debut: string
+  /** The last day printed on the contract; null for an open-ended one. */
+  date_fin: string | null
+  fin_periode_essai: string | null
+}
+
+/** Years, months and days of seniority (agent summary page D3). */
+export interface Anciennete {
+  annees: number
+  mois: number
+  jours: number
+}
+
+/** An agent's contact details (contact details D2). */
+export interface Coordonnees {
+  id: number
+  adresse: string
+  commune: string
+  ville: string
+  telephone: string
+  telephone_secondaire: string
+  courriel: string
+  urgence_nom: string
+  urgence_lien: string
+  urgence_telephone: string
+}
+
+/** One agent with their whole file, on today (agent summary page D4). */
+export interface AgentDetail extends AgentResume {
+  sexe: 'M' | 'F'
+  sexe_libelle: string
+  date_naissance: string
+  lieu_naissance: string
+  nationalite: string
+  statut: StatutAgent
+  statut_libelle: string
+  affectation_actuelle: AffectationActuelle | null
+  classement_actuel: (ClassementActuel & { categorie_code: string }) | null
+  /** Absent unless the user reads contact details, the Direction RH only (Q35). */
+  coordonnees?: Coordonnees | null
+  date_engagement: string | null
+  age: number
+  anciennete: Anciennete | null
+  contrat_actuel: ContratResume | null
+  /** The hiring's operation while it is not validated (validation workflow D19). */
+  engagement: OperationEvenement | null
+  /** The agent's wives by marriage date, whatever their status (end of dependant status D12). */
+  conjoints: Conjoint[]
+  /** The agent's children, oldest first, whatever their status (children D12). */
+  enfants: Enfant[]
+}
+
+/** The fields of a wife a user enters (wife D1). */
+export interface ConjointSaisie {
+  nom: string
+  postnom: string
+  prenom: string
+  /** YYYY-MM-DD. */
+  date_naissance: string | null
+  lieu_naissance: string
+  /** YYYY-MM-DD. */
+  date_mariage: string | null
+}
+
+/** An agent's wife with her operation (wife D10). */
+export interface Conjoint extends ConjointSaisie {
+  id: number
+  operation: OperationEvenement | null
+  /** The end of her dependant status, whatever its status, or null. */
+  fin: FinDependance | null
+}
+
+export type MotifFin = 'deces' | 'divorce' | 'mariage_enfant'
+
+/** The end of a dependant's status with its operation (end of dependant status D12). */
+export interface FinDependance {
+  id: number
+  motif: MotifFin
+  motif_libelle: string
+  /** YYYY-MM-DD. */
+  date_fin: string
+  operation: OperationEvenement | null
+}
+
+/** What a user enters to end a dependant's status: the wife or the child, never both. */
+export interface FinDependanceSaisie {
+  conjoint?: number | null
+  enfant?: number | null
+  motif: MotifFin | ''
+  /** YYYY-MM-DD. */
+  date_fin: string | null
+}
+
+/** Records the end of a dependant's status; opens its operation in draft (D6). */
+export function ajouterFin(agentId: number, data: FinDependanceSaisie): Promise<FinDependance> {
+  return request<FinDependance>(`/api/agents/${agentId}/fins-dependance/`, {
+    method: 'POST',
+    body: data,
+  })
+}
+
+/** Corrects the end while it is a draft or rejected (D12). */
+export function corrigerFin(
+  agentId: number,
+  id: number,
+  data: Partial<FinDependanceSaisie>,
+): Promise<FinDependance> {
+  return request<FinDependance>(`/api/agents/${agentId}/fins-dependance/${id}/`, {
+    method: 'PATCH',
+    body: data,
+  })
+}
+
+/** A child who reaches the age limit soon (end of dependant status D14). */
+export interface EcheanceEnfant {
+  id: number
+  nom: string
+  postnom: string
+  prenom: string
+  sexe: 'M' | 'F'
+  date_naissance: string
+  date_limite: string
+  jours_restants: number
+  agent: { id: number; matricule: string; nom: string }
+}
+
+/** The children in force who reach the age limit within `jours` days, soonest first. */
+export function fetchEcheancesEnfants(jours = 90): Promise<EcheanceEnfant[]> {
+  return request<EcheanceEnfant[]>(`/api/agents/echeances-enfants/?jours=${jours}`)
+}
+
+/** Adds the agent's wife; opens her Mariage operation in draft (wife D7). */
+export function ajouterConjoint(agentId: number, data: ConjointSaisie): Promise<Conjoint> {
+  return request<Conjoint>(`/api/agents/${agentId}/conjoint/`, { method: 'POST', body: data })
+}
+
+/** Corrects the wife while she is a draft or rejected (wife D10). */
+export function corrigerConjoint(
+  agentId: number,
+  id: number,
+  data: Partial<ConjointSaisie>,
+): Promise<Conjoint> {
+  return request<Conjoint>(`/api/agents/${agentId}/conjoint/${id}/`, {
+    method: 'PATCH',
+    body: data,
+  })
+}
+
+/** The fields of a child a user enters (children D1). */
+export interface EnfantSaisie {
+  nom: string
+  postnom: string
+  prenom: string
+  sexe: 'M' | 'F' | ''
+  /** YYYY-MM-DD. */
+  date_naissance: string | null
+  lieu_naissance: string
+}
+
+/** An agent's child with its age and operation (children D12). */
+export interface Enfant extends EnfantSaisie {
+  id: number
+  sexe: 'M' | 'F'
+  date_naissance: string
+  /** Completed years today. */
+  age: number
+  /** The day it reaches the age limit, or null without a limit (D9). */
+  date_limite: string | null
+  operation: OperationEvenement | null
+  fin: FinDependance | null
+}
+
+/** Adds a child; opens its Naissance operation in draft (children D8). */
+export function ajouterEnfant(agentId: number, data: EnfantSaisie): Promise<Enfant> {
+  return request<Enfant>(`/api/agents/${agentId}/enfants/`, { method: 'POST', body: data })
+}
+
+/** Corrects a child while it is a draft or rejected (children D12). */
+export function corrigerEnfant(
+  agentId: number,
+  id: number,
+  data: Partial<EnfantSaisie>,
+): Promise<Enfant> {
+  return request<Enfant>(`/api/agents/${agentId}/enfants/${id}/`, { method: 'PATCH', body: data })
+}
+
+/** One agent with their whole file (agent summary page). */
+export function fetchAgentDetail(id: number): Promise<AgentDetail> {
+  return request<AgentDetail>(`/api/agents/${id}/`)
+}
+
+/** A bank account (bank account D18). */
+export interface CompteBancaire {
+  id: number
+  banque: number
+  banque_code: string
+  banque_nom: string
+  numero: string
+  date_effet: string
+}
+
+/** The agent's bank accounts and the one pay goes to today; pay profiles only (D8). */
+export interface ComptesBancaires {
+  comptes: CompteBancaire[]
+  compte_actuel: CompteBancaire | null
+}
+
+export function fetchComptesBancaires(id: number): Promise<ComptesBancaires> {
+  return request<ComptesBancaires>(`/api/agents/${id}/comptes-bancaires/`)
 }

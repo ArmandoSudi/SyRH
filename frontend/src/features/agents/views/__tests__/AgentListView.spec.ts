@@ -55,6 +55,8 @@ function makeRouter(): Router {
       { path: '/agents', name: 'agents', component: AgentListView },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
       { path: '/agents/nouveau', name: 'agents-nouveau', component: { template: '<div />' } },
+      { path: '/agents/import', name: 'agents-import', component: { template: '<div />' } },
+      { path: '/agents/:id(\\d+)', name: 'agents-fiche', component: { template: '<div />' } },
     ],
   })
 }
@@ -180,11 +182,9 @@ describe('AgentListView', () => {
     expect(router.currentRoute.value.query).toEqual({})
   })
 
-  it('links each row to the agent documents page', async () => {
+  it("links each row to the agent's summary", async () => {
     const { wrapper } = await mountAt('/agents')
-    expect(wrapper.find('[data-test="agents-nom"]').attributes('href')).toBe(
-      '/agents/pieces?agent=7',
-    )
+    expect(wrapper.find('[data-test="agents-nom"]').attributes('href')).toBe('/agents/7')
   })
 
   it('pages through the results', async () => {
@@ -223,9 +223,28 @@ describe('AgentListView', () => {
       email: '',
       groups: ['Gestion de carrière'],
       permissions: ['accounts.access_agents', 'agents.add_agent'],
+      agent: null,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-nouveau"]').attributes('href')).toBe('/agents/nouveau')
+  })
+
+  it('links to the import for the Direction RH only (data import D13)', async () => {
+    let { wrapper } = await mountAt('/agents')
+    expect(wrapper.find('[data-test="agents-import"]').exists()).toBe(false)
+    wrapper.unmount()
+    useAuthStore().user = {
+      id: 1,
+      username: 'drh',
+      first_name: '',
+      last_name: '',
+      email: '',
+      groups: ['Direction RH'],
+      permissions: ['accounts.access_agents', 'agents.importer_dossiers'],
+      agent: null,
+    }
+    ;({ wrapper } = await mountAt('/agents'))
+    expect(wrapper.find('[data-test="agents-import"]').attributes('href')).toBe('/agents/import')
   })
 
   it('shows the empty and error states', async () => {

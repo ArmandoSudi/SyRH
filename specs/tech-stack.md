@@ -34,6 +34,7 @@ the server.
 | Authentication | Django session cookie + CSRF | In place |
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
+| Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15) | In place |
 | Version control | Git | In place |
 
 ## Repository layout
@@ -51,7 +52,9 @@ backend/            Django project
                     their children over when replaced at a date
     agents/         the agent record: identity with a matricule unique and never reused
                     (database triggers refuse changing it and deleting an agent), contact
-                    details (one row per agent, corrected in place), successive contracts
+                    details (one row per agent, corrected in place; read and corrected by the
+                    Direction RH only, on their own admin page, absent from the agent detail
+                    for everyone else), successive contracts
                     (never overlapping; they give the hiring date), assignments (unit and
                     function) and classifications (échelon), dated by their start only;
                     bank accounts (also start-dated, audited under `paie` and read only by
@@ -66,7 +69,9 @@ backend/            Django project
                     status computed from the contracts, at a date, paginated); hiring
                     (`engagement.py`: POST /api/agents/ creates identity, contact details,
                     first contract, assignment and classification all or nothing, plus the
-                    matricule suggestion and duplicate check); agents themselves read-only
+                    matricule suggestion and duplicate check); age and seniority
+                    (`durees.py`: computed from the birth and hiring dates, never stored,
+                    returned by the agent detail); agents themselves read-only
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
@@ -77,11 +82,43 @@ specs/              this constitution
 - **Django + DRF.** Django gives us the ORM, migrations, admin, auth and permissions that an HR
   back office needs. DRF exposes the JSON API consumed by the Vue app.
 - **One app per domain**, under `backend/apps/`: `accounts`, `core`, `audit`, `referentiels`,
-  `agents`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
+  `agents`, `validations`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
   them.
   An app owns its tables; other apps reference them by foreign key and never duplicate them.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
-  `get_user_model()`.
+  `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
+  circuit reads the user's post through it.
+- **Validation workflow** (`apps/validations`, roadmap 2.11): an `Operation` (kind, agent,
+  status, author) moves from `brouillon` to `soumise`, `a_approuver` when its kind needs the
+  Direction RH's approval (`RegleApprobation`), then `validee`, or `rejetee` with a reason; every
+  step is an immutable `Decision`. `circuit.validateurs(user, jour)` finds the author's superiors:
+  going up from the author's unit, the nearest holders of a higher `Fonction.niveau_hierarchique`
+  (directeur 4, chef de service 3, chef de bureau 2, attaché de bureau 1), computed when read.
+  `services.soumettre / valider / rejeter` lock the operation and refuse in French; the app that
+  owns an operation's rows registers its checks in `services.verifications` (the agents app checks
+  the pieces).
+- **In force means validated.** `Contrat`, `Affectation` and `Classement` carry an optional
+  `operation`; a row counts only when it has none (entered before the workflow) or its operation
+  is validated (`agents.models.VALIDEE`, `validee(row)`, `Agent.validees()`). Every "in force"
+  reader uses it: `contrat_au`, `affectation_au`, `classement_au`, `statut_au`, `with_statut`,
+  `date_engagement`, seniority, the list filters. Pending rows still take part in the overlap
+  rules, and are frozen while their operation is submitted. A new kind of operation adds its
+  rows' `operation` field, its filter and its checks.
+- **Dependants are event records under the workflow** (roadmap 2.12): `agents.Conjoint` is an
+  event model (`MODELES_EVENEMENT`, a Mariage dated on the marriage) with its own `operation`;
+  children (2.13) follow the same pattern as `agents.Enfant` (a Naissance dated on the birth), and
+  `agents.FinDependance` (2.14) ends either one (death, divorce, a child's marriage). All three
+  are written through one `DependantViewSet` (`apps/agents/dependant_views.py`).
+- **Dependants in force** (roadmap 2.14): `Agent.conjoint_a_charge(jour)` and
+  `Agent.enfants_a_charge(jour)` are the one reading later milestones use: validated, without a
+  validated end on or before the day, and for a child under `age_limite_enfant` on that day (the
+  25-year end needs no entry). `apps/agents/dependants.py` lists the children reaching the limit
+  soon.
+- **Data import** (roadmap 2.15): `apps/agents/importation/` holds the template's columns
+  (`colonnes.py`), its generation (`modele.py`), the reading of a filled one (`lecture.py`) and
+  `importer()` (`import_.py`), which runs every row through its model's `full_clean()` and
+  `save()` in one transaction, rolled back for a dry run or on any error. Imported rows have no
+  operation: they count as validated. `agents.ImportDossiers` journals each import.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates
@@ -108,6 +145,11 @@ features freely rather than writing for the lowest common denominator.
   an entry only if they open its module; a system check (`core.E001`) refuses a model without
   one. Account administration (users, groups, permissions) is audited too, under the scope
   `comptes`, from the user and group admins, the own-password endpoint and the group setup.
+  A model may write its entries under a narrower scope (`audit_module`): contact details use
+  `coordonnees`, seen only by holders of `agents.view_coordonnees`.
+- **Group setup** (`sync_groups()`, after every migrate) adds each profile's permissions and
+  keeps those granted by hand; it removes only the rights listed in `REVOKED_PERMISSIONS`
+  (`apps/accounts/roles.py`), such as Gestion de carrière reading contact details.
 - **The audit log cannot be modified**: a trigger refuses `UPDATE` and `DELETE` on
   `audit_entreeaudit`, and nothing is purged. Passwords are logged as masked changes, never
   hashed values.
@@ -342,7 +384,7 @@ Decide these when the roadmap reaches them, then record the choice above.
 | Topic | Needed for |
 | --- | --- |
 | PDF generation for payslips and certificates | Payslip and document phases |
-| Excel export library | Bank transfer file, reports |
+| Excel export (bank transfer file, reports) | Pay and report phases; `openpyxl` is already in place |
 | Background jobs and scheduled alerts | Alerts phase |
 | Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |

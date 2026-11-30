@@ -1,3 +1,4 @@
+import type { StatutOperation } from '@/features/validations/api/validations'
 import { request } from '@/shared/utils/http'
 
 /** A document as an event lists it, with the link that attaches it (documents on events D21). */
@@ -21,7 +22,53 @@ export interface PieceExigee {
   confidentielles: number
 }
 
-export type ModeleEvenement = 'contrat' | 'affectation' | 'classement'
+export type ModeleEvenement =
+  'contrat' | 'affectation' | 'classement' | 'conjoint' | 'enfant' | 'findependance'
+
+/** What an event records (agent summary page D6). */
+export interface DetailsEvenement {
+  id: number
+  // contrat
+  type_code?: string
+  type_nom?: string
+  date_debut?: string
+  date_fin?: string | null
+  fin_periode_essai?: string | null
+  // affectation
+  unite_code?: string
+  unite_nom?: string
+  fonction_nom?: string
+  // classement
+  grade_code?: string
+  grade_nom?: string
+  echelon_numero?: number
+  categorie_code?: string
+  // conjoint (wife D5)
+  nom?: string
+  postnom?: string
+  prenom?: string
+  date_mariage?: string
+  // enfant (children D6)
+  sexe?: 'M' | 'F'
+  date_naissance?: string
+  // findependance (end of dependant status D15)
+  motif?: string
+  motif_libelle?: string
+  dependant?: string
+  lien?: string
+}
+
+/** The operation an event belongs to; null for rows entered before the workflow
+ * (validation workflow D19). */
+export interface OperationEvenement {
+  id: number
+  type_operation: string
+  statut: StatutOperation
+  statut_libelle: string
+  /** The user who entered it, the only one who submits it. */
+  auteur: number | null
+  dernier_motif: string | null
+}
 
 /** One event of an agent with its pieces and status (documents on events D21). */
 export interface EvenementEtat {
@@ -34,11 +81,13 @@ export interface EvenementEtat {
   /** YYYY-MM-DD. */
   date: string
   libelle: string
+  details: DetailsEvenement
   complet: boolean
   manquantes: string[]
   pieces: PieceExigee[]
   autres: PieceEvenement[]
   autres_confidentielles: number
+  operation: OperationEvenement | null
 }
 
 function base(agentId: number): string {

@@ -1,6 +1,6 @@
 # Cahier des charges — Système de gestion des ressources humaines de l'ARPTC
 
-Nov 16, 2026 · @Armando
+Nov 16, 2026 · @Armando · mis à jour le 26 novembre 2026 avec les réponses de l'ARPTC
 
 ## 1. Contexte et objectifs
 
@@ -42,7 +42,7 @@ Le SIRH couvre tout le cycle de vie de l'agent, en cinq modules métier correspo
 2. **Évolution professionnelle** : avancements, promotions, mutations, intérims, formations, annuités.
 3. **Évolution sociale** : mariage, naissances, décès d'un dépendant, avec effet sur les allocations familiales et la couverture médicale.
 4. **Vie courante** : présences, absences, congés, heures supplémentaires, soins médicaux, paie mensuelle.
-5. **Sortie** : décès, démission ou retraite, puis clôture du dossier et calcul du décompte final.
+5. **Sortie** : retraite, décès, licenciement, révocation, inaptitude ou démission, puis clôture du dossier et calcul du décompte final.
 
 ### 2.2 Motifs de sortie
 
@@ -51,20 +51,23 @@ Le SIRH couvre tout le cycle de vie de l'agent, en cinq modules métier correspo
 | Retraite pour ancienneté | 30 ans de carrière atteints | Alerte anticipée, décision de mise à la retraite, décompte final |
 | Retraite pour limite d'âge | 65 ans atteints | Alerte anticipée, décision de mise à la retraite, décompte final |
 | Démission | Lettre de démission de l'agent | Enregistrement du préavis, décompte final |
+| Licenciement | Décision de licenciement | Décompte final |
+| Révocation | Décision de révocation | Décompte final |
+| Inaptitude | Décision constatant l'inaptitude | Décompte final |
 | Décès | Acte de décès | Clôture du dossier, décompte final au profit des ayants droit |
 
-La retraite intervient dès que la première des deux conditions est remplie. Les 30 ans de carrière se comptent à partir de la date d'engagement à l'ARPTC. Le référentiel des motifs reste paramétrable pour accueillir d'autres cas (licenciement, fin de contrat à durée déterminée).
+La retraite intervient dès que la première des deux conditions est remplie. Les 30 ans de carrière se comptent à partir de la date d'engagement à l'ARPTC. Le référentiel des motifs reste paramétrable pour accueillir d'autres cas. L'ARPTC a confirmé le licenciement, la révocation, l'inaptitude, le décès et la retraite ; la démission reste à confirmer.
 
 ### 2.3 Suspensions de carrière
 
-Deux positions suspendent la carrière sans y mettre fin ; pendant leur durée, l'agent ne perçoit ni rémunération ni avantage de l'ARPTC.
+Deux positions suspendent la carrière sans y mettre fin ; pendant leur durée, l'agent ne bénéficie d'aucun avantage de l'ARPTC, ni financier (salaire, primes) ni en service (prise en charge médicale), pour lui comme pour ses dépendants.
 
 | Position | Cas | Durée | Effet dans le SIRH |
 | --- | --- | --- | --- |
-| Mise en disponibilité | Décision de mise en disponibilité | 2 ans, renouvelable une fois, soit 4 ans au plus | Paie, allocations familiales et bons de soins suspendus ; alerte avant l'échéance ; refus d'un second renouvellement |
-| Détachement | Agent appelé à travailler dans une autre entité de l'État | Durée fixée par la décision de détachement | Paie, allocations familiales et bons de soins suspendus ; alerte avant l'échéance |
+| Mise en disponibilité | Décision de mise en disponibilité | 2 ans, renouvelable une fois, soit 4 ans au plus | Paie, primes, allocations familiales et bons de soins suspendus, dépendants compris ; ancienneté suspendue ; alerte avant l'échéance ; refus d'un second renouvellement |
+| Détachement | Agent appelé à travailler dans une autre entité de l'État | Durée fixée par la décision de détachement | Paie, primes, allocations familiales et bons de soins suspendus, dépendants compris ; alerte avant l'échéance |
 
-À l'échéance, la Gestion de carrière enregistre la reprise de service, qui réactive l'agent dans tous les modules, ou la sortie définitive. La période de détachement compte dans les 30 ans de carrière.
+À l'échéance, la Gestion de carrière enregistre la reprise de service, qui réactive l'agent dans tous les modules, ou la sortie définitive. La période de détachement compte dans les 30 ans de carrière ; celle de mise en disponibilité n'y compte pas, car l'ancienneté est suspendue.
 
 ### 2.4 Inclus
 
@@ -84,6 +87,8 @@ Deux positions suspendent la carrière sans y mettre fin ; pendant leur durée, 
 
 ## 3. Acteurs et profils
 
+Pour l'instant, seuls les agents de la Direction des Ressources Humaines utilisent le SIRH.
+
 Chaque service saisit ses propres données et consulte celles des autres ; aucune donnée n'entre en paie sans validation de son service d'origine.
 
 | Profil | Rôle dans le SIRH | Droits principaux |
@@ -93,7 +98,7 @@ Chaque service saisit ses propres données et consulte celles des autres ; aucun
 | Rémunération | Calcule, contrôle et clôture la paie | Écriture sur rubriques et bulletins ; lecture des éléments variables |
 | Social | Émet les bons de soins, contrôle les factures | Écriture sur bons, grille tarifaire, factures |
 | Formation | Planifie et enregistre les formations | Écriture sur sessions et participations |
-| Chef de service RH | Valide les saisies de son service | Validation, rejet motivé |
+| Responsable hiérarchique (chef de bureau, chef de service, directeur) | Valide les saisies de ses subordonnés directs | Validation, rejet motivé |
 | Direction RH | Supervise, approuve la paie et les décisions de carrière | Approbation, tableaux de bord, tous rapports |
 | Auditeur / contrôle interne | Vérifie les opérations | Lecture seule, journal d'audit |
 | Administrateur système | Gère comptes, profils et paramètres | Administration technique, sans accès aux montants de paie |
@@ -101,8 +106,8 @@ Chaque service saisit ses propres données et consulte celles des autres ; aucun
 
 Règles communes :
 
-- **Séparation des tâches** : la personne qui saisit une donnée ne la valide pas.
-- **Moindre privilège** : un profil ne voit que les données nécessaires à son travail. Les salaires sont visibles de la Rémunération et de la Direction RH seulement.
+- **Séparation des tâches** : la personne qui saisit une donnée ne la valide pas. La saisie est validée par le supérieur de son auteur : la saisie d'un attaché de bureau par son chef de bureau, celle d'un chef de bureau par son chef de service, celle d'un chef de service par son directeur. Le niveau hiérarchique découle de la fonction de l'agent (directeur, chef de service, chef de bureau, attaché de bureau, du plus haut au plus bas). Le directeur ne fait pas de saisie : il est responsable de l'ensemble des RH.
+- **Moindre privilège** : un profil ne voit que les données nécessaires à son travail. Les salaires sont visibles de la Rémunération et de la Direction RH seulement ; l'adresse et les numéros de téléphone d'un agent, de la Direction RH seulement.
 - **Profils paramétrables** : l'administrateur peut créer des profils et ajuster les droits sans développement.
 
 ## 4. Socle commun : référentiels et dossier de l'agent
@@ -111,20 +116,21 @@ Le dossier de l'agent est la source unique de vérité ; tous les modules le lis
 
 ### 4.1 Référentiels paramétrables
 
-- Structure organisationnelle : directions, départements, services, bureaux, sites
-- Catégories, grades, échelons et fonctions, avec la grille salariale associée
+- Structure organisationnelle : directions, départements, services, bureaux, sites ; à l'ARPTC, département et direction désignent le même niveau, et les RH ajoutent à la main les bureaux, absents de l'organigramme
+- Catégories, grades et échelons, avec la grille salariale associée : toutes les composantes du salaire dépendent du grade
+- Fonctions : attaché de bureau, chef de bureau, chef de service, directeur ; la liste se modifie dans le SIRH
 - Types de contrat : durée indéterminée, durée déterminée, stage, journalier
 - Types d'absence et de congé, avec leur effet sur la paie
-- Rubriques de paie : gains, retenues, cotisations, bases et formules
-- Types de pièces justificatives, motifs de sortie, jours fériés légaux
-- Banques : dénomination, code, modèle du fichier de virement
+- Rubriques de paie : gains, retenues, cotisations, bases et formules ; les RH en ajoutent ou en retirent (intérim, heures supplémentaires, allocations familiales, prêts, avances…)
+- Types de pièces justificatives, chacun pouvant être marqué confidentiel à tout moment ; motifs de sortie ; jours fériés légaux
+- Banques : dénomination, code, modèle du fichier de virement ; chaque agent a une banque et un numéro de compte
 
 ### 4.2 Contenu du dossier de l'agent
 
 | Rubrique | Données |
 | --- | --- |
 | Identité | Matricule unique, nom, postnom, prénom, sexe, date et lieu de naissance, nationalité, photo, pièce d'identité |
-| Coordonnées | Adresse, téléphone, courriel, personne à contacter en cas d'urgence |
+| Coordonnées | Adresse, téléphone, courriel, personne à contacter en cas d'urgence ; adresse et téléphones visibles de la Direction RH seulement |
 | État civil | Situation matrimoniale, dépendants |
 | Contrat | Type, date d'engagement, période d'essai, date de fin éventuelle |
 | Position | Direction, service, fonction, grade, échelon, supérieur hiérarchique |
@@ -136,13 +142,13 @@ Le dossier de l'agent est la source unique de vérité ; tous les modules le lis
 
 | Réf. | Exigence |
 | --- | --- |
-| SOC-01 | Attribuer à chaque agent un matricule unique, jamais réutilisé |
+| SOC-01 | Attribuer à chaque agent un matricule unique, jamais réutilisé. Le SIRH le génère à l'enregistrement sous la forme `AR/0000/25` (numéro d'ordre incrémenté à chaque recrutement, deux derniers chiffres de l'année d'engagement) ; les RH peuvent le modifier |
 | SOC-02 | Conserver l'historique daté de toute donnée qui évolue : grade, fonction, salaire, affectation, état civil |
 | SOC-03 | Dater chaque événement par sa date d'effet, distincte de sa date de saisie, pour permettre les rappels de paie |
 | SOC-04 | Rattacher à chaque événement la pièce justificative numérisée qui le fonde |
 | SOC-05 | Afficher une fiche de synthèse de l'agent, imprimable, avec sa chronologie complète |
 | SOC-06 | Rechercher un agent par matricule, nom, service, grade, fonction ou statut |
-| SOC-07 | Calculer automatiquement l'âge et l'ancienneté à partir des dates de naissance et d'engagement |
+| SOC-07 | Calculer automatiquement l'âge et l'ancienneté à partir des dates de naissance et d'engagement ; l'ancienneté est suspendue pendant la mise en disponibilité |
 
 ## 5. Module Gestion de carrière
 
@@ -164,9 +170,9 @@ Ce module ouvre le dossier de l'agent à son engagement, enregistre chaque évol
 | --- | --- |
 | CAR-06 | Enregistrer une promotion ou un avancement sur la base du document de promotion : ancien et nouveau grade, date d'effet, référence de la décision |
 | CAR-07 | Transmettre à la paie le nouveau salaire de base à la date d'effet, avec calcul du rappel si la décision est rétroactive |
-| CAR-08 | Enregistrer mutations et changements de fonction ; enregistrer détachements et mises en disponibilité avec leur décision et leurs dates, suspendre paie, allocations et bons de soins pendant la période, alerter avant l'échéance et enregistrer la reprise de service |
+| CAR-08 | Enregistrer mutations et changements de fonction, un changement de fonction exigeant la même pièce qu'une mutation ; enregistrer détachements et mises en disponibilité avec leur décision et leurs dates, suspendre paie, primes, allocations et bons de soins pendant la période, dépendants compris, alerter avant l'échéance et enregistrer la reprise de service |
 | CAR-09 | Enregistrer les intérims : poste occupé, titulaire remplacé, dates de début et de fin, décision ; transmettre la prime d'intérim à la paie pour la période exacte |
-| CAR-10 | Calculer l'ancienneté et déclencher la prime d'annuité à chaque date anniversaire, selon le barème paramétré |
+| CAR-10 | Calculer l'ancienneté et déclencher la prime d'annuité (la même que la prime d'ancienneté du bulletin) à chaque date anniversaire, selon le barème paramétré par grade |
 | CAR-11 | Enregistrer sanctions disciplinaires et distinctions, avec leur effet éventuel sur la paie |
 | CAR-12 | Enregistrer les évaluations périodiques de l'agent |
 | CAR-13 | Lister les agents éligibles à un avancement selon les critères paramétrés |
@@ -177,7 +183,7 @@ Ce module ouvre le dossier de l'agent à son engagement, enregistre chaque évol
 | --- | --- |
 | CAR-14 | Signaler 12, 6 et 3 mois à l'avance les agents qui atteindront 30 ans de carrière ou 65 ans d'âge |
 | CAR-15 | Produire la liste prévisionnelle des départs à la retraite par année |
-| CAR-16 | Enregistrer la sortie : motif, date d'effet, pièce justificative (décision de retraite, lettre de démission, acte de décès) |
+| CAR-16 | Enregistrer la sortie : motif, date d'effet, pièce justificative (décision de retraite, de licenciement, de révocation ou d'inaptitude, lettre de démission, acte de décès) |
 | CAR-17 | Transmettre à la paie les éléments du décompte final : prorata du mois, congés non pris, indemnités dues |
 | CAR-18 | En cas de décès, identifier les ayants droit à partir des dépendants enregistrés |
 | CAR-19 | Désactiver l'agent sorti dans tous les modules (paie, bons de soins, pointage) sans supprimer son dossier |
@@ -191,12 +197,12 @@ Ce module tient le temps de travail des agents, leurs dépendants, ainsi que les
 
 | Réf. | Exigence |
 | --- | --- |
-| ADM-01 | Reprendre les présences depuis la pointeuse existante, par interface ou import de fichier ; les absences sont renseignées par le bureau Administration du personnel |
+| ADM-01 | Saisir les jours d'absence de chaque agent, pour le calcul de son salaire ; la saisie est faite par l'Administration du personnel, sans interface avec la pointeuse |
 | ADM-02 | Enregistrer les absences par type : congé annuel, congé de circonstance, maladie, maternité, mission, absence autorisée, absence injustifiée |
 | ADM-03 | Exiger la pièce justificative prévue pour chaque type (certificat médical, ordre de mission) |
 | ADM-04 | Gérer les droits à congé annuel : acquisition, prise, solde, report, planning par service |
-| ADM-05 | Gérer le congé de maternité : dates, durée légale, certificat ; transmission à la paie de la période, pendant laquelle la composante transport du salaire n'est pas versée |
-| ADM-06 | Suivre les absences pour maladie et leur cumul, avec transmission à la paie de la période, pendant laquelle la composante transport du salaire n'est pas versée |
+| ADM-05 | Gérer le congé de maternité, de trois mois : dates, certificat ; transmission à la paie de la période, pendant laquelle la composante transport du salaire n'est pas versée |
+| ADM-06 | Suivre les congés de maladie, d'un jour à six mois, et leur cumul, avec transmission à la paie de la période, qui donne lieu à une retenue sur salaire (portée de la retenue à confirmer) |
 | ADM-07 | Transmettre à la paie les absences non rémunérées du mois, après validation |
 | ADM-08 | Produire l'état mensuel de présence par agent et par service, et le taux d'absentéisme |
 
@@ -215,9 +221,9 @@ Ce module tient le temps de travail des agents, leurs dépendants, ainsi que les
 | ADM-12 | Enregistrer l'épouse d'un agent à réception de l'acte de mariage ; l'époux d'une agente n'est pas pris en compte comme dépendant |
 | ADM-13 | Enregistrer chaque enfant à réception de son acte de naissance |
 | ADM-14 | Refuser la validation d'un dépendant sans pièce numérisée jointe |
-| ADM-15 | Enregistrer la fin de la qualité de dépendant : décès, divorce, enfant atteignant 25 ans |
-| ADM-16 | Alerter avant qu'un enfant atteigne 25 ans, âge auquel il cesse d'être à charge, et le retirer alors des allocations familiales et des bons de soins |
-| ADM-17 | Transmettre à la paie le nombre de dépendants ouvrant droit aux allocations familiales, à la date d'effet, dans la limite d'un nombre maximal d'enfants pris en charge, paramétrable |
+| ADM-15 | Enregistrer la fin de la qualité de dépendant : décès, divorce, mariage d'un enfant, enfant atteignant 25 ans révolus |
+| ADM-16 | Alerter avant qu'un enfant atteigne 25 ans révolus, âge auquel il cesse d'être à charge quelle que soit la raison (pas de prolongation pour études), et le retirer alors des allocations familiales et des bons de soins |
+| ADM-17 | Transmettre à la paie le nombre de dépendants ouvrant droit aux allocations familiales, à la date d'effet ; le nombre d'enfants enregistrés comme dépendants n'est pas limité |
 | ADM-18 | Rendre les dépendants validés éligibles aux bons de soins du module Social |
 
 ### 6.4 Stagiaires et journaliers
@@ -244,9 +250,10 @@ Ce module calcule la paie mensuelle à partir des données validées par les aut
 | Annuité | Gestion de carrière (calcul automatique) | Prime d'annuité |
 | Sortie | Gestion de carrière | Décompte final, arrêt de la paie |
 | Absences non rémunérées | Administration du personnel | Retenue |
-| Maladie, maternité | Administration du personnel | Composante transport non versée pendant la période |
+| Maternité | Administration du personnel | Composante transport non versée pendant les trois mois |
+| Maladie | Administration du personnel | Retenue sur salaire pendant la période |
 | Heures supplémentaires | Administration du personnel | Majoration |
-| Dépendants | Administration du personnel | Allocations familiales, charges de famille pour l'impôt |
+| Dépendants | Administration du personnel | Allocations familiales, prime de scolarité, charges de famille pour l'impôt |
 | Jours prestés, primes de stage | Administration du personnel | Paie des journaliers et des stagiaires |
 | Quote-part de soins à charge de l'agent | Social | Retenue éventuelle |
 
@@ -256,7 +263,7 @@ Ce module calcule la paie mensuelle à partir des données validées par les aut
 | --- | --- |
 | REM-01 | Paramétrer les rubriques de paie sans développement : libellé, nature (gain, retenue, cotisation), base, formule, caractère imposable et cotisable |
 | REM-02 | Ouvrir une période de paie mensuelle et y intégrer automatiquement les éléments variables validés |
-| REM-03 | Calculer salaire brut, cotisations sociales, impôt professionnel sur les rémunérations, autres retenues et net à payer, selon la législation congolaise en vigueur |
+| REM-03 | Calculer salaire brut, cotisations sociales, impôt professionnel sur les rémunérations, autres retenues et net à payer, selon la législation congolaise en vigueur ; la quote-part ouvrière CNSS est nulle tant que l'affiliation de l'agent est en cours, puis régularisée |
 | REM-04 | Dater les barèmes et les taux pour appliquer un changement légal à partir d'une date d'effet |
 | REM-05 | Gérer avances, acomptes, prêts et leurs remboursements échelonnés |
 | REM-06 | Calculer les rappels nés d'une décision rétroactive |
@@ -283,22 +290,23 @@ Ce module calcule la paie mensuelle à partir des données validées par les aut
 | --- | --- |
 | REM-18 | Éditer le bulletin de paie individuel, en PDF, avec envoi possible par courriel |
 | REM-19 | Éditer le livre de paie, le journal de paie et l'état récapitulatif par rubrique et par service |
-| REM-20 | Générer, pour chaque banque, le fichier Excel qui accompagne l'ordre de virement de l'employeur : matricule, nom, numéro de compte, montant net en USD de chaque agent, nombre d'agents et montant total |
+| REM-20 | Générer, pour chaque banque, le fichier Excel qui accompagne l'ordre de virement de l'employeur, avec les colonnes attendues par la banque : nom, numéro de compte, montant net en USD de chaque agent |
 | REM-21 | Produire les états déclaratifs destinés à la CNSS, à la DGI, à l'INPP et à l'ONEM |
 | REM-22 | Produire le fichier d'écritures de paie destiné à la comptabilité |
 
 ### 7.5 Barèmes et composition du salaire
 
-Tous les barèmes sont des paramètres que le service Rémunération renseigne et met à jour dans le SIRH, sans développement.
+Tous les barèmes sont des paramètres que le service Rémunération renseigne et met à jour dans le SIRH, sans développement. Toutes les composantes du salaire dépendent du grade.
 
 | Réf. | Exigence |
 | --- | --- |
-| REM-23 | Paramétrer chaque barème avec sa date d'effet : salaire de base, prime d'ancienneté, logement, transport, allocations familiales, prime d'intérim, majorations des heures supplémentaires, cotisation syndicale, taux de CNSS et d'IPR |
-| REM-24 | Permettre qu'une composante du salaire dépende du grade de l'agent : le barème porte alors un montant par grade, et un changement de grade applique le nouveau montant à la date d'effet |
+| REM-23 | Paramétrer chaque barème avec sa date d'effet : salaire de base, prime d'ancienneté, logement, transport, allocations familiales, prime de scolarité, prime d'intérim, majorations des heures supplémentaires, cotisation syndicale, taux de CNSS et d'IPR |
+| REM-24 | Faire dépendre chaque composante du salaire du grade de l'agent : le barème porte un montant par grade, et un changement de grade applique le nouveau montant à la date d'effet |
 | REM-25 | Calculer le salaire de base par jours prestés multipliés par un taux journalier, sur une base mensuelle paramétrable (26 jours sur le bulletin actuel) |
-| REM-26 | Calculer la prime d'ancienneté à partir du nombre d'années d'ancienneté et du barème ; elle entre dans le total brut mais pas dans la base de l'IPR, qui se calcule sur le seul salaire de base |
-| REM-27 | Ne pas verser la composante transport pour les jours de maladie et de congé de maternité |
+| REM-26 | Calculer la prime d'ancienneté, qui est la prime d'annuité de CAR-10, à partir du nombre d'années d'ancienneté et du barème par grade ; elle entre dans le total brut mais pas dans la base de l'IPR, qui se calcule sur le seul salaire de base |
+| REM-27 | Ne pas verser la composante transport pendant le congé de maternité ; appliquer la retenue prévue pendant le congé de maladie |
 | REM-28 | Tenir le référentiel des banques et rattacher à chaque agent sa banque et son numéro de compte ; bloquer la mise en paiement d'un agent sans compte bancaire validé |
+| REM-32 | Verser en septembre, à la rentrée scolaire, la prime de scolarité pour chaque enfant à charge, six enfants au plus par agent, selon un barème par grade du parent |
 
 ### 7.6 Modèle du bulletin de paie
 
@@ -334,7 +342,7 @@ Ce module émet les bons de soins et vérifie la facture mensuelle de l'hôpital
 | SOC-M-02 | Porter sur le bon : numéro unique, bénéficiaire, agent de rattachement, hôpital, type de soin demandé, date d'émission, durée de validité, émetteur |
 | SOC-M-03 | Imprimer le bon avec un code de vérification (QR code ou code-barres) |
 | SOC-M-04 | Suivre le statut du bon : émis, utilisé, facturé, expiré, annulé |
-| SOC-M-05 | Appliquer les plafonds et les exclusions de prise en charge paramétrés, par agent ou par bénéficiaire |
+| SOC-M-05 | Appliquer les exclusions de prise en charge paramétrées, par agent ou par bénéficiaire ; la prise en charge médicale n'a pas de plafond |
 | SOC-M-06 | Permettre la régularisation d'une urgence par un bon émis après les soins, signalé comme tel et soumis à validation |
 | SOC-M-07 | Gérer plusieurs hôpitaux et prestataires conventionnés (pharmacie, laboratoire, optique) |
 
@@ -343,14 +351,14 @@ Ce module émet les bons de soins et vérifie la facture mensuelle de l'hôpital
 | Réf. | Exigence |
 | --- | --- |
 | SOC-M-08 | Enregistrer la grille tarifaire de chaque hôpital : code de l'acte, libellé, catégorie, prix unitaire, devise |
-| SOC-M-09 | Importer la grille depuis un fichier Excel ou CSV fourni par l'hôpital |
+| SOC-M-09 | Saisir les tarifs, ou importer la grille depuis le fichier Excel fourni par l'hôpital (format à définir par l'ARPTC) |
 | SOC-M-10 | Dater chaque version de la grille ; la facture est contrôlée avec la grille en vigueur à la date des soins |
 
 ### 8.3 Contrôle de la facture mensuelle
 
 | Réf. | Exigence |
 | --- | --- |
-| SOC-M-11 | Saisir ou importer la facture de l'hôpital, ligne par ligne : numéro de bon, patient, date, acte, quantité, prix unitaire, montant |
+| SOC-M-11 | Saisir ou importer la facture de l'hôpital, transmise en Excel, ligne par ligne : numéro de bon, patient, date, acte, quantité, prix unitaire, montant |
 | SOC-M-12 | Rapprocher automatiquement chaque ligne d'un bon émis |
 | SOC-M-13 | Comparer le prix facturé de chaque acte au prix de la grille tarifaire |
 | SOC-M-14 | Produire l'état des écarts avec le montant contesté par ligne et au total |
@@ -400,9 +408,9 @@ Ces fonctions s'appliquent à tous les modules.
 
 | Réf. | Fonction | Exigence |
 | --- | --- | --- |
-| TRA-01 | Circuit de validation | Toute donnée ayant un effet sur la paie suit le circuit saisie, validation, intégration ; un rejet est motivé et renvoyé à l'auteur |
-| TRA-02 | Circuit de validation | Les circuits (étapes, validateurs, suppléants) sont paramétrables par type d'opération |
-| TRA-03 | Pièces justificatives | Numériser, classer et consulter les pièces depuis le dossier de l'agent ; formats PDF et image |
+| TRA-01 | Circuit de validation | Toute donnée ayant un effet sur la paie suit le circuit saisie, validation, intégration ; la saisie est validée par le supérieur hiérarchique de son auteur (section 3) ; un rejet est motivé et renvoyé à l'auteur |
+| TRA-02 | Circuit de validation | Les circuits (étapes, validateurs, suppléants, approbation par la Direction RH) sont paramétrables par type d'opération |
+| TRA-03 | Pièces justificatives | Numériser, classer et consulter les pièces depuis le dossier de l'agent ; formats PDF et image ; les types marqués confidentiels ne sont lus que par les profils désignés ; pas d'analyse antivirus |
 | TRA-04 | Alertes | Notifier dans l'application et par courriel les échéances : fin d'essai, fin de contrat, fin de stage, annuité, retraite, limite d'âge d'un enfant, fin d'intérim, bon expiré |
 | TRA-05 | Calendrier de paie | Fixer une date limite mensuelle de transmission des éléments variables ; ce qui arrive après est reporté au mois suivant |
 | TRA-06 | Rapports | Fournir les rapports standard de chaque module, exportables en PDF et Excel |
@@ -426,7 +434,7 @@ Le SIRH traite des données personnelles, médicales et salariales : la confiden
 | NF-06 | Disponibilité | Service disponible à 99 % pendant les heures ouvrables ; aucune interruption planifiée pendant la période de paie |
 | NF-07 | Sauvegarde | Sauvegarde quotidienne automatique, copie hors site, test de restauration trimestriel ; perte de données maximale d'un jour, reprise en moins de 8 heures |
 | NF-08 | Performance | Affichage d'un écran courant en moins de 3 secondes ; calcul de la paie de tout l'effectif en moins de 15 minutes |
-| NF-09 | Capacité | Dimensionnement pour l'effectif actuel et sa croissance sur 10 ans, historique compris |
+| NF-09 | Capacité | Dimensionnement pour l'effectif attendu (500 agents, 30 stagiaires, 20 journaliers, 30 utilisateurs du SIRH) et sa croissance sur 10 ans, historique compris |
 | NF-10 | Ergonomie | Application web utilisable depuis un navigateur courant, sans installation sur le poste ; écrans cohérents d'un module à l'autre |
 | NF-11 | Continuité | Accès depuis tous les sites de l'ARPTC, siège et représentations provinciales, par le réseau de l'ARPTC |
 | NF-12 | Évolutivité | Règles de gestion, barèmes, rubriques et circuits modifiables par paramétrage |
@@ -456,7 +464,7 @@ Développé en interne par l'ARPTC, le projet se déroule en six phases sur envi
 | TEC-01 | Application web en architecture trois tiers : navigateur, serveur applicatif, base de données relationnelle |
 | TEC-02 | Technologies ouvertes, documentées et maintenables localement ; l'équipe de développement de l'ARPTC documente ses choix |
 | TEC-03 | Trois environnements distincts : test, formation, production |
-| TEC-04 | Interfaces d'échange (API et fichiers) avec la pointeuse, la comptabilité, les banques et la messagerie |
+| TEC-04 | Interfaces d'échange (API et fichiers) avec la comptabilité, les banques et la messagerie ; pas d'interface avec la pointeuse |
 | TEC-05 | Import et export aux formats Excel, CSV et PDF |
 | TEC-06 | Code source versionné dans un dépôt interne de l'ARPTC, avec revue de code et tests automatisés |
 
@@ -498,20 +506,20 @@ Développé en interne par l'ARPTC, le projet se déroule en six phases sur envi
 
 ## 13. Points à confirmer par l'ARPTC
 
-Ces questions restent ouvertes ; leurs réponses fixent des règles de gestion que le présent document laisse paramétrables.
+Leurs réponses fixent des règles de gestion que le présent document laisse paramétrables. Les points cochés ont reçu une réponse le 26 novembre 2026, reportée ci-dessus ; le suivi détaillé, réponses partielles comprises, est tenu dans le document des questions ouvertes.
 
-- [ ] Enfants à charge : prolongation au-delà de 25 ans pour études ?
+- [x] Enfants à charge : prolongation au-delà de 25 ans pour études ?
 - [ ] Autres motifs de sortie définitive à prévoir : licenciement, fin de contrat, révocation, inaptitude ? La période de mise en disponibilité compte-t-elle dans les 30 ans de carrière, comme celle de détachement ?
 - [ ] Maladie et maternité : le transport est-il retenu au prorata des jours d'absence ? Le reste du salaire est-il maintenu en totalité, sans limite de durée ?
-- [ ] Plafonds de prise en charge médicale et quote-part éventuelle à charge de l'agent
+- [x] Plafonds de prise en charge médicale et quote-part éventuelle à charge de l'agent
 - [ ] Nombre d'hôpitaux et de prestataires conventionnés ; format dans lequel ils transmettent facture et grille tarifaire
-- [ ] Logiciel de paie et logiciel comptable existants à interfacer ; mode de liaison avec la pointeuse (interface directe ou import de fichier)
-- [ ] Effectif chiffré : nombre d'agents, de stagiaires, de journaliers et d'utilisateurs du SIRH
+- [x] Logiciel de paie et logiciel comptable existants à interfacer ; mode de liaison avec la pointeuse (interface directe ou import de fichier)
+- [x] Effectif chiffré : nombre d'agents, de stagiaires, de journaliers et d'utilisateurs du SIRH
 
 Questions soulevées par le bulletin de paie fourni :
 
-- [ ] La prime d'ancienneté du bulletin est-elle la prime d'annuité ? Selon quel barème évolue-t-elle ?
-- [ ] Quelles composantes dépendent du grade : salaire de base, logement, transport, autres ?
-- [ ] CNSS : la quote-part ouvrière est-elle nulle tant que l'affiliation est « en cours », puis régularisée ?
-- [ ] Format du matricule : faut-il le générer automatiquement sous la forme préfixe / numéro d'ordre / année d'engagement ?
-- [ ] Liste complète des autres gains et retenues pouvant figurer sur un bulletin : intérim, heures supplémentaires, allocations familiales, prêts, avances
+- [x] La prime d'ancienneté du bulletin est-elle la prime d'annuité ? Selon quel barème évolue-t-elle ?
+- [x] Quelles composantes dépendent du grade : salaire de base, logement, transport, autres ?
+- [x] CNSS : la quote-part ouvrière est-elle nulle tant que l'affiliation est « en cours », puis régularisée ?
+- [x] Format du matricule : faut-il le générer automatiquement sous la forme préfixe / numéro d'ordre / année d'engagement ?
+- [x] Liste complète des autres gains et retenues pouvant figurer sur un bulletin : intérim, heures supplémentaires, allocations familiales, prêts, avances

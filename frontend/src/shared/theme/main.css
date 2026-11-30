@@ -117,3 +117,39 @@ a {
   border-radius: 50%;
   background: var(--dot, var(--sy-muted));
 }
+
+/* --- Printing --------------------------------------------------------- */
+/* The theme store drops the dark class while printing; these rules give paper a plain
+   page: no shadows, no hidden-on-paper controls, cards kept whole where they fit. */
+
+.sy-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html {
+    font-size: 12px;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .sy-no-print {
+    display: none !important;
+  }
+
+  .sy-print-only {
+    display: block;
+  }
+
+  .sy-card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}

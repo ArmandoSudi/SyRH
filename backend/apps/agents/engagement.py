@@ -17,6 +17,7 @@ from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import Echelon, Fonction, TypeContrat, UniteOrganisationnelle
 
 from .models import Affectation, Agent, Classement, Contrat, Coordonnees
+from .validation import ouvrir_engagement
 
 IDENTITE = ("matricule", "nom", "postnom", "prenom", "sexe", "date_naissance",
             "lieu_naissance", "nationalite")  # fmt: skip
@@ -127,21 +128,23 @@ def engager(data: dict, auteur) -> Agent:
             row = Coordonnees(agent=agent if saved else None, **coordonnees, **authors)
             _check(row, errors, "coordonnees", save=saved)
 
+        # Validation workflow D13: the hiring is one operation, in brouillon.
+        operation = ouvrir_engagement(agent, auteur) if saved else None
         contrat = data["contrat"]
         debut = contrat["date_debut"]
         contrat_ok = _check(
-            Contrat(agent=agent if saved else None, **contrat, **authors),
+            Contrat(agent=agent if saved else None, operation=operation, **contrat, **authors),
             errors, "contrat", save=saved,
         )  # fmt: skip
         positions = saved and contrat_ok  # the positions' rules read the saved contract
         affectation = data["affectation"]
         _check(
-            Affectation(agent=agent if positions else None, date_effet=debut, **affectation,
-                        **authors),
+            Affectation(agent=agent if positions else None, date_effet=debut, operation=operation,
+                        **affectation, **authors),
             errors, "affectation", save=positions,
         )  # fmt: skip
         _check(
-            Classement(agent=agent if positions else None, date_effet=debut,
+            Classement(agent=agent if positions else None, date_effet=debut, operation=operation,
                        echelon=data["classement"]["echelon"], **authors),
             errors, "classement", save=positions,
         )  # fmt: skip
@@ -150,7 +153,9 @@ def engager(data: dict, auteur) -> Agent:
     return agent
 
 
-SUGGESTION = re.compile(r"^ARPTC/(\d+)/\d{4}$")
+# The ARPTC's matricule (Q5): AR/<sequence>/<last two digits of the hiring year>. Matricules
+# of the earlier bulletin shape, ARPTC/<sequence>/<year>, continue the same sequence.
+SUGGESTION = re.compile(r"^(?:AR/(\d+)/\d{2}|ARPTC/(\d+)/\d{4})$")
 DOUBLONS_MAX = 10
 
 
@@ -159,16 +164,18 @@ class AnneeSerializer(serializers.Serializer):
 
 
 def matricule_suivant(annee: int) -> str:
-    """ARPTC/<n>/<year>, n one more than the highest sequence of the bulletin-shaped
-    matricules, padded to 4 digits (D6). Other shapes are ignored."""
+    """AR/<n>/<yy>: n one more than the highest sequence of the AR-shaped and
+    bulletin-shaped matricules, padded to 4 digits; yy the last two digits of the hiring
+    year (agent creation form D6, as answered by the ARPTC in Q5). Other shapes are
+    ignored."""
     highest = 0
-    for matricule in Agent.objects.filter(matricule__startswith="ARPTC/").values_list(
+    for matricule in Agent.objects.filter(matricule__startswith="AR").values_list(
         "matricule", flat=True
     ):
         match = SUGGESTION.match(matricule)
         if match:
-            highest = max(highest, int(match.group(1)))
-    return f"ARPTC/{highest + 1:04d}/{annee}"
+            highest = max(highest, int(match.group(1) or match.group(2)))
+    return f"AR/{highest + 1:04d}/{annee % 100:02d}"
 
 
 class DoublonsSerializer(serializers.Serializer):

@@ -83,6 +83,7 @@ describe('EditionDialog', () => {
       code: 'cpt',
       nom: 'Comptable',
       nature: 'responsabilite',
+      niveau_hierarchique: null,
       date_ouverture: localDate(new Date()),
       date_fermeture: null,
     })
@@ -105,6 +106,7 @@ describe('EditionDialog', () => {
       code: 'JUR',
       nom: 'Juriste principal',
       nature: 'execution',
+      niveau_hierarchique: null,
       date_ouverture: '2015-01-01',
       date_fermeture: null,
     })

@@ -61,16 +61,19 @@ The MVP goal: one reliable, historised agent record.
   (`SOC-04`).
 - [x] **2.8 Agent list** — search by matricule, name, service, grade, function, status (`SOC-06`).
 - [x] **2.9 Agent creation form** — hiring entry by Gestion de carrière (`CAR-01`, `CAR-02`).
-- [ ] **2.10 Agent summary page** — identity, current position, computed age and seniority,
+- [x] **2.10 Agent summary page** — identity, current position, computed age and seniority,
   full timeline (`SOC-05`, `SOC-07`).
-- [ ] **2.11 Validation workflow** — draft, submitted, validated, rejected with reason; the
-  author cannot validate (`TRA-01`). Settle `Q20` to `Q26` (approval circuits) first.
-- [ ] **2.12 Wife** — recorded on a marriage certificate; refused for a female agent's husband
+- [x] **2.11 Validation workflow** — draft, submitted, validated, rejected with reason; the
+  author cannot validate: their superior does, by function (chef de bureau, chef de service,
+  directeur), and approval by HR management is configurable per type of operation (`TRA-01`,
+  `TRA-02`, `Q20`, `Q23`). Builds the MVP assumptions of `Q21`, `Q22` and `Q24` to `Q26`.
+- [x] **2.12 Wife** — recorded on a marriage certificate; refused for a female agent's husband
   (`ADM-12`).
-- [ ] **2.13 Children** — recorded on a birth certificate, with the configurable maximum
-  (`ADM-13`, `ADM-17`).
-- [ ] **2.14 End of dependant status** — death, divorce, child reaching 25 (`ADM-15`, `Q1`).
-- [ ] **2.15 Data import** — load existing agents and dependants from a spreadsheet
+- [x] **2.13 Children** — recorded on a birth certificate, with no maximum number
+  (`ADM-13`, `ADM-17`, `Q34`).
+- [x] **2.14 End of dependant status** — death, divorce, a child's marriage, a child reaching
+  25 completed years, with no extension (`ADM-15`, `ADM-16`, `Q1`).
+- [x] **2.15 Data import** — load existing agents and dependants from a spreadsheet
   (`REP-02`).
 
 **MVP checkpoint**: Gestion de carrière and Administration du personnel keep every agent's file
@@ -82,11 +85,12 @@ in SyRH.
 - [ ] **3.2 Transfers and function changes** (`CAR-08`).
 - [ ] **3.3 Interim assignments** — post, replaced holder, dates (`CAR-09`).
 - [ ] **3.4 Suspensions** — mise en disponibilité (2 years, one renewal) and détachement, with
-  return to service (`Q4`).
-- [ ] **3.5 Seniority** — computed from hiring date, honouring the seniority flag of suspensions
-  (`CAR-10`, `Q3`).
-- [ ] **3.6 Exit** — reason, effective date, document; agent deactivated everywhere, never
-  deleted (`CAR-16`, `CAR-19`).
+  return to service; no pay or benefits, dependants included (`CAR-08`, `Q4`).
+- [ ] **3.5 Seniority** — computed from hiring date, suspended during mise en disponibilité
+  (`SOC-07`, `CAR-10`, `Q3`).
+- [ ] **3.6 Exit** — reason (retirement, death, licenciement, révocation, inaptitude; resignation
+  to confirm, `Q2`), effective date, document; agent deactivated everywhere, never deleted
+  (`CAR-16`, `CAR-19`).
 - [ ] **3.7 Retirement forecast** — agents reaching 30 years or 65 years, by year (`CAR-14`,
   `CAR-15`).
 - [ ] **3.8 Sanctions and distinctions** (`CAR-11`).
@@ -104,9 +108,10 @@ in SyRH.
 - [ ] **5.1 Absence types** — reference data, with their effect on pay.
 - [ ] **5.2 Absences** — entry with supporting document and validation (`ADM-02`, `ADM-03`).
 - [ ] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
-- [ ] **5.4 Maternity and sickness** — periods flagged for the transport rule (`ADM-05`,
-  `ADM-06`, `Q8`).
-- [ ] **5.5 Attendance import** — from the time clock (`ADM-01`, `Q14`).
+- [ ] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
+  leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`).
+- [ ] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock
+  interface (`ADM-01`, `Q14`).
 - [ ] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
   `ADM-10`).
 - [ ] **5.7 Monthly attendance report** (`ADM-08`).
@@ -117,15 +122,18 @@ in SyRH.
 ## Milestone 6 — Rémunération
 
 - [ ] **6.1 Pay items** — configurable gains, deductions, contributions (`REM-01`, `Q10`).
-- [ ] **6.2 Pay scales** — dated amounts, optionally per grade (`REM-23`, `REM-24`, `Q7`,
-  `Q11`).
+- [ ] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
+  `REM-24`, `Q7`, `Q11`).
 - [ ] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
 - [ ] **6.4 Base salary** — days worked × daily rate (`REM-25`).
-- [ ] **6.5 Seniority bonus** (`REM-26`, `Q6`).
+- [ ] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
+  `CAR-10`, `Q6`).
 - [ ] **6.6 Housing and transport** — with transport withheld during sickness and maternity
   (`REM-27`).
-- [ ] **6.7 Family allowances** — from validated dependants.
-- [ ] **6.8 Deductions** — CNSS, IPR on base salary only, union dues (`REM-03`, `Q9`).
+- [ ] **6.7 Family allowances and school bonus** — from validated dependants; the school bonus
+  in September for each child, at most 6 per agent, by grade (`ADM-17`, `REM-32`, `Q34`).
+- [ ] **6.8 Deductions** — CNSS (employee share zero while affiliation is pending, then
+  regularised), IPR on base salary only, union dues (`REM-03`, `Q9`).
 - [ ] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
   into the period (`REM-02`).
 - [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
@@ -133,7 +141,8 @@ in SyRH.
 - [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
 - [ ] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
   unexplained variances block closing (`REM-12` to `REM-17`).
-- [ ] **6.13 Bank transfer file** — one Excel file per bank (`REM-20`, `Q16`).
+- [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
+  (`REM-20`, `Q16`).
 - [ ] **6.14 Retroactive adjustments** (`REM-06`).
 - [ ] **6.15 Advances and loans** (`REM-05`).
 - [ ] **6.16 Final settlement** on exit (`REM-08`).
@@ -144,7 +153,8 @@ in SyRH.
 ## Milestone 7 — Social
 
 - [ ] **7.1 Hospitals and providers** — reference data (`SOC-M-07`, `Q13`).
-- [ ] **7.2 Tariff grid** — dated versions, import from Excel or CSV (`SOC-M-08` to `SOC-M-10`).
+- [ ] **7.2 Tariff grid** — dated versions, entered by hand or imported from Excel (`SOC-M-08`
+  to `SOC-M-10`, `Q13`).
 - [ ] **7.3 Care vouchers** — issued only to active agents and validated dependants
   (`SOC-M-01`, `SOC-M-02`).
 - [ ] **7.4 Voucher printing** — with verification code (`SOC-M-03`).
@@ -154,7 +164,7 @@ in SyRH.
   (`SOC-M-12` to `SOC-M-14`).
 - [ ] **7.8 Dispute statement and amount payable** (`SOC-M-15`, `SOC-M-16`).
 - [ ] **7.9 Medical consumption reports** (`SOC-M-17`).
-- [ ] **7.10 Ceilings and agent share** (`SOC-M-05`, `Q12`).
+- [ ] **7.10 Exclusions and agent share** — no ceiling on medical cover (`SOC-M-05`, `Q12`).
 
 ## Milestone 8 — Formation
 

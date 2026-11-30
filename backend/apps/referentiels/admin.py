@@ -115,10 +115,12 @@ class EchelonAdmin(ClassificationAdmin):
 class FonctionAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Job functions (fonctions D13). A rename closes the row and opens a successor."""
 
-    list_display = ["code", "nom", "nature", "date_ouverture", "date_fermeture"]
-    list_filter = ["nature", OuvertFilter]
+    list_display = [
+        "code", "nom", "nature", "niveau_hierarchique", "date_ouverture", "date_fermeture"
+    ]  # fmt: skip
+    list_filter = ["nature", "niveau_hierarchique", OuvertFilter]
     search_fields = ["code", "nom"]
-    fields = ["code", "nom", "nature", "date_ouverture", "date_fermeture"]
+    fields = ["code", "nom", "nature", "niveau_hierarchique", "date_ouverture", "date_fermeture"]
 
 
 @admin.register(TypeContrat)

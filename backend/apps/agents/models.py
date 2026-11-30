@@ -28,9 +28,11 @@ from django.db.models import Case, Exists, F, Min, OuterRef, Q, Value, When
 from django.db.models.functions import Upper
 from django.utils import timezone
 
+from apps.audit.models import COORDONNEES
 from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
 from apps.core.storage import get_document_storage
 from apps.referentiels.models import DateRange, fr
+from apps.validations.models import EN_COURS, MODIFIABLES, Operation, StatutOperation
 
 MATRICULE_PATTERN = r"^[A-Z0-9/.-]{1,20}$"
 MATRICULE_HELP = "Lettres, chiffres, « / », « - » et « . », 20 caractères au plus."
@@ -49,16 +51,54 @@ class StatutAgent(models.TextChoices):
     ACTIF = "actif", "En activité"
     A_VENIR = "a_venir", "À venir"
     INACTIF = "inactif", "Sans contrat en cours"
+    # Validation workflow D15: contracts entered, none validated yet.
+    EN_VALIDATION = "en_validation", "Engagement à valider"
     SANS_CONTRAT = "sans_contrat", "Sans contrat"
+
+
+# Validation workflow D12, D14: a contract, assignment or classification is in force
+# only once its operation is validated; rows saved before the workflow have none.
+VALIDEE = Q(operation__isnull=True) | Q(operation__statut=StatutOperation.VALIDEE)
+EN_VALIDATION_MSG = "Cette saisie est en cours de validation : elle ne peut pas être modifiée."
+
+
+def validee(row) -> bool:
+    """Whether a row counts (D14); reads its operation, select it with the row."""
+    return row.operation_id is None or row.operation.statut == StatutOperation.VALIDEE
+
+
+def fin_de(dependant) -> "FinDependance | None":
+    """A dependant's end, recorded whatever its status, or None (select `fin`)."""
+    try:
+        return dependant.fin
+    except models.ObjectDoesNotExist:
+        return None
+
+
+def fin_au(dependant, jour: date) -> bool:
+    """Whether a dependant has a validated end on or before a day (end of status D8)."""
+    fin = fin_de(dependant)
+    return fin is not None and validee(fin) and fin.date_fin <= jour
+
+
+def check_operation_libre(row, errors: dict[str, list[str]]) -> None:
+    """The rows of a submitted operation are frozen, in the admin too (D16)."""
+    if row.pk is None:
+        return
+    old = type(row)._base_manager.filter(pk=row.pk).select_related("operation").first()
+    if old is not None and old.operation_id and old.operation.statut in EN_COURS:
+        errors.setdefault("__all__", []).append(EN_VALIDATION_MSG)
 
 
 class AgentQuerySet(BaseQuerySet):
     def with_statut(self, jour: date) -> "AgentQuerySet":
         """Annotate `statut` on a day, in SQL, so the list can filter on it (agent list D3).
 
-        Agent.statut_au() gives the same answer from prefetched contracts.
+        Agent.statut_au() gives the same answer from prefetched contracts. Only
+        validated contracts count (validation D14, D15).
         """
-        contrats = Contrat.objects.filter(agent=OuterRef("pk"))
+        tous = Contrat.objects.filter(agent=OuterRef("pk"))
+        contrats = tous.filter(VALIDEE)
         en_cours = contrats.filter(date_debut__lte=jour).filter(
             Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
         )
@@ -69,6 +109,7 @@ class AgentQuerySet(BaseQuerySet):
                     Exists(contrats.filter(date_debut__lte=jour)), then=Value(StatutAgent.INACTIF)
                 ),
                 When(Exists(contrats.filter(date_debut__gt=jour)), then=Value(StatutAgent.A_VENIR)),
+                When(Exists(tous), then=Value(StatutAgent.EN_VALIDATION)),
                 default=Value(StatutAgent.SANS_CONTRAT),
                 output_field=models.CharField(),
             )
@@ -141,52 +182,94 @@ class Agent(BaseModel):
         """The rows of a relation prefetched with the agent, or None when not prefetched."""
         return getattr(self, "_prefetched_objects_cache", {}).get(name)
 
+    def validees(self, name: str) -> list:
+        """The validated rows of a relation (validation D14): from the prefetched rows
+        when present (prefetch them with their operation), else from the database."""
+        if self.pk is None:
+            return []
+        prefetched = self._prefetched(name)
+        if prefetched is not None:
+            return [row for row in prefetched if validee(row)]
+        return list(getattr(self, name).filter(VALIDEE))
+
     @property
     def date_engagement(self) -> date | None:
-        """The start of the agent's first contract, never stored (contract D10)."""
+        """The start of the agent's first validated contract, never stored (contract D10,
+        validation D14)."""
         if self.pk is None:
             return None
-        prefetched = self._prefetched("contrats")
-        if prefetched is not None:
-            return min((c.date_debut for c in prefetched), default=None)
-        return self.contrats.aggregate(debut=Min("date_debut"))["debut"]
+        if self._prefetched("contrats") is not None:
+            return min((c.date_debut for c in self.validees("contrats")), default=None)
+        return self.contrats.filter(VALIDEE).aggregate(debut=Min("date_debut"))["debut"]
 
     def contrat_au(self, jour: date) -> "Contrat | None":
-        """The contract in force on a day, or None (contract D11)."""
+        """The validated contract in force on a day, or None (contract D11)."""
         if self.pk is None:
             return None
-        prefetched = self._prefetched("contrats")
-        if prefetched is not None:
-            return next((c for c in prefetched if c.en_vigueur(jour)), None)
+        if self._prefetched("contrats") is not None:
+            return next((c for c in self.validees("contrats") if c.en_vigueur(jour)), None)
         return (
-            self.contrats.filter(date_debut__lte=jour)
+            self.contrats.filter(VALIDEE)
+            .filter(date_debut__lte=jour)
             .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
             .first()
         )
 
-    def _au(self, name: str, jour: date):
-        """The row of a start-dated history in force on a day: the latest one
-        dated on or before it (position history D2, D12)."""
+    def _au(self, name: str, jour: date, validees: bool = True):
+        """The row of a start-dated history in force on a day: the latest one dated on
+        or before it (position history D2, D12), among validated rows unless
+        `validees` is False (validation D14; bank accounts are not operations)."""
         if self.pk is None:
             return None
-        prefetched = self._prefetched(name)
-        if prefetched is not None:
-            dated = [row for row in prefetched if row.date_effet <= jour]
+        if self._prefetched(name) is not None:
+            rows = self.validees(name) if validees else self._prefetched(name)
+            dated = [row for row in rows if row.date_effet <= jour]
             return max(dated, key=lambda row: row.date_effet, default=None)
-        return getattr(self, name).filter(date_effet__lte=jour).order_by("-date_effet").first()
+        rows = getattr(self, name).all()
+        if validees:
+            rows = rows.filter(VALIDEE)
+        return rows.filter(date_effet__lte=jour).order_by("-date_effet").first()
 
     def statut_au(self, jour: date) -> str:
-        """The agent's status on a day (agent list D1), from prefetched contracts when
-        present; the same rule as AgentQuerySet.with_statut()."""
+        """The agent's status on a day (agent list D1, validation D15), from prefetched
+        contracts when present; the same rule as AgentQuerySet.with_statut()."""
         prefetched = self._prefetched("contrats")
-        contrats = list(prefetched) if prefetched is not None else list(self.contrats.all())
+        if prefetched is not None:
+            tous = list(prefetched)
+        else:
+            tous = list(self.contrats.select_related("operation"))
+        contrats = [c for c in tous if validee(c)]
         if any(c.en_vigueur(jour) for c in contrats):
             return StatutAgent.ACTIF
         if any(c.date_debut <= jour for c in contrats):
             return StatutAgent.INACTIF
         if contrats:
             return StatutAgent.A_VENIR
+        if tous:
+            return StatutAgent.EN_VALIDATION
         return StatutAgent.SANS_CONTRAT
+
+    def conjoint_a_charge(self, jour: date) -> "Conjoint | None":
+        """The wife who is a dependant on a day: validated, without a validated end on
+        or before it (end of dependant status D8; wife D7)."""
+        return next((c for c in self.validees("conjoints") if not fin_au(c, jour)), None)
+
+    def enfants_a_charge(self, jour: date) -> list["Enfant"]:
+        """The children who are dependants on a day, oldest first: validated, without a
+        validated end on or before it, under the age limit read on that day (D8, D9)."""
+        from apps.referentiels.models import Cle, Parametre, ParametreManquant
+
+        from .durees import age_au
+
+        rows = [e for e in self.validees("enfants") if not fin_au(e, jour)]
+        if rows:
+            try:
+                limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
+            except ParametreManquant:
+                limite = None
+            if limite is not None:
+                rows = [e for e in rows if age_au(e.date_naissance, jour) < limite]
+        return sorted(rows, key=lambda e: (e.date_naissance, e.pk))
 
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
@@ -198,7 +281,7 @@ class Agent(BaseModel):
 
     def compte_bancaire_au(self, jour: date) -> "CompteBancaire | None":
         """The bank account pay goes to on a day, or None (bank account D11)."""
-        return self._au("comptes_bancaires", jour)
+        return self._au("comptes_bancaires", jour, validees=False)
 
     def normalise(self) -> None:
         if self.matricule:
@@ -265,10 +348,12 @@ class Coordonnees(BaseModel):
     """An agent's address, phones, email and emergency contact (contact details D1 to D10).
 
     At most one row per agent; current values, corrected in place (D3). The
-    audit log keeps the old ones. Never deleted (D13).
+    audit log keeps the old ones, under their own scope: only those allowed to read
+    contact details see them (stakeholders, 2026-11-26, Q35). Never deleted (D13).
     """
 
     module = "agents"
+    audit_module = COORDONNEES
 
     agent = models.OneToOneField(
         Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="coordonnees"
@@ -424,6 +509,16 @@ class Contrat(BaseModel):
         blank=True,
         help_text="Dernier jour de la période d'essai, si le type en comporte une.",
     )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="contrats",
+        help_text="Vide pour les lignes saisies avant le circuit de validation.",
+    )  # validation workflow D12
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
@@ -512,6 +607,7 @@ class Contrat(BaseModel):
 
         if agent_change(self):
             errors["agent"] = [CONTRAT_AGENT_FIXED]
+        check_operation_libre(self, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -542,7 +638,16 @@ def check_under_contract(row, errors: dict[str, list[str]]) -> None:
     refused on its field rather than failing on save.
     """
     agent = getattr(row, "agent", None)
-    if agent is not None and row.date_effet and agent.contrat_au(row.date_effet) is None:
+    if agent is None or not row.date_effet:
+        return
+    # Any contract, validated or not: a pending hiring holds its own positions (validation D14).
+    jour = row.date_effet
+    if (
+        agent.pk is None
+        or not agent.contrats.filter(date_debut__lte=jour)
+        .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+        .exists()
+    ):
         errors.setdefault("date_effet", []).append(HORS_CONTRAT)
 
 
@@ -555,6 +660,24 @@ def check_open(row, field: str, closed: str, label, errors: dict[str, list[str]]
             errors.setdefault(field, []).append(
                 closed.format(ref=label(reference), jour=fr(row.date_effet))
             )
+
+
+class AffectationQuerySet(BaseQuerySet):
+    def en_vigueur(self, jour: date) -> "AffectationQuerySet":
+        """Each agent's assignment in force on a day, while they are under contract:
+        the latest row dated on or before it (position history D2, D12). The
+        validation circuit reads it to find who holds a post (validation D3)."""
+        plus_recente = Affectation.objects.filter(VALIDEE).filter(
+            agent=OuterRef("agent"), date_effet__gt=OuterRef("date_effet"), date_effet__lte=jour
+        )
+        sous_contrat = (
+            Contrat.objects.filter(VALIDEE)
+            .filter(agent=OuterRef("agent"), date_debut__lte=jour)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+        )
+        return self.filter(VALIDEE, date_effet__lte=jour).filter(
+            ~Exists(plus_recente), Exists(sous_contrat)
+        )
 
 
 class Affectation(BaseModel):
@@ -586,9 +709,21 @@ class Affectation(BaseModel):
         "date d'effet",
         help_text="Premier jour où l'affectation s'applique ; elle court jusqu'à la suivante.",
     )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="affectations",
+        help_text="Vide pour les lignes saisies avant le circuit de validation.",
+    )  # validation workflow D12
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
+
+    objects = AffectationQuerySet.as_manager()
 
     class Meta:
         verbose_name = "affectation"
@@ -629,6 +764,7 @@ class Affectation(BaseModel):
         check_under_contract(self, errors)
         if agent_change(self):
             errors["agent"] = [AFFECTATION_AGENT_FIXED]
+        check_operation_libre(self, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -674,6 +810,16 @@ class Classement(BaseModel):
         "date d'effet",
         help_text="Premier jour où le classement s'applique ; il court jusqu'au suivant.",
     )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="classements",
+        help_text="Vide pour les lignes saisies avant le circuit de validation.",
+    )  # validation workflow D12
     pieces_jointes = GenericRelation(
         "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
     )  # documents on events D6
@@ -723,6 +869,7 @@ class Classement(BaseModel):
         check_under_contract(self, errors)
         if agent_change(self):
             errors["agent"] = [CLASSEMENT_AGENT_FIXED]
+        check_operation_libre(self, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -859,6 +1006,467 @@ DOCUMENT_FIXED_FIELDS = (
     "agent_id", "type_document_id", "fichier", "nom_original", "type_mime", "taille",
     "empreinte", "date_document",
 )  # fmt: skip
+
+
+EPOUX_EXCLU = "L'époux d'une agente n'est pas pris en compte comme dépendant."
+CONJOINT_UNIQUE = (
+    "Cet agent a déjà une épouse à charge : enregistrez d'abord la fin de sa qualité de dépendante."
+)
+MARIAGE_AVANT_FIN = "Le mariage ne peut pas précéder la fin de la précédente union ({jour})."
+CONJOINT_AGENT_FIXED = "Une épouse ne peut pas passer à un autre agent."
+CONJOINT_NEVER_DELETED = "Une épouse n'est jamais supprimée : corrigez-la."
+MARIAGE_FUTUR = "La date du mariage ne peut pas être dans le futur."
+MARIAGE_AVANT_NAISSANCE = "Le mariage ne peut pas précéder la naissance de {qui}."
+
+ENFANT_DOUBLON = "Cet enfant est déjà enregistré pour l'agent {matricule}."
+ENFANT_AGE_LIMITE = "Un enfant de {n} ans révolus n'est plus à charge."
+ENFANT_AVANT_AGENT = "La naissance de l'enfant ne peut pas précéder celle de l'agent."
+ENFANT_AGENT_FIXED = "Un enfant ne peut pas passer à un autre agent."
+ENFANT_NEVER_DELETED = "Un enfant n'est jamais supprimé : corrigez-le."
+
+FIN_UN_DEPENDANT = "Indiquez l'épouse ou l'enfant dont la qualité de dépendant prend fin."
+FIN_MOTIF_EPOUSE = "Le mariage d'un enfant ne concerne pas une épouse."
+FIN_MOTIF_ENFANT = "Un divorce ne concerne pas un enfant."
+FIN_AUTRE_AGENT = "Ce dépendant n'appartient pas à cet agent."
+FIN_NON_VALIDE = "Ce dépendant n'est pas encore validé : corrigez ou laissez sa saisie."
+FIN_DEJA = "La fin de la qualité de dépendant est déjà enregistrée pour ce dépendant."
+FIN_FUTURE = "La date de fin ne peut pas être dans le futur."
+FIN_AVANT_DEBUT = "La date de fin ne peut pas précéder {debut} ({jour})."
+FIN_FIXE = "Une fin de qualité de dépendant ne change ni d'agent ni de dépendant."
+FIN_NEVER_DELETED = "Une fin de qualité de dépendant n'est jamais supprimée : corrigez-la."
+
+
+class Conjoint(BaseModel):
+    """An agent's wife, recorded on a marriage certificate (wife D1 to D4, ADM-12).
+
+    Refused for a female agent: her husband is never a dependant. One wife per
+    agent until phase 2.14 records the end of the status. A dependant only once
+    her Mariage operation is validated (validation workflow D14). Never deleted.
+    """
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="conjoints"
+    )
+    nom = models.CharField("nom", max_length=100)
+    postnom = models.CharField("postnom", max_length=100, blank=True)
+    prenom = models.CharField("prénom", max_length=100, blank=True)
+    date_naissance = models.DateField("date de naissance")
+    lieu_naissance = models.CharField("lieu de naissance", max_length=150)
+    date_mariage = models.DateField(
+        "date du mariage", help_text="Telle qu'elle figure sur l'acte de mariage."
+    )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="conjoints",
+    )  # validation workflow D12
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )  # documents on events D6
+
+    class Meta:
+        verbose_name = "épouse"
+        verbose_name_plural = "épouses"
+        ordering = ["agent", "date_mariage"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(nom__regex=r"\S") & Q(lieu_naissance__regex=r"\S"),
+                name="conjoint_nom_renseigne",
+                violation_error_message="Le nom et le lieu de naissance sont obligatoires.",
+            ),
+            models.CheckConstraint(
+                condition=Q(date_mariage__gte=F("date_naissance")),
+                name="conjoint_mariage_apres_naissance",
+                violation_error_message=MARIAGE_AVANT_NAISSANCE.format(qui="l'épouse"),
+            ),
+            models.CheckConstraint(
+                condition=Q(date_naissance__gte=EARLIEST_BIRTH),
+                name="conjoint_naissance_apres_1900",
+                violation_error_message="La date de naissance doit être après 1900.",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        noms = " ".join(part for part in (self.nom, self.postnom, self.prenom) if part)
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{noms}, épouse de {matricule}"
+
+    @property
+    def evenement(self) -> str | None:
+        """Always a Mariage (wife D5)."""
+        from apps.referentiels.models import Evenement
+
+        return Evenement.MARIAGE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_mariage
+
+    def normalise(self) -> None:
+        for name in ("nom", "postnom", "prenom", "lieu_naissance"):
+            setattr(self, name, " ".join((getattr(self, name) or "").split()))
+
+    def check_rules(self) -> None:
+        """A female agent's husband, a second wife, the dates, the agent fixed, frozen
+        while submitted (D2 to D4, validation D16)."""
+        errors: dict[str, list[str]] = {}
+        agent = self.agent if self.agent_id else None
+        today = timezone.localdate()
+        if agent is not None and agent.sexe == Agent.Sexe.FEMININ:
+            errors["agent"] = [EPOUX_EXCLU]
+        elif agent is not None:
+            # End of dependant status D10: a new wife once every earlier one has ended.
+            others = type(self)._base_manager.filter(agent_id=self.agent_id)
+            if self.pk is not None:
+                others = others.exclude(pk=self.pk)
+            fins = FinDependance._base_manager.filter(conjoint__in=others).filter(VALIDEE)
+            if others.exclude(fin__in=fins).exists():
+                errors["agent"] = [CONJOINT_UNIQUE]
+            else:
+                derniere = max((f.date_fin for f in fins), default=None)
+                if (derniere and isinstance(self.date_mariage, date)
+                        and self.date_mariage < derniere):  # fmt: skip
+                    errors.setdefault("date_mariage", []).append(
+                        MARIAGE_AVANT_FIN.format(jour=fr(derniere))
+                    )
+        naissance, mariage = self.date_naissance, self.date_mariage
+        if isinstance(naissance, date) and naissance > today:
+            errors["date_naissance"] = [BIRTH_FUTURE]
+        if isinstance(mariage, date):
+            if mariage > today:
+                errors.setdefault("date_mariage", []).append(MARIAGE_FUTUR)
+            elif isinstance(naissance, date) and mariage < naissance:
+                errors.setdefault("date_mariage", []).append(
+                    MARIAGE_AVANT_NAISSANCE.format(qui="l'épouse")
+                )
+            elif agent is not None and mariage < agent.date_naissance:
+                errors.setdefault("date_mariage", []).append(
+                    MARIAGE_AVANT_NAISSANCE.format(qui="l'agent")
+                )
+        if agent_change(self):
+            errors["agent"] = [CONJOINT_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.normalise()
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(CONJOINT_NEVER_DELETED)
+
+
+class Enfant(BaseModel):
+    """A child of an agent, male or female, recorded on a birth certificate (children
+    D1 to D5, ADM-13).
+
+    No maximum number (ADM-17, Q34); a child is recorded once, under one parent
+    (D2). A dependant only once its Naissance operation is validated (validation
+    workflow D14). Never deleted.
+    """
+
+    module = "agents"
+
+    Sexe = Agent.Sexe
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="enfants"
+    )
+    nom = models.CharField("nom", max_length=100)
+    postnom = models.CharField("postnom", max_length=100, blank=True)
+    prenom = models.CharField("prénom", max_length=100, blank=True)
+    sexe = models.CharField("sexe", max_length=1, choices=Agent.Sexe.choices)
+    date_naissance = models.DateField(
+        "date de naissance", help_text="Telle qu'elle figure sur l'acte de naissance."
+    )
+    lieu_naissance = models.CharField("lieu de naissance", max_length=150)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="enfants",
+    )  # validation workflow D12
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )  # documents on events D6
+
+    class Meta:
+        verbose_name = "enfant"
+        verbose_name_plural = "enfants"
+        ordering = ["agent", "date_naissance", "id"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(nom__regex=r"\S") & Q(lieu_naissance__regex=r"\S"),
+                name="enfant_nom_renseigne",
+                violation_error_message="Le nom et le lieu de naissance sont obligatoires.",
+            ),
+            models.CheckConstraint(
+                condition=Q(date_naissance__gte=EARLIEST_BIRTH),
+                name="enfant_naissance_apres_1900",
+                violation_error_message="La date de naissance doit être après 1900.",
+            ),
+            models.CheckConstraint(
+                condition=Q(sexe__in=["M", "F"]),
+                name="enfant_sexe_valide",
+                violation_error_message="Le sexe est masculin ou féminin.",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        noms = " ".join(part for part in (self.nom, self.postnom, self.prenom) if part)
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{noms}, enfant de {matricule}"
+
+    @property
+    def evenement(self) -> str | None:
+        """Always a Naissance (children D6)."""
+        from apps.referentiels.models import Evenement
+
+        return Evenement.NAISSANCE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_naissance
+
+    def normalise(self) -> None:
+        for name in ("nom", "postnom", "prenom", "lieu_naissance"):
+            setattr(self, name, " ".join((getattr(self, name) or "").split()))
+
+    def doublon(self) -> "Enfant | None":
+        """The same child already recorded under any agent (D2): same names and
+        birth date, ignoring case; spaces are collapsed by normalise()."""
+        if not (self.nom and isinstance(self.date_naissance, date)):
+            return None
+        rows = type(self)._base_manager.filter(
+            nom__iexact=self.nom, postnom__iexact=self.postnom or "",
+            prenom__iexact=self.prenom or "", date_naissance=self.date_naissance,
+        ).select_related("agent")  # fmt: skip
+        if self.pk is not None:
+            rows = rows.exclude(pk=self.pk)
+        return rows.first()
+
+    def check_rules(self) -> None:
+        """Recorded once, the dates, the age limit, the agent fixed, frozen while
+        submitted (D2 to D5, validation D16)."""
+        from apps.referentiels.models import Cle, Parametre, ParametreManquant
+
+        from .durees import age_au
+
+        errors: dict[str, list[str]] = {}
+        agent = self.agent if self.agent_id else None
+        today = timezone.localdate()
+        naissance = self.date_naissance
+        if isinstance(naissance, date):
+            if naissance > today:
+                errors["date_naissance"] = [BIRTH_FUTURE]
+            elif agent is not None and naissance < agent.date_naissance:
+                errors["date_naissance"] = [ENFANT_AVANT_AGENT]
+            elif self._state.adding:
+                try:
+                    limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, today)
+                except ParametreManquant:
+                    limite = None
+                if limite is not None and age_au(naissance, today) >= limite:
+                    errors["date_naissance"] = [ENFANT_AGE_LIMITE.format(n=limite)]
+        autre = self.doublon()
+        if autre is not None:
+            message = ENFANT_DOUBLON.format(matricule=autre.agent.matricule)
+            errors.setdefault("nom", []).append(message)
+        if agent_change(self):
+            errors["agent"] = [ENFANT_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.normalise()
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(ENFANT_NEVER_DELETED)
+
+
+class FinDependance(BaseModel):
+    """The end of a wife's or a child's dependant status: death, divorce, a child's
+    marriage (end of dependant status D1 to D5, ADM-15).
+
+    One per dependant, once it is validated; under the validation workflow like
+    every event. A child reaching the age limit needs no entry (D9). Never deleted.
+    """
+
+    module = "agents"
+
+    class Motif(models.TextChoices):
+        DECES = "deces", "Décès"
+        DIVORCE = "divorce", "Divorce"
+        MARIAGE_ENFANT = "mariage_enfant", "Mariage de l'enfant"
+
+    # D5: the piece each cause requires, fixed in code.
+    PIECE_DU_MOTIF = {Motif.DECES: "ADC", Motif.DIVORCE: "JDV", Motif.MARIAGE_ENFANT: "AMA"}
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="fins_dependance"
+    )
+    conjoint = models.OneToOneField(
+        Conjoint, verbose_name="épouse", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="fin",
+    )  # fmt: skip
+    enfant = models.OneToOneField(
+        Enfant, verbose_name="enfant", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="fin",
+    )  # fmt: skip
+    motif = models.CharField("motif", max_length=20, choices=Motif.choices)
+    date_fin = models.DateField(
+        "date de fin", help_text="Date du décès, du jugement de divorce ou du mariage."
+    )
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="fins_dependance",
+    )  # validation workflow D12
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )  # documents on events D6
+
+    class Meta:
+        verbose_name = "fin de qualité de dépendant"
+        verbose_name_plural = "fins de qualité de dépendant"
+        ordering = ["agent", "date_fin", "id"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(conjoint__isnull=False, enfant__isnull=True)
+                | Q(conjoint__isnull=True, enfant__isnull=False),
+                name="fin_un_dependant",
+                violation_error_message=FIN_UN_DEPENDANT,
+            ),
+            models.CheckConstraint(
+                condition=Q(motif__in=["deces", "divorce", "mariage_enfant"]),
+                name="fin_motif_valide",
+                violation_error_message="Motif de fin inconnu.",
+            ),
+            models.CheckConstraint(
+                condition=~Q(motif="divorce", conjoint__isnull=True),
+                name="fin_divorce_epouse",
+                violation_error_message=FIN_MOTIF_ENFANT,
+            ),
+            models.CheckConstraint(
+                condition=~Q(motif="mariage_enfant", enfant__isnull=True),
+                name="fin_mariage_enfant",
+                violation_error_message=FIN_MOTIF_EPOUSE,
+            ),
+        ]  # fmt: skip
+
+    @property
+    def dependant(self) -> "Conjoint | Enfant | None":
+        if self.conjoint_id:
+            return self.conjoint
+        return self.enfant if self.enfant_id else None
+
+    def __str__(self):
+        dependant = self.dependant
+        return f"Fin de qualité de dépendant : {dependant} ({self.get_motif_display().lower()})"
+
+    @property
+    def evenement(self) -> str | None:
+        """Always a Fin de qualité de dépendant (D6)."""
+        from apps.referentiels.models import Evenement
+
+        return Evenement.FIN_DEPENDANCE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_fin
+
+    @property
+    def piece_exigee(self) -> str:
+        """The code of the piece the cause requires (D5)."""
+        return self.PIECE_DU_MOTIF.get(self.motif, "")
+
+    def check_rules(self) -> None:
+        """The cause allowed, the dependant of this agent and validated, one end each,
+        the dates, fixed links, frozen while submitted (D2 to D4, validation D16)."""
+        errors: dict[str, list[str]] = {}
+        dependant = self.dependant
+        champ = "conjoint" if self.conjoint_id else "enfant"
+        if dependant is None or (self.conjoint_id and self.enfant_id):
+            errors["__all__"] = [FIN_UN_DEPENDANT]
+        else:
+            if self.motif == self.Motif.DIVORCE and self.enfant_id:
+                errors["motif"] = [FIN_MOTIF_ENFANT]
+            elif self.motif == self.Motif.MARIAGE_ENFANT and self.conjoint_id:
+                errors["motif"] = [FIN_MOTIF_EPOUSE]
+            if self.agent_id and dependant.agent_id != self.agent_id:
+                errors[champ] = [FIN_AUTRE_AGENT]
+            elif not validee(dependant):
+                errors[champ] = [FIN_NON_VALIDE]
+            else:
+                autres = type(self)._base_manager.filter(**{f"{champ}_id": dependant.pk})
+                if self.pk is not None:
+                    autres = autres.exclude(pk=self.pk)
+                if autres.exists():
+                    errors[champ] = [FIN_DEJA]
+            fin = self.date_fin
+            if isinstance(fin, date):
+                if fin > timezone.localdate():
+                    errors["date_fin"] = [FIN_FUTURE]
+                else:
+                    debut, quoi = (
+                        (dependant.date_mariage, "le mariage") if self.conjoint_id
+                        else (dependant.date_naissance, "la naissance")
+                    )  # fmt: skip
+                    if fin < debut:
+                        errors["date_fin"] = [FIN_AVANT_DEBUT.format(debut=quoi, jour=fr(debut))]
+        if self.pk is not None:
+            old = type(self)._base_manager.filter(pk=self.pk).values(
+                "agent_id", "conjoint_id", "enfant_id"
+            ).first()  # fmt: skip
+            now = {"agent_id": self.agent_id, "conjoint_id": self.conjoint_id,
+                   "enfant_id": self.enfant_id}  # fmt: skip
+            if old is not None and old != now:
+                errors["__all__"] = [*errors.get("__all__", []), FIN_FIXE]
+        check_operation_libre(self, errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(FIN_NEVER_DELETED)
 
 
 def chemin_document(instance, filename) -> str:
@@ -1017,7 +1625,8 @@ class Document(BaseModel):
 
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
-MODELES_EVENEMENT = ("contrat", "affectation", "classement")
+MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
+                     "findependance")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."
@@ -1025,6 +1634,12 @@ LIEN_EVENEMENT_INCONNU = "Cet enregistrement n'est pas un événement qui porte 
 LIEN_FIXE = "Un lien ne peut pas être modifié : retirez-le et joignez la bonne pièce."
 LIEN_DEJA_RETIRE = "Ce lien est déjà retiré."
 LIEN_NEVER_DELETED = "Un lien n'est jamais supprimé : retirez-le."
+
+
+PIECES_FIGEES = (
+    "Les pièces d'une saisie soumise ou validée ne changent plus : elles sont celles qui ont "
+    "été vues par le validateur."
+)
 
 
 class PieceJointe(BaseModel):
@@ -1093,7 +1708,8 @@ class PieceJointe(BaseModel):
 
     def check_rules(self) -> None:
         """Event of a known model and of the document's agent, document not retired, no
-        duplicate active link; nothing changes once saved but the removal (D2 to D4)."""
+        duplicate active link; nothing changes once saved but the removal (D2 to D4).
+        The pieces of a submitted or validated event are frozen (validation D17)."""
         errors: dict[str, list[str]] = {}
         if self.pk is None:
             if self.content_type_id and (
@@ -1134,6 +1750,14 @@ class PieceJointe(BaseModel):
                 for name, value in old.items():
                     if getattr(self, name) != value:
                         errors.setdefault(name.removesuffix("_id"), []).append(LIEN_FIXE)
+        if not errors and self.content_type_id and self.objet_id:
+            # The status is read from the database: the event object may be stale.
+            operation_id = getattr(self.evenement_objet, "operation_id", None)
+            if (
+                operation_id
+                and not Operation.objects.filter(pk=operation_id, statut__in=MODIFIABLES).exists()
+            ):
+                errors["lien"] = [PIECES_FIGEES]
         if errors:
             raise ValidationError(errors)
 
@@ -1156,3 +1780,31 @@ class PieceJointe(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(LIEN_NEVER_DELETED)
+
+
+class ImportDossiers(BaseModel):
+    """One take-over of existing files from the import template (data import D14).
+
+    Keeps who imported which file, when, and how many rows of each kind; the file
+    itself is not kept. Its SHA-256 refuses the same file twice. Never changed.
+    """
+
+    module = "agents"
+
+    nom_fichier = models.CharField("fichier", max_length=255)
+    empreinte = models.CharField("empreinte SHA-256", max_length=64, unique=True)
+    comptes = models.JSONField("lignes importées", default=dict)
+
+    class Meta:
+        verbose_name = "import de dossiers"
+        verbose_name_plural = "imports de dossiers"
+        ordering = ["-date_creation"]
+        default_permissions = ("view",)
+        permissions = [("importer_dossiers", "Importer les dossiers existants")]
+
+    def __str__(self):
+        return (
+            f"{self.nom_fichier} ({self.date_creation:%d/%m/%Y})"
+            if self.date_creation
+            else (self.nom_fichier)
+        )

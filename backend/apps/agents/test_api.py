@@ -76,7 +76,8 @@ class AgentApiTests(TestCase):
         )
 
     def test_fields(self):
-        row = self.client_for().get(f"{AGENTS}{self.tshala.pk}/").json()
+        with frozen_today(date(2025, 3, 14)):
+            row = self.client_for().get(f"{AGENTS}{self.tshala.pk}/").json()
         self.assertEqual(
             {k: v for k, v in row.items() if k not in ("date_creation", "date_modification")},
             {
@@ -96,8 +97,13 @@ class AgentApiTests(TestCase):
                 "classement_actuel": None,
                 "cree_par": None,
                 "modifie_par": None,
-                "coordonnees": None,
                 "date_engagement": None,
+                "age": 40,
+                "anciennete": None,
+                "contrat_actuel": None,
+                "engagement": None,
+                "conjoints": [],
+                "enfants": [],
                 "contrats": [],
                 "affectations": [],
                 "classements": [],
@@ -133,11 +139,23 @@ class CoordonneesApiTests(TestCase):
             ville="Kinshasa", telephone="+243 81 234 5678", courriel="ilunga@example.cd",
             urgence_nom="Ilunga Mujinga", urgence_lien="Épouse", urgence_telephone="0991234567",
         )  # fmt: skip
-        cls.reader = member("formation", "Formation")
+        # Only the Direction RH reads contact details (stakeholders, 2026-11-26, Q35).
+        cls.reader = member("direction", "Direction RH")
 
     def setUp(self):
         self.client = APIClient()
         self.client.force_authenticate(self.reader)
+
+    def test_other_profiles_get_no_contact_details(self):
+        for name in ("Gestion de carrière", "Chef de service — Gestion de carrière",
+                     "Administration du personnel", "Rémunération", "Social", "Formation",
+                     "Auditeur"):  # fmt: skip
+            with self.subTest(name):
+                client = APIClient()
+                client.force_authenticate(member(f"u-{len(name)}-{name[:3]}", name))
+                data = client.get(f"{AGENTS}{self.with_contact.pk}/").json()
+                self.assertNotIn("coordonnees", data)
+                self.assertNotIn("Kasa-Vubu", str(data))
 
     def test_detail_returns_every_contact_field(self):
         data = self.client.get(f"{AGENTS}{self.with_contact.pk}/").json()["coordonnees"]
@@ -175,8 +193,8 @@ class CoordonneesApiTests(TestCase):
                 self.assertEqual(self.client.get(f"{AGENTS}{target.pk}/").status_code, 200)
             counts.append(len(queries))
         # The agent with its contact details, then its contracts with their types,
-        # its assignments and its classifications.
-        self.assertEqual(counts, [4, 4])
+        # its assignments, its classifications, its wife and its children.
+        self.assertEqual(counts, [6, 6])
 
     def test_contact_details_cannot_be_written(self):
         editor = APIClient()
@@ -257,7 +275,30 @@ class ContratApiTests(TestCase):
         for target in (self.agent, self.without):
             with self.subTest(target=target.matricule), CaptureQueriesContext(connection) as q:
                 self.client.get(f"{AGENTS}{target.pk}/")
-            self.assertEqual(len(q), 4)
+            self.assertEqual(len(q), 6)
+
+    def test_age_and_seniority_on_today(self):
+        with frozen_today(date(2025, 3, 14)):
+            data = self.client.get(f"{AGENTS}{self.agent.pk}/").json()
+            without = self.client.get(f"{AGENTS}{self.without.pk}/").json()
+        self.assertEqual(data["age"], 40)
+        self.assertEqual(data["anciennete"], {"annees": 5, "mois": 0, "jours": 13})
+        self.assertEqual((without["age"], without["anciennete"]), (40, None))
+
+    def test_contract_in_force_on_today(self):
+        with frozen_today(date(2021, 6, 1)):
+            data = self.client.get(f"{AGENTS}{self.agent.pk}/").json()
+        self.assertEqual(data["contrat_actuel"]["id"], self.second.pk)
+        self.assertEqual(data["contrat_actuel"]["type_code"], "CDD")
+        self.assertNotIn("cree_par", data["contrat_actuel"])
+        with frozen_today(date(2019, 6, 1)):
+            data = self.client.get(f"{AGENTS}{self.agent.pk}/").json()
+        self.assertIsNone(data["contrat_actuel"])
+
+    def test_list_has_no_age_nor_seniority(self):
+        for row in self.client.get(AGENTS).json()["results"]:
+            self.assertNotIn("age", row)
+            self.assertNotIn("anciennete", row)
 
     def test_contracts_cannot_be_written(self):
         editor = APIClient()

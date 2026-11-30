@@ -14,8 +14,9 @@ from .test_access import member
 from .test_evenements import requise
 from .test_pieces_jointes import Base
 
-FIELDS = {"cle", "modele", "id", "evenement", "evenement_libelle", "date", "libelle", "complet",
-          "manquantes", "pieces", "autres", "autres_confidentielles"}  # fmt: skip
+FIELDS = {"cle", "modele", "id", "evenement", "evenement_libelle", "date", "libelle", "details",
+          "complet", "manquantes", "pieces", "autres", "autres_confidentielles",
+          "operation"}  # fmt: skip
 
 
 class ApiBase(Base):
@@ -63,6 +64,32 @@ class ListTests(ApiBase):
         self.assertEqual(
             [(p["code"], p["obligatoire"], p["satisfaite"]) for p in engagement["pieces"]],
             [("CTR", True, False), ("CNI", True, False), ("DIP", False, False)],
+        )
+
+    def test_details_of_each_kind(self):
+        """Each event carries the fields of what it records (agent summary page D6)."""
+        Affectation.objects.create(agent=self.agent, unite=self.svc, fonction=self.chef,
+                                   date_effet=date(2020, 3, 1))  # fmt: skip
+        Classement.objects.create(agent=self.agent, echelon=self.a1e1, date_effet=date(2020, 3, 1))
+        rows = {}
+        for row in self.api(self.formation).get(self.url()).json():
+            rows[row["modele"]] = row  # newest first: the oldest of each kind stays
+        contrat = rows["contrat"]["details"]
+        self.assertEqual(
+            {k: contrat[k] for k in ("type_code", "date_debut", "date_fin")},
+            {"type_code": self.cdd.type_contrat.code, "date_debut": "2020-03-01",
+             "date_fin": self.cdd.date_fin.isoformat()},
+        )  # fmt: skip
+        self.assertNotIn("cree_par", contrat)
+        affectation = rows["affectation"]["details"]
+        self.assertEqual(
+            (affectation["unite_code"], affectation["fonction_nom"]),
+            (self.svc.code, self.chef.nom),
+        )
+        classement = rows["classement"]["details"]
+        self.assertEqual(
+            (classement["grade_code"], classement["echelon_numero"], classement["categorie_code"]),
+            (self.a1e1.grade.code, self.a1e1.numero, self.a1e1.grade.categorie.code),
         )
 
     def test_confidential_counted_and_hidden(self):

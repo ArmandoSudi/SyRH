@@ -23,6 +23,7 @@ async function mountMenu() {
     email: '',
     groups: ['Gestion de carrière'],
     permissions: [],
+    agent: null,
   })
   await useAuthStore().login('mkabila', 'secret')
 

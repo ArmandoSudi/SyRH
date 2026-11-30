@@ -8,11 +8,16 @@ from .models import (
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
+    FinDependance,
+    ImportDossiers,
     PieceJointe,
 )
+from .validation import ouvrir_operation
 
 
 class CoordonneesInline(admin.StackedInline):
@@ -35,7 +40,60 @@ class CoordonneesInline(admin.StackedInline):
     ]
 
 
-class ContratInline(admin.TabularInline):
+class FinColumn:
+    """The end of the dependant's status, read-only (end of dependant status D1)."""
+
+    @admin.display(description="fin de qualité")
+    def fin(self, row):
+        fin = getattr(row, "fin", None) if row.pk else None
+        if fin is None:
+            return "—"
+        return f"{fin.get_motif_display()} le {fin.date_fin:%d/%m/%Y}"
+
+
+class ValidationColumn:
+    """The status of the row's operation, read-only (validation workflow D12, D16)."""
+
+    @admin.display(description="validation")
+    def validation(self, row):
+        if row.pk is None:
+            return "—"
+        if row.operation_id is None:
+            return "Validée (avant le circuit)"
+        return row.operation.get_statut_display()
+
+
+class ConjointInline(FinColumn, ValidationColumn, admin.StackedInline):
+    """An agent's wife, on the agent page (wife D1). Never deleted; a new wife opens
+    her Mariage operation (wife D7)."""
+
+    model = Conjoint
+    extra = 0
+    can_delete = False
+    fields = ["nom", "postnom", "prenom", "date_naissance", "lieu_naissance", "date_mariage",
+              "validation", "fin"]  # fmt: skip
+    readonly_fields = ["validation", "fin"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("agent", "operation", "fin")
+
+
+class EnfantInline(FinColumn, ValidationColumn, admin.TabularInline):
+    """An agent's children, on the agent page (children D1). Never deleted; a new
+    child opens its Naissance operation (children D8)."""
+
+    model = Enfant
+    extra = 0
+    can_delete = False
+    fields = ["nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance",
+              "validation", "fin"]  # fmt: skip
+    readonly_fields = ["validation", "fin"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("agent", "operation", "fin")
+
+
+class ContratInline(ValidationColumn, admin.TabularInline):
     """An agent's successive contracts, in date order, on the agent page (contract D17).
 
     Never deleted (D14); one empty row to add the next contract. Authors are
@@ -45,14 +103,15 @@ class ContratInline(admin.TabularInline):
     model = Contrat
     extra = 1
     can_delete = False
-    fields = ["type_contrat", "date_debut", "date_fin", "fin_periode_essai"]
+    fields = [*["type_contrat", "date_debut", "date_fin", "fin_periode_essai"], "validation"]
+    readonly_fields = ["validation"]
     ordering = ["date_debut"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("type_contrat", "agent")
+        return super().get_queryset(request).select_related("type_contrat", "agent", "operation")
 
 
-class AffectationInline(admin.TabularInline):
+class AffectationInline(ValidationColumn, admin.TabularInline):
     """An agent's assignments, in date order, on the agent page (position history D18).
 
     Never deleted (D15); one empty row to add the next one. Authors are stamped
@@ -62,25 +121,29 @@ class AffectationInline(admin.TabularInline):
     model = Affectation
     extra = 1
     can_delete = False
-    fields = ["date_effet", "unite", "fonction"]
+    fields = [*["date_effet", "unite", "fonction"], "validation"]
+    readonly_fields = ["validation"]
     ordering = ["date_effet"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("unite", "fonction", "agent")
+        return (
+            super().get_queryset(request).select_related("unite", "fonction", "agent", "operation")
+        )
 
 
-class ClassementInline(admin.TabularInline):
+class ClassementInline(ValidationColumn, admin.TabularInline):
     """An agent's classifications, in date order, on the agent page (position history
     D18). The échelon names its grade; never deleted (D15)."""
 
     model = Classement
     extra = 1
     can_delete = False
-    fields = ["date_effet", "echelon"]
+    fields = [*["date_effet", "echelon"], "validation"]
+    readonly_fields = ["validation"]
     ordering = ["date_effet"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("echelon__grade", "agent")
+        return super().get_queryset(request).select_related("echelon__grade", "agent", "operation")
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "echelon":
@@ -98,7 +161,10 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     position history D18).
     """
 
-    inlines = [CoordonneesInline, ContratInline, AffectationInline, ClassementInline]
+    inlines = [
+        CoordonneesInline, ContratInline, AffectationInline, ClassementInline, ConjointInline,
+        EnfantInline,
+    ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
     search_fields = ["matricule", "nom", "postnom", "prenom"]
@@ -123,11 +189,48 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     def save_formset(self, request, form, formset, change):
         author = request_author(request)
         for row in formset.save(commit=False):
-            if row.pk is None:
+            nouveau = row.pk is None
+            if nouveau:
                 row.cree_par = author
             row.modifie_par = author
             row.save()
+            # Validation workflow D13: a new event opens its operation, in brouillon.
+            if nouveau and isinstance(row, (Contrat, Affectation, Classement, Conjoint, Enfant)):
+                ouvrir_operation(row, author)
         formset.save_m2m()
+
+
+@admin.register(Coordonnees)
+class CoordonneesAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Contact details on their own page, for the Direction RH, the only profile that
+    reads and corrects them (stakeholders, 2026-11-26, Q35).
+
+    The Direction RH cannot change agents, so it does not edit the agent page's
+    inline; Gestion de carrière still enters them there, or at hiring, without reading
+    them back. The agent is picked by autocomplete and fixed once saved; never deleted
+    (contact details D13).
+    """
+
+    list_display = ["matricule", "agent", "ville", "telephone", "courriel"]
+    list_select_related = ["agent"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    autocomplete_fields = ["agent"]
+    fieldsets = [
+        (None, {"fields": ["agent"]}),
+        *CoordonneesInline.fieldsets,
+    ]
+    ordering = ["agent__matricule"]
+
+    @admin.display(description="matricule", ordering="agent__matricule")
+    def matricule(self, obj):
+        return obj.agent.matricule
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return ["agent", *fields] if obj is not None else fields
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(CompteBancaire)
@@ -231,6 +334,87 @@ class PieceJointeAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Conjoint)
+class ConjointAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Wives (wife D1): read and corrected here; added on the agent page or in the app."""
+
+    list_display = ["nom", "postnom", "prenom", "agent", "date_mariage"]
+    search_fields = ["nom", "postnom", "prenom", "agent__matricule", "agent__nom"]
+    list_select_related = ["agent"]
+    autocomplete_fields = ["agent"]
+    fields = ["agent", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+              "date_mariage"]  # fmt: skip
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return [*fields, "agent"] if obj is not None else fields
+
+    def has_add_permission(self, request):
+        return False  # added on the agent page, which opens its operation
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Enfant)
+class EnfantAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Children (children D1): read and corrected here; added on the agent page or in
+    the app, which open their operation."""
+
+    list_display = ["nom", "postnom", "prenom", "sexe", "date_naissance", "agent"]
+    search_fields = ["nom", "postnom", "prenom", "agent__matricule", "agent__nom"]
+    list_select_related = ["agent"]
+    autocomplete_fields = ["agent"]
+    fields = ["agent", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance"]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return [*fields, "agent"] if obj is not None else fields
+
+    def has_add_permission(self, request):
+        return False  # added on the agent page, which opens its operation
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(FinDependance)
+class FinDependanceAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Ends of dependant status (end of dependant status D1): read and corrected here;
+    recorded in the app, which opens their operation."""
+
+    list_display = ["__str__", "agent", "motif", "date_fin"]
+    search_fields = ["agent__matricule", "agent__nom", "conjoint__nom", "enfant__nom"]
+    list_select_related = ["agent", "conjoint__agent", "enfant__agent"]
+    fields = ["agent", "conjoint", "enfant", "motif", "date_fin"]
+    readonly_fields = ["agent", "conjoint", "enfant"]
+
+    def has_add_permission(self, request):
+        return False  # recorded in the app, which opens its operation
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ImportDossiers)
+class ImportDossiersAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """The imports of existing files (data import D14): read only."""
+
+    list_display = ["nom_fichier", "cree_par", "date_creation", "comptes"]
+    list_select_related = ["cree_par"]
+    readonly_fields = ["nom_fichier", "empreinte", "comptes", "cree_par", "date_creation"]
+    fields = readonly_fields
 
     def has_add_permission(self, request):
         return False

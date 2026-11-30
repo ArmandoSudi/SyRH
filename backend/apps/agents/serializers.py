@@ -3,16 +3,23 @@ from rest_framework import serializers
 from apps.core.models import BASE_FIELDS
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.models import TypeDocument
+from apps.validations.models import Decision, StatutOperation
 
+from .durees import age_au, anciennete_au
 from .models import (
     Affectation,
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
+    FinDependance,
     StatutAgent,
+    fin_de,
+    validee,
 )
 
 AFFECTATION_FIELDS = [
@@ -171,12 +178,27 @@ class ContratSerializer(BaseModelSerializer):
         ]
 
 
+class ContratEvenementSerializer(ContratSerializer):
+    """A contract on the agent's timeline, without the base fields (agent summary page D6)."""
+
+    class Meta(ContratSerializer.Meta):
+        fields = ["id", "type_contrat", "type_code", "type_nom", "date_debut", "date_fin",
+                  "fin_periode_essai"]  # fmt: skip
+
+
 class AgentDetailSerializer(AgentSerializer):
     """One agent with their contact details, null when none were entered (contact
     details D18), their hiring date and contracts in date order (contract D19), and
-    their assignments and classifications in date order (position history D19)."""
+    their assignments and classifications in date order (position history D19), with
+    their age, seniority and contract in force on today (agent summary page D4, D7)."""
 
     coordonnees = serializers.SerializerMethodField()
+    age = serializers.SerializerMethodField()
+    anciennete = serializers.SerializerMethodField()
+    contrat_actuel = serializers.SerializerMethodField()
+    engagement = serializers.SerializerMethodField()
+    conjoints = serializers.SerializerMethodField()
+    enfants = serializers.SerializerMethodField()
     date_engagement = serializers.DateField(read_only=True)
     contrats = ContratSerializer(many=True, read_only=True)
     affectations = AffectationSerializer(many=True, read_only=True)
@@ -187,10 +209,25 @@ class AgentDetailSerializer(AgentSerializer):
             *AgentSerializer.Meta.fields,
             "coordonnees",
             "date_engagement",
+            "age",
+            "anciennete",
+            "contrat_actuel",
+            "engagement",
+            "conjoints",
+            "enfants",
             "contrats",
             "affectations",
             "classements",
         ]
+
+    def to_representation(self, agent):
+        """Contact details only for those allowed to read them, the Direction RH
+        (stakeholders, 2026-11-26, Q35): for everyone else the key is absent."""
+        data = super().to_representation(agent)
+        request = self.context.get("request")
+        if request is None or not request.user.has_perm("agents.view_coordonnees"):
+            data.pop("coordonnees", None)
+        return data
 
     def get_coordonnees(self, agent):
         try:
@@ -198,6 +235,46 @@ class AgentDetailSerializer(AgentSerializer):
         except Coordonnees.DoesNotExist:
             return None
         return CoordonneesSerializer(coordonnees, context=self.context).data
+
+    def get_contrat_actuel(self, agent):
+        row = agent.contrat_au(self.context["aujourdhui"])
+        return ContratEvenementSerializer(row).data if row else None
+
+    def get_engagement(self, agent) -> dict | None:
+        """The hiring's operation while it is not validated, else None (validation D19)."""
+        contrats = sorted(agent.contrats.all(), key=lambda row: row.date_debut)
+        if not contrats or validee(contrats[0]):
+            return None
+        return operation_json(contrats[0])
+
+    def get_conjoints(self, agent) -> list[dict]:
+        """The agent's wives, by marriage date, each with her operation and her end, if
+        any (wife D10, end of dependant status D10, D12)."""
+        rows = sorted(agent.conjoints.all(), key=lambda c: (c.date_mariage, c.pk))
+        return [{**ConjointSerializer(row).data, "operation": operation_json(row),
+                 "fin": fin_json(row)} for row in rows]  # fmt: skip
+
+    def get_enfants(self, agent) -> list[dict]:
+        """The agent's children, oldest first, with their operations, their end and the
+        day they reach the age limit (children D12, end of dependant status D12)."""
+        from .dependants import date_limite, limite_au
+
+        rows = sorted(agent.enfants.all(), key=lambda e: (e.date_naissance, e.pk))
+        today = self.context["aujourdhui"]
+        limite = limite_au(today) if rows else None
+        return [
+            {**EnfantSerializer(row).data, "age": age_au(row.date_naissance, today),
+             "date_limite": date_limite(row.date_naissance, limite),
+             "operation": operation_json(row), "fin": fin_json(row)}
+            for row in rows
+        ]  # fmt: skip
+
+    def get_age(self, agent) -> int:
+        return age_au(agent.date_naissance, self.context["aujourdhui"])
+
+    def get_anciennete(self, agent) -> dict | None:
+        anciennete = anciennete_au(agent, self.context["aujourdhui"])
+        return anciennete.as_dict() if anciennete else None
 
 
 COMPTE_BANCAIRE_FIELDS = ["id", "banque", "banque_code", "banque_nom", "numero", "date_effet"]
@@ -307,8 +384,117 @@ def piece_json(document, liens: dict[int, int]) -> dict:
     }
 
 
-def etat_json(etat) -> dict:
-    """One event with its required pieces and status (documents on events D21)."""
+class ConjointSerializer(BaseModelSerializer):
+    """An agent's wife (wife D1, D10)."""
+
+    class Meta:
+        model = Conjoint
+        fields = ["id", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+                  "date_mariage", *BASE_FIELDS]  # fmt: skip
+
+
+class ConjointEvenementSerializer(ConjointSerializer):
+    """The wife on the agent's timeline (wife D5)."""
+
+    class Meta(ConjointSerializer.Meta):
+        fields = ["id", "nom", "postnom", "prenom", "date_naissance", "lieu_naissance",
+                  "date_mariage"]  # fmt: skip
+
+
+class EnfantSerializer(BaseModelSerializer):
+    """An agent's child (children D1, D12)."""
+
+    class Meta:
+        model = Enfant
+        fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance",
+                  *BASE_FIELDS]  # fmt: skip
+
+
+class EnfantEvenementSerializer(EnfantSerializer):
+    """The child on the agent's timeline (children D6)."""
+
+    class Meta(EnfantSerializer.Meta):
+        fields = ["id", "nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance"]
+
+
+class FinDependanceEvenementSerializer(serializers.ModelSerializer):
+    """The end of a dependant's status on the timeline (end of dependant status D15)."""
+
+    motif_libelle = serializers.CharField(source="get_motif_display", read_only=True)
+    dependant = serializers.SerializerMethodField()
+    lien = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FinDependance
+        fields = ["id", "motif", "motif_libelle", "date_fin", "dependant", "lien"]
+
+    def get_dependant(self, row) -> str:
+        d = row.dependant
+        return " ".join(part for part in (d.nom, d.postnom, d.prenom) if part)
+
+    def get_lien(self, row) -> str:
+        if row.conjoint_id:
+            return "Épouse"
+        return "Fille" if row.enfant.sexe == "F" else "Fils"
+
+
+DETAILS_EVENEMENT = {
+    "contrat": ContratEvenementSerializer,
+    "affectation": AffectationActuelleSerializer,
+    "classement": ClassementActuelSerializer,
+    "conjoint": ConjointEvenementSerializer,
+    "enfant": EnfantEvenementSerializer,
+    "findependance": FinDependanceEvenementSerializer,
+}
+
+
+def fin_json(dependant) -> dict | None:
+    """A dependant's end with its operation, whatever its status, or None (D12)."""
+    fin = fin_de(dependant)
+    if fin is None:
+        return None
+    return {"id": fin.pk, "motif": fin.motif, "motif_libelle": fin.get_motif_display(),
+            "date_fin": fin.date_fin, "operation": operation_json(fin)}  # fmt: skip
+
+
+def operation_json(row, motifs: dict[int, str] | None = None) -> dict | None:
+    """The operation of an event row (validation workflow D19): None for rows entered
+    before the workflow, which count as validated. `motifs` maps rejected operations
+    to their last reason; without it the reason is read here."""
+    operation = row.operation if row.operation_id else None
+    if operation is None:
+        return None
+    motif = None
+    if operation.statut == StatutOperation.REJETEE:
+        if motifs is not None:
+            motif = motifs.get(operation.pk)
+        else:
+            motif = derniers_motifs([operation.pk]).get(operation.pk)
+    return {
+        "id": operation.pk,
+        "type_operation": operation.type_operation,
+        "statut": operation.statut,
+        "statut_libelle": operation.get_statut_display(),
+        "auteur": operation.auteur_id,
+        "dernier_motif": motif,
+    }
+
+
+def derniers_motifs(operations: list[int]) -> dict[int, str]:
+    """The last rejection reason of each operation, in one query."""
+    motifs: dict[int, str] = {}
+    rows = Decision.objects.filter(operation_id__in=operations, resultat="rejetee").order_by(
+        "date_creation", "id"
+    )
+    for operation_id, motif in rows.values_list("operation_id", "motif"):
+        motifs[operation_id] = motif
+    return motifs
+
+
+def etat_json(etat, motifs: dict[int, str] | None = None) -> dict:
+    """One event with its required pieces and status (documents on events D21), the
+    fields of what it records (agent summary page D6) and its operation (validation
+    workflow D19)."""
     evenement = etat.evenement
     return {
         "cle": evenement.cle,
@@ -318,6 +504,7 @@ def etat_json(etat) -> dict:
         "evenement_libelle": evenement.evenement_libelle,
         "date": evenement.date.isoformat(),
         "libelle": evenement.libelle,
+        "details": DETAILS_EVENEMENT[evenement.modele](evenement.objet).data,
         "complet": etat.complet,
         "manquantes": etat.manquantes,
         "pieces": [
@@ -333,6 +520,7 @@ def etat_json(etat) -> dict:
         ],
         "autres": [piece_json(doc, etat.liens) for doc in etat.autres],
         "autres_confidentielles": etat.autres_confidentielles,
+        "operation": operation_json(evenement.objet, motifs),
     }
 
 

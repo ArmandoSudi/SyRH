@@ -14,7 +14,16 @@ from django.db.models import Model, Prefetch
 
 from apps.referentiels.models import Evenement
 
-from .models import Affectation, Agent, Classement, Contrat, PieceJointe
+from .models import (
+    Affectation,
+    Agent,
+    Classement,
+    Conjoint,
+    Contrat,
+    Enfant,
+    FinDependance,
+    PieceJointe,
+)
 
 
 @dataclass
@@ -51,19 +60,39 @@ def prefetch_evenements(queryset):
     return queryset.prefetch_related(
         Prefetch(
             "contrats",
-            queryset=Contrat.objects.select_related("type_contrat", "agent")
+            queryset=Contrat.objects.select_related("type_contrat", "agent", "operation")
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_debut"),
         ),
         Prefetch(
             "affectations",
-            queryset=Affectation.objects.select_related("unite", "fonction", "agent")
+            queryset=Affectation.objects.select_related("unite", "fonction", "agent", "operation")
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_effet"),
         ),
         Prefetch(
+            "conjoints",
+            queryset=Conjoint.objects.select_related(
+                "agent", "operation", "fin__operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
+            "enfants",
+            queryset=Enfant.objects.select_related(
+                "agent", "operation", "fin__operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
+            "fins_dependance",
+            queryset=FinDependance.objects.select_related(
+                "agent", "operation", "conjoint__agent", "enfant__agent"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
             "classements",
-            queryset=Classement.objects.select_related("echelon__grade", "agent")
+            queryset=Classement.objects.select_related(
+                "echelon__grade__categorie", "agent", "operation"
+            )
             .prefetch_related(Prefetch("pieces_jointes", queryset=liens))
             .order_by("date_effet"),
         ),
@@ -102,7 +131,20 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
         events.append(EvenementAgent(row, "classement", kind, row.date_effet))
         previous = row
 
-    order = {"contrat": 0, "affectation": 1, "classement": 2}
+    # Wife D5: a Mariage, dated on the marriage.
+    for row in agent.conjoints.all():
+        events.append(EvenementAgent(row, "conjoint", Evenement.MARIAGE, row.date_mariage))
+
+    # Children D6: a Naissance, dated on the birth.
+    for row in agent.enfants.all():
+        events.append(EvenementAgent(row, "enfant", Evenement.NAISSANCE, row.date_naissance))
+
+    # End of dependant status D6: dated on the end.
+    for row in agent.fins_dependance.all():
+        events.append(EvenementAgent(row, "findependance", Evenement.FIN_DEPENDANCE, row.date_fin))
+
+    order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
+             "findependance": 5}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
@@ -8,16 +8,21 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.management.commands.create_demo_users import lier_comptes_demo
 from apps.agents.documents import create_document
+from apps.agents.durees import ajoute_mois
 from apps.agents.management.commands.demo_files import pdf, png
 from apps.agents.models import (
     Affectation,
     Agent,
     Classement,
     CompteBancaire,
+    Conjoint,
     Contrat,
     Coordonnees,
     Document,
+    Enfant,
+    FinDependance,
     PieceJointe,
 )
 from apps.referentiels.models import (
@@ -46,6 +51,11 @@ AGENTS = [
     ("ARPTC/0010/2020", "Ngalula", "Ntumba", "Rachel", "F", date(1993, 10, 27), "Kinshasa"),
     ("ARPTC/0011/2022", "Kabeya", "Mulumba", "Olivier", "M", date(1995, 5, 3), "Kinshasa"),
     ("ARPTC/0012/2024", "Uwimana", "", "Aline", "F", date(1996, 8, 21), "Kigali", "Rwandaise"),
+    # The validation circuit's bureau (validation workflow): its chef and an attaché.
+    ("ARPTC/0013/2019", "Kalala", "Mbombo", "Henriette", "F", date(1983, 2, 9), "Kinshasa"),
+    ("ARPTC/0014/2021", "Kanku", "Tshimanga", "Benjamin", "M", date(1994, 9, 16), "Kinshasa"),
+    # The chef of Service Administration du personnel, who validates its entries (wife).
+    ("ARPTC/0015/2017", "Mwamba", "Ilunga", "Agnès", "F", date(1981, 6, 30), "Likasi"),
 ]
 
 # Fictional contact details by matricule (contact details D19): phones that
@@ -115,6 +125,18 @@ COORDONNEES = {
         "adresse": "Boulevard du 30 Juin 150", "commune": "Gombe", "ville": "Kinshasa",
         "telephone": "+243 82 000 1101", "courriel": "o.kabeya@arptc.example",
     },
+    "ARPTC/0013/2019": {
+        "adresse": "Avenue des Huileries 21", "commune": "Lingwala", "ville": "Kinshasa",
+        "telephone": "+243 81 000 1301", "courriel": "h.kalala@arptc.example",
+    },
+    "ARPTC/0014/2021": {
+        "adresse": "Avenue Kabinda 8", "commune": "Kinshasa", "ville": "Kinshasa",
+        "telephone": "+243 82 000 1401",
+    },
+    "ARPTC/0015/2017": {
+        "adresse": "Avenue Tombalbaye 4", "commune": "Gombe", "ville": "Kinshasa",
+        "telephone": "+243 81 000 1501",
+    },
 }  # fmt: skip
 
 # Contracts by matricule (contract D20): type code, first day, last day, last day of
@@ -147,6 +169,9 @@ CONTRATS = {
         ("CDD", date(2022, 7, 1), date(2024, 6, 30), date(2022, 9, 30)),
         ("CDD", date(2024, 7, 1), date(2027, 6, 30), None),
     ],
+    "ARPTC/0013/2019": [("CDI", date(2019, 3, 1), None, None)],
+    "ARPTC/0014/2021": [("CDI", date(2021, 10, 1), None, date(2021, 12, 31))],
+    "ARPTC/0015/2017": [("CDI", date(2017, 5, 2), None, None)],
 }  # fmt: skip
 
 # Assignments by matricule (position history D22): effective date, unit code,
@@ -180,6 +205,9 @@ AFFECTATIONS = {
         (date(2024, 1, 1), "DT-POS-REG", "CE"),
     ],
     "ARPTC/0011/2022": [(date(2022, 7, 1), "DRH-REM-PAI", "CPT")],
+    "ARPTC/0013/2019": [(date(2019, 3, 1), "DRH-CAR-GES", "CB")],
+    "ARPTC/0014/2021": [(date(2021, 10, 1), "DRH-CAR-GES", "ATB")],
+    "ARPTC/0015/2017": [(date(2017, 5, 2), "DRH-ADM", "CS")],
 }
 
 # Classifications by matricule (position history D22): effective date, grade code,
@@ -202,6 +230,9 @@ CLASSEMENTS = {
     # A promotion already decided, effective in 2027: not current yet.
     "ARPTC/0010/2020": [(date(2020, 9, 1), "AT2", 1), (date(2027, 1, 1), "AT1", 1)],
     "ARPTC/0011/2022": [(date(2022, 7, 1), "AGM", 2)],
+    "ARPTC/0013/2019": [(date(2019, 3, 1), "ATP", 1)],
+    "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
+    "ARPTC/0015/2017": [(date(2017, 5, 2), "CDP", 1)],
 }
 
 
@@ -211,6 +242,9 @@ CLASSEMENTS = {
 # ARPTC/0012/2024 has none.
 COMPTES_BANCAIRES = {
     "ARPTC/0001/2008": [(date(2015, 1, 1), "BCF", "05100 0001001")],
+    "ARPTC/0013/2019": [(date(2019, 3, 1), "BCF", "05100 0001013")],
+    "ARPTC/0014/2021": [(date(2021, 10, 1), "BCF", "05100 0001014")],
+    "ARPTC/0015/2017": [(date(2017, 5, 2), "BCF", "05100 0001015")],
     # A change of bank already announced, effective in 2027: not current yet.
     "ARPTC/0002/2008": [
         (date(2015, 1, 1), "BCF", "05100 0001002"),
@@ -241,6 +275,12 @@ COMPTES_BANCAIRES = {
 # in code; CNI and CMD are confidential demo types (create_demo_pieces).
 DOCUMENTS = {
     "ARPTC/0001/2008": [
+        ("AMA", "Acte de mariage Mukendi.pdf", date(2001, 7, 21),
+         ("pdf", "Acte de mariage", "Patrick Mukendi Kalonji et Tshiela Mbuyi"), None),
+        ("ANA", "Acte de naissance Daniel Mukendi.pdf", date(2003, 5, 20),
+         ("pdf", "Acte de naissance", "Daniel Mukendi Kalonji, né le 10/05/2003"), None),
+        ("ANA", "Acte de naissance Sarah Mukendi.pdf", date(2008, 10, 1),
+         ("pdf", "Acte de naissance", "Sarah Mukendi Tshiela, née le 22/09/2008"), None),
         ("CJ", "Extrait de casier judiciaire 2014.pdf", date(2014, 11, 20),
          ("pdf", "Extrait de casier judiciaire", "Néant"), None),
         ("CTR", "Contrat Mukendi 2008.pdf", date(2008, 3, 1),
@@ -269,6 +309,10 @@ DOCUMENTS = {
         ("CTR", "Contrat Tshibangu.pdf", date(2015, 3, 1),
          ("pdf", "Contrat de travail", "Didier Tshibangu"),
          "Déposée sur le mauvais agent : contrat de M. Tshibangu."),
+        ("AMA", "Acte de mariage Bahati.pdf", date(2009, 5, 16),
+         ("pdf", "Acte de mariage", "Josué Bahati Mugisha et Esther Kavira Muhindo"), None),
+        ("JDV", "Jugement de divorce Bahati.pdf", date(2021, 3, 12),
+         ("pdf", "Jugement de divorce", "Bahati Mugisha c. Kavira Muhindo"), None),
     ],
 }  # fmt: skip
 
@@ -282,6 +326,9 @@ LIENS = {
         ("Carte d'électeur Mukendi.png", "contrat", date(2015, 1, 1)),
         ("Diplôme de licence en droit.pdf", "contrat", date(2015, 1, 1)),
         ("Extrait de casier judiciaire 2014.pdf", "contrat", date(2015, 1, 1)),
+        ("Acte de mariage Mukendi.pdf", "conjoint", date(2001, 7, 21)),
+        ("Acte de naissance Daniel Mukendi.pdf", "enfant", date(2003, 5, 10)),
+        ("Acte de naissance Sarah Mukendi.pdf", "enfant", date(2008, 9, 22)),
     ],
     "ARPTC/0002/2008": [
         ("Contrat Nsimba 2008.pdf", "contrat", date(2015, 1, 1)),
@@ -294,12 +341,51 @@ LIENS = {
     "ARPTC/0005/2012": [
         ("Décision de mutation Goma.pdf", "affectation", date(2019, 1, 1)),
         ("Décision de mutation Goma.pdf", "classement", date(2019, 1, 1)),
+        ("Acte de mariage Bahati.pdf", "conjoint", date(2009, 5, 16)),
+        ("Jugement de divorce Bahati.pdf", "findependance", date(2021, 3, 12)),
     ],
 }
 RETRAITS_APRES_LIENS = {
     "Décision d'affectation trésorerie.pdf": "Version non signée : à remplacer par l'originale.",
 }
-EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet"}
+EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
+                  "conjoint": "date_mariage", "enfant": "date_naissance",
+                  "findependance": "date_fin"}  # fmt: skip
+
+# Wives by matricule (wife D1): entered before the workflow, so already dependants.
+CONJOINTS = {
+    "ARPTC/0001/2008": {"nom": "Mbuyi", "postnom": "Tshiela", "prenom": "Marie",
+                        "date_naissance": date(1976, 3, 12), "lieu_naissance": "Kananga",
+                        "date_mariage": date(2001, 7, 21)},
+    # Divorced in 2021 (FINS): no longer a dependant; the agent may remarry.
+    "ARPTC/0005/2012": {"nom": "Kavira", "postnom": "Muhindo", "prenom": "Esther",
+                        "date_naissance": date(1984, 4, 10), "lieu_naissance": "Goma",
+                        "date_mariage": date(2009, 5, 16)},
+}  # fmt: skip
+
+# Children by matricule (children D1): entered before the workflow, so already
+# dependants. A female agent's child counts too.
+ENFANTS = {
+    "ARPTC/0001/2008": [
+        {"nom": "Mukendi", "postnom": "Kalonji", "prenom": "Daniel", "sexe": "M",
+         "date_naissance": date(2003, 5, 10), "lieu_naissance": "Kinshasa"},
+        {"nom": "Mukendi", "postnom": "Tshiela", "prenom": "Sarah", "sexe": "F",
+         "date_naissance": date(2008, 9, 22), "lieu_naissance": "Kinshasa"},
+    ],
+    "ARPTC/0002/2008": [
+        {"nom": "Nsimba", "postnom": "Lukau", "prenom": "Michée", "sexe": "M",
+         "date_naissance": date(2012, 4, 15), "lieu_naissance": "Matadi"},
+    ],
+}  # fmt: skip
+
+# A child who reaches 25 in 45 days from the day the command first runs, for the
+# dashboard's deadlines (end of dependant status D14).
+ENFANT_PROCHE_25 = ("ARPTC/0003/2010", {"nom": "Ilunga", "postnom": "Kasongo", "prenom": "David",
+                                        "sexe": "M", "lieu_naissance": "Lubumbashi"})  # fmt: skip
+
+# Ends of dependant status (end of dependant status D1), entered before the workflow:
+# matricule -> the wife's marriage date, cause, end date.
+FINS = {"ARPTC/0005/2012": [(date(2009, 5, 16), FinDependance.Motif.DIVORCE, date(2021, 3, 12))]}
 
 
 def demo_file(recipe: tuple) -> bytes:
@@ -337,7 +423,7 @@ class Command(BaseCommand):
 
         created = contacts = contracts = assignments = classifications = accounts = documents = (
             links
-        ) = 0
+        ) = conjoints = enfants = fins = 0
         with transaction.atomic():
             for matricule, nom, postnom, prenom, sexe, naissance, lieu, *nationalite in AGENTS:
                 agent, new = Agent.objects.get_or_create(
@@ -414,6 +500,32 @@ class Command(BaseCommand):
                     if new:
                         self.stdout.write(f"créé  {row}")
                     accounts += int(new)
+                if matricule in CONJOINTS:
+                    row, new = Conjoint.objects.get_or_create(
+                        agent=agent, defaults=CONJOINTS[matricule]
+                    )
+                    if new:
+                        self.stdout.write(f"créé  {row}")
+                    conjoints += int(new)
+                enfants_demo = list(ENFANTS.get(matricule, []))
+                if matricule == ENFANT_PROCHE_25[0]:
+                    naissance = ajoute_mois(timezone.localdate() + timedelta(days=45), -12 * 25)
+                    enfants_demo.append({**ENFANT_PROCHE_25[1], "date_naissance": naissance})
+                for values in enfants_demo:
+                    row, new = Enfant.objects.get_or_create(
+                        agent=agent, nom=values["nom"], prenom=values["prenom"], defaults=values
+                    )
+                    if new:
+                        self.stdout.write(f"créé  {row}")
+                    enfants += int(new)
+                for mariage, motif, jour in FINS.get(matricule, []):
+                    epouse = Conjoint.objects.get(agent=agent, date_mariage=mariage)
+                    row, new = FinDependance.objects.get_or_create(
+                        conjoint=epouse, defaults={"agent": agent, "motif": motif, "date_fin": jour}
+                    )
+                    if new:
+                        self.stdout.write(f"créé  {row}")
+                    fins += int(new)
                 for code, nom, jour, recipe, motif in DOCUMENTS.get(matricule, []):
                     documents += self.document(agent, code, nom, jour, recipe, motif)
                 for nom, modele, jour in LIENS.get(matricule, []):
@@ -423,19 +535,25 @@ class Command(BaseCommand):
                     if row is not None and not row.retire:
                         row.retirer(motif)
 
+            liens_comptes = lier_comptes_demo()
+
         done = (
             f"Agents de démonstration prêts : {created} créés, "
             f"{contacts} fiches de coordonnées créées, {contracts} contrats créés, "
             f"{assignments} affectations créées, {classifications} classements créés, "
-            f"{accounts} comptes bancaires créés, {documents} pièces déposées, "
-            f"{links} pièces jointes à des événements."
+            f"{accounts} comptes bancaires créés, {conjoints} épouses créées, "
+            f"{enfants} enfants créés, {fins} fins de qualité de dépendant créées, "
+            f"{documents} pièces déposées, "
+            f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent."
         )
         self.stdout.write(self.style.SUCCESS(done))
 
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
-        model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement}[modele]
+        model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
+                 "conjoint": Conjoint, "enfant": Enfant,
+                 "findependance": FinDependance}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(
