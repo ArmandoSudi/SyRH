@@ -5,11 +5,15 @@ Going up from that unit through its parents (bureau, service, direction), the
 validators are the agents of the nearest unit holding a function of a higher
 level, the lowest such level, and only those linked to a user account. A vacant
 level is skipped. Nothing is stored: a change of chef reroutes pending entries.
+
+A validated interim in force holds its post for the day (interims D11): the interim
+holder counts as holding the function's level in the unit, and whoever holds that
+level there by assignment does not. The author's own level stays their assignment's.
 """
 
 from datetime import date
 
-from apps.agents.models import Affectation
+from apps.agents.models import Affectation, Interim
 from apps.referentiels.models import NiveauHierarchique
 
 AUCUN_SUPERIEUR = "Aucun supérieur hiérarchique ne peut valider cette saisie."
@@ -47,12 +51,24 @@ def _chaine(unite):
         unite = unite.parent
 
 
-def _titulaires(unite, jour: date) -> list[Affectation]:
-    return list(
-        Affectation.objects.en_vigueur(jour)
+def _titulaires(unite, jour: date) -> list[Affectation | Interim]:
+    """Who holds a post in the unit on the day: the assignments in force, except at
+    the levels an interim in force holds, plus those interims (interims D11). Both
+    give `agent` and `fonction`."""
+    interims = list(
+        Interim.objects.en_vigueur(jour)
         .filter(unite=unite, agent__utilisateur__is_active=True)
         .select_related("fonction", "agent__utilisateur")
     )
+    tenus = {niveau(i.fonction) for i in interims}
+    affectations = [
+        a
+        for a in Affectation.objects.en_vigueur(jour)
+        .filter(unite=unite, agent__utilisateur__is_active=True)
+        .select_related("fonction", "agent__utilisateur")
+        if niveau(a.fonction) not in tenus
+    ]
+    return [*affectations, *interims]
 
 
 def _au_dessus(user, jour: date, retenir) -> list:
