@@ -55,7 +55,8 @@ def resume(row: Classement | None) -> dict | None:
     if row is None:
         return None
     grade = row.echelon.grade
-    return {"id": row.pk, "grade_code": grade.code, "grade_nom": grade.nom,
+    return {"id": row.pk, "echelon": row.echelon_id, "grade": grade.pk, "grade_code": grade.code,
+            "grade_nom": grade.nom,
             "echelon_numero": row.echelon.numero, "date_effet": row.date_effet}  # fmt: skip
 
 

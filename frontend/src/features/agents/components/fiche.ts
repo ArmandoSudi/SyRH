@@ -40,8 +40,13 @@ export function detailEvenement(evenement: EvenementEtat): string {
     }
     case 'affectation':
       return `${d.unite_code} — ${d.unite_nom} · ${d.fonction_nom}`
-    case 'classement':
-      return `Grade ${d.grade_code} — ${d.grade_nom}, échelon ${d.echelon_numero} (catégorie ${d.categorie_code})`
+    case 'classement': {
+      const classement = `Grade ${d.grade_code} — ${d.grade_nom}, échelon ${d.echelon_numero} (catégorie ${d.categorie_code})`
+      // Promotions D15: the decision behind a promotion or an advancement.
+      return d.reference_decision
+        ? `${classement} · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : classement
+    }
     case 'conjoint':
       return [d.nom, d.postnom, d.prenom].filter(Boolean).join(' ')
     case 'findependance':
