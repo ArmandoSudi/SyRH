@@ -42,6 +42,8 @@ CLASSEMENT_FIELDS = [
     "grade_nom",
     "categorie_code",
     "date_effet",
+    "reference_decision",  # promotions D1, D15
+    "date_decision",
 ]
 
 
