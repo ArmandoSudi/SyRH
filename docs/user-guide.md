@@ -692,6 +692,52 @@ waiting for a chef de bureau who has left go to the new one.
 
 ![The transfer saved as a draft](./screenshots/71-affectation-brouillon.png)
 
+### Record an interim (Nouvel intérim)
+
+For **Gestion de carrière** and its head of service, on receipt of the signed decision. An
+interim (intérim) is an agent holding a post of chef de bureau, chef de service or directeur for a
+period, while keeping their own post. The **Carrière** card lists, under **Intérims**, the
+interims the agent holds and those in which the agent is replaced (**Remplacé par …**), newest
+first: the post, the period, the replaced holder, the decision and the status. An interim in force
+today is tagged **En cours**, and the **Poste actuel** card shows it under the function.
+
+![The Intérims list: Mbuyi holds the Direction technique by interim](./screenshots/72-fiche-interims.png)
+
+Open the summary of the agent who will hold the interim and click **Nouvel intérim**. Enter the
+first and last days written on the decision, the unit and the function (only posts of
+responsibility open on the first day are offered), then the reference and date of the decision,
+and click **Enregistrer**. Once the post and the first day are chosen, the form shows the holder
+the agent replaces, or says the post is vacant.
+
+![Recording an interim: the replaced holder is shown](./screenshots/73-interim-ajouter.png)
+
+- The decision reference and date are always required; the decision date cannot be in the
+  future. The period may be in the past or in the future, and must fall within the agent's
+  contract.
+- An agent cannot hold their own post by interim.
+- A post has one interim at a time, and an agent holds one interim at a time: an overlapping
+  period is refused, naming the other interim. A rejected interim still holds its period until
+  you correct it.
+- A vacant post can be held by interim: no holder is replaced.
+
+The interim is saved as a **Brouillon** and appears on the timeline as **Intérim**. Attach the
+**Décision** on the agent's
+[documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then click
+**Soumettre** on the timeline: your superior validates it, with no approval by the Direction RH
+unless it switches that on. A draft or rejected interim is corrected with **Corriger**; a
+validated one is changed by an administrator.
+
+![The interim saved as a draft](./screenshots/74-interim-brouillon.png)
+
+#### Who validates during an interim
+
+From the first day to the last day of a validated interim, the agent holding it validates the
+entries that would go to the replaced holder, and the replaced holder no longer sees them in
+**Validations**. Entries already submitted move to the interim holder on the first day and back to
+the replaced holder the day after the last day. An interim directeur also approves for the
+Direction RH. An agent never validates their own entries: when the interim holder entered
+something themselves, it goes to the next superior up.
+
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
 For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the

@@ -425,3 +425,37 @@ class DemoMutationsTests(TestCase):
         self.assertEqual(attente.pieces_jointes.count(), 1)
         call_command("create_demo_agents", stdout=StringIO())
         self.assertEqual(Affectation.objects.filter(agent__matricule="ARPTC/0006/2014").count(), 2)
+
+
+class DemoInterimsTests(TestCase):
+    """The demo interims (interims, group 5)."""
+
+    @override_settings(DEBUG=True)
+    def test_one_in_force_one_submitted_once(self):
+        from django.utils import timezone
+
+        from apps.validations import circuit
+        from apps.validations.models import StatutOperation
+
+        from .models import Interim
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        today = timezone.localdate()
+        en_cours = Interim.objects.select_related("operation", "titulaire_remplace").get(
+            agent__matricule="ARPTC/0004/2011"
+        )
+        self.assertEqual(en_cours.operation.statut, StatutOperation.VALIDEE)
+        self.assertEqual(en_cours.titulaire_remplace.matricule, "ARPTC/0003/2010")
+        self.assertEqual(list(Interim.objects.en_vigueur(today)), [en_cours])
+        self.assertEqual(en_cours.pieces_jointes.count(), 1)
+        attente = Interim.objects.select_related("operation").get(
+            agent__matricule="ARPTC/0005/2012"
+        )
+        self.assertEqual(attente.operation.statut, StatutOperation.SOUMISE)
+        # The demo validations keep their validators.
+        carriere = get_user_model().objects.get(username="demo.carriere")
+        self.assertEqual([u.username for u in circuit.validateurs(carriere, today)],
+                         ["demo.chef-bureau-carriere"])  # fmt: skip
+        call_command("create_demo_agents", stdout=StringIO())
+        self.assertEqual(Interim.objects.count(), 2)

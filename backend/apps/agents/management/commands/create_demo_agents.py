@@ -24,6 +24,7 @@ from apps.agents.models import (
     Document,
     Enfant,
     FinDependance,
+    Interim,
     PieceJointe,
 )
 from apps.agents.validation import ouvrir_operation
@@ -279,6 +280,35 @@ MUTATION_EN_ATTENTE = {
     "auteur": "demo.carriere",
 }
 
+# Interims entered through the workflow (interims, group 5), dated from today so the
+# first one is always in force: demo.carriere enters each with its decision and submits
+# it; demo.chef-bureau-carriere validates the first. Neither post is in the Direction
+# RH's circuit, so the demo validations keep their usual validators.
+INTERIMS = [
+    {
+        "matricule": "ARPTC/0004/2011",  # Mbuyi, chef de bureau Trésorerie
+        "unite": "DT",
+        "fonction": "DIR",
+        "debut": -10,
+        "fin": 50,
+        "reference_decision": "DEC/DG/2026/171",
+        "decision": -15,
+        "document": ("Décision d'intérim Mbuyi.pdf", "Directeur technique"),
+        "valideur": "demo.chef-bureau-carriere",
+    },
+    {
+        "matricule": "ARPTC/0005/2012",  # Bahati
+        "unite": "DRH-CAR",
+        "fonction": "CS",
+        "debut": 30,
+        "fin": 90,
+        "reference_decision": "DEC/DG/2026/185",
+        "decision": -2,
+        "document": ("Décision d'intérim Bahati.pdf", "Chef du service Carrière"),
+        "valideur": None,
+    },
+]
+
 # A promotion entered through the workflow (promotions, group 5): demo.carriere enters
 # it with its decision, submits it, and the chef de bureau validates it, so it waits
 # for the Direction RH's approval.
@@ -419,7 +449,7 @@ RETRAITS_APRES_LIENS = {
 }
 EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
                   "conjoint": "date_mariage", "enfant": "date_naissance",
-                  "findependance": "date_fin"}  # fmt: skip
+                  "findependance": "date_fin", "interim": "date_debut"}  # fmt: skip
 
 # Wives by matricule (wife D1): entered before the workflow, so already dependants.
 CONJOINTS = {
@@ -625,6 +655,7 @@ class Command(BaseCommand):
             liens_comptes = lier_comptes_demo()
             en_attente = self.promotion_en_attente()
             mutation = self.mutation_en_attente()
+            interims = sum(self.interim(demo) for demo in INTERIMS)
 
         done = (
             f"Agents de démonstration prêts : {created} créés, "
@@ -635,7 +666,7 @@ class Command(BaseCommand):
             f"{documents} pièces déposées, "
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent, "
             f"{en_attente} promotion en attente d'approbation créée, "
-            f"{mutation} mutation en attente de validation créée."
+            f"{mutation} mutation en attente de validation créée, {interims} intérims créés."
         )
         self.stdout.write(self.style.SUCCESS(done))
 
@@ -698,12 +729,49 @@ class Command(BaseCommand):
         self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
         return 1
 
+    def interim(self, demo: dict) -> int:
+        """Enter and submit one demo interim once, validated when it names a validator,
+        when demo.carriere exists and is linked to its agent (interims, group 5)."""
+        User = get_user_model()
+        auteur = User.objects.filter(username="demo.carriere", agent__isnull=False).first()
+        valideur = demo["valideur"] and (
+            User.objects.filter(username=demo["valideur"], agent__isnull=False).first()
+        )
+        agent = Agent.objects.filter(matricule=demo["matricule"]).first()
+        if auteur is None or agent is None or (demo["valideur"] and valideur is None):
+            return 0
+        today = timezone.localdate()
+        debut = today + timedelta(days=demo["debut"])
+        unite = UniteOrganisationnelle.objects.ouvertes(debut).get(code=demo["unite"])
+        fonction = Fonction.objects.ouvertes(debut).get(code=demo["fonction"])
+        if Interim.objects.filter(agent=agent, unite=unite, fonction=fonction).exists():
+            return 0
+        decide = today + timedelta(days=demo["decision"])
+        row = Interim(agent=agent, unite=unite, fonction=fonction, date_debut=debut,
+                      date_fin=today + timedelta(days=demo["fin"]),
+                      reference_decision=demo["reference_decision"], date_decision=decide,
+                      cree_par=auteur, modifie_par=auteur)  # fmt: skip
+        row.circuit = True
+        row.full_clean()
+        row.save()
+        operation = ouvrir_operation(row, auteur)
+        nom, poste = demo["document"]
+        nom_agent = " ".join(p for p in (agent.prenom, agent.nom, agent.postnom) if p)
+        recipe = ("pdf", "Décision d'intérim", nom_agent, poste)
+        self.document(agent, "DEC", nom, decide, recipe, None)
+        self.lien(agent, nom, "interim", debut)
+        operation = services.soumettre(operation, auteur)
+        if valideur is not None:
+            operation = services.valider(operation, valideur)
+        self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
+        return 1
+
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
         model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
                  "conjoint": Conjoint, "enfant": Enfant,
-                 "findependance": FinDependance}[modele]  # fmt: skip
+                 "findependance": FinDependance, "interim": Interim}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(
