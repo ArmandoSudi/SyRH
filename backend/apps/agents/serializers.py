@@ -17,6 +17,7 @@ from .models import (
     Document,
     Enfant,
     FinDependance,
+    Interim,
     StatutAgent,
     fin_de,
     validee,
@@ -442,6 +443,61 @@ class FinDependanceEvenementSerializer(serializers.ModelSerializer):
         return "Fille" if row.enfant.sexe == "F" else "Fils"
 
 
+INTERIM_FIELDS = [
+    "id",
+    "agent",
+    "agent_matricule",
+    "agent_nom",
+    "unite",
+    "unite_code",
+    "unite_nom",
+    "unite_type",
+    "fonction",
+    "fonction_code",
+    "fonction_nom",
+    "titulaire_remplace",
+    "titulaire_matricule",
+    "titulaire_nom",
+    "date_debut",
+    "date_fin",
+    "reference_decision",
+    "date_decision",
+]
+
+
+def nom_agent(agent) -> str | None:
+    if agent is None:
+        return None
+    return " ".join(part for part in (agent.nom, agent.postnom, agent.prenom) if part)
+
+
+class InterimSerializer(serializers.ModelSerializer):
+    """An interim: who holds which post, replacing whom, when, on which decision
+    (interims D1, D9, D14)."""
+
+    agent_matricule = serializers.CharField(source="agent.matricule", read_only=True)
+    agent_nom = serializers.SerializerMethodField()
+    unite_code = serializers.CharField(source="unite.code", read_only=True)
+    unite_nom = serializers.CharField(source="unite.nom", read_only=True)
+    unite_type = serializers.CharField(source="unite.type", read_only=True)
+    fonction_code = serializers.CharField(source="fonction.code", read_only=True)
+    fonction_nom = serializers.CharField(source="fonction.nom", read_only=True)
+    titulaire_matricule = serializers.CharField(
+        source="titulaire_remplace.matricule", read_only=True, default=None
+    )
+    titulaire_nom = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Interim
+        fields = INTERIM_FIELDS
+
+    def get_agent_nom(self, row) -> str | None:
+        return nom_agent(row.agent)
+
+    def get_titulaire_nom(self, row) -> str | None:
+        return nom_agent(row.titulaire_remplace)
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -449,6 +505,7 @@ DETAILS_EVENEMENT = {
     "conjoint": ConjointEvenementSerializer,
     "enfant": EnfantEvenementSerializer,
     "findependance": FinDependanceEvenementSerializer,
+    "interim": InterimSerializer,
 }
 
 

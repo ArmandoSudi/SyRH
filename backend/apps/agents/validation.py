@@ -68,7 +68,7 @@ def ajuster_type(row: Model, auteur) -> None:
 def lignes(operation: Operation) -> list[Model]:
     return [*operation.contrats.all(), *operation.affectations.all(), *operation.classements.all(),
             *operation.conjoints.all(), *operation.enfants.all(),
-            *operation.fins_dependance.all()]  # fmt: skip
+            *operation.fins_dependance.all(), *operation.interims.all()]  # fmt: skip
 
 
 def verifier_pieces(operation: Operation) -> list[str]:

@@ -22,6 +22,7 @@ from .models import (
     Contrat,
     Enfant,
     FinDependance,
+    Interim,
     PieceJointe,
     meme_grade,
 )
@@ -90,6 +91,12 @@ def prefetch_evenements(queryset):
             ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
+            "interims",
+            queryset=Interim.objects.select_related(
+                "agent", "unite", "fonction", "titulaire_remplace", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
             "classements",
             queryset=Classement.objects.select_related(
                 "echelon__grade__categorie", "agent", "operation"
@@ -144,8 +151,12 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     for row in agent.fins_dependance.all():
         events.append(EvenementAgent(row, "findependance", Evenement.FIN_DEPENDANCE, row.date_fin))
 
+    # Interims D9: an Intérim of the agent holding it, dated on its first day.
+    for row in agent.interims.all():
+        events.append(EvenementAgent(row, "interim", Evenement.INTERIM, row.date_debut))
+
     order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
-             "findependance": 5}  # fmt: skip
+             "findependance": 5, "interim": 6}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 
