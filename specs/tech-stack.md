@@ -71,7 +71,8 @@ backend/            Django project
                     first contract, assignment and classification all or nothing, plus the
                     matricule suggestion and duplicate check); age and seniority
                     (`durees.py`: computed from the birth and hiring dates, never stored,
-                    returned by the agent detail); agents themselves read-only
+                    returned by the agent detail); interims (`Interim`, posts held for a
+                    period, roadmap 3.3); agents themselves read-only
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
@@ -138,6 +139,20 @@ specs/              this constitution
   them. A post of chef de bureau or higher has one holder per unit (`Affectation.titulaire()`),
   checked on every workflow entry, hiring included. Entered through
   `/api/agents/<id>/affectations/`; both career endpoints live in `carriere_views.py`.
+- **Interim assignments** (roadmap 3.3): `agents.Interim` holds a post of responsibility (chef de
+  bureau or higher) for a dated period on a decision, while the agent keeps their own
+  assignment. `date_fin` is the last day, included (`daterange(..., '[]')`, as for contracts);
+  two exclusion constraints keep one interim per post and per agent at a time, rejected rows
+  included. The replaced holder is computed from the post's holder on the first day
+  (`titulaire_du_poste()`, shared with the 3.2 holder rule) and stored while the interim can
+  change. The decision check shared with promotions and transfers is `AvecDecision`. An interim
+  opens an Intérim operation (`TypeOperation.INTERIM`, approval off); `Interim.objects
+  .en_vigueur(jour)` is the one "in force" reader (validated, first to last day). Entered
+  through `/api/agents/<id>/interims/` (list as holder and as replaced holder, create, correct,
+  and `titulaire/` to preview the replaced holder); the agent detail returns `interim_actuel`.
+- **The circuit reads interims**: in `circuit._titulaires()`, a validated interim in force holds
+  its function's level in its unit for the day and the assignment holder at that level steps
+  aside, for validations and approvals alike; the author's own level stays their assignment's.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates

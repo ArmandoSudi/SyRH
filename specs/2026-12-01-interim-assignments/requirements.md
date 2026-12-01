@@ -149,7 +149,32 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and phases 3.1 and 3
 
 ## Findings
 
-To be filled during implementation.
+- **The dialog needs the holder before saving.** D14 shows the replaced holder once the post and
+  the first day are chosen; nothing on the frontend can compute it, so the interims endpoint has
+  a read-only `titulaire/` preview, which also explains a refusal (not a post of responsibility,
+  the agent's own post). The model checks everything again on save.
+- **The admin inline needs `fk_name`.** `Interim` has two foreign keys to `Agent` (the holder and
+  the replaced holder); the inline on the agent page is keyed on `agent`. It moved from group 1
+  to group 2 because a new row there opens its operation, which needs the event wiring.
+- **Older tests counted things.** The agent page's inlines, the approval rules (now 9) and the
+  agent detail's keys and queries (one more, fixed, for `interim_actuel`) are asserted by
+  earlier phases' tests, updated here.
+- **Replaced holder at level, not by name, in the circuit.** D11 drops whoever holds the
+  interim's level in the unit by assignment, not only the stored replaced holder: one holder per
+  level (3.2 D8) makes them the same, and a holder appointed mid-interim does not take the post
+  back before the interim ends (see open points).
+- **The demo interims are dated from today**, so the one in force stays in force whenever the demo
+  is loaded; they are matched by agent and post to stay idempotent. Neither post is in the
+  Direction RH circuit, so the demo validators do not change.
+- **Walkthrough on the scratch servers (2026-12-01).** Every step passed: the in-force interim
+  and summary line, the replaced-holder preview and refusals, the draft, validation by the chef de
+  bureau, then the hand-over: her "À valider" box emptied and the interim holder
+  (`demo.personnel`) saw and validated the waiting mutation; the replaced holder's card shows
+  "Remplacé par …"; dark theme and phone width without horizontal scroll. The Décision was
+  attached and the interim submitted from a Django shell, the browser tool having no file picker.
+  The screenshot script's audit section stops on a fresh scratch database, as recorded in 3.2,
+  after the requested shots are saved. The overlap refusal was checked by the automated tests
+  only.
 
 ## Open points
 
