@@ -120,4 +120,24 @@ describe('AffectationDialog', () => {
     })
     expect(document.body.textContent).toContain('Ce poste est déjà occupé par Ilunga')
   })
+
+  it('shows a general refusal next to field errors', async () => {
+    const body = {
+      non_field_errors: ["L'agent est déjà dans cette unité avec cette fonction."],
+      reference_decision: ['La référence de la décision est obligatoire pour une mutation.'],
+    }
+    vi.mocked(api.ajouterAffectation).mockRejectedValue(
+      new ApiError(
+        400,
+        body.non_field_errors[0]!,
+        { reference_decision: body.reference_decision },
+        body,
+      ),
+    )
+    await open()
+    el('affectation-enregistrer').click()
+    await flushPromises()
+    expect(el('affectation-erreur').textContent).toContain('déjà dans cette unité')
+    expect(document.body.textContent).toContain('obligatoire pour une mutation')
+  })
 })

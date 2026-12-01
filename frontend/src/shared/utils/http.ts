@@ -84,6 +84,14 @@ function apiErrorFrom(status: number, body: unknown): ApiError {
   return new ApiError(status, message, fieldErrors, body)
 }
 
+/** The messages of an error that belong to no field ("non_field_errors", "detail"), which
+ * apiErrorFrom keeps out of fieldErrors; empty when the body has none. */
+export function messagesHorsChamps(error: ApiError): string[] {
+  const body = error.body
+  if (!isRecord(body)) return []
+  return [...asMessages(body.non_field_errors ?? []), ...asMessages(body.detail ?? [])]
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   let body: unknown
   try {

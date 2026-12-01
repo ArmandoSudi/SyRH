@@ -132,8 +132,24 @@ const TYPES: TypeContrat[] = [
 ]
 
 const TYPES_DOCUMENT: TypeDocument[] = [
-  { id: 1, code: 'CTR', nom: 'Contrat signé', confidentiel: false, groupes_autorises: [], groupes_autorises_noms: [], ...PERIODE },
-  { id: 2, code: 'DEC', nom: 'Décision', confidentiel: false, groupes_autorises: [], groupes_autorises_noms: [], ...PERIODE },
+  {
+    id: 1,
+    code: 'CTR',
+    nom: 'Contrat signé',
+    confidentiel: false,
+    groupes_autorises: [],
+    groupes_autorises_noms: [],
+    ...PERIODE,
+  },
+  {
+    id: 2,
+    code: 'DEC',
+    nom: 'Décision',
+    confidentiel: false,
+    groupes_autorises: [],
+    groupes_autorises_noms: [],
+    ...PERIODE,
+  },
 ]
 const PIECES: PieceRequise[] = [
   {
