@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.core.management import call_command
@@ -25,6 +26,7 @@ from apps.agents.models import (
     FinDependance,
     PieceJointe,
 )
+from apps.agents.validation import ouvrir_operation
 from apps.referentiels.models import (
     Banque,
     Echelon,
@@ -34,6 +36,7 @@ from apps.referentiels.models import (
     TypeDocument,
     UniteOrganisationnelle,
 )
+from apps.validations import services
 
 # matricule, nom, postnom, prénom, sexe, date and place of birth[, nationality].
 # Fictional agents, for development only: the real ones come with the data
@@ -211,28 +214,69 @@ AFFECTATIONS = {
 }
 
 # Classifications by matricule (position history D22): effective date, grade code,
-# échelon number, looked up among the rows open on that date.
+# échelon number, looked up among the rows open on that date, and the decision behind a
+# promotion or an advancement (promotions D1): reference and date. Entered before the
+# workflow, so already in force.
 CLASSEMENTS = {
     "ARPTC/0001/2008": [(date(2015, 1, 1), "DIR", 3)],
     "ARPTC/0002/2008": [(date(2015, 1, 1), "CDP", 2)],
     "ARPTC/0003/2010": [(date(2015, 1, 1), "DIR", 2)],
-    "ARPTC/0004/2011": [(date(2015, 1, 1), "AT1", 2), (date(2021, 7, 1), "ATP", 1)],
-    "ARPTC/0005/2012": [(date(2015, 1, 1), "AT1", 3), (date(2019, 1, 1), "ATP", 2)],
-    "ARPTC/0006/2014": [(date(2015, 1, 1), "AGM", 1), (date(2020, 1, 1), "AMP", 1)],
+    # A retroactive promotion: decided in September for July (promotions D5).
+    "ARPTC/0004/2011": [
+        (date(2015, 1, 1), "AT1", 2),
+        (date(2021, 7, 1), "ATP", 1, "DEC/DG/2021/112", date(2021, 9, 14)),
+    ],
+    "ARPTC/0005/2012": [
+        (date(2015, 1, 1), "AT1", 3),
+        (date(2019, 1, 1), "ATP", 2, "DEC/DG/2018/240", date(2018, 12, 10)),
+    ],
+    "ARPTC/0006/2014": [
+        (date(2015, 1, 1), "AGM", 1),
+        (date(2020, 1, 1), "AMP", 1, "DEC/DG/2019/301", date(2019, 11, 28)),
+    ],
     "ARPTC/0007/2015": [(date(2015, 3, 1), "AEP", 2)],
-    # Moved to the 2025 grid of AT2, then promoted with her new post.
+    # Moved to the 2025 grid of AT2 (an advancement without decision), then promoted
+    # with her new post.
     "ARPTC/0008/2016": [
         (date(2016, 2, 1), "AT2", 1),
         (date(2025, 1, 1), "AT2", 2),
-        (date(2025, 7, 1), "CDP", 1),
+        (date(2025, 7, 1), "CDP", 1, "DEC/DG/2025/077", date(2025, 6, 2)),
     ],
     "ARPTC/0009/2018": [(date(2018, 4, 1), "AGE", 3)],
     # A promotion already decided, effective in 2027: not current yet.
-    "ARPTC/0010/2020": [(date(2020, 9, 1), "AT2", 1), (date(2027, 1, 1), "AT1", 1)],
+    "ARPTC/0010/2020": [
+        (date(2020, 9, 1), "AT2", 1),
+        (date(2027, 1, 1), "AT1", 1, "DEC/DG/2026/150", date(2026, 10, 15)),
+    ],
     "ARPTC/0011/2022": [(date(2022, 7, 1), "AGM", 2)],
     "ARPTC/0013/2019": [(date(2019, 3, 1), "ATP", 1)],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "CDP", 1)],
+}
+
+# A promotion entered through the workflow (promotions, group 5): demo.carriere enters
+# it with its decision, submits it, and the chef de bureau validates it, so it waits
+# for the Direction RH's approval.
+PROMOTION_EN_ATTENTE = {
+    "matricule": "ARPTC/0011/2022",
+    "date_effet": date(2026, 10, 1),
+    "grade": "AMP",
+    "numero": 1,
+    "reference_decision": "DEC/DG/2026/162",
+    "date_decision": date(2026, 9, 20),
+    "document": (
+        "DEC",
+        "Décision de promotion Kabeya.pdf",
+        date(2026, 9, 20),
+        (
+            "pdf",
+            "Décision de promotion",
+            "Olivier Kabeya Mulumba",
+            "Agent de maîtrise principal, échelon 1",
+        ),
+    ),  # fmt: skip
+    "auteur": "demo.carriere",
+    "valideur": "demo.chef-bureau-carriere",
 }
 
 
@@ -478,15 +522,26 @@ class Command(BaseCommand):
                         self.stdout.write(f"créé  {row}")
                     assignments += int(new)
 
-                for jour, grade, numero in CLASSEMENTS.get(matricule, []):
+                for jour, grade, numero, *decision in CLASSEMENTS.get(matricule, []):
                     echelon = Echelon.objects.ouvertes(jour).get(
                         grade__code=grade, grade__in=Grade.objects.ouvertes(jour), numero=numero
                     )
+                    reference, decide = decision or ("", None)
                     row, new = Classement.objects.get_or_create(
-                        agent=agent, date_effet=jour, defaults={"echelon": echelon}
+                        agent=agent,
+                        date_effet=jour,
+                        defaults={
+                            "echelon": echelon,
+                            "reference_decision": reference,
+                            "date_decision": decide,
+                        },
                     )
                     if new:
                         self.stdout.write(f"créé  {row}")
+                    elif reference and not row.reference_decision:
+                        # Rows loaded before promotions D1 get their decision.
+                        row.reference_decision, row.date_decision = reference, decide
+                        row.save()
                     classifications += int(new)
                 for jour, banque, numero in COMPTES_BANCAIRES.get(matricule, []):
                     row, new = CompteBancaire.objects.get_or_create(
@@ -536,6 +591,7 @@ class Command(BaseCommand):
                         row.retirer(motif)
 
             liens_comptes = lier_comptes_demo()
+            en_attente = self.promotion_en_attente()
 
         done = (
             f"Agents de démonstration prêts : {created} créés, "
@@ -544,9 +600,40 @@ class Command(BaseCommand):
             f"{accounts} comptes bancaires créés, {conjoints} épouses créées, "
             f"{enfants} enfants créés, {fins} fins de qualité de dépendant créées, "
             f"{documents} pièces déposées, "
-            f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent."
+            f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent, "
+            f"{en_attente} promotion en attente d'approbation créée."
         )
         self.stdout.write(self.style.SUCCESS(done))
+
+    def promotion_en_attente(self) -> int:
+        """Enter, submit and validate PROMOTION_EN_ATTENTE once, when the demo accounts
+        exist and are linked to their agents; it then waits for approval."""
+        demo = PROMOTION_EN_ATTENTE
+        User = get_user_model()
+        auteur = User.objects.filter(username=demo["auteur"], agent__isnull=False).first()
+        valideur = User.objects.filter(username=demo["valideur"], agent__isnull=False).first()
+        agent = Agent.objects.filter(matricule=demo["matricule"]).first()
+        jour = demo["date_effet"]
+        if None in (auteur, valideur, agent) or agent.classements.filter(date_effet=jour).exists():
+            return 0
+        echelon = Echelon.objects.ouvertes(jour).get(
+            grade__code=demo["grade"], grade__in=Grade.objects.ouvertes(jour),
+            numero=demo["numero"],
+        )  # fmt: skip
+        row = Classement(agent=agent, echelon=echelon, date_effet=jour,
+                         reference_decision=demo["reference_decision"],
+                         date_decision=demo["date_decision"], cree_par=auteur,
+                         modifie_par=auteur)  # fmt: skip
+        row.circuit = True
+        row.full_clean()
+        row.save()
+        operation = ouvrir_operation(row, auteur)
+        code, nom, date_document, recipe = demo["document"]
+        self.document(agent, code, nom, date_document, recipe, None)
+        self.lien(agent, nom, "classement", jour)
+        operation = services.valider(services.soumettre(operation, auteur), valideur)
+        self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
+        return 1
 
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
