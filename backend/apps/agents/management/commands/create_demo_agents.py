@@ -180,6 +180,8 @@ CONTRATS = {
 # Assignments by matricule (position history D22): effective date, unit code,
 # function code, looked up among the rows open on that date. Each agent with a
 # contract is placed on their hiring date; ARPTC/0012/2024 has none.
+# Assignments by matricule: effective date, unit code, function code, and the decision
+# behind a transfer or a function change (transfers D1): reference and date.
 AFFECTATIONS = {
     "ARPTC/0001/2008": [(date(2015, 1, 1), "DRH", "DIR")],
     "ARPTC/0002/2008": [(date(2015, 1, 1), "DRH-CAR", "CS")],
@@ -187,19 +189,19 @@ AFFECTATIONS = {
     # Moved to the treasury bureau as its head.
     "ARPTC/0004/2011": [
         (date(2015, 1, 1), "DAF-FIN-CPT", "CPT"),
-        (date(2021, 7, 1), "DAF-FIN-TRE", "CB"),
+        (date(2021, 7, 1), "DAF-FIN-TRE", "CB", "DEC/DG/2021/098", date(2021, 6, 15)),
     ],
     # Transferred to Goma as head of service.
     "ARPTC/0005/2012": [
         (date(2015, 1, 1), "DT-TEL-FRQ", "ING"),
-        (date(2019, 1, 1), "RP-NK-TEC", "CS"),
+        (date(2019, 1, 1), "RP-NK-TEC", "CS", "DEC/DG/2018/233", date(2018, 12, 10)),
     ],
     "ARPTC/0006/2014": [(date(2015, 1, 1), "DG-SEC", "SEC")],
     "ARPTC/0007/2015": [(date(2015, 3, 1), "DRH-ADM", "ASS")],
     # The Contrôle service becomes a department on 1 July 2025; she heads it.
     "ARPTC/0008/2016": [
         (date(2016, 2, 1), "DT-CTL", "ING"),
-        (date(2025, 7, 1), "DT-CTL", "CDEP"),
+        (date(2025, 7, 1), "DT-CTL", "CDEP", "DEC/DG/2025/077", date(2025, 6, 2)),
     ],
     "ARPTC/0009/2018": [(date(2018, 4, 1), "DAF-LOG", "CHF")],
     # "Chargé d'études" renamed "Analyste régulation" on 1 January 2024.
@@ -252,6 +254,29 @@ CLASSEMENTS = {
     "ARPTC/0013/2019": [(date(2019, 3, 1), "ATP", 1)],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "CDP", 1)],
+}
+
+# A transfer entered through the workflow (transfers, group 5): demo.carriere enters it
+# with its decision and submits it; it waits for demo.chef-bureau-carriere.
+MUTATION_EN_ATTENTE = {
+    "matricule": "ARPTC/0006/2014",
+    "date_effet": date(2026, 11, 15),
+    "unite": "DRH-ADM",
+    "fonction": "SEC",
+    "reference_decision": "DEC/DG/2026/180",
+    "date_decision": date(2026, 11, 5),
+    "document": (
+        "DEC",
+        "Décision de mutation Lokwa.pdf",
+        date(2026, 11, 5),
+        (
+            "pdf",
+            "Décision de mutation",
+            "Sylvie Lokwa Bolamba",
+            "Service Administration du personnel",
+        ),
+    ),  # fmt: skip
+    "auteur": "demo.carriere",
 }
 
 # A promotion entered through the workflow (promotions, group 5): demo.carriere enters
@@ -509,17 +534,24 @@ class Command(BaseCommand):
                         self.stdout.write(f"créé  {row}")
                     contracts += int(new)
 
-                for jour, unite, fonction in AFFECTATIONS.get(matricule, []):
+                for jour, unite, fonction, *decision in AFFECTATIONS.get(matricule, []):
+                    reference, decide = decision or ("", None)
                     row, new = Affectation.objects.get_or_create(
                         agent=agent,
                         date_effet=jour,
                         defaults={
                             "unite": UniteOrganisationnelle.objects.ouvertes(jour).get(code=unite),
                             "fonction": Fonction.objects.ouvertes(jour).get(code=fonction),
+                            "reference_decision": reference,
+                            "date_decision": decide,
                         },
                     )
                     if new:
                         self.stdout.write(f"créé  {row}")
+                    elif reference and not row.reference_decision:
+                        # Rows loaded before transfers D1 get their decision.
+                        row.reference_decision, row.date_decision = reference, decide
+                        row.save()
                     assignments += int(new)
 
                 for jour, grade, numero, *decision in CLASSEMENTS.get(matricule, []):
@@ -592,6 +624,7 @@ class Command(BaseCommand):
 
             liens_comptes = lier_comptes_demo()
             en_attente = self.promotion_en_attente()
+            mutation = self.mutation_en_attente()
 
         done = (
             f"Agents de démonstration prêts : {created} créés, "
@@ -601,7 +634,8 @@ class Command(BaseCommand):
             f"{enfants} enfants créés, {fins} fins de qualité de dépendant créées, "
             f"{documents} pièces déposées, "
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent, "
-            f"{en_attente} promotion en attente d'approbation créée."
+            f"{en_attente} promotion en attente d'approbation créée, "
+            f"{mutation} mutation en attente de validation créée."
         )
         self.stdout.write(self.style.SUCCESS(done))
 
@@ -632,6 +666,35 @@ class Command(BaseCommand):
         self.document(agent, code, nom, date_document, recipe, None)
         self.lien(agent, nom, "classement", jour)
         operation = services.valider(services.soumettre(operation, auteur), valideur)
+        self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
+        return 1
+
+    def mutation_en_attente(self) -> int:
+        """Enter and submit MUTATION_EN_ATTENTE once, when demo.carriere exists and is
+        linked to its agent; it then waits for its chef de bureau."""
+        demo = MUTATION_EN_ATTENTE
+        auteur = (
+            get_user_model().objects.filter(username=demo["auteur"], agent__isnull=False).first()
+        )
+        agent = Agent.objects.filter(matricule=demo["matricule"]).first()
+        jour = demo["date_effet"]
+        if None in (auteur, agent) or agent.affectations.filter(date_effet=jour).exists():
+            return 0
+        row = Affectation(
+            agent=agent, date_effet=jour,
+            unite=UniteOrganisationnelle.objects.ouvertes(jour).get(code=demo["unite"]),
+            fonction=Fonction.objects.ouvertes(jour).get(code=demo["fonction"]),
+            reference_decision=demo["reference_decision"], date_decision=demo["date_decision"],
+            cree_par=auteur, modifie_par=auteur,
+        )  # fmt: skip
+        row.circuit = True
+        row.full_clean()
+        row.save()
+        operation = ouvrir_operation(row, auteur)
+        code, nom, date_document, recipe = demo["document"]
+        self.document(agent, code, nom, date_document, recipe, None)
+        self.lien(agent, nom, "affectation", jour)
+        operation = services.soumettre(operation, auteur)
         self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
         return 1
 

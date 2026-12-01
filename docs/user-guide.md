@@ -656,6 +656,42 @@ submit from the agent's summary; one already submitted cannot be changed until i
 rejected. The **Direction RH** corrects contact details there, on the **Coordonnées**
 page, and enters those missing.
 
+### Record a transfer or a function change (Nouvelle affectation)
+
+For **Gestion de carrière** and its head of service, on receipt of the signed decision. The
+**Carrière** card of the agent's summary lists the agent's posts under **Postes**, newest first:
+the previous unit and function, the new ones, what changed (**Mutation** for the unit,
+**Changement de fonction** for the function, or both), the effective date, the decision and the
+status.
+
+![The Postes list: a transfer to the treasury bureau as its head](./screenshots/69-fiche-postes.png)
+
+Click **Nouvelle affectation**. The form starts from the current post: enter the effective date,
+change the unit, the function or both (only those open on that date are offered), enter the
+reference and date of the decision, and click **Enregistrer**.
+
+![Recording a transfer with its decision](./screenshots/70-affectation-ajouter.png)
+
+- The decision reference and date are always required.
+- The same unit with the same function is refused: change at least one.
+- A post of responsibility (chef de bureau, chef de service, directeur) has one holder per unit.
+  When the post is taken on that date, SyRH names its holder: record the holder's own transfer
+  first, then the newcomer's. Attachés de bureau and functions such as juriste or chauffeur are
+  never limited. The same check applies when hiring an agent.
+- The effective date may be in the past or in the future; the decision date cannot be in the
+  future. A transfer comes after the agent's latest post, one at a time: while one is a draft or
+  awaiting validation, **Nouvelle affectation** is greyed out with the reason.
+
+The transfer is saved as a **Brouillon** and appears on the timeline as **Mutation ou changement
+de fonction**, with its decision. Attach the **Décision** on the agent's
+[documents page](#events-and-their-required-pieces-événements-et-pièces-exigées), then click
+**Soumettre** on the timeline: your superior validates it, with no approval by the Direction RH
+unless it switches that on. The agent keeps the previous post until the transfer is validated and
+its effective date reached. From then on, the validation circuit follows the new post: entries
+waiting for a chef de bureau who has left go to the new one.
+
+![The transfer saved as a draft](./screenshots/71-affectation-brouillon.png)
+
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
 For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the

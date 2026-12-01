@@ -402,3 +402,26 @@ class DemoPromotionsTests(TestCase):
 
         call_command("create_demo_agents", stdout=StringIO())
         self.assertEqual(Classement.objects.filter(agent__matricule="ARPTC/0011/2022").count(), 2)
+
+
+class DemoMutationsTests(TestCase):
+    """The demo transfers (transfers, group 5)."""
+
+    @override_settings(DEBUG=True)
+    def test_decisions_and_a_transfer_awaiting_validation_once(self):
+        from apps.validations.models import StatutOperation
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        tresorerie = Affectation.objects.get(
+            agent__matricule="ARPTC/0004/2011", date_effet=date(2021, 7, 1)
+        )
+        self.assertEqual(tresorerie.reference_decision, "DEC/DG/2021/098")
+        attente = Affectation.objects.select_related("operation").get(
+            agent__matricule="ARPTC/0006/2014", date_effet=date(2026, 11, 15)
+        )
+        self.assertEqual(attente.operation.type_operation, "mutation")
+        self.assertEqual(attente.operation.statut, StatutOperation.SOUMISE)
+        self.assertEqual(attente.pieces_jointes.count(), 1)
+        call_command("create_demo_agents", stdout=StringIO())
+        self.assertEqual(Affectation.objects.filter(agent__matricule="ARPTC/0006/2014").count(), 2)

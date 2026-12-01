@@ -133,7 +133,7 @@ async function enregistre(summary: string) {
   toast.add({
     severity: 'success',
     summary,
-    detail: 'Joignez la décision puis soumettez-la depuis la chronologie.',
+    detail: 'Joignez la décision puis soumettez la saisie depuis la chronologie.',
     life: 5000,
   })
   await charger()
