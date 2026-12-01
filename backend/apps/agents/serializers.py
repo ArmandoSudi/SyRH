@@ -32,6 +32,8 @@ AFFECTATION_FIELDS = [
     "fonction_code",
     "fonction_nom",
     "date_effet",
+    "reference_decision",  # transfers D1, D15
+    "date_decision",
 ]
 CLASSEMENT_FIELDS = [
     "id",

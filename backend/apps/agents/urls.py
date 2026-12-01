@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from .classement_views import ClassementViewSet
+from .carriere_views import AffectationViewSet, ClassementViewSet
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
@@ -25,6 +25,8 @@ fins = FinDependanceViewSet.as_view({"post": "create"})
 fin_detail = FinDependanceViewSet.as_view({"patch": "partial_update"})
 classements = ClassementViewSet.as_view({"get": "list", "post": "create"})
 classement_detail = ClassementViewSet.as_view({"patch": "partial_update"})
+affectations = AffectationViewSet.as_view({"get": "list", "post": "create"})
+affectation_detail = AffectationViewSet.as_view({"patch": "partial_update"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -46,6 +48,12 @@ urlpatterns = [
     path("<int:agent_pk>/classements/", classements, name="agents-classements"),
     path(
         "<int:agent_pk>/classements/<int:pk>/", classement_detail, name="agents-classement-detail"
+    ),
+    path("<int:agent_pk>/affectations/", affectations, name="agents-affectations"),
+    path(
+        "<int:agent_pk>/affectations/<int:pk>/",
+        affectation_detail,
+        name="agents-affectation-detail",
     ),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),
