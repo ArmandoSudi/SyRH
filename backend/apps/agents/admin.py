@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 
 from apps.core.admin import BaseModelAdmin
@@ -17,7 +18,7 @@ from .models import (
     ImportDossiers,
     PieceJointe,
 )
-from .validation import ouvrir_operation
+from .validation import ajuster_type, ouvrir_operation
 
 
 class CoordonneesInline(admin.StackedInline):
@@ -131,14 +132,30 @@ class AffectationInline(ValidationColumn, admin.TabularInline):
         )
 
 
+class ClassementForm(forms.ModelForm):
+    """A new classification entered here goes through the workflow, so a promotion or
+    an advancement follows its rules (promotions D3 to D7)."""
+
+    class Meta:
+        model = Classement
+        fields = ["date_effet", "echelon", "reference_decision", "date_decision"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
 class ClassementInline(ValidationColumn, admin.TabularInline):
     """An agent's classifications, in date order, on the agent page (position history
-    D18). The échelon names its grade; never deleted (D15)."""
+    D18). The échelon names its grade; never deleted (D15). The decision of a
+    promotion or an advancement is entered with it (promotions D1)."""
 
     model = Classement
+    form = ClassementForm
     extra = 1
     can_delete = False
-    fields = [*["date_effet", "echelon"], "validation"]
+    fields = ["date_effet", "echelon", "reference_decision", "date_decision", "validation"]
     readonly_fields = ["validation"]
     ordering = ["date_effet"]
 
@@ -197,6 +214,8 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
             # Validation workflow D13: a new event opens its operation, in brouillon.
             if nouveau and isinstance(row, (Contrat, Affectation, Classement, Conjoint, Enfant)):
                 ouvrir_operation(row, author)
+            elif isinstance(row, Classement):
+                ajuster_type(row, author)  # promotions D8
         formset.save_m2m()
 
 

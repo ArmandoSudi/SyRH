@@ -784,6 +784,29 @@ CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
 CLASSEMENT_AGENT_FIXED = "Un classement ne peut pas passer à un autre agent."
 CLASSEMENT_NEVER_DELETED = "Un classement n'est jamais supprimé : corrigez-le."
 ECHELON_FERME = "L'échelon « {ref} » n'est pas ouvert le {jour}."
+# Promotions D3 to D7.
+CLASSEMENT_PAS_SUPERIEUR = (
+    "Le nouveau classement doit être supérieur au précédent ({precedent}) : une catégorie, "
+    "un grade ou un échelon plus élevé."
+)
+DECISION_REQUISE = "La {champ} de la décision est obligatoire pour une promotion."
+DECISION_INCOMPLETE = "Indiquez aussi la {champ} de la décision."
+DECISION_FUTURE = "La date de décision ne peut pas être dans le futur."
+CLASSEMENT_PAS_DERNIER = (
+    "Un changement de classement se place après le dernier classement de l'agent ({dernier})."
+)
+CLASSEMENT_EN_COURS = (
+    "Un changement de classement de cet agent est déjà en cours ({encours}) : "
+    "faites-le aboutir avant d'en saisir un autre."
+)
+DECISION_PAIRE = "La référence et la date de la décision vont ensemble."
+
+
+def rang_echelon(echelon) -> tuple[int, int, int]:
+    """Where an échelon stands in the grid: catégorie rank, grade rank, échelon number
+    (promotions D3). A higher tuple is a higher classification."""
+    grade = echelon.grade
+    return (grade.categorie.rang, grade.rang, echelon.numero)
 
 
 class Classement(BaseModel):
@@ -810,6 +833,14 @@ class Classement(BaseModel):
         "date d'effet",
         help_text="Premier jour où le classement s'applique ; il court jusqu'au suivant.",
     )
+    # Promotions D1, D4: the decision behind a promotion or an advancement.
+    reference_decision = models.CharField(
+        "référence de la décision",
+        max_length=100,
+        blank=True,
+        help_text="Obligatoire pour une promotion, facultative pour un avancement d'échelon.",
+    )
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
     operation = models.ForeignKey(
         "validations.Operation",
         verbose_name="opération",
@@ -835,6 +866,13 @@ class Classement(BaseModel):
                 name="classement_un_par_date",
                 violation_error_message=CLASSEMENT_DATE_PRISE,
             ),
+            # Promotions D4: a decision has both its reference and its date, or neither.
+            models.CheckConstraint(
+                condition=Q(reference_decision="", date_decision__isnull=True)
+                | (~Q(reference_decision="") & Q(date_decision__isnull=False)),
+                name="classement_decision_complete",
+                violation_error_message=DECISION_PAIRE,
+            ),
         ]
 
     def __str__(self):
@@ -858,8 +896,109 @@ class Classement(BaseModel):
     def date_evenement(self) -> date:
         return self.date_effet
 
+    # Promotions D3, D7: set by the HR screen and the admin on a new row entered
+    # through the workflow; rows from scripts, imports and the hiring leave it off.
+    circuit = False
+
+    def autres(self):
+        """The agent's other classifications that take part in the history: validated
+        or pending, not rejected (promotions D3, D6)."""
+        rows = Classement.objects.filter(agent_id=self.agent_id).exclude(
+            operation__statut=StatutOperation.REJETEE
+        )
+        return rows.exclude(pk=self.pk) if self.pk else rows
+
+    def precedent(self) -> "Classement | None":
+        """The classification this one follows (promotions D3)."""
+        if not (self.agent_id and self.date_effet):
+            return None
+        return (
+            self.autres()
+            .filter(date_effet__lt=self.date_effet)
+            .select_related("echelon__grade__categorie")
+            .order_by("-date_effet")
+            .first()
+        )
+
+    def est_changement(self) -> bool:
+        """A promotion or an advancement entered through the workflow (promotions D3)."""
+        from apps.validations.models import CHANGEMENTS_CLASSEMENT
+
+        if self.operation_id:
+            return self.operation.type_operation in CHANGEMENTS_CLASSEMENT
+        return self.pk is None and self.circuit
+
+    def genre_changement(self) -> str | None:
+        """Promotion when the grade differs from the previous row's, Avancement
+        otherwise, None without a previous row (promotions D2, D8)."""
+        from apps.validations.models import TypeOperation
+
+        precedent = self.precedent()
+        if precedent is None or not self.echelon_id:
+            return None
+        if precedent.echelon.grade_id != self.echelon.grade_id:
+            return TypeOperation.PROMOTION
+        return TypeOperation.AVANCEMENT
+
+    def check_decision(self, changement: bool, errors: dict[str, list[str]]) -> None:
+        """Promotions D4, D5: decision required for a promotion, both fields together,
+        decided no later than today."""
+        from apps.validations.models import TypeOperation
+
+        reference = (self.reference_decision or "").strip()
+        self.reference_decision = reference
+        if changement and self.genre_changement() == TypeOperation.PROMOTION:
+            missing = {"reference_decision": not reference, "date_decision": not self.date_decision}
+            message = DECISION_REQUISE
+        else:
+            missing = {
+                "reference_decision": bool(self.date_decision) and not reference,
+                "date_decision": bool(reference) and not self.date_decision,
+            }
+            message = DECISION_INCOMPLETE
+        labels = {"reference_decision": "référence", "date_decision": "date"}
+        for field, absent in missing.items():
+            if absent:
+                errors.setdefault(field, []).append(message.format(champ=labels[field]))
+        if self.date_decision and self.date_decision > timezone.localdate():
+            errors.setdefault("date_decision", []).append(DECISION_FUTURE)
+
+    def check_changement(self, errors: dict[str, list[str]]) -> None:
+        """Promotions D3, D6, D7, for a promotion or an advancement only."""
+        if not (self.agent_id and self.date_effet and self.echelon_id):
+            return
+        dernier = self.autres().order_by("-date_effet").first()
+        if dernier is not None and dernier.date_effet >= self.date_effet:
+            errors.setdefault("date_effet", []).append(
+                CLASSEMENT_PAS_DERNIER.format(dernier=fr(dernier.date_effet))
+            )
+        precedent = self.precedent()
+        if precedent is not None and rang_echelon(self.echelon) <= rang_echelon(precedent.echelon):
+            errors.setdefault("echelon", []).append(
+                CLASSEMENT_PAS_SUPERIEUR.format(precedent=precedent.echelon)
+            )
+        if self.pk is None:
+            from apps.validations.models import CHANGEMENTS_CLASSEMENT
+
+            encours = (
+                Classement.objects.filter(
+                    agent_id=self.agent_id,
+                    operation__type_operation__in=CHANGEMENTS_CLASSEMENT,
+                    operation__statut__in=[StatutOperation.BROUILLON, *EN_COURS],
+                )
+                .select_related("echelon__grade")
+                .first()
+            )
+            if encours is not None:
+                errors.setdefault("__all__", []).append(
+                    CLASSEMENT_EN_COURS.format(
+                        encours=f"{encours.echelon} au {fr(encours.date_effet)}"
+                    )
+                )
+
     def check_rules(self) -> None:
-        """Échelon open on the date, date under contract, agent fixed (D9, D10, D14).
+        """Échelon open on the date, date under contract, agent fixed (D9, D10, D14);
+        a promotion or an advancement also follows promotions D3 to D7.
 
         An échelon opens and closes within its grade, so an open échelon has an
         open grade.
@@ -870,6 +1009,10 @@ class Classement(BaseModel):
         if agent_change(self):
             errors["agent"] = [CLASSEMENT_AGENT_FIXED]
         check_operation_libre(self, errors)
+        changement = self.est_changement()
+        if changement:
+            self.check_changement(errors)
+        self.check_decision(changement, errors)
         if errors:
             raise ValidationError(errors)
 
