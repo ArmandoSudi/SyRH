@@ -130,6 +130,14 @@ specs/              this constitution
   not checked. Its operation's type follows its kind (`ajuster_type`). Entered through
   `/api/agents/<id>/classements/` (`classement_views.py`), which lists the history with each
   row's previous classification.
+- **Transfers and function changes** (roadmap 3.2): the same pattern on `agents.Affectation`,
+  one Mutation type whether the unit, the function or both change; the decision is always
+  required. The rules shared by both histories live in `ChangementCarriere` (`apps/agents/
+  models.py`): `autres()`, `precedent()`, the decision check, after the latest row, one change in
+  progress; attaching a saved row to its operation (`save(update_fields=["operation"])`) skips
+  them. A post of chef de bureau or higher has one holder per unit (`Affectation.titulaire()`),
+  checked on every workflow entry, hiring included. Entered through
+  `/api/agents/<id>/affectations/`; both career endpoints live in `carriere_views.py`.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates

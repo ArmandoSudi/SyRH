@@ -124,6 +124,28 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and phase 3.1.
   open on the effective date, the current post for reference, and the decision fields.
 - **D15 — Timeline.** The timeline shows the decision of a Mutation in its details.
 
+## Findings
+
+- **Attaching the operation re-saved the row through every rule.** `ouvrir_operation` saves the
+  row a second time to set its operation; rows from scripts and tests were then checked as
+  transfers and refused for want of a decision. That save now skips the change rules: it changes
+  nothing the row records.
+- **A first assignment is not a transfer.** The admin's first assignment of an agent is marked
+  `circuit` but has nothing to change from, so it needs no decision (D3 reads the previous row).
+- **The hiring needs no `circuit` flag.** Its assignment already carries the Engagement
+  operation when it is checked, which is what D9 keys on.
+- **Same date, clearer message.** A change dated on the latest row's date is left to the unique
+  constraint ("already an assignment on this date") rather than "after the latest row".
+- **General refusals were hidden next to field errors.** `ApiError` moves `non_field_errors` into
+  its message, so a dialog showing field errors dropped the general one (found in the
+  walkthrough: the "same post" refusal). The career dialogs now read them with
+  `messagesHorsChamps()`. The dependant dialogs (wife, child, end of status) have the same code
+  and the same gap.
+- **The scratch walkthrough needs `create_demo_sorties`.** The screenshot script's earlier
+  sections read the exit and suspension reasons, which `create_demo_agents` does not load; its
+  audit section also expects history the fresh scratch database does not have, so a partial run
+  stops there after the requested shots are saved.
+
 ## Open points
 
 - **Several holders by design?** If a unit legitimately has two chefs (a deputy, a co-head), D8
