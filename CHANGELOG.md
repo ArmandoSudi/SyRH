@@ -19,7 +19,15 @@ the work is merged.
   names the current holder. Once validated, entries waiting for an outgoing chef go to the new one.
 - The career dialogs now show a general refusal (such as "same post") next to field errors.
 - Migration `agents.0017` adds the decision to assignments: run `migrate`.
-<!-- commits: 813c886 dafa85c 1bd8e67 98cdf23 3ebac45 1c083f7 9585f4c 595b278 1810ee2 f3e7ad4 45b3eb7 5911a07 dd11cc3 55c1aee 79e0ab1 5dea811 -->
+- Interim assignments (roadmap 3.3): Gestion de carrière records, from the **Intérims** list of the
+  Carrière card, an agent holding a chef de bureau, chef de service or directeur post for a
+  period, on its decision. SyRH names the holder replaced (or a vacant post), refuses overlaps
+  and the agent's own post, and the summary shows the interim in force today.
+- While a validated interim is in force, the interim holder validates the entries that would go to
+  the replaced holder, Direction RH approvals included, and hands them back after the last day.
+- Migrations `agents.0018`, `validations.0010` and `validations.0011` add interims and their
+  approval rule (off): run `migrate`. `create_demo_agents` adds two demo interims.
+<!-- commits: 813c886 dafa85c 1bd8e67 98cdf23 3ebac45 1c083f7 9585f4c 595b278 1810ee2 f3e7ad4 45b3eb7 5911a07 dd11cc3 55c1aee 79e0ab1 5dea811 6175df6 f9e240b e573ba2 fdf0141 49c3027 f289328 c6848d6 -->
 
 ## 2026-11-29
 
