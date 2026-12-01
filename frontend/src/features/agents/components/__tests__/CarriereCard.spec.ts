@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
 
+import * as affectationsApi from '@/features/agents/api/affectations'
 import * as api from '@/features/agents/api/classements'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -15,6 +16,7 @@ vi.mock('@/features/agents/api/classements', async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   listClassements: vi.fn<typeof api.listClassements>(),
 }))
+vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/referentiels/api/referentiels')
 
 function operation(statut: StatutOperation, motif: string | null = null): OperationEvenement {
@@ -67,6 +69,46 @@ const PROMOTION: api.ClassementHistorique = {
   operation: operation('validee'),
 }
 
+const POSTE_INITIAL: affectationsApi.AffectationHistorique = {
+  id: 11,
+  unite: 3,
+  unite_code: 'BAUT',
+  unite_nom: 'Bureau Autorisations',
+  unite_type: 'bureau',
+  fonction: 4,
+  fonction_code: 'ATB',
+  fonction_nom: 'Attaché de bureau',
+  date_effet: '2018-01-01',
+  reference_decision: '',
+  date_decision: null,
+  precedent: null,
+  genre: null,
+  genre_libelle: null,
+  operation: null,
+}
+const MUTATION: affectationsApi.AffectationHistorique = {
+  ...POSTE_INITIAL,
+  id: 12,
+  unite: 2,
+  unite_code: 'BCAR',
+  unite_nom: 'Bureau Carrière',
+  date_effet: '2026-03-01',
+  reference_decision: 'DEC/2026/4',
+  date_decision: '2026-02-10',
+  precedent: {
+    id: 11,
+    unite: 3,
+    unite_code: 'BAUT',
+    unite_nom: 'Bureau Autorisations',
+    fonction: 4,
+    fonction_nom: 'Attaché de bureau',
+    date_effet: '2018-01-01',
+  },
+  genre: 'mutation',
+  genre_libelle: 'Mutation',
+  operation: operation('soumise'),
+}
+
 function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1,
@@ -95,6 +137,7 @@ describe('CarriereCard', () => {
     setActivePinia(createPinia())
     signIn()
     vi.mocked(api.listClassements).mockResolvedValue([PROMOTION, EMBAUCHE])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([MUTATION, POSTE_INITIAL])
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -140,5 +183,27 @@ describe('CarriereCard', () => {
     expect(wrapper.find('[data-test="carriere-ajouter"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="carriere-en-cours"]').text()).toContain('A1 éch. 1')
     expect(wrapper.find('[data-test="carriere-statut"]').text()).toBe('soumise')
+  })
+
+  it('lists the posts with old → new, the decision and a change in progress (transfers D14)', async () => {
+    signIn('agents.add_affectation')
+    const wrapper = await mountCard()
+    expect(affectationsApi.listAffectations).toHaveBeenCalledWith(7)
+    const lignes = wrapper.findAll('[data-test="poste-ligne"]')
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0]!.text()).toContain('Mutation')
+    expect(lignes[0]!.find('[data-test="poste-detail"]').text()).toContain('BAUT')
+    expect(lignes[0]!.find('[data-test="poste-detail"]').text()).toContain('BCAR')
+    expect(lignes[0]!.find('[data-test="poste-decision"]').text()).toBe(
+      'Décision DEC/2026/4 du 10/02/2026',
+    )
+    expect(wrapper.find('[data-test="poste-ajouter"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="poste-en-cours"]').text()).toContain('BCAR')
+  })
+
+  it('hides the post actions without the permission', async () => {
+    const wrapper = await mountCard()
+    expect(wrapper.find('[data-test="poste-ajouter"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="poste-corriger"]').exists()).toBe(false)
   })
 })

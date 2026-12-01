@@ -38,8 +38,13 @@ export function detailEvenement(evenement: EvenementEtat): string {
       const essai = d.fin_periode_essai ? `, essai jusqu'au ${formatDate(d.fin_periode_essai)}` : ''
       return `${d.type_nom} (${d.type_code}) ${periode}${essai}`
     }
-    case 'affectation':
-      return `${d.unite_code} — ${d.unite_nom} · ${d.fonction_nom}`
+    case 'affectation': {
+      const poste = `${d.unite_code} — ${d.unite_nom} · ${d.fonction_nom}`
+      // Transfers D15: the decision behind a transfer or a function change.
+      return d.reference_decision
+        ? `${poste} · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : poste
+    }
     case 'classement': {
       const classement = `Grade ${d.grade_code} — ${d.grade_nom}, échelon ${d.echelon_numero} (catégorie ${d.categorie_code})`
       // Promotions D15: the decision behind a promotion or an advancement.
