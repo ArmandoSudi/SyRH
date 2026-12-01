@@ -6,6 +6,7 @@ import ToastService from 'primevue/toastservice'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as api from '@/features/agents/api/agents'
+import * as classementsApi from '@/features/agents/api/classements'
 import * as evenementsApi from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as referentiels from '@/features/referentiels/api/referentiels'
@@ -15,6 +16,7 @@ import { ApiError } from '@/shared/utils/http'
 import AgentSummaryView from '../AgentSummaryView.vue'
 
 vi.mock('@/features/agents/api/agents')
+vi.mock('@/features/agents/api/classements')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
 vi.mock('@/features/validations/api/validations')
@@ -188,6 +190,7 @@ describe('AgentSummaryView', () => {
     vi.mocked(api.fetchAgentDetail).mockResolvedValue(AGENT)
     vi.mocked(evenementsApi.listEvenements).mockResolvedValue(EVENEMENTS)
     vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+    vi.mocked(classementsApi.listClassements).mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -202,6 +205,12 @@ describe('AgentSummaryView', () => {
     expect(wrapper.find('[data-test="fiche-age"]').text()).toBe('40 ans')
     expect(wrapper.find('[data-test="fiche-anciennete"]').text()).toBe('17 ans 2 mois')
     expect(wrapper.find('[data-test="fiche-engagement"]').text()).toBe('02/01/2008')
+  })
+
+  it('shows the Carrière card with the classification history (promotions D14)', async () => {
+    const { wrapper } = await mountAt('/agents/7')
+    expect(classementsApi.listClassements).toHaveBeenCalledWith(7)
+    expect(wrapper.find('[data-test="fiche-carriere"]').exists()).toBe(true)
   })
 
   it('shows the current position with the unit path', async () => {

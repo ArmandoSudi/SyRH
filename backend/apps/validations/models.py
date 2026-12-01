@@ -30,6 +30,10 @@ class TypeOperation(models.TextChoices):
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
 
 
+# Promotions D3, D8: the operation types of a classification change.
+CHANGEMENTS_CLASSEMENT = (TypeOperation.PROMOTION, TypeOperation.AVANCEMENT)
+
+
 class StatutOperation(models.TextChoices):
     BROUILLON = "brouillon", "Brouillon"
     SOUMISE = "soumise", "Soumise"

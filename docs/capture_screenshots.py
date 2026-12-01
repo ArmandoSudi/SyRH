@@ -819,6 +819,42 @@ with sync_playwright() as p:
         page.locator("[data-test=import-enregistre]").wait_for()
         shot(page, "65-import-fait")
 
+    # --- Promotions (creates one: take these against the scratch servers) ------
+    CARRIERE_SHOTS = {"66-fiche-carriere", "67-classement-ajouter", "68-classement-brouillon"}
+    if not only or only & CARRIERE_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0008/2016')}")
+        page.locator("[data-test=carriere-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
+        shot(page, "66-fiche-carriere")
+
+    if not only or only & {"67-classement-ajouter", "68-classement-brouillon"}:
+        # A promotion from AGE to AEP, with its decision.
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0009/2018')}")
+        page.locator("[data-test=carriere-ajouter]").click()
+        page.locator("[data-test=classement-dialog]").wait_for()
+        page.locator("[data-test=c-date-effet] input").fill("01/11/2026")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=c-grade]").click()
+        page.get_by_role("option", name=re.compile("^AEP")).click()
+        page.locator("[data-test=c-echelon]").click()
+        page.get_by_role("option", name="Échelon 1").click()
+        page.locator("[data-test=c-reference]").fill("DEC/DG/2026/171")
+        page.locator("[data-test=c-date-decision] input").fill("05/11/2026")
+        page.keyboard.press("Escape")
+        shot(page, "67-classement-ajouter")
+        page.locator("[data-test=classement-enregistrer]").click()
+        page.locator("[data-test=carriere-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
+        shot(page, "68-classement-brouillon")
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

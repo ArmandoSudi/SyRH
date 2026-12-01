@@ -371,3 +371,34 @@ class DemoCircuitTests(TestCase):
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 fins de qualité de dépendant créées", out.getvalue())
+
+
+class DemoPromotionsTests(TestCase):
+    """The demo promotions and advancements (promotions, group 5)."""
+
+    @override_settings(DEBUG=True)
+    def test_decisions_and_a_promotion_awaiting_approval_once(self):
+        from apps.validations.models import StatutOperation
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        retro = Classement.objects.get(
+            agent__matricule="ARPTC/0004/2011", date_effet=date(2021, 7, 1)
+        )
+        self.assertEqual(retro.reference_decision, "DEC/DG/2021/112")
+        self.assertGreater(retro.date_decision, retro.date_effet)
+        avancement = Classement.objects.get(
+            agent__matricule="ARPTC/0008/2016", date_effet=date(2025, 1, 1)
+        )
+        self.assertEqual(avancement.reference_decision, "")
+
+        attente = Classement.objects.select_related("operation").get(
+            agent__matricule="ARPTC/0011/2022", date_effet=date(2026, 10, 1)
+        )
+        self.assertEqual(attente.operation.type_operation, "promotion")
+        self.assertEqual(attente.operation.statut, StatutOperation.A_APPROUVER)
+        self.assertEqual(attente.pieces_jointes.count(), 1)
+        self.assertEqual(attente.agent.classement_au(date(2026, 12, 1)).echelon.grade.code, "AGM")
+
+        call_command("create_demo_agents", stdout=StringIO())
+        self.assertEqual(Classement.objects.filter(agent__matricule="ARPTC/0011/2022").count(), 2)

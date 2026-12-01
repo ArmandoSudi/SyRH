@@ -656,6 +656,45 @@ submit from the agent's summary; one already submitted cannot be changed until i
 rejected. The **Direction RH** corrects contact details there, on the **Coordonnées**
 page, and enters those missing.
 
+### Record a promotion or an échelon advancement (Nouveau classement)
+
+For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the
+agent's summary: the **Carrière** card lists every classification, newest first, with the
+classification it follows, its kind (**Promotion** when the grade changes, **Avancement
+d'échelon** otherwise), its effective date, its decision and its status.
+
+![The Carrière card: an advancement to the 2025 grid, then a promotion](./screenshots/66-fiche-carriere.png)
+
+Click **Nouveau classement**. Enter the effective date, then choose the grade and the échelon:
+SyRH offers only those open on that date and higher than the previous classification (a higher
+catégorie, a higher grade, or a higher échelon in the same grade). Enter the reference and date
+of the decision, and click **Enregistrer**.
+
+![Recording a promotion with its decision](./screenshots/67-classement-ajouter.png)
+
+- A promotion needs its decision reference and date; they are marked **(obligatoire)** as soon
+  as the grade changes. For an échelon advancement they are optional. Moving to the new grid of
+  the same grade (same code) is an advancement.
+- The effective date may be in the past (a retroactive decision) or in the future. The decision
+  date cannot be in the future.
+- A new classification comes after the agent's latest one, and only one change at a time: while
+  a promotion or an advancement is a draft or awaiting validation, **Nouveau classement** is
+  greyed out and says which change to finish first. A rejected change does not block.
+- A lower classification is refused here: downgrades will come with sanctions.
+
+The change is saved as a **Brouillon** and appears on the timeline as **Promotion** or
+**Avancement d'échelon**, with its decision. The agent keeps the previous grade everywhere until
+the change is validated and its effective date reached. Attach the **Décision** to the event on
+the agent's [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées)
+(required for a promotion), then click **Soumettre** on the timeline. A promotion goes to your
+superior, then to the Direction RH for approval; an advancement stops at your superior (see
+[Which types need the Direction RH's approval](#which-types-need-the-direction-rhs-approval)).
+
+![The promotion saved as a draft](./screenshots/68-classement-brouillon.png)
+
+While it is a draft or after a rejection, **Corriger** reopens the form; changing the grade turns
+an advancement into a promotion or back. Once submitted, it cannot be changed until the decision.
+
 ### Record an agent's wife (Enregistrer l'épouse)
 
 For **Administration du personnel** and its head of service, on receipt of the marriage

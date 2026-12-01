@@ -43,6 +43,8 @@ export interface DetailsEvenement {
   grade_nom?: string
   echelon_numero?: number
   categorie_code?: string
+  reference_decision?: string
+  date_decision?: string | null
   // conjoint (wife D5)
   nom?: string
   postnom?: string

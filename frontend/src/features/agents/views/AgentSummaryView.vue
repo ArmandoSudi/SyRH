@@ -27,6 +27,7 @@ import {
   formatAnciennete,
   nomComplet,
 } from '@/features/agents/components/fiche'
+import CarriereCard from '@/features/agents/components/CarriereCard.vue'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
 import FinDependanceDialog, {
@@ -436,6 +437,7 @@ const coordonnees = computed<[string, string][]>(() => {
           </dl>
           <p v-else class="sy-muted">Aucun compte en vigueur.</p>
         </section>
+        <CarriereCard :agent-id="agent.id" @change="charger(agent.id)" />
         <section class="sy-card" data-test="fiche-dependants">
           <h2 class="sy-card-title titre-carte">
             <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>

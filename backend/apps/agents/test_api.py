@@ -418,6 +418,8 @@ class PositionApiTests(TestCase):
                 "grade_nom": "Attaché",
                 "categorie_code": "A",
                 "date_effet": "2020-03-01",
+                "reference_decision": "",
+                "date_decision": None,
                 "cree_par": None,
                 "modifie_par": None,
             },

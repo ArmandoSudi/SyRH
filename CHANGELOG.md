@@ -3,6 +3,18 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-01
+
+- Promotions and échelon advancements (roadmap 3.1): Gestion de carrière records them from the
+  new **Carrière** card on the agent summary, with the decision reference and date (required for
+  a promotion). Only higher classifications are offered, one change at a time, and the old grade
+  stays in force until the change is validated; a promotion also needs the Direction RH's approval.
+- The timeline shows each promotion's decision, and moving to the new grid of the same grade now
+  counts as an advancement, not a promotion.
+- Migration `agents.0016` adds the decision fields: run `migrate`. Run `create_demo_users` before
+  `create_demo_agents` to get the demo promotion that awaits approval.
+<!-- commits: 813c886 dafa85c 1bd8e67 98cdf23 3ebac45 1c083f7 9585f4c 595b278 -->
+
 ## 2026-11-29
 
 - Data import (roadmap 2.15): the Direction RH loads existing agents, their contracts,
