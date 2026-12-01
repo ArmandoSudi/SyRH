@@ -21,7 +21,7 @@ import {
   fetchGrades,
 } from '@/features/referentiels/api/referentiels'
 import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
-import { ApiError, type FieldErrors } from '@/shared/utils/http'
+import { ApiError, messagesHorsChamps, type FieldErrors } from '@/shared/utils/http'
 
 /**
  * Records a promotion or an échelon advancement, or corrects one while it is a draft or
@@ -125,9 +125,9 @@ async function enregistrer() {
     emit('enregistre', row)
   } catch (e) {
     if (e instanceof ApiError) {
-      const { agent, non_field_errors: autres, __all__: tous, ...champs } = e.fieldErrors
+      const { agent, __all__: tous, ...champs } = e.fieldErrors
       errors.value = champs
-      const message = [...(agent ?? []), ...(autres ?? []), ...(tous ?? [])].join(' ')
+      const message = [...(agent ?? []), ...(tous ?? []), ...messagesHorsChamps(e)].join(' ')
       general.value = message || (Object.keys(champs).length ? null : e.message)
     } else {
       general.value = e instanceof Error ? e.message : String(e)

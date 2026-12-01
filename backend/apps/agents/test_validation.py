@@ -262,7 +262,10 @@ class OpeningTests(Base):
                    if i.formset.model is Affectation)  # fmt: skip
         n = page.context["inline_admin_formsets"][2].formset.initial_form_count()
         data.update({f"{aff}-{n}-date_effet": "2026-02-01", f"{aff}-{n}-unite": self.baut.pk,
-                     f"{aff}-{n}-fonction": self.f_atb.pk})  # fmt: skip
+                     f"{aff}-{n}-fonction": self.f_atb.pk,
+                     # Transfers D3: a transfer entered here carries its decision.
+                     f"{aff}-{n}-reference_decision": "DEC/2026/7",
+                     f"{aff}-{n}-date_decision": "2026-01-15"})  # fmt: skip
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 302, getattr(response, "context", None)
                          and response.context["errors"])  # fmt: skip

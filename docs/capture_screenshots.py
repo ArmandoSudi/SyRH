@@ -855,6 +855,45 @@ with sync_playwright() as p:
         page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
         shot(page, "68-classement-brouillon")
 
+    # --- Transfers (creates one: take these against the scratch servers) -------
+    POSTE_SHOTS = {"69-fiche-postes", "70-affectation-ajouter", "71-affectation-brouillon"}
+    if not only or only & POSTE_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0004/2011')}")
+        page.locator("[data-test=poste-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
+        shot(page, "69-fiche-postes")
+
+    if not only or only & {"70-affectation-ajouter", "71-affectation-brouillon"}:
+        # The driver of the Logistique service moves to Administration du personnel.
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0009/2018')}")
+        page.locator("[data-test=poste-ajouter]").click()
+        page.locator("[data-test=affectation-dialog]").wait_for()
+        page.locator("[data-test=a-date-effet] input").fill("01/11/2026")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=a-unite]").click()
+        page.locator(".p-treeselect-overlay input").fill("DRH-ADM")
+        # The filter keeps the parent collapsed: open it, then pick the service.
+        page.get_by_role("treeitem", name="DRH — Direction des Ressources humaines").locator(
+            ".p-tree-node-toggle-button").first.click()  # fmt: skip
+        page.get_by_role("treeitem", name="DRH-ADM — Service Administration du personnel").locator(
+            ".p-tree-node-label").first.click()  # fmt: skip
+        page.locator("[data-test=a-reference]").fill("DEC/DG/2026/176")
+        page.locator("[data-test=a-date-decision] input").fill("20/10/2026")
+        page.keyboard.press("Escape")
+        shot(page, "70-affectation-ajouter")
+        page.locator("[data-test=affectation-enregistrer]").click()
+        page.locator("[data-test=poste-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
+        shot(page, "71-affectation-brouillon")
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

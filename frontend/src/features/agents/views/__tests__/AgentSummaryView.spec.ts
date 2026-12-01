@@ -6,6 +6,7 @@ import ToastService from 'primevue/toastservice'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as api from '@/features/agents/api/agents'
+import * as affectationsApi from '@/features/agents/api/affectations'
 import * as classementsApi from '@/features/agents/api/classements'
 import * as evenementsApi from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -17,6 +18,7 @@ import AgentSummaryView from '../AgentSummaryView.vue'
 
 vi.mock('@/features/agents/api/agents')
 vi.mock('@/features/agents/api/classements')
+vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
 vi.mock('@/features/validations/api/validations')
@@ -191,6 +193,7 @@ describe('AgentSummaryView', () => {
     vi.mocked(evenementsApi.listEvenements).mockResolvedValue(EVENEMENTS)
     vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
     vi.mocked(classementsApi.listClassements).mockResolvedValue([])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
   })
 
   afterEach(() => {

@@ -13,7 +13,13 @@ the work is merged.
   counts as an advancement, not a promotion.
 - Migration `agents.0016` adds the decision fields: run `migrate`. Run `create_demo_users` before
   `create_demo_agents` to get the demo promotion that awaits approval.
-<!-- commits: 813c886 dafa85c 1bd8e67 98cdf23 3ebac45 1c083f7 9585f4c 595b278 -->
+- Transfers and function changes (roadmap 3.2): Gestion de carrière records them from the
+  **Postes** list of the Carrière card, always with their decision, and the superior validates
+  them. A unit has one chef de bureau, chef de service or directeur at a time, at hiring too: SyRH
+  names the current holder. Once validated, entries waiting for an outgoing chef go to the new one.
+- The career dialogs now show a general refusal (such as "same post") next to field errors.
+- Migration `agents.0017` adds the decision to assignments: run `migrate`.
+<!-- commits: 813c886 dafa85c 1bd8e67 98cdf23 3ebac45 1c083f7 9585f4c 595b278 1810ee2 f3e7ad4 45b3eb7 5911a07 dd11cc3 55c1aee 79e0ab1 5dea811 -->
 
 ## 2026-11-29
 

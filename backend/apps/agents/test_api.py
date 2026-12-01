@@ -403,6 +403,8 @@ class PositionApiTests(TestCase):
                 "fonction_code": "CS",
                 "fonction_nom": "Chef de service",
                 "date_effet": "2023-01-01",
+                "reference_decision": "",
+                "date_decision": None,
                 "cree_par": None,
                 "modifie_par": None,
             },
@@ -443,6 +445,8 @@ class PositionApiTests(TestCase):
                 "fonction_code": "CS",
                 "fonction_nom": "Chef de service",
                 "date_effet": "2023-01-01",
+                "reference_decision": "",
+                "date_decision": None,
             },
         )
         # The promotion of 01/01/2025 is not current yet.

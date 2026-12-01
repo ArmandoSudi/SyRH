@@ -8,7 +8,7 @@ from apps.audit.models import EntreeAudit
 from apps.validations import services
 from apps.validations.models import TypeOperation
 
-from .classement_views import EN_VALIDATION, PAS_UN_CHANGEMENT
+from .carriere_views import EN_VALIDATION, PAS_UN_CHANGEMENT
 from .models import DECISION_REQUISE, Classement
 from .test_access import member
 from .test_promotion_validation import Base

@@ -82,7 +82,7 @@ in SyRH.
 ## Milestone 3 — Gestion de carrière
 
 - [x] **3.1 Promotions** — old and new grade, effective date, decision reference (`CAR-06`).
-- [ ] **3.2 Transfers and function changes** (`CAR-08`).
+- [x] **3.2 Transfers and function changes** (`CAR-08`).
 - [ ] **3.3 Interim assignments** — post, replaced holder, dates (`CAR-09`).
 - [ ] **3.4 Suspensions** — mise en disponibilité (2 years, one renewal) and détachement, with
   return to service; no pay or benefits, dependants included (`CAR-08`, `Q4`).

@@ -1,4 +1,3 @@
-import type { ClassementHistorique } from '@/features/agents/api/classements'
 import { ouvertLe } from '@/features/agents/components/engagement'
 import type { Categorie, Echelon, Grade } from '@/features/referentiels/api/referentiels'
 
@@ -48,13 +47,20 @@ export function gradesOfferts(grille: Grille, echelons: Echelon[]): Grade[] {
   return grille.grades.filter((g) => ids.has(g.id))
 }
 
-/** The row a new change follows: the latest one that is not rejected (promotions D3). */
-export function dernierClassement(rows: ClassementHistorique[]): ClassementHistorique | null {
+/** A row of a career history: its kind and operation are all the helpers read. */
+interface LigneCarriere {
+  genre: string | null
+  operation: { statut: string } | null
+}
+
+/** The row a new change follows: the latest one that is not rejected (promotions D3,
+ * transfers D5). */
+export function dernierClassement<T extends LigneCarriere>(rows: T[]): T | null {
   return rows.find((r) => r.operation?.statut !== 'rejetee') ?? null
 }
 
-/** A change still in progress blocks a new one (promotions D7). */
-export function changementEnCours(rows: ClassementHistorique[]): ClassementHistorique | null {
+/** A change still in progress blocks a new one (promotions D7, transfers D6). */
+export function changementEnCours<T extends LigneCarriere>(rows: T[]): T | null {
   return (
     rows.find(
       (r) =>
