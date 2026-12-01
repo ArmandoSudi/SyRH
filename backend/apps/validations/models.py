@@ -32,6 +32,8 @@ class TypeOperation(models.TextChoices):
 
 # Promotions D3, D8: the operation types of a classification change.
 CHANGEMENTS_CLASSEMENT = (TypeOperation.PROMOTION, TypeOperation.AVANCEMENT)
+# Transfers D2, D7: a transfer and a function change are one type.
+CHANGEMENTS_AFFECTATION = (TypeOperation.MUTATION,)
 
 
 class StatutOperation(models.TextChoices):

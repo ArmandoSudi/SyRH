@@ -629,6 +629,18 @@ AFFECTATION_AGENT_FIXED = "Une affectation ne peut pas passer à un autre agent.
 AFFECTATION_NEVER_DELETED = "Une affectation n'est jamais supprimée : corrigez-la."
 UNITE_FERMEE = "L'unité « {ref} » n'est pas ouverte le {jour}."
 FONCTION_FERMEE = "La fonction « {ref} » n'est pas ouverte le {jour}."
+# Transfers D2, D5, D6.
+AFFECTATION_INCHANGEE = (
+    "L'agent est déjà dans cette unité avec cette fonction : changez l'unité, la fonction ou "
+    "les deux."
+)
+AFFECTATION_PAS_DERNIER = (
+    "Une mutation se place après la dernière affectation de l'agent ({dernier})."
+)
+AFFECTATION_EN_COURS = (
+    "Une mutation de cet agent est déjà en cours ({encours}) : faites-la aboutir avant d'en "
+    "saisir une autre."
+)
 
 
 def check_under_contract(row, errors: dict[str, list[str]]) -> None:
@@ -662,6 +674,126 @@ def check_open(row, field: str, closed: str, label, errors: dict[str, list[str]]
             )
 
 
+# Promotions D4, D5 and transfers D1, D3, D4: the decision behind a career change.
+DECISION_REQUISE = "La {champ} de la décision est obligatoire pour une promotion."
+DECISION_REQUISE_MUTATION = "La {champ} de la décision est obligatoire pour une mutation."
+DECISION_INCOMPLETE = "Indiquez aussi la {champ} de la décision."
+DECISION_FUTURE = "La date de décision ne peut pas être dans le futur."
+DECISION_PAIRE = "La référence et la date de la décision vont ensemble."
+DECISION_LIBELLES = {"reference_decision": "référence", "date_decision": "date"}
+
+
+def decision_complete(prefix: str) -> models.CheckConstraint:
+    """A decision has both its reference and its date, or neither (promotions D4,
+    transfers D1)."""
+    return models.CheckConstraint(
+        condition=Q(reference_decision="", date_decision__isnull=True)
+        | (~Q(reference_decision="") & Q(date_decision__isnull=False)),
+        name=f"{prefix}_decision_complete",
+        violation_error_message=DECISION_PAIRE,
+    )
+
+
+class ChangementCarriere:
+    """The rules of a career change entered through the workflow, shared by
+    classifications (promotions D3 to D7) and assignments (transfers D2 to D7).
+
+    A history is start-only: each row applies until the agent's next one. A change
+    comes after the agent's latest row, one at a time, with its decision. The rules
+    apply to a new row marked `circuit` (the HR screen, the admin, the hiring form)
+    and, once saved, to a row whose operation is of one of `types_changement`.
+    """
+
+    circuit = False
+    related_name: str
+    select_precedent: tuple[str, ...] = ()
+    pas_dernier: str
+    en_cours: str
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        raise NotImplementedError
+
+    def autres(self):
+        """The agent's other rows that take part in the history: validated or pending,
+        not rejected."""
+        rows = (
+            type(self)
+            .objects.filter(agent_id=self.agent_id)
+            .exclude(operation__statut=StatutOperation.REJETEE)
+        )
+        return rows.exclude(pk=self.pk) if self.pk else rows
+
+    def precedent(self):
+        """The row this one follows."""
+        if not (self.agent_id and self.date_effet):
+            return None
+        return (
+            self.autres()
+            .filter(date_effet__lt=self.date_effet)
+            .select_related(*self.select_precedent)
+            .order_by("-date_effet")
+            .first()
+        )
+
+    def est_changement(self) -> bool:
+        if self.operation_id:
+            return self.operation.type_operation in self.types_changement
+        return self.pk is None and self.circuit
+
+    def decision_requise(self, changement: bool) -> str | None:
+        """The message when the decision is required, or None when it is optional."""
+        raise NotImplementedError
+
+    def libelle_en_cours(self, row) -> str:
+        raise NotImplementedError
+
+    def check_decision(self, changement: bool, errors: dict[str, list[str]]) -> None:
+        """Required when decision_requise says so, both fields together, decided no
+        later than today."""
+        reference = (self.reference_decision or "").strip()
+        self.reference_decision = reference
+        message = self.decision_requise(changement)
+        if message:
+            missing = {"reference_decision": not reference, "date_decision": not self.date_decision}
+        else:
+            missing = {
+                "reference_decision": bool(self.date_decision) and not reference,
+                "date_decision": bool(reference) and not self.date_decision,
+            }
+            message = DECISION_INCOMPLETE
+        for field, absent in missing.items():
+            if absent:
+                errors.setdefault(field, []).append(message.format(champ=DECISION_LIBELLES[field]))
+        if self.date_decision and self.date_decision > timezone.localdate():
+            errors.setdefault("date_decision", []).append(DECISION_FUTURE)
+
+    def check_suite(self, errors: dict[str, list[str]]) -> None:
+        """After the agent's latest row; no other change in progress."""
+        if not (self.agent_id and self.date_effet):
+            return
+        dernier = self.autres().order_by("-date_effet").first()
+        if dernier is not None and dernier.date_effet >= self.date_effet:
+            errors.setdefault("date_effet", []).append(
+                self.pas_dernier.format(dernier=fr(dernier.date_effet))
+            )
+        if self.pk is None:
+            encours = (
+                type(self)
+                .objects.filter(
+                    agent_id=self.agent_id,
+                    operation__type_operation__in=self.types_changement,
+                    operation__statut__in=[StatutOperation.BROUILLON, *EN_COURS],
+                )
+                .select_related(*self.select_precedent)
+                .first()
+            )
+            if encours is not None:
+                errors.setdefault("__all__", []).append(
+                    self.en_cours.format(encours=self.libelle_en_cours(encours))
+                )
+
+
 class AffectationQuerySet(BaseQuerySet):
     def en_vigueur(self, jour: date) -> "AffectationQuerySet":
         """Each agent's assignment in force on a day, while they are under contract:
@@ -680,7 +812,7 @@ class AffectationQuerySet(BaseQuerySet):
         )
 
 
-class Affectation(BaseModel):
+class Affectation(ChangementCarriere, BaseModel):
     """Where an agent works and in which function, from a date (position history
     D1 to D3, D5, D6).
 
@@ -709,6 +841,14 @@ class Affectation(BaseModel):
         "date d'effet",
         help_text="Premier jour où l'affectation s'applique ; elle court jusqu'à la suivante.",
     )
+    # Transfers D1, D3: the decision behind a transfer or a function change.
+    reference_decision = models.CharField(
+        "référence de la décision",
+        max_length=100,
+        blank=True,
+        help_text="Obligatoire pour une mutation ou un changement de fonction.",
+    )
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
     operation = models.ForeignKey(
         "validations.Operation",
         verbose_name="opération",
@@ -736,6 +876,7 @@ class Affectation(BaseModel):
                 name="affectation_une_par_date",
                 violation_error_message=AFFECTATION_DATE_PRISE,
             ),
+            decision_complete("affectation"),  # transfers D1
         ]
 
     def __str__(self):
@@ -756,8 +897,51 @@ class Affectation(BaseModel):
     def date_evenement(self) -> date:
         return self.date_effet
 
-    def check_rules(self) -> None:
-        """References open on the date, date under contract, agent fixed (D9, D10, D14)."""
+    # Transfers D2 to D7, in ChangementCarriere.
+    select_precedent = ("unite", "fonction")
+    pas_dernier = AFFECTATION_PAS_DERNIER
+    en_cours = AFFECTATION_EN_COURS
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import CHANGEMENTS_AFFECTATION
+
+        return CHANGEMENTS_AFFECTATION
+
+    def libelle_en_cours(self, row) -> str:
+        return f"{row.unite.code} · {row.fonction.nom} au {fr(row.date_effet)}"
+
+    def decision_requise(self, changement: bool) -> str | None:
+        """Always required for a transfer or a function change (transfers D3)."""
+        return DECISION_REQUISE_MUTATION if changement else None
+
+    def genre_libelle(self, precedent=None) -> str | None:
+        """What changed, for display (transfers D2): None without a previous row."""
+        precedent = precedent if precedent is not None else self.precedent()
+        if precedent is None:
+            return None
+        unite = precedent.unite_id != self.unite_id
+        fonction = precedent.fonction_id != self.fonction_id
+        if unite and fonction:
+            return "Mutation et changement de fonction"
+        return "Changement de fonction" if fonction else "Mutation"
+
+    def check_changement(self, errors: dict[str, list[str]]) -> None:
+        """Transfers D2, D5, D6, for a transfer or a function change only."""
+        if not (self.unite_id and self.fonction_id):
+            return
+        self.check_suite(errors)
+        precedent = self.precedent()
+        if (
+            precedent is not None
+            and precedent.unite_id == self.unite_id
+            and precedent.fonction_id == self.fonction_id
+        ):
+            errors.setdefault("__all__", []).append(AFFECTATION_INCHANGEE)
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        """References open on the date, date under contract, agent fixed (D9, D10, D14);
+        a transfer or a function change also follows transfers D2 to D7."""
         errors: dict[str, list[str]] = {}
         check_open(self, "unite", UNITE_FERMEE, lambda unite: unite.code, errors)
         check_open(self, "fonction", FONCTION_FERMEE, lambda fonction: fonction.code, errors)
@@ -765,6 +949,11 @@ class Affectation(BaseModel):
         if agent_change(self):
             errors["agent"] = [AFFECTATION_AGENT_FIXED]
         check_operation_libre(self, errors)
+        # Attaching a saved row to its operation changes nothing it records.
+        changement = not rattachement and self.est_changement()
+        if changement:
+            self.check_changement(errors)
+        self.check_decision(changement, errors)
         if errors:
             raise ValidationError(errors)
 
@@ -773,7 +962,7 @@ class Affectation(BaseModel):
         self.check_rules()
 
     def save(self, **kwargs):
-        self.check_rules()
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
         super().save(**kwargs)
 
     def delete(self, *args, **kwargs):
@@ -789,9 +978,6 @@ CLASSEMENT_PAS_SUPERIEUR = (
     "Le nouveau classement doit être supérieur au précédent ({precedent}) : une catégorie, "
     "un grade ou un échelon plus élevé."
 )
-DECISION_REQUISE = "La {champ} de la décision est obligatoire pour une promotion."
-DECISION_INCOMPLETE = "Indiquez aussi la {champ} de la décision."
-DECISION_FUTURE = "La date de décision ne peut pas être dans le futur."
 CLASSEMENT_PAS_DERNIER = (
     "Un changement de classement se place après le dernier classement de l'agent ({dernier})."
 )
@@ -799,7 +985,6 @@ CLASSEMENT_EN_COURS = (
     "Un changement de classement de cet agent est déjà en cours ({encours}) : "
     "faites-le aboutir avant d'en saisir un autre."
 )
-DECISION_PAIRE = "La référence et la date de la décision vont ensemble."
 
 
 def meme_grade(a, b) -> bool:
@@ -816,7 +1001,7 @@ def rang_echelon(echelon) -> tuple[int, int, int]:
     return (grade.categorie.rang, grade.rang, echelon.numero)
 
 
-class Classement(BaseModel):
+class Classement(ChangementCarriere, BaseModel):
     """An agent's grade and échelon, from a date (position history D1, D2, D4, D6).
 
     Only the échelon is stored; its grade and catégorie are read through it, so
@@ -873,13 +1058,7 @@ class Classement(BaseModel):
                 name="classement_un_par_date",
                 violation_error_message=CLASSEMENT_DATE_PRISE,
             ),
-            # Promotions D4: a decision has both its reference and its date, or neither.
-            models.CheckConstraint(
-                condition=Q(reference_decision="", date_decision__isnull=True)
-                | (~Q(reference_decision="") & Q(date_decision__isnull=False)),
-                name="classement_decision_complete",
-                violation_error_message=DECISION_PAIRE,
-            ),
+            decision_complete("classement"),  # promotions D4
         ]
 
     def __str__(self):
@@ -903,37 +1082,19 @@ class Classement(BaseModel):
     def date_evenement(self) -> date:
         return self.date_effet
 
-    # Promotions D3, D7: set by the HR screen and the admin on a new row entered
-    # through the workflow; rows from scripts, imports and the hiring leave it off.
-    circuit = False
+    # Promotions D3 to D7, in ChangementCarriere.
+    select_precedent = ("echelon__grade__categorie",)
+    pas_dernier = CLASSEMENT_PAS_DERNIER
+    en_cours = CLASSEMENT_EN_COURS
 
-    def autres(self):
-        """The agent's other classifications that take part in the history: validated
-        or pending, not rejected (promotions D3, D6)."""
-        rows = Classement.objects.filter(agent_id=self.agent_id).exclude(
-            operation__statut=StatutOperation.REJETEE
-        )
-        return rows.exclude(pk=self.pk) if self.pk else rows
-
-    def precedent(self) -> "Classement | None":
-        """The classification this one follows (promotions D3)."""
-        if not (self.agent_id and self.date_effet):
-            return None
-        return (
-            self.autres()
-            .filter(date_effet__lt=self.date_effet)
-            .select_related("echelon__grade__categorie")
-            .order_by("-date_effet")
-            .first()
-        )
-
-    def est_changement(self) -> bool:
-        """A promotion or an advancement entered through the workflow (promotions D3)."""
+    @property
+    def types_changement(self) -> tuple[str, ...]:
         from apps.validations.models import CHANGEMENTS_CLASSEMENT
 
-        if self.operation_id:
-            return self.operation.type_operation in CHANGEMENTS_CLASSEMENT
-        return self.pk is None and self.circuit
+        return CHANGEMENTS_CLASSEMENT
+
+    def libelle_en_cours(self, row) -> str:
+        return f"{row.echelon} au {fr(row.date_effet)}"
 
     def genre_changement(self) -> str | None:
         """Promotion when the grade differs from the previous row's, Avancement
@@ -947,63 +1108,24 @@ class Classement(BaseModel):
             return TypeOperation.PROMOTION
         return TypeOperation.AVANCEMENT
 
-    def check_decision(self, changement: bool, errors: dict[str, list[str]]) -> None:
-        """Promotions D4, D5: decision required for a promotion, both fields together,
-        decided no later than today."""
+    def decision_requise(self, changement: bool) -> str | None:
         from apps.validations.models import TypeOperation
 
-        reference = (self.reference_decision or "").strip()
-        self.reference_decision = reference
-        if changement and self.genre_changement() == TypeOperation.PROMOTION:
-            missing = {"reference_decision": not reference, "date_decision": not self.date_decision}
-            message = DECISION_REQUISE
-        else:
-            missing = {
-                "reference_decision": bool(self.date_decision) and not reference,
-                "date_decision": bool(reference) and not self.date_decision,
-            }
-            message = DECISION_INCOMPLETE
-        labels = {"reference_decision": "référence", "date_decision": "date"}
-        for field, absent in missing.items():
-            if absent:
-                errors.setdefault(field, []).append(message.format(champ=labels[field]))
-        if self.date_decision and self.date_decision > timezone.localdate():
-            errors.setdefault("date_decision", []).append(DECISION_FUTURE)
+        promotion = changement and self.genre_changement() == TypeOperation.PROMOTION
+        return DECISION_REQUISE if promotion else None
 
     def check_changement(self, errors: dict[str, list[str]]) -> None:
         """Promotions D3, D6, D7, for a promotion or an advancement only."""
-        if not (self.agent_id and self.date_effet and self.echelon_id):
+        if not self.echelon_id:
             return
-        dernier = self.autres().order_by("-date_effet").first()
-        if dernier is not None and dernier.date_effet >= self.date_effet:
-            errors.setdefault("date_effet", []).append(
-                CLASSEMENT_PAS_DERNIER.format(dernier=fr(dernier.date_effet))
-            )
+        self.check_suite(errors)
         precedent = self.precedent()
         if precedent is not None and rang_echelon(self.echelon) <= rang_echelon(precedent.echelon):
             errors.setdefault("echelon", []).append(
                 CLASSEMENT_PAS_SUPERIEUR.format(precedent=precedent.echelon)
             )
-        if self.pk is None:
-            from apps.validations.models import CHANGEMENTS_CLASSEMENT
 
-            encours = (
-                Classement.objects.filter(
-                    agent_id=self.agent_id,
-                    operation__type_operation__in=CHANGEMENTS_CLASSEMENT,
-                    operation__statut__in=[StatutOperation.BROUILLON, *EN_COURS],
-                )
-                .select_related("echelon__grade")
-                .first()
-            )
-            if encours is not None:
-                errors.setdefault("__all__", []).append(
-                    CLASSEMENT_EN_COURS.format(
-                        encours=f"{encours.echelon} au {fr(encours.date_effet)}"
-                    )
-                )
-
-    def check_rules(self) -> None:
+    def check_rules(self, rattachement: bool = False) -> None:
         """Échelon open on the date, date under contract, agent fixed (D9, D10, D14);
         a promotion or an advancement also follows promotions D3 to D7.
 
@@ -1016,7 +1138,8 @@ class Classement(BaseModel):
         if agent_change(self):
             errors["agent"] = [CLASSEMENT_AGENT_FIXED]
         check_operation_libre(self, errors)
-        changement = self.est_changement()
+        # Attaching a saved row to its operation changes nothing it records.
+        changement = not rattachement and self.est_changement()
         if changement:
             self.check_changement(errors)
         self.check_decision(changement, errors)
@@ -1028,7 +1151,7 @@ class Classement(BaseModel):
         self.check_rules()
 
     def save(self, **kwargs):
-        self.check_rules()
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
         super().save(**kwargs)
 
     def delete(self, *args, **kwargs):

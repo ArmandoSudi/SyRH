@@ -112,17 +112,34 @@ class ContratInline(ValidationColumn, admin.TabularInline):
         return super().get_queryset(request).select_related("type_contrat", "agent", "operation")
 
 
+class AffectationForm(forms.ModelForm):
+    """A new assignment entered here goes through the workflow, so a transfer follows
+    its rules (transfers D2 to D9)."""
+
+    class Meta:
+        model = Affectation
+        fields = ["date_effet", "unite", "fonction", "reference_decision", "date_decision"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
 class AffectationInline(ValidationColumn, admin.TabularInline):
     """An agent's assignments, in date order, on the agent page (position history D18).
 
     Never deleted (D15); one empty row to add the next one. Authors are stamped
-    by AgentAdmin.save_formset.
+    by AgentAdmin.save_formset. The decision of a transfer is entered with it
+    (transfers D1).
     """
 
     model = Affectation
+    form = AffectationForm
     extra = 1
     can_delete = False
-    fields = [*["date_effet", "unite", "fonction"], "validation"]
+    fields = ["date_effet", "unite", "fonction", "reference_decision", "date_decision",
+              "validation"]  # fmt: skip
     readonly_fields = ["validation"]
     ordering = ["date_effet"]
 
