@@ -802,6 +802,13 @@ CLASSEMENT_EN_COURS = (
 DECISION_PAIRE = "La référence et la date de la décision vont ensemble."
 
 
+def meme_grade(a, b) -> bool:
+    """Whether two échelons belong to the same grade (promotions D2). A grade replaced at
+    a date keeps its code, unique at any date (classification D3): moving to the new grid
+    of the same grade is an advancement, not a promotion."""
+    return a.grade.code == b.grade.code
+
+
 def rang_echelon(echelon) -> tuple[int, int, int]:
     """Where an échelon stands in the grid: catégorie rank, grade rank, échelon number
     (promotions D3). A higher tuple is a higher classification."""
@@ -936,7 +943,7 @@ class Classement(BaseModel):
         precedent = self.precedent()
         if precedent is None or not self.echelon_id:
             return None
-        if precedent.echelon.grade_id != self.echelon.grade_id:
+        if not meme_grade(precedent.echelon, self.echelon):
             return TypeOperation.PROMOTION
         return TypeOperation.AVANCEMENT
 

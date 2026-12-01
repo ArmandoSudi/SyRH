@@ -20,7 +20,7 @@ from apps.core.mixins import request_author
 from apps.validations.models import CHANGEMENTS_CLASSEMENT, MODIFIABLES, StatutOperation
 
 from .dependant_views import DependantPermission, DependantViewSet
-from .models import Classement
+from .models import Classement, meme_grade
 from .serializers import (
     CLASSEMENT_FIELDS,
     ClassementActuelSerializer,
@@ -77,7 +77,7 @@ def historique(rows: list[Classement]) -> list[dict]:
         )
         if precedent is None:
             genre = None
-        elif precedent.echelon.grade_id != row.echelon.grade_id:
+        elif not meme_grade(precedent.echelon, row.echelon):
             genre = "promotion"
         else:
             genre = "avancement"

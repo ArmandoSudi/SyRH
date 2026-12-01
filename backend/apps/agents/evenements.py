@@ -23,6 +23,7 @@ from .models import (
     Enfant,
     FinDependance,
     PieceJointe,
+    meme_grade,
 )
 
 
@@ -124,7 +125,7 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     for row in classements:
         if row.date_effet == engagement or previous is None:
             kind = None
-        elif row.echelon.grade_id != previous.echelon.grade_id:
+        elif not meme_grade(row.echelon, previous.echelon):
             kind = Evenement.PROMOTION
         else:
             kind = Evenement.AVANCEMENT

@@ -62,10 +62,12 @@ const echelons = computed(() =>
 )
 const grades = computed(() => (grille.value ? gradesOfferts(grille.value, echelons.value) : []))
 const echelonsDuGrade = computed(() => echelons.value.filter((e) => e.grade === form.grade))
-/** A grade change is a promotion: its decision is required (promotions D4). */
-const promotion = computed(
-  () => form.grade !== null && !!props.precedent && form.grade !== props.precedent.grade,
-)
+/** A grade change is a promotion: its decision is required (promotions D4). A grade
+ * replaced at a date keeps its code, so its new grid is the same grade (promotions D2). */
+const promotion = computed(() => {
+  const grade = grille.value?.grades.find((g) => g.id === form.grade)
+  return !!grade && !!props.precedent && grade.code !== props.precedent.grade_code
+})
 
 async function chargerGrille() {
   if (grille.value) return

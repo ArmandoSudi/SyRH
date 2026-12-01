@@ -237,3 +237,21 @@ class OperationTypeTests(Base):
         row = self.changer(date(2023, 1, 1), self.e3)
         row.echelon = self.a1e1
         self.assertEqual(set(errors_of(row.full_clean)), {"reference_decision", "date_decision"})
+
+
+class GridReplacementTests(Base):
+    """A grade replaced at a date keeps its code: moving to its new grid is an
+    advancement (promotions D2), as for the demo AT2 of 2025."""
+
+    def test_new_grid_of_the_same_grade_is_an_advancement(self):
+        cat = self.a2.categorie
+        ancien = Grade.objects.create(code="R", nom="Rédacteur", categorie=cat, rang=5,
+                                      date_ouverture=D2015,
+                                      date_fermeture=date(2022, 1, 1))  # fmt: skip
+        nouveau = Grade.objects.create(code="R", nom="Rédacteur (grille 2022)", categorie=cat,
+                                       rang=6, date_ouverture=date(2022, 1, 1))  # fmt: skip
+        self.embauche.echelon = echelon(ancien, 1, fin=date(2022, 1, 1))
+        self.embauche.save()
+        row = self.changer(date(2023, 1, 1), echelon(nouveau, 2, debut=date(2022, 1, 1)))
+        self.assertEqual(row.genre_changement(), TypeOperation.AVANCEMENT)
+        self.assertEqual(row.operation.type_operation, TypeOperation.AVANCEMENT)
