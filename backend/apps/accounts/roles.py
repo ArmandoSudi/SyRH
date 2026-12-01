@@ -166,6 +166,8 @@ AFFECTATION_EDIT_PERMISSIONS = tuple(
 CLASSEMENT_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_classement" for action in ("view", "add", "change")
 )
+# Interims, entered by Gestion de carrière, never deleted (interims D13).
+INTERIM_EDIT_PERMISSIONS = tuple(f"agents.{action}_interim" for action in ("view", "add", "change"))
 
 # Editing the agents' bank accounts on their own admin page, never deleted; pay
 # data, so Rémunération edits them and views the agents to pick one, read-only
@@ -202,6 +204,7 @@ AGENT_RECORD_EDIT_PERMISSIONS = (
     + CONTRAT_EDIT_PERMISSIONS
     + AFFECTATION_EDIT_PERMISSIONS
     + CLASSEMENT_EDIT_PERMISSIONS
+    + INTERIM_EDIT_PERMISSIONS
     + AGENT_FILE_EDIT_PERMISSIONS
 )
 

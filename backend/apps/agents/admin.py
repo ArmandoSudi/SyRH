@@ -16,6 +16,7 @@ from .models import (
     Enfant,
     FinDependance,
     ImportDossiers,
+    Interim,
     PieceJointe,
 )
 from .validation import ajuster_type, ouvrir_operation
@@ -185,6 +186,43 @@ class ClassementInline(ValidationColumn, admin.TabularInline):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
+class InterimForm(forms.ModelForm):
+    """A new interim entered here goes through the workflow, so its decision is
+    required (interims D7)."""
+
+    class Meta:
+        model = Interim
+        fields = ["unite", "fonction", "date_debut", "date_fin", "reference_decision",
+                  "date_decision"]  # fmt: skip
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
+class InterimInline(ValidationColumn, admin.TabularInline):
+    """The interims an agent holds, on the agent page (interims D1). The replaced
+    holder is computed (D3); never deleted; a new one opens its Intérim operation."""
+
+    model = Interim
+    fk_name = "agent"
+    form = InterimForm
+    extra = 0
+    can_delete = False
+    fields = ["unite", "fonction", "date_debut", "date_fin", "titulaire_remplace",
+              "reference_decision", "date_decision", "validation"]  # fmt: skip
+    readonly_fields = ["titulaire_remplace", "validation"]
+    ordering = ["date_debut"]
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("unite", "fonction", "agent", "titulaire_remplace", "operation")
+        )
+
+
 @admin.register(Agent)
 class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Agents in Django admin until the creation form of phase 2.9 (agent identity D16).
@@ -196,8 +234,8 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     """
 
     inlines = [
-        CoordonneesInline, ContratInline, AffectationInline, ClassementInline, ConjointInline,
-        EnfantInline,
+        CoordonneesInline, ContratInline, AffectationInline, ClassementInline, InterimInline,
+        ConjointInline, EnfantInline,
     ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
@@ -229,7 +267,9 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
             row.modifie_par = author
             row.save()
             # Validation workflow D13: a new event opens its operation, in brouillon.
-            if nouveau and isinstance(row, (Contrat, Affectation, Classement, Conjoint, Enfant)):
+            if nouveau and isinstance(
+                row, (Contrat, Affectation, Classement, Conjoint, Enfant, Interim)
+            ):
                 ouvrir_operation(row, author)
             elif isinstance(row, Classement):
                 ajuster_type(row, author)  # promotions D8

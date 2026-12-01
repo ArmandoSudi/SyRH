@@ -16,9 +16,11 @@ import {
   type ClassementHistorique,
   type ClassementPrecedent,
 } from '@/features/agents/api/classements'
+import { listInterims, type InterimLigne } from '@/features/agents/api/interims'
 import AffectationDialog from '@/features/agents/components/AffectationDialog.vue'
 import { changementEnCours, dernierClassement } from '@/features/agents/components/carriere'
 import ClassementDialog from '@/features/agents/components/ClassementDialog.vue'
+import InterimDialog from '@/features/agents/components/InterimDialog.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { modifiable, statutOperationSeverity } from '@/features/validations/components/statuts'
 import { formatDate } from '@/shared/utils/dates'
@@ -26,8 +28,9 @@ import { formatDate } from '@/shared/utils/dates'
 /**
  * The agent's career, newest first: posts (old → new unit and function, transfers D14)
  * and classifications (old → new grade, promotions D14), each with its kind, effective
- * date, decision and workflow status. Gestion de carrière records a transfer, a promotion
- * or an advancement here and corrects a draft or rejected one.
+ * date, decision and workflow status; then the interims the agent holds or in which they
+ * are replaced (interims D14). Gestion de carrière records a transfer, a promotion, an
+ * advancement or an interim here and corrects a draft or rejected one.
  */
 const props = defineProps<{ agentId: number }>()
 const emit = defineEmits<{ change: [] }>()
@@ -37,6 +40,7 @@ const toast = useToast()
 
 const classements = ref<ClassementHistorique[]>([])
 const affectations = ref<AffectationHistorique[]>([])
+const interims = ref<InterimLigne[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -44,12 +48,14 @@ async function charger() {
   loading.value = true
   error.value = null
   try {
-    const [c, a] = await Promise.all([
+    const [c, a, i] = await Promise.all([
       listClassements(props.agentId),
       listAffectations(props.agentId),
+      listInterims(props.agentId),
     ])
     classements.value = c
     affectations.value = a
+    interims.value = i
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -127,6 +133,22 @@ function ouvrirAffectation(row: AffectationHistorique | null) {
     }
   }
   affectationDialogue.value = true
+}
+
+// Interims (interims D14).
+const peutAjouterInterim = computed(() => auth.can('agents.add_interim'))
+const peutCorrigerInterim = (row: InterimLigne) =>
+  auth.can('agents.change_interim') &&
+  row.role === 'assure' &&
+  !!row.operation &&
+  modifiable(row.operation.statut)
+
+const interimDialogue = ref(false)
+const interimChoisi = ref<InterimLigne | null>(null)
+
+function ouvrirInterim(row: InterimLigne | null) {
+  interimChoisi.value = row
+  interimDialogue.value = true
 }
 
 async function enregistre(summary: string) {
@@ -218,6 +240,80 @@ defineExpose({ charger })
         </small>
       </div>
 
+      <h3 class="sous-titre">Intérims</h3>
+      <ol v-if="interims.length" class="historique" data-test="interims-liste">
+        <li
+          v-for="row in interims"
+          :key="row.id"
+          :class="{ rejete: row.operation?.statut === 'rejetee' }"
+          data-test="interim-ligne"
+        >
+          <div class="entete">
+            <span class="genre">{{
+              row.role === 'assure' ? 'Intérim' : `Remplacé par ${row.agent_nom}`
+            }}</span>
+            <span class="sy-num sy-muted"
+              >du {{ formatDate(row.date_debut) }} au {{ formatDate(row.date_fin) }}</span
+            >
+            <Tag
+              v-if="row.en_cours"
+              value="En cours"
+              severity="info"
+              data-test="interim-en-cours"
+            />
+            <Tag
+              v-if="row.operation && row.operation.statut !== 'validee'"
+              :value="row.operation.statut_libelle"
+              :severity="statutOperationSeverity(row.operation.statut)"
+              data-test="interim-statut"
+            />
+          </div>
+          <div data-test="interim-detail">
+            <strong>{{ row.fonction_nom }} · {{ row.unite_code }}</strong>
+            <span v-if="row.role === 'assure'" class="sy-muted">
+              —
+              {{
+                row.titulaire_nom
+                  ? `en remplacement de ${row.titulaire_nom} (${row.titulaire_matricule})`
+                  : 'poste vacant'
+              }}
+            </span>
+            <span v-else class="sy-muted"> — {{ row.agent_matricule }}</span>
+          </div>
+          <div v-if="row.reference_decision" class="sy-muted" data-test="interim-decision">
+            Décision {{ row.reference_decision }} du {{ formatDate(row.date_decision) }}
+          </div>
+          <div
+            v-if="row.operation?.statut === 'rejetee' && row.operation.dernier_motif"
+            class="motif"
+          >
+            Rejeté : « {{ row.operation.dernier_motif }} »
+          </div>
+          <Button
+            v-if="peutCorrigerInterim(row)"
+            label="Corriger"
+            icon="pi pi-pencil"
+            size="small"
+            text
+            class="sy-no-print"
+            data-test="interim-corriger"
+            @click="ouvrirInterim(row)"
+          />
+        </li>
+      </ol>
+      <p v-else class="sy-muted" data-test="interims-vide">Aucun intérim enregistré.</p>
+      <div v-if="peutAjouterInterim" class="actions-carte sy-no-print">
+        <Button
+          label="Nouvel intérim"
+          icon="pi pi-plus"
+          size="small"
+          severity="secondary"
+          outlined
+          data-test="interim-ajouter"
+          @click="ouvrirInterim(null)"
+        />
+      </div>
+
       <h3 class="sous-titre">Classements</h3>
       <ol v-if="classements.length" class="historique" data-test="carriere-liste">
         <li
@@ -292,6 +388,13 @@ defineExpose({ charger })
         :affectation="affectationChoisie"
         :precedent="affectationPrecedente"
         @enregistre="enregistre('Affectation enregistrée.')"
+      />
+      <InterimDialog
+        v-if="auth.can('agents.add_interim') || auth.can('agents.change_interim')"
+        v-model:visible="interimDialogue"
+        :agent-id="agentId"
+        :interim="interimChoisi"
+        @enregistre="enregistre('Intérim enregistré.')"
       />
       <ClassementDialog
         v-if="auth.can('agents.add_classement') || auth.can('agents.change_classement')"

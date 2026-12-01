@@ -23,7 +23,7 @@ export interface PieceExigee {
 }
 
 export type ModeleEvenement =
-  'contrat' | 'affectation' | 'classement' | 'conjoint' | 'enfant' | 'findependance'
+  'contrat' | 'affectation' | 'classement' | 'conjoint' | 'enfant' | 'findependance' | 'interim'
 
 /** What an event records (agent summary page D6). */
 export interface DetailsEvenement {
@@ -58,6 +58,10 @@ export interface DetailsEvenement {
   motif_libelle?: string
   dependant?: string
   lien?: string
+  // interim (interims D9); also unite_code, fonction_nom, date_debut, date_fin
+  fonction_code?: string
+  titulaire_nom?: string | null
+  titulaire_matricule?: string | null
 }
 
 /** The operation an event belongs to; null for rows entered before the workflow

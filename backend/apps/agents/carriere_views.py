@@ -9,32 +9,52 @@ GET   /api/agents/<agent>/affectations/        the assignment history, newest fi
 POST  /api/agents/<agent>/affectations/        a transfer or a function change; opens its
                                                Mutation operation
 PATCH /api/agents/<agent>/affectations/<id>/   correct it while a draft or rejected
+GET   /api/agents/<agent>/interims/            the interims the agent holds or in which
+                                               they are replaced, newest first
+POST  /api/agents/<agent>/interims/            an interim held by the agent; opens its
+                                               Intérim operation
+PATCH /api/agents/<agent>/interims/<id>/       correct it while a draft or rejected
 
 Every profile that reads the agent record reads the histories; Gestion de carrière
 writes.
 """
 
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from apps.accounts.roles import module_permission
 from apps.core.mixins import request_author
+from apps.referentiels.models import Fonction, NiveauHierarchique, fr
 from apps.validations.models import (
     CHANGEMENTS_AFFECTATION,
     CHANGEMENTS_CLASSEMENT,
+    INTERIMS,
     MODIFIABLES,
     StatutOperation,
 )
 
 from .dependant_views import DependantPermission, DependantViewSet
-from .models import Affectation, Classement, meme_grade
+from .models import (
+    INTERIM_NIVEAU,
+    INTERIM_PROPRE_POSTE,
+    Affectation,
+    Classement,
+    Interim,
+    meme_grade,
+    titulaire_du_poste,
+    validee,
+)
 from .serializers import (
     AFFECTATION_FIELDS,
     CLASSEMENT_FIELDS,
     AffectationActuelleSerializer,
     ClassementActuelSerializer,
+    InterimSerializer,
     derniers_motifs,
     operation_json,
 )
@@ -48,6 +68,10 @@ MUTATION_EN_VALIDATION = (
     "Cette mutation est en cours de validation ou validée : elle ne se corrige plus ici."
 )
 PAS_UNE_MUTATION = "Seules une mutation ou un changement de fonction se corrigent ici."
+INTERIM_EN_VALIDATION = (
+    "Cet intérim est en cours de validation ou validé : il ne se corrige plus ici."
+)
+PAS_UN_INTERIM = "Seul un intérim saisi dans le circuit de validation se corrige ici."
 
 
 class CarrierePermission(DependantPermission):
@@ -201,3 +225,75 @@ class AffectationViewSet(ChangementViewSet):
         if precedent is None:
             return {"genre": None, "genre_libelle": None}
         return {"genre": "mutation", "genre_libelle": row.genre_libelle(precedent)}
+
+
+class InterimViewSet(ChangementViewSet):
+    """Interims (interims D13, D14): the agent's own and those in which they are the
+    replaced holder, each with its role and whether it is in force today."""
+
+    model = Interim
+    writable = ["unite", "fonction", "date_debut", "date_fin", "reference_decision",
+                "date_decision"]  # fmt: skip
+    read_serializer = InterimSerializer
+    refus = "Vous ne pouvez pas enregistrer d'intérim."
+    en_validation = INTERIM_EN_VALIDATION
+    pas_un_changement = PAS_UN_INTERIM
+    select = ("agent", "unite", "fonction", "titulaire_remplace")
+    types = INTERIMS
+
+    def rows(self, agent_pk):
+        return (
+            Interim.objects.filter(Q(agent_id=agent_pk) | Q(titulaire_remplace_id=agent_pk))
+            .select_related(*self.select, "operation")
+            .order_by("-date_debut", "-pk")
+        )
+
+    def historique(self, rows, agent_pk=None) -> list[dict]:
+        jour = timezone.localdate()
+        motifs = derniers_motifs([row.operation_id for row in rows if row.operation_id])
+        return [
+            {
+                **self.read_serializer(row).data,
+                "role": "assure" if row.agent_id == agent_pk else "remplace",
+                "en_cours": validee(row) and row.date_debut <= jour <= row.date_fin,
+                "operation": operation_json(row, motifs),
+            }
+            for row in rows
+        ]
+
+    def json(self, row) -> dict:
+        row = self.rows(row.agent_id).get(pk=row.pk)
+        return self.historique([row], row.agent_id)[0]
+
+    def list(self, request, agent_pk=None):
+        agent = self.agent()
+        return Response(self.historique(list(self.rows(agent.pk)), agent.pk))
+
+    def titulaire(self, request, agent_pk=None):
+        """GET ?unite=&fonction=&date_debut=: the holder an interim of that post would
+        replace, for the dialog (interims D3, D14). The rules are the model's, checked
+        again on save."""
+        agent = self.agent()
+        params = request.query_params
+        jour = parse_date(params.get("date_debut") or "")
+        fonction = Fonction.objects.filter(pk=params.get("fonction") or None).first()
+        unite = params.get("unite") or None
+        if jour is None or fonction is None or unite is None:
+            return Response({"titulaire": None, "message": None})
+        niveau = fonction.niveau_hierarchique
+        if niveau is None or niveau < NiveauHierarchique.CHEF_BUREAU:
+            return Response({"titulaire": None, "message": INTERIM_NIVEAU})
+        row = titulaire_du_poste(unite, fonction, jour)
+        if row is None:
+            return Response({"titulaire": None, "message": None})
+        if row.agent_id == agent.pk:
+            return Response(
+                {"titulaire": None, "message": INTERIM_PROPRE_POSTE.format(jour=fr(jour))}
+            )
+        titulaire = row.agent
+        return Response({
+            "titulaire": {"id": titulaire.pk, "matricule": titulaire.matricule,
+                          "nom": " ".join(p for p in (titulaire.nom, titulaire.postnom,
+                                                       titulaire.prenom) if p)},
+            "message": None,
+        })  # fmt: skip

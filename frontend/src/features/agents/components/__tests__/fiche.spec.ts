@@ -59,6 +59,27 @@ describe('small formatters', () => {
 })
 
 describe('detailEvenement', () => {
+  it('describes an interim with its replaced holder or a vacant post (interims D9)', () => {
+    const details = {
+      id: 5,
+      unite_code: 'BCAR',
+      fonction_nom: 'Chef de bureau',
+      titulaire_nom: 'Ilunga',
+      titulaire_matricule: 'ARPTC/0013/2019',
+      date_debut: '2026-03-01',
+      date_fin: '2026-03-31',
+      reference_decision: 'DEC/INT/1',
+      date_decision: '2026-02-20',
+    }
+    expect(detailEvenement(evenement({ modele: 'interim', details }))).toBe(
+      'Chef de bureau, BCAR — en remplacement de Ilunga (ARPTC/0013/2019), du 01/03/2026 au 31/03/2026 · décision DEC/INT/1 du 20/02/2026',
+    )
+    const vacant = { ...details, titulaire_nom: null, reference_decision: '' }
+    expect(detailEvenement(evenement({ modele: 'interim', details: vacant }))).toBe(
+      'Chef de bureau, BCAR — poste vacant, du 01/03/2026 au 31/03/2026',
+    )
+  })
+
   it('names a child with its sex (children D6)', () => {
     const details = { id: 3, nom: 'Mbuyi', postnom: '', prenom: 'Grâce', sexe: 'F' as const }
     expect(detailEvenement(evenement({ modele: 'enfant', details }))).toBe('Fille : Mbuyi Grâce')

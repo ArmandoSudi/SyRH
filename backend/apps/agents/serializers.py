@@ -17,6 +17,7 @@ from .models import (
     Document,
     Enfant,
     FinDependance,
+    Interim,
     StatutAgent,
     fin_de,
     validee,
@@ -200,6 +201,7 @@ class AgentDetailSerializer(AgentSerializer):
     age = serializers.SerializerMethodField()
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
+    interim_actuel = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
@@ -216,6 +218,7 @@ class AgentDetailSerializer(AgentSerializer):
             "age",
             "anciennete",
             "contrat_actuel",
+            "interim_actuel",
             "engagement",
             "conjoints",
             "enfants",
@@ -243,6 +246,16 @@ class AgentDetailSerializer(AgentSerializer):
     def get_contrat_actuel(self, agent):
         row = agent.contrat_au(self.context["aujourdhui"])
         return ContratEvenementSerializer(row).data if row else None
+
+    def get_interim_actuel(self, agent) -> dict | None:
+        """The interim the agent holds today, validated, or None (interims D15)."""
+        row = (
+            Interim.objects.en_vigueur(self.context["aujourdhui"])
+            .filter(agent=agent)
+            .select_related("agent", "unite", "fonction", "titulaire_remplace")
+            .first()
+        )
+        return InterimSerializer(row).data if row else None
 
     def get_engagement(self, agent) -> dict | None:
         """The hiring's operation while it is not validated, else None (validation D19)."""
@@ -442,6 +455,61 @@ class FinDependanceEvenementSerializer(serializers.ModelSerializer):
         return "Fille" if row.enfant.sexe == "F" else "Fils"
 
 
+INTERIM_FIELDS = [
+    "id",
+    "agent",
+    "agent_matricule",
+    "agent_nom",
+    "unite",
+    "unite_code",
+    "unite_nom",
+    "unite_type",
+    "fonction",
+    "fonction_code",
+    "fonction_nom",
+    "titulaire_remplace",
+    "titulaire_matricule",
+    "titulaire_nom",
+    "date_debut",
+    "date_fin",
+    "reference_decision",
+    "date_decision",
+]
+
+
+def nom_agent(agent) -> str | None:
+    if agent is None:
+        return None
+    return " ".join(part for part in (agent.nom, agent.postnom, agent.prenom) if part)
+
+
+class InterimSerializer(serializers.ModelSerializer):
+    """An interim: who holds which post, replacing whom, when, on which decision
+    (interims D1, D9, D14)."""
+
+    agent_matricule = serializers.CharField(source="agent.matricule", read_only=True)
+    agent_nom = serializers.SerializerMethodField()
+    unite_code = serializers.CharField(source="unite.code", read_only=True)
+    unite_nom = serializers.CharField(source="unite.nom", read_only=True)
+    unite_type = serializers.CharField(source="unite.type", read_only=True)
+    fonction_code = serializers.CharField(source="fonction.code", read_only=True)
+    fonction_nom = serializers.CharField(source="fonction.nom", read_only=True)
+    titulaire_matricule = serializers.CharField(
+        source="titulaire_remplace.matricule", read_only=True, default=None
+    )
+    titulaire_nom = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Interim
+        fields = INTERIM_FIELDS
+
+    def get_agent_nom(self, row) -> str | None:
+        return nom_agent(row.agent)
+
+    def get_titulaire_nom(self, row) -> str | None:
+        return nom_agent(row.titulaire_remplace)
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -449,6 +517,7 @@ DETAILS_EVENEMENT = {
     "conjoint": ConjointEvenementSerializer,
     "enfant": EnfantEvenementSerializer,
     "findependance": FinDependanceEvenementSerializer,
+    "interim": InterimSerializer,
 }
 
 

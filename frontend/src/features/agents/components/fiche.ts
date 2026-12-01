@@ -58,6 +58,17 @@ export function detailEvenement(evenement: EvenementEtat): string {
       return `${d.lien} : ${d.dependant} — ${d.motif_libelle}`
     case 'enfant':
       return `${d.sexe === 'F' ? 'Fille' : 'Fils'} : ${[d.nom, d.postnom, d.prenom].filter(Boolean).join(' ')}`
+    case 'interim': {
+      // Interims D9: the post, the replaced holder, the period and the decision.
+      const remplace = d.titulaire_nom
+        ? `en remplacement de ${d.titulaire_nom} (${d.titulaire_matricule})`
+        : 'poste vacant'
+      const periode = `du ${formatDate(d.date_debut)} au ${formatDate(d.date_fin)}`
+      const decision = d.reference_decision
+        ? ` · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : ''
+      return `${d.fonction_nom}, ${d.unite_code} — ${remplace}, ${periode}${decision}`
+    }
   }
 }
 
@@ -69,6 +80,7 @@ export const MODELE_LIBELLE: Record<EvenementEtat['modele'], string> = {
   conjoint: 'Épouse',
   enfant: 'Enfant',
   findependance: 'Fin de qualité',
+  interim: 'Intérim',
 }
 
 /** One step of the timeline: the rows of one event on one day (D5). */

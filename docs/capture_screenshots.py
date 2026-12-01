@@ -894,6 +894,55 @@ with sync_playwright() as p:
         page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
         shot(page, "71-affectation-brouillon")
 
+    # --- Interims (creates one: take these against the scratch servers) --------
+    INTERIM_SHOTS = {"72-fiche-interims", "73-interim-ajouter", "74-interim-brouillon"}
+    if not only or only & INTERIM_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.carriere")
+        # Mbuyi holds the Direction technique by interim (create_demo_agents).
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0004/2011')}")
+        page.locator("[data-test=interim-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
+        shot(page, "72-fiche-interims")
+
+    if not only or only & {"73-interim-ajouter", "74-interim-brouillon"}:
+        # Tshibangu holds the post of the chef of bureau Gestion des carrières from today.
+        aujourdhui = date.today()
+        fin = date.fromordinal(aujourdhui.toordinal() + 20)
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0007/2015')}")
+        page.locator("[data-test=interim-ajouter]").click()
+        page.locator("[data-test=interim-dialog]").wait_for()
+        page.locator("[data-test=i-date-debut] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=i-date-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=i-unite]").click()
+        page.locator(".p-treeselect-overlay input").fill("DRH-CAR-GES")
+        # The filter keeps the parents collapsed: open them, then pick the bureau.
+        page.get_by_role("treeitem", name="DRH — Direction des Ressources humaines").locator(
+            ".p-tree-node-toggle-button").first.click()  # fmt: skip
+        page.get_by_role("treeitem", name="DRH-CAR — Service Gestion de carrière").locator(
+            ".p-tree-node-toggle-button").first.click()  # fmt: skip
+        page.get_by_role("treeitem", name="DRH-CAR-GES — Bureau Gestion des carrières").locator(
+            ".p-tree-node-label").first.click()  # fmt: skip
+        page.locator("[data-test=i-fonction]").click()
+        page.get_by_role("option", name="Chef de bureau").click()
+        page.locator("[data-test=interim-titulaire]").wait_for()
+        page.locator("[data-test=i-reference]").fill("DEC/DG/2026/190")
+        page.locator("[data-test=i-date-decision] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        shot(page, "73-interim-ajouter")
+        page.locator("[data-test=interim-enregistrer]").click()
+        page.locator("[data-test=interim-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
+        shot(page, "74-interim-brouillon")
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")
