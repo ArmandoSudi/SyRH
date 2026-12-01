@@ -26,8 +26,7 @@ copying it: the decision check of `ChangementCarriere`, the holder lookup of
    one's own post (D4), dates and contract (D5), overlap messages naming the other interim (D6),
    decision required under `circuit` (D7, through the shared decision check).
 4. `Interim.objects.en_vigueur(jour)` (D10).
-5. Admin: an "Intérims" inline on the agent, the form setting `circuit` on new rows,
-   `titulaire_remplace` read-only.
+5. `TypeOperation.INTERIM` (needed by the decision rule of a saved row).
 6. Tests (`test_interims.py`): each D2 to D7 rule, vacant post accepted, replaced holder computed
    and recomputed on correction, database constraints, rows outside the workflow unchecked,
    `en_vigueur` bounds (start and end day inclusive, validated only), audit with author; the 3.2
@@ -35,15 +34,18 @@ copying it: the decision check of `ChangementCarriere`, the holder lookup of
 
 ## 2. Event, workflow and API
 
-1. `TypeOperation.INTERIM`; data migration adding its `RegleApprobation`, off (D8).
+1. Data migration adding the `RegleApprobation` of Intérim, off (D8).
 2. Opening the Intérim operation on create; the pieces check refuses submission without the
    Décision; no approval step.
 3. `Interim` joins `MODELES_EVENEMENT`, `evenements_de()` and `DETAILS_EVENEMENT` (D9).
-4. `agents.add_interim` / `agents.change_interim` for Gestion de carrière in `roles.py` (D13).
-5. `/api/agents/<id>/interims/` in `carriere_views.py`: list (as holder and as replaced holder,
+4. Admin: an "Intérims" inline on the agent, the form setting `circuit` on new rows,
+   `titulaire_remplace` read-only, a new row opening its operation (moved from group 1: it needs
+   the operation opening).
+5. `agents.add_interim` / `agents.change_interim` for Gestion de carrière in `roles.py` (D13).
+6. `/api/agents/<id>/interims/` in `carriere_views.py`: list (as holder and as replaced holder,
    with a `role` field), create, partial update while draft or rejected (D13, D14);
    `titulaire_remplace` read-only.
-6. Tests: workflow (submit, validate, author refused), API per-field errors, a submitted row
+7. Tests: workflow (submit, validate, author refused), API per-field errors, a submitted row
    cannot be changed, access (Gestion de carrière writes, readers read, 403 on writes for others,
    401 anonymous), audit, timeline details.
 

@@ -25,6 +25,7 @@ class TypeOperation(models.TextChoices):
     AVANCEMENT = "avancement", "Avancement d'échelon"
     PROMOTION = "promotion", "Promotion"
     MUTATION = "mutation", "Mutation ou changement de fonction"
+    INTERIM = "interim", "Intérim"  # interims D8
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -34,6 +35,8 @@ class TypeOperation(models.TextChoices):
 CHANGEMENTS_CLASSEMENT = (TypeOperation.PROMOTION, TypeOperation.AVANCEMENT)
 # Transfers D2, D7: a transfer and a function change are one type.
 CHANGEMENTS_AFFECTATION = (TypeOperation.MUTATION,)
+# Interims D7, D8.
+INTERIMS = (TypeOperation.INTERIM,)
 
 
 class StatutOperation(models.TextChoices):

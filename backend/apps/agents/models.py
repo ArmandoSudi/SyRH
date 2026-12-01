@@ -697,25 +697,65 @@ def decision_complete(prefix: str) -> models.CheckConstraint:
     )
 
 
-class ChangementCarriere:
+class AvecDecision:
+    """The decision behind a career event: reference and date, both or neither,
+    decided no later than today, required when `decision_requise` says so. Shared
+    by career changes (promotions D4, transfers D3) and interims (interims D7).
+
+    A row is a workflow entry when it is new and marked `circuit` (the HR screen,
+    the admin, the hiring form) or, once saved, when its operation is of one of
+    `types_changement`.
+    """
+
+    circuit = False
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        raise NotImplementedError
+
+    def est_changement(self) -> bool:
+        if self.operation_id:
+            return self.operation.type_operation in self.types_changement
+        return self.pk is None and self.circuit
+
+    def decision_requise(self, changement: bool) -> str | None:
+        """The message when the decision is required, or None when it is optional."""
+        raise NotImplementedError
+
+    def check_decision(self, changement: bool, errors: dict[str, list[str]]) -> None:
+        """Required when decision_requise says so, both fields together, decided no
+        later than today."""
+        reference = (self.reference_decision or "").strip()
+        self.reference_decision = reference
+        message = self.decision_requise(changement)
+        if message:
+            missing = {"reference_decision": not reference, "date_decision": not self.date_decision}
+        else:
+            missing = {
+                "reference_decision": bool(self.date_decision) and not reference,
+                "date_decision": bool(reference) and not self.date_decision,
+            }
+            message = DECISION_INCOMPLETE
+        for field, absent in missing.items():
+            if absent:
+                errors.setdefault(field, []).append(message.format(champ=DECISION_LIBELLES[field]))
+        if self.date_decision and self.date_decision > timezone.localdate():
+            errors.setdefault("date_decision", []).append(DECISION_FUTURE)
+
+
+class ChangementCarriere(AvecDecision):
     """The rules of a career change entered through the workflow, shared by
     classifications (promotions D3 to D7) and assignments (transfers D2 to D7).
 
     A history is start-only: each row applies until the agent's next one. A change
     comes after the agent's latest row, one at a time, with its decision. The rules
-    apply to a new row marked `circuit` (the HR screen, the admin, the hiring form)
-    and, once saved, to a row whose operation is of one of `types_changement`.
+    apply to a workflow entry (AvecDecision.est_changement).
     """
 
-    circuit = False
     related_name: str
     select_precedent: tuple[str, ...] = ()
     pas_dernier: str
     en_cours: str
-
-    @property
-    def types_changement(self) -> tuple[str, ...]:
-        raise NotImplementedError
 
     def autres(self):
         """The agent's other rows that take part in the history: validated or pending,
@@ -739,37 +779,8 @@ class ChangementCarriere:
             .first()
         )
 
-    def est_changement(self) -> bool:
-        if self.operation_id:
-            return self.operation.type_operation in self.types_changement
-        return self.pk is None and self.circuit
-
-    def decision_requise(self, changement: bool) -> str | None:
-        """The message when the decision is required, or None when it is optional."""
-        raise NotImplementedError
-
     def libelle_en_cours(self, row) -> str:
         raise NotImplementedError
-
-    def check_decision(self, changement: bool, errors: dict[str, list[str]]) -> None:
-        """Required when decision_requise says so, both fields together, decided no
-        later than today."""
-        reference = (self.reference_decision or "").strip()
-        self.reference_decision = reference
-        message = self.decision_requise(changement)
-        if message:
-            missing = {"reference_decision": not reference, "date_decision": not self.date_decision}
-        else:
-            missing = {
-                "reference_decision": bool(self.date_decision) and not reference,
-                "date_decision": bool(reference) and not self.date_decision,
-            }
-            message = DECISION_INCOMPLETE
-        for field, absent in missing.items():
-            if absent:
-                errors.setdefault(field, []).append(message.format(champ=DECISION_LIBELLES[field]))
-        if self.date_decision and self.date_decision > timezone.localdate():
-            errors.setdefault("date_decision", []).append(DECISION_FUTURE)
 
     def check_suite(self, errors: dict[str, list[str]]) -> None:
         """After the agent's latest row; no other change in progress."""
@@ -796,6 +807,41 @@ class ChangementCarriere:
                 errors.setdefault("__all__", []).append(
                     self.en_cours.format(encours=self.libelle_en_cours(encours))
                 )
+
+
+def designation(agent) -> str:
+    """An agent named in a message: names and matricule."""
+    nom = " ".join(p for p in (agent.nom, agent.postnom, agent.prenom) if p)
+    return f"{nom} ({agent.matricule})"
+
+
+def titulaire_du_poste(unite_id, fonction, jour: date, sauf_agent_id=None) -> "Affectation | None":
+    """The agent holding a post of the function's level in the unit on a day: their
+    latest assignment on or before it, validated or pending, not rejected, while under
+    contract (transfers D8, interims D3). None for functions below chef de bureau."""
+    from apps.referentiels.models import NiveauHierarchique
+
+    niveau = fonction.niveau_hierarchique
+    if niveau is None or niveau < NiveauHierarchique.CHEF_BUREAU:
+        return None
+    non_rejetee = ~Q(operation__statut=StatutOperation.REJETEE)
+    plus_recente = Affectation.objects.filter(non_rejetee).filter(
+        agent=OuterRef("agent"), date_effet__gt=OuterRef("date_effet"), date_effet__lte=jour
+    )
+    sous_contrat = Contrat.objects.filter(agent=OuterRef("agent"), date_debut__lte=jour).filter(
+        Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
+    )
+    rows = Affectation.objects.filter(non_rejetee).filter(
+        unite_id=unite_id, fonction__niveau_hierarchique=niveau, date_effet__lte=jour
+    )
+    if sauf_agent_id:
+        rows = rows.exclude(agent_id=sauf_agent_id)
+    return (
+        rows.filter(~Exists(plus_recente), Exists(sous_contrat))
+        .select_related("agent")
+        .order_by("-date_effet")
+        .first()
+    )
 
 
 class AffectationQuerySet(BaseQuerySet):
@@ -946,43 +992,17 @@ class Affectation(ChangementCarriere, BaseModel):
 
     def titulaire(self) -> "Affectation | None":
         """Another agent holding a post of the same level in the same unit on the
-        effective date (transfers D8): their latest assignment on or before it, validated
-        or pending, while under contract. None for functions below chef de bureau."""
-        from apps.referentiels.models import NiveauHierarchique
-
+        effective date (transfers D8). None for functions below chef de bureau."""
         if not (self.unite_id and self.fonction_id and self.date_effet):
             return None
-        niveau = self.fonction.niveau_hierarchique
-        if niveau is None or niveau < NiveauHierarchique.CHEF_BUREAU:
-            return None
-        jour = self.date_effet
-        non_rejetee = ~Q(operation__statut=StatutOperation.REJETEE)
-        plus_recente = Affectation.objects.filter(non_rejetee).filter(
-            agent=OuterRef("agent"), date_effet__gt=OuterRef("date_effet"), date_effet__lte=jour
-        )
-        sous_contrat = Contrat.objects.filter(agent=OuterRef("agent"), date_debut__lte=jour).filter(
-            Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
-        )
-        rows = Affectation.objects.filter(non_rejetee).filter(
-            unite_id=self.unite_id, fonction__niveau_hierarchique=niveau, date_effet__lte=jour
-        )
-        if self.agent_id:
-            rows = rows.exclude(agent_id=self.agent_id)
-        return (
-            rows.filter(~Exists(plus_recente), Exists(sous_contrat))
-            .select_related("agent")
-            .order_by("-date_effet")
-            .first()
-        )
+        return titulaire_du_poste(self.unite_id, self.fonction, self.date_effet, self.agent_id)
 
     def check_titulaire(self, errors: dict[str, list[str]]) -> None:
         titulaire = self.titulaire()
         if titulaire is not None:
-            agent = titulaire.agent
-            nom = " ".join(p for p in (agent.nom, agent.postnom, agent.prenom) if p)
             errors.setdefault("fonction", []).append(
                 POSTE_OCCUPE.format(
-                    titulaire=f"{nom} ({agent.matricule})", jour=fr(self.date_effet)
+                    titulaire=designation(titulaire.agent), jour=fr(self.date_effet)
                 )
             )
 
@@ -1017,6 +1037,273 @@ class Affectation(ChangementCarriere, BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(AFFECTATION_NEVER_DELETED)
+
+
+# Interims D1 to D7 (specs/2026-12-01-interim-assignments).
+INTERIM_FIN_AVANT_DEBUT = "La date de fin ne peut pas précéder la date de début."
+INTERIM_NIVEAU = (
+    "Un intérim ne porte que sur un poste de responsabilité : chef de bureau, chef de "
+    "service ou directeur."
+)
+INTERIM_PROPRE_POSTE = (
+    "L'agent occupe lui-même ce poste le {jour} : il ne peut pas en assurer l'intérim."
+)
+INTERIM_HORS_CONTRAT = "Toute la période de l'intérim doit tenir dans un contrat de l'agent."
+INTERIM_POSTE_PRIS = "Ce poste est déjà tenu par intérim sur une partie de cette période."
+INTERIM_POSTE_PRIS_PAR = "Ce poste est déjà tenu par intérim par {agent} du {debut} au {fin}."
+INTERIM_AGENT_PRIS = "Cet agent assure déjà un intérim sur une partie de cette période."
+INTERIM_AGENT_PRIS_PAR = "Cet agent assure déjà l'intérim de {poste} du {debut} au {fin}."
+DECISION_REQUISE_INTERIM = "La {champ} de la décision est obligatoire pour un intérim."
+INTERIM_AGENT_FIXED = "Un intérim ne peut pas passer à un autre agent."
+INTERIM_NEVER_DELETED = "Un intérim n'est jamais supprimé : corrigez-le."
+
+
+class InterimQuerySet(BaseQuerySet):
+    def en_vigueur(self, jour: date) -> "InterimQuerySet":
+        """The interims in force on a day: validated (or entered before the workflow),
+        from their first day to their last day included (interims D10)."""
+        return self.filter(VALIDEE, date_debut__lte=jour, date_fin__gte=jour)
+
+    def actifs(self) -> "InterimQuerySet":
+        """The interims that hold their period: validated or pending, not rejected."""
+        return self.exclude(operation__statut=StatutOperation.REJETEE)
+
+
+class Interim(AvecDecision, BaseModel):
+    """An agent holding a post of responsibility by interim for a period, on a
+    decision (interims D1 to D7, CAR-09).
+
+    The agent keeps their own assignment: an interim is not an Affectation. The
+    replaced holder is the post's holder on the first day, computed (D3); date_fin
+    is the last day printed on the decision, included, as for contracts (D5).
+    """
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent,
+        verbose_name="agent assurant l'intérim",
+        on_delete=models.PROTECT,
+        related_name="interims",
+    )
+    unite = models.ForeignKey(
+        "referentiels.UniteOrganisationnelle",
+        verbose_name="unité",
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    fonction = models.ForeignKey(
+        "referentiels.Fonction",
+        verbose_name="fonction",
+        on_delete=models.PROTECT,
+        related_name="+",
+        help_text="Chef de bureau, chef de service ou directeur.",
+    )
+    titulaire_remplace = models.ForeignKey(
+        Agent,
+        verbose_name="titulaire remplacé",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="remplacements",
+        help_text="Le titulaire du poste au premier jour ; vide si le poste est vacant.",
+    )
+    date_debut = models.DateField("date de début", help_text="Premier jour de l'intérim.")
+    date_fin = models.DateField(
+        "date de fin", help_text="Dernier jour de l'intérim, tel qu'écrit sur la décision."
+    )
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="interims",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    objects = InterimQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "intérim"
+        verbose_name_plural = "intérims"
+        ordering = ["agent", "date_debut"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(date_fin__gte=F("date_debut")),
+                name="interim_fin_apres_debut",
+                violation_error_message=INTERIM_FIN_AVANT_DEBUT,
+            ),
+            decision_complete("interim"),
+            ExclusionConstraint(
+                name="interim_un_par_poste",
+                expressions=[
+                    ("unite", RangeOperators.EQUAL),
+                    ("fonction", RangeOperators.EQUAL),
+                    (DateRange("date_debut", "date_fin", Value("[]")), RangeOperators.OVERLAPS),
+                ],
+                violation_error_message=INTERIM_POSTE_PRIS,
+            ),
+            ExclusionConstraint(
+                name="interim_un_par_agent",
+                expressions=[
+                    ("agent", RangeOperators.EQUAL),
+                    (DateRange("date_debut", "date_fin", Value("[]")), RangeOperators.OVERLAPS),
+                ],
+                violation_error_message=INTERIM_AGENT_PRIS,
+            ),
+        ]
+
+    def __str__(self):
+        return f"Intérim {self.poste} du {self.periode} — " + (
+            self.agent.matricule if self.agent_id else "?"
+        )
+
+    @property
+    def poste(self) -> str:
+        fonction = self.fonction.nom if self.fonction_id else "?"
+        unite = self.unite.code if self.unite_id else "?"
+        return f"{fonction} · {unite}"
+
+    @property
+    def periode(self) -> str:
+        debut = fr(self.date_debut) if self.date_debut else "?"
+        fin = fr(self.date_fin) if self.date_fin else "?"
+        return f"{debut} au {fin}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.INTERIM
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_debut
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import INTERIMS
+
+        return INTERIMS
+
+    def decision_requise(self, changement: bool) -> str | None:
+        """Always required for an interim entered through the workflow (D7)."""
+        return DECISION_REQUISE_INTERIM if changement else None
+
+    def recalculable(self) -> bool:
+        """The replaced holder is recomputed while the interim can change: new, draft or
+        rejected, or outside the workflow; never once validated (D3)."""
+        if self.operation_id is None:
+            return True
+        return self.operation.statut in MODIFIABLES
+
+    def autres(self):
+        rows = Interim.objects.all()
+        return rows.exclude(pk=self.pk) if self.pk else rows
+
+    def chevauchant(self, **filtre):
+        return (
+            self.autres()
+            .filter(date_debut__lte=self.date_fin, date_fin__gte=self.date_debut, **filtre)
+            .select_related("agent", "unite", "fonction")
+            .order_by("date_debut")
+            .first()
+        )
+
+    def check_poste(self, errors: dict[str, list[str]]) -> None:
+        """A post of responsibility, open on the first day (D2); not the agent's own
+        post, the replaced holder computed (D3, D4)."""
+        from apps.referentiels.models import NiveauHierarchique
+
+        if not (self.unite_id and self.fonction_id and self.date_debut):
+            return
+        jour = self.date_debut
+        unite, fonction = self.unite, self.fonction
+        if ferme_le(unite, jour):
+            errors.setdefault("unite", []).append(
+                UNITE_FERMEE.format(ref=unite.code, jour=fr(jour))
+            )
+        if ferme_le(fonction, jour):
+            errors.setdefault("fonction", []).append(
+                FONCTION_FERMEE.format(ref=fonction.code, jour=fr(jour))
+            )
+        niveau = fonction.niveau_hierarchique
+        if niveau is None or niveau < NiveauHierarchique.CHEF_BUREAU:
+            errors.setdefault("fonction", []).append(INTERIM_NIVEAU)
+            return
+        titulaire = titulaire_du_poste(self.unite_id, fonction, jour)
+        if titulaire is not None and self.agent_id and titulaire.agent_id == self.agent_id:
+            errors.setdefault("agent", []).append(INTERIM_PROPRE_POSTE.format(jour=fr(jour)))
+        elif self.recalculable():
+            self.titulaire_remplace = titulaire.agent if titulaire else None
+
+    def check_periode(self, errors: dict[str, list[str]]) -> None:
+        """End on or after start, the whole period in one contract (D5); no other
+        interim on the post or for the agent over it (D6)."""
+        debut, fin = self.date_debut, self.date_fin
+        if not (debut and fin):
+            return
+        if fin < debut:
+            errors.setdefault("date_fin", []).append(INTERIM_FIN_AVANT_DEBUT)
+            return
+        agent = getattr(self, "agent", None) if self.agent_id else None
+        if agent is not None and not (
+            agent.contrats.filter(date_debut__lte=debut)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=fin))
+            .exists()
+        ):
+            errors.setdefault("date_debut", []).append(INTERIM_HORS_CONTRAT)
+        if self.unite_id and self.fonction_id:
+            autre = self.chevauchant(unite_id=self.unite_id, fonction_id=self.fonction_id)
+            if autre is not None:
+                errors.setdefault("fonction", []).append(
+                    INTERIM_POSTE_PRIS_PAR.format(
+                        agent=designation(autre.agent),
+                        debut=fr(autre.date_debut),
+                        fin=fr(autre.date_fin),
+                    )
+                )
+        if self.agent_id:
+            autre = self.chevauchant(agent_id=self.agent_id)
+            if autre is not None:
+                errors.setdefault("date_debut", []).append(
+                    INTERIM_AGENT_PRIS_PAR.format(
+                        poste=autre.poste, debut=fr(autre.date_debut), fin=fr(autre.date_fin)
+                    )
+                )
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [INTERIM_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if not rattachement:
+            self.check_poste(errors)
+            self.check_periode(errors)
+            self.check_decision(self.est_changement(), errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        # Attaching a saved row to its operation changes nothing it records.
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(INTERIM_NEVER_DELETED)
 
 
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
