@@ -151,6 +151,19 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and earlier phases.
 - **D15 — Timeline and pieces.** The timeline shows the decision reference and date of a Promotion
   or Avancement in its details (`DETAILS_EVENEMENT`); the Pièces page lists them as today.
 
+## Findings
+
+- **A grade replaced at a date is the same grade.** The demo grid replaces AT2 in 2025 by a new
+  grade row with the same code. Comparing grade ids called the move to the new grid a promotion,
+  in the timeline as well as in the new rules. The kind now compares grade codes (unique at any
+  date, classification D3), in the model, the history, the timeline and the dialog (D2).
+- **The upward rule needs to know an entry is a change.** The operation is opened after the row
+  is saved, so `check_rules` cannot read its type on creation. The API and the admin mark a new
+  row with `circuit`; once saved, the operation's type says it.
+- **The demo needed the chef de bureau account.** The pending promotion is entered and validated
+  only when `demo.carriere` and `demo.chef-bureau-carriere` exist and are linked to their agents;
+  run `create_demo_users` before `create_demo_agents`.
+
 ## Open points
 
 - **Q39** (does an échelon advancement always need a decision?) is still open: if the answer is

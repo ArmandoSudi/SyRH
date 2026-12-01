@@ -119,6 +119,17 @@ specs/              this constitution
   `importer()` (`import_.py`), which runs every row through its model's `full_clean()` and
   `save()` in one transaction, rolled back for a dry run or on any error. Imported rows have no
   operation: they count as validated. `agents.ImportDossiers` journals each import.
+- **Promotions and advancements** (roadmap 3.1): a grade or échelon change is an
+  `agents.Classement` row, with its decision (`reference_decision`, `date_decision`, both or
+  neither, a check constraint). Its kind stays computed from the previous row: a promotion when
+  the grade code differs (a grade replaced at a date keeps its code, so its new grid is an
+  advancement), an advancement otherwise. A row entered through the workflow (`circuit`, set by
+  the API and the admin) must rank higher than the previous one (`rang_echelon`: catégorie rank,
+  grade rank, échelon number), come after the agent's latest row, wait while another change is
+  in progress, and carry its decision when it is a promotion; scripts, imports and the hiring are
+  not checked. Its operation's type follows its kind (`ajuster_type`). Entered through
+  `/api/agents/<id>/classements/` (`classement_views.py`), which lists the history with each
+  row's previous classification.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates
