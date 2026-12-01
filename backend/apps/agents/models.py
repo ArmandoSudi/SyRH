@@ -637,6 +637,9 @@ AFFECTATION_INCHANGEE = (
 AFFECTATION_PAS_DERNIER = (
     "Une mutation se place après la dernière affectation de l'agent ({dernier})."
 )
+POSTE_OCCUPE = (
+    "Ce poste est déjà occupé par {titulaire} le {jour} : enregistrez d'abord sa mutation."
+)
 AFFECTATION_EN_COURS = (
     "Une mutation de cet agent est déjà en cours ({encours}) : faites-la aboutir avant d'en "
     "saisir une autre."
@@ -773,7 +776,8 @@ class ChangementCarriere:
         if not (self.agent_id and self.date_effet):
             return
         dernier = self.autres().order_by("-date_effet").first()
-        if dernier is not None and dernier.date_effet >= self.date_effet:
+        # The same date is the unique constraint's message.
+        if dernier is not None and dernier.date_effet > self.date_effet:
             errors.setdefault("date_effet", []).append(
                 self.pas_dernier.format(dernier=fr(dernier.date_effet))
             )
@@ -912,8 +916,9 @@ class Affectation(ChangementCarriere, BaseModel):
         return f"{row.unite.code} · {row.fonction.nom} au {fr(row.date_effet)}"
 
     def decision_requise(self, changement: bool) -> str | None:
-        """Always required for a transfer or a function change (transfers D3)."""
-        return DECISION_REQUISE_MUTATION if changement else None
+        """Always required for a transfer or a function change (transfers D3); a first
+        assignment has nothing to change from."""
+        return DECISION_REQUISE_MUTATION if changement and self.precedent() else None
 
     def genre_libelle(self, precedent=None) -> str | None:
         """What changed, for display (transfers D2): None without a previous row."""
@@ -939,6 +944,48 @@ class Affectation(ChangementCarriere, BaseModel):
         ):
             errors.setdefault("__all__", []).append(AFFECTATION_INCHANGEE)
 
+    def titulaire(self) -> "Affectation | None":
+        """Another agent holding a post of the same level in the same unit on the
+        effective date (transfers D8): their latest assignment on or before it, validated
+        or pending, while under contract. None for functions below chef de bureau."""
+        from apps.referentiels.models import NiveauHierarchique
+
+        if not (self.unite_id and self.fonction_id and self.date_effet):
+            return None
+        niveau = self.fonction.niveau_hierarchique
+        if niveau is None or niveau < NiveauHierarchique.CHEF_BUREAU:
+            return None
+        jour = self.date_effet
+        non_rejetee = ~Q(operation__statut=StatutOperation.REJETEE)
+        plus_recente = Affectation.objects.filter(non_rejetee).filter(
+            agent=OuterRef("agent"), date_effet__gt=OuterRef("date_effet"), date_effet__lte=jour
+        )
+        sous_contrat = Contrat.objects.filter(agent=OuterRef("agent"), date_debut__lte=jour).filter(
+            Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
+        )
+        rows = Affectation.objects.filter(non_rejetee).filter(
+            unite_id=self.unite_id, fonction__niveau_hierarchique=niveau, date_effet__lte=jour
+        )
+        if self.agent_id:
+            rows = rows.exclude(agent_id=self.agent_id)
+        return (
+            rows.filter(~Exists(plus_recente), Exists(sous_contrat))
+            .select_related("agent")
+            .order_by("-date_effet")
+            .first()
+        )
+
+    def check_titulaire(self, errors: dict[str, list[str]]) -> None:
+        titulaire = self.titulaire()
+        if titulaire is not None:
+            agent = titulaire.agent
+            nom = " ".join(p for p in (agent.nom, agent.postnom, agent.prenom) if p)
+            errors.setdefault("fonction", []).append(
+                POSTE_OCCUPE.format(
+                    titulaire=f"{nom} ({agent.matricule})", jour=fr(self.date_effet)
+                )
+            )
+
     def check_rules(self, rattachement: bool = False) -> None:
         """References open on the date, date under contract, agent fixed (D9, D10, D14);
         a transfer or a function change also follows transfers D2 to D7."""
@@ -953,6 +1000,9 @@ class Affectation(ChangementCarriere, BaseModel):
         changement = not rattachement and self.est_changement()
         if changement:
             self.check_changement(errors)
+        # Transfers D9: every workflow entry, the hiring included, holds its post alone.
+        if not rattachement and (self.operation_id or (self.pk is None and self.circuit)):
+            self.check_titulaire(errors)
         self.check_decision(changement, errors)
         if errors:
             raise ValidationError(errors)
