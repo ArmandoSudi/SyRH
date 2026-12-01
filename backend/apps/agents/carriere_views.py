@@ -23,11 +23,13 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from apps.accounts.roles import module_permission
 from apps.core.mixins import request_author
+from apps.referentiels.models import Fonction, NiveauHierarchique, fr
 from apps.validations.models import (
     CHANGEMENTS_AFFECTATION,
     CHANGEMENTS_CLASSEMENT,
@@ -37,7 +39,16 @@ from apps.validations.models import (
 )
 
 from .dependant_views import DependantPermission, DependantViewSet
-from .models import Affectation, Classement, Interim, meme_grade, validee
+from .models import (
+    INTERIM_NIVEAU,
+    INTERIM_PROPRE_POSTE,
+    Affectation,
+    Classement,
+    Interim,
+    meme_grade,
+    titulaire_du_poste,
+    validee,
+)
 from .serializers import (
     AFFECTATION_FIELDS,
     CLASSEMENT_FIELDS,
@@ -257,3 +268,32 @@ class InterimViewSet(ChangementViewSet):
     def list(self, request, agent_pk=None):
         agent = self.agent()
         return Response(self.historique(list(self.rows(agent.pk)), agent.pk))
+
+    def titulaire(self, request, agent_pk=None):
+        """GET ?unite=&fonction=&date_debut=: the holder an interim of that post would
+        replace, for the dialog (interims D3, D14). The rules are the model's, checked
+        again on save."""
+        agent = self.agent()
+        params = request.query_params
+        jour = parse_date(params.get("date_debut") or "")
+        fonction = Fonction.objects.filter(pk=params.get("fonction") or None).first()
+        unite = params.get("unite") or None
+        if jour is None or fonction is None or unite is None:
+            return Response({"titulaire": None, "message": None})
+        niveau = fonction.niveau_hierarchique
+        if niveau is None or niveau < NiveauHierarchique.CHEF_BUREAU:
+            return Response({"titulaire": None, "message": INTERIM_NIVEAU})
+        row = titulaire_du_poste(unite, fonction, jour)
+        if row is None:
+            return Response({"titulaire": None, "message": None})
+        if row.agent_id == agent.pk:
+            return Response(
+                {"titulaire": None, "message": INTERIM_PROPRE_POSTE.format(jour=fr(jour))}
+            )
+        titulaire = row.agent
+        return Response({
+            "titulaire": {"id": titulaire.pk, "matricule": titulaire.matricule,
+                          "nom": " ".join(p for p in (titulaire.nom, titulaire.postnom,
+                                                       titulaire.prenom) if p)},
+            "message": None,
+        })  # fmt: skip

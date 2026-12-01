@@ -88,6 +88,41 @@ class ListTests(ApiBase):
         self.assertEqual([r["en_cours"] for r in body], [True, False])
 
 
+class HolderPreviewTests(ApiBase):
+    def preview(self, agent=None, **params):
+        query = {"unite": self.bcar.pk, "fonction": self.f_cb.pk, "date_debut": "2026-03-01",
+                 **params}  # fmt: skip
+        url = f"{self.url(agent)}titulaire/"
+        return self.api(self.attache).get(url, query).json()
+
+    def test_names_the_holder_or_a_vacant_post(self):
+        body = self.preview()
+        self.assertEqual(body["titulaire"]["nom"], "chef_bureau")
+        self.assertIsNone(self.preview(unite=self.baut.pk)["titulaire"])
+
+    def test_explains_a_refusal(self):
+        self.assertEqual(self.preview(fonction=self.f_atb.pk)["message"], INTERIM_NIVEAU)
+        own = self.preview(agent=self.chef_bureau.agent)
+        self.assertIsNone(own["titulaire"])
+        self.assertIn("lui-même", own["message"])
+
+    def test_incomplete_query(self):
+        self.assertEqual(self.preview(date_debut=""), {"titulaire": None, "message": None})
+
+
+class SummaryTests(ApiBase):
+    def test_the_detail_carries_the_interim_in_force_today(self):
+        today = timezone.localdate()
+        url = f"/api/agents/{self.juriste.agent.pk}/"
+        self.assertIsNone(self.api(self.attache).get(url).json()["interim_actuel"])
+        Interim.objects.create(agent=self.juriste.agent, unite=self.bcar, fonction=self.f_cb,
+                               date_debut=today, date_fin=today + timedelta(days=3))  # fmt: skip
+        interim = self.api(self.attache).get(url).json()["interim_actuel"]
+        self.assertEqual(
+            (interim["fonction_code"], interim["titulaire_nom"]), ("CB", "chef_bureau")
+        )
+
+
 class CorrectTests(ApiBase):
     def test_draft_and_rejected_corrected_submitted_frozen(self):
         pk = self.nouveau().json()["id"]

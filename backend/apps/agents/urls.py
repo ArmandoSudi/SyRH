@@ -29,6 +29,7 @@ affectations = AffectationViewSet.as_view({"get": "list", "post": "create"})
 affectation_detail = AffectationViewSet.as_view({"patch": "partial_update"})
 interims = InterimViewSet.as_view({"get": "list", "post": "create"})
 interim_detail = InterimViewSet.as_view({"patch": "partial_update"})
+interim_titulaire = InterimViewSet.as_view({"get": "titulaire"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -58,6 +59,7 @@ urlpatterns = [
         name="agents-affectation-detail",
     ),
     path("<int:agent_pk>/interims/", interims, name="agents-interims"),
+    path("<int:agent_pk>/interims/titulaire/", interim_titulaire, name="agents-interim-titulaire"),
     path("<int:agent_pk>/interims/<int:pk>/", interim_detail, name="agents-interim-detail"),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),

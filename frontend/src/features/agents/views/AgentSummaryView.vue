@@ -359,6 +359,15 @@ const coordonnees = computed<[string, string][]>(() => {
             </dd>
             <dt>Fonction</dt>
             <dd>{{ agent.affectation_actuelle?.fonction_nom ?? '—' }}</dd>
+            <template v-if="agent.interim_actuel">
+              <dt>Intérim</dt>
+              <dd data-test="fiche-interim">
+                {{ agent.interim_actuel.fonction_nom }}, {{ agent.interim_actuel.unite_code }}
+                <span class="sy-muted bloc"
+                  >jusqu'au {{ formatDate(agent.interim_actuel.date_fin) }}</span
+                >
+              </dd>
+            </template>
             <dt>Grade</dt>
             <dd data-test="fiche-grade">
               <template v-if="agent.classement_actuel">

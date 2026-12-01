@@ -201,6 +201,7 @@ class AgentDetailSerializer(AgentSerializer):
     age = serializers.SerializerMethodField()
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
+    interim_actuel = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
@@ -217,6 +218,7 @@ class AgentDetailSerializer(AgentSerializer):
             "age",
             "anciennete",
             "contrat_actuel",
+            "interim_actuel",
             "engagement",
             "conjoints",
             "enfants",
@@ -244,6 +246,16 @@ class AgentDetailSerializer(AgentSerializer):
     def get_contrat_actuel(self, agent):
         row = agent.contrat_au(self.context["aujourdhui"])
         return ContratEvenementSerializer(row).data if row else None
+
+    def get_interim_actuel(self, agent) -> dict | None:
+        """The interim the agent holds today, validated, or None (interims D15)."""
+        row = (
+            Interim.objects.en_vigueur(self.context["aujourdhui"])
+            .filter(agent=agent)
+            .select_related("agent", "unite", "fonction", "titulaire_remplace")
+            .first()
+        )
+        return InterimSerializer(row).data if row else None
 
     def get_engagement(self, agent) -> dict | None:
         """The hiring's operation while it is not validated, else None (validation D19)."""

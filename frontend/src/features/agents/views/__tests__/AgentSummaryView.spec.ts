@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as api from '@/features/agents/api/agents'
 import * as affectationsApi from '@/features/agents/api/affectations'
+import * as interimsApi from '@/features/agents/api/interims'
 import * as classementsApi from '@/features/agents/api/classements'
 import * as evenementsApi from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -19,6 +20,7 @@ import AgentSummaryView from '../AgentSummaryView.vue'
 vi.mock('@/features/agents/api/agents')
 vi.mock('@/features/agents/api/classements')
 vi.mock('@/features/agents/api/affectations')
+vi.mock('@/features/agents/api/interims')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
 vi.mock('@/features/validations/api/validations')
@@ -80,6 +82,7 @@ const AGENT: api.AgentDetail = {
     date_fin: null,
     fin_periode_essai: '2008-04-01',
   },
+  interim_actuel: null,
   engagement: null,
   conjoints: [],
   enfants: [],
@@ -194,6 +197,7 @@ describe('AgentSummaryView', () => {
     vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
     vi.mocked(classementsApi.listClassements).mockResolvedValue([])
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -624,5 +628,50 @@ describe('AgentSummaryView', () => {
       expect(wrapper.get('dd[data-test="fiche-enfant"]').classes()).toContain('termine')
       expect(wrapper.find('[data-test="fiche-fin-ajouter"]').exists()).toBe(false)
     })
+  })
+})
+
+describe('AgentSummaryView interim', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(evenementsApi.listEvenements).mockResolvedValue([])
+    vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+    vi.mocked(classementsApi.listClassements).mockResolvedValue([])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('shows the interim in force today next to the position (interims D15)', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+      ...AGENT,
+      interim_actuel: {
+        id: 5,
+        agent: 1,
+        agent_matricule: 'ARPTC/0001/2008',
+        agent_nom: 'Mukendi Patrick',
+        unite: 2,
+        unite_code: 'SCAR',
+        unite_nom: 'Service Carrière',
+        unite_type: 'service',
+        fonction: 3,
+        fonction_code: 'CS',
+        fonction_nom: 'Chef de service',
+        titulaire_remplace: 8,
+        titulaire_matricule: 'ARPTC/0002/2008',
+        titulaire_nom: 'Ilunga',
+        date_debut: '2026-11-20',
+        date_fin: '2026-12-20',
+        reference_decision: 'DEC/INT/1',
+        date_decision: '2026-11-15',
+      },
+    })
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-interim"]').text()).toContain('Chef de service, SCAR')
+    expect(wrapper.find('[data-test="fiche-interim"]').text()).toContain("jusqu'au 20/12/2026")
   })
 })

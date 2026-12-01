@@ -1,3 +1,4 @@
+import type { Interim } from '@/features/agents/api/interims'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { request } from '@/shared/utils/http'
 
@@ -136,6 +137,8 @@ export interface AgentDetail extends AgentResume {
   age: number
   anciennete: Anciennete | null
   contrat_actuel: ContratResume | null
+  /** The interim the agent holds today, validated (interims D15). */
+  interim_actuel: Interim | null
   /** The hiring's operation while it is not validated (validation workflow D19). */
   engagement: OperationEvenement | null
   /** The agent's wives by marriage date, whatever their status (end of dependant status D12). */

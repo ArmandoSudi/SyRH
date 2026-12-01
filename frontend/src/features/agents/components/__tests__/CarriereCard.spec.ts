@@ -6,6 +6,7 @@ import ToastService from 'primevue/toastservice'
 
 import * as affectationsApi from '@/features/agents/api/affectations'
 import * as api from '@/features/agents/api/classements'
+import * as interimsApi from '@/features/agents/api/interims'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import type { StatutOperation } from '@/features/validations/api/validations'
@@ -17,6 +18,7 @@ vi.mock('@/features/agents/api/classements', async (importOriginal) => ({
   listClassements: vi.fn<typeof api.listClassements>(),
 }))
 vi.mock('@/features/agents/api/affectations')
+vi.mock('@/features/agents/api/interims')
 vi.mock('@/features/referentiels/api/referentiels')
 
 function operation(statut: StatutOperation, motif: string | null = null): OperationEvenement {
@@ -109,6 +111,30 @@ const MUTATION: affectationsApi.AffectationHistorique = {
   operation: operation('soumise'),
 }
 
+const INTERIM: interimsApi.InterimLigne = {
+  id: 21,
+  agent: 7,
+  agent_matricule: 'ARPTC/0005/2018',
+  agent_nom: 'Kabeya Jean',
+  unite: 2,
+  unite_code: 'BCAR',
+  unite_nom: 'Bureau Carrière',
+  unite_type: 'bureau',
+  fonction: 5,
+  fonction_code: 'CB',
+  fonction_nom: 'Chef de bureau',
+  titulaire_remplace: 8,
+  titulaire_matricule: 'ARPTC/0013/2019',
+  titulaire_nom: 'Ilunga',
+  date_debut: '2026-11-20',
+  date_fin: '2026-12-20',
+  reference_decision: 'DEC/INT/1',
+  date_decision: '2026-11-15',
+  role: 'assure',
+  en_cours: true,
+  operation: { ...operation('validee'), type_operation: 'interim' },
+}
+
 function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1,
@@ -138,6 +164,7 @@ describe('CarriereCard', () => {
     signIn()
     vi.mocked(api.listClassements).mockResolvedValue([PROMOTION, EMBAUCHE])
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([MUTATION, POSTE_INITIAL])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -205,5 +232,57 @@ describe('CarriereCard', () => {
     const wrapper = await mountCard()
     expect(wrapper.find('[data-test="poste-ajouter"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="poste-corriger"]').exists()).toBe(false)
+  })
+
+  it('lists interims held and replaced, tagged in force (interims D14)', async () => {
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([
+      INTERIM,
+      {
+        ...INTERIM,
+        id: 22,
+        role: 'remplace',
+        en_cours: false,
+        agent_nom: 'Mbuyi Paul',
+        agent_matricule: 'ARPTC/0020/2020',
+      },
+    ])
+    const wrapper = await mountCard()
+    expect(interimsApi.listInterims).toHaveBeenCalledWith(7)
+    const lignes = wrapper.findAll('[data-test="interim-ligne"]')
+    expect(lignes).toHaveLength(2)
+    expect(lignes[0]!.text()).toContain('Intérim')
+    expect(lignes[0]!.find('[data-test="interim-en-cours"]').exists()).toBe(true)
+    expect(lignes[0]!.find('[data-test="interim-detail"]').text()).toContain(
+      'en remplacement de Ilunga (ARPTC/0013/2019)',
+    )
+    expect(lignes[0]!.find('[data-test="interim-decision"]').text()).toBe(
+      'Décision DEC/INT/1 du 15/11/2026',
+    )
+    expect(lignes[1]!.text()).toContain('Remplacé par Mbuyi Paul')
+    expect(lignes[1]!.find('[data-test="interim-en-cours"]').exists()).toBe(false)
+  })
+
+  it('says when a post was vacant and shows actions by permission', async () => {
+    const brouillon = { ...INTERIM, titulaire_nom: null, en_cours: false,
+      operation: { ...operation('brouillon'), type_operation: 'interim' } } // prettier-ignore
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([
+      brouillon,
+      { ...brouillon, id: 23, role: 'remplace' },
+    ])
+    let wrapper = await mountCard()
+    expect(wrapper.find('[data-test="interim-detail"]').text()).toContain('poste vacant')
+    expect(wrapper.find('[data-test="interim-ajouter"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="interim-corriger"]').exists()).toBe(false)
+
+    signIn('agents.add_interim', 'agents.change_interim')
+    wrapper = await mountCard()
+    expect(wrapper.find('[data-test="interim-ajouter"]').exists()).toBe(true)
+    // Only the agent's own interim is corrected here, not one where they are replaced.
+    expect(wrapper.findAll('[data-test="interim-corriger"]')).toHaveLength(1)
+  })
+
+  it('says when there is no interim', async () => {
+    const wrapper = await mountCard()
+    expect(wrapper.find('[data-test="interims-vide"]').text()).toBe('Aucun intérim enregistré.')
   })
 })
