@@ -72,7 +72,8 @@ backend/            Django project
                     matricule suggestion and duplicate check); age and seniority
                     (`durees.py`: computed from the birth and hiring dates, never stored,
                     returned by the agent detail); interims (`Interim`, posts held for a
-                    period, roadmap 3.3); agents themselves read-only
+                    period, roadmap 3.3); suspensions and reprises (`Suspension`,
+                    `Reprise`, roadmap 3.4); agents themselves read-only
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
@@ -150,6 +151,19 @@ specs/              this constitution
   .en_vigueur(jour)` is the one "in force" reader (validated, first to last day). Entered
   through `/api/agents/<id>/interims/` (list as holder and as replaced holder, create, correct,
   and `titulaire/` to preview the replaced holder); the agent detail returns `interim_actuel`.
+- **Suspensions** (roadmap 3.4): `referentiels.TypeSuspension.evenement` says whether a type
+  is a mise en disponibilité or a détachement (fixed once used). `agents.Suspension` is a dated
+  period (last day included, one agent's periods never overlap) within its type's maximum
+  length; a renewal names the period it renews (`renouvelle`, one-to-one) up to the type's
+  limit. `agents.Reprise` ends the latest period of a chain; a new chain waits for it. Each opens
+  an operation of its kind (Mise en disponibilité, Détachement, Reprise de service; approval
+  off). The one reading is `Agent.suspension_au(jour)` (cached per instance) and, in SQL,
+  `AgentQuerySet.with_suspension()` / `suspendus()`: the latest validated period started on or
+  before the day, unless a validated reprise of it falls on or before it. It gives the
+  Détaché / En disponibilité statuses (ahead of En activité), `Agent.beneficie_au(jour)` for
+  pay and social care, and removes a suspended agent from the circuit and from
+  `titulaire_du_poste()`. Entered through `/api/agents/<id>/suspensions/` (chains with their
+  periods, reprise and state) and `/api/agents/<id>/reprises/`.
 - **The circuit reads interims**: in `circuit._titulaires()`, a validated interim in force holds
   its function's level in its unit for the day and the assignment holder at that level steps
   aside, for validations and approvals alike; the author's own level stays their assignment's.

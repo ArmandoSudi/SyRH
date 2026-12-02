@@ -162,7 +162,37 @@ from the cahier des charges, `missions.md`, `tech-stack.md` and phases 3.1 to 3.
 
 ## Findings
 
-To be filled during implementation.
+- **The kind needed a field.** Nothing on `TypeSuspension` said which types are a mise en
+  disponibilité and which a détachement, so D2 added `evenement`; the migration sets it from the
+  code or name of the existing rows, and the reference-data screen and every fixture got the new
+  required field.
+- **A pending suspension blocks a new one.** The "no new chain before the reprise" rule reads
+  validated and pending periods, like the other career histories: a draft keeps the agent's next
+  suspension waiting, a rejected one does not.
+- **A suspended interim holder keeps the level held.** When the holder of an interim in force is
+  suspended, the replaced holder does not take the post back for the circuit: the level stays
+  held and the entries go up to the next superior (a test covers it).
+- **An agent can be asked to validate an entry about themselves.** Entered by `demo.carriere`,
+  the chef de bureau's own suspension went to the chef de bureau, since the circuit follows the
+  author, not the agent concerned. The walkthrough had `demo.chef-carriere` enter it instead,
+  validated by `demo.direction`. No rule was added (see open points).
+- **Fixed extra queries.** The status and `reprise_attendue` read the suspension in progress;
+  `suspension_au()` is cached per agent instance so the agent detail stays at a fixed number of
+  queries (8). Older tests that list the statuses, the detail's keys, the approval rules (now 12)
+  and the agent page's inlines were updated.
+- **Demo suspensions skip without types.** `create_demo_agents` leaves them out unless
+  `create_demo_sorties` has loaded the suspension types.
+- **Walkthrough on the scratch servers (2026-12-02).** Every step passed: Ngalula's chain and the
+  refused second renewal; Kahindo "Détaché" with "Reprise attendue depuis le 01/11/2026"; the
+  chef de bureau's mise en disponibilité entered by `demo.chef-carriere` and validated by
+  `demo.direction` in Validations; her status "En disponibilité" and the list filter finding her;
+  `demo.carriere`'s two waiting entries moved to `demo.chef-carriere`; her reprise entered in the
+  dialog (a same-day date refused under its field), then validated: still suspended today, back
+  "En activité" and in the circuit from the reprise date, tomorrow (checked from the shell, since
+  the reprise follows the first day). Dark theme, light theme and phone width without horizontal
+  scroll. The Décisions were attached and the suspension and reprise submitted from a Django
+  shell (no file picker in the browser tool); the reprise was validated through
+  `services.valider`, the service behind the Validations page.
 
 ## Open points
 
@@ -174,3 +204,6 @@ To be filled during implementation.
 - **Suspension beyond the contract's end.** D4 checks the first day only; a fixed-term contract
   ending during a suspension is left to HR.
 - **Real positions and their limits** remain `Q32`: HR enters them in the reference data.
+- **Validating an entry about oneself.** The circuit does not skip the agent an entry concerns;
+  a chef de bureau may be asked to validate their own suspension when an attaché enters it. A
+  rule may be wanted ("the agent concerned never validates").
