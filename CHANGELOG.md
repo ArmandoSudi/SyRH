@@ -3,6 +3,21 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-02
+
+- Suspensions (roadmap 3.4): Gestion de carrière records a mise en disponibilité or a
+  détachement from the new **Positions** list of the Carrière card, on its decision, within the
+  type's longest period; **Renouveler** adds a period up to the type's limit (one for a mise en
+  disponibilité), and **Reprise de service** ends the suspension, early or late.
+- While a validated suspension lasts, the agent is **En disponibilité** or **Détaché** (summary,
+  agent list filter), flagged "Reprise attendue" past the planned end; they neither validate nor
+  submit, their post counts as vacant, and pay and medical care will give them nothing.
+- Each suspension type now has a **Nature** (mise en disponibilité or détachement), set on the
+  existing types by migration. Migrations `referentiels.0015`, `agents.0019`,
+  `validations.0012` and `validations.0013`: run `migrate`. `create_demo_agents` adds two demo
+  suspensions when `create_demo_sorties` has run.
+<!-- commits: 16ed2aa f4d2df2 6efdc6a c0cd5f1 d3ddd3c 0d42884 8c1a994 -->
+
 ## 2026-12-01
 
 - Promotions and échelon advancements (roadmap 3.1): Gestion de carrière records them from the
