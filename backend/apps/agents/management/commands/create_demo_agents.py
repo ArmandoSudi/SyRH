@@ -27,6 +27,7 @@ from apps.agents.models import (
     Interim,
     PieceJointe,
     Reprise,
+    Sortie,
     Suspension,
 )
 from apps.agents.validation import ouvrir_operation
@@ -35,6 +36,7 @@ from apps.referentiels.models import (
     Echelon,
     Fonction,
     Grade,
+    MotifSortie,
     TypeContrat,
     TypeDocument,
     TypeSuspension,
@@ -331,6 +333,16 @@ SUSPENSIONS_DEMO = [
     },
 ]
 
+# An exit entered through the workflow (exit, group 5): Mavungu retires on the last day of
+# last month; demo.carriere enters it, demo.chef-bureau-carriere validates it and
+# demo.direction approves it.
+SORTIE_DEMO = {
+    "matricule": "ARPTC/0009/2018",
+    "motif": "RET-ANC",
+    "reference_decision": "DEC/DG/2026/170",
+    "document": ("DRT", "Décision de retraite Mavungu.pdf"),
+}
+
 # A promotion entered through the workflow (promotions, group 5): demo.carriere enters
 # it with its decision, submits it, and the chef de bureau validates it, so it waits
 # for the Direction RH's approval.
@@ -472,7 +484,8 @@ RETRAITS_APRES_LIENS = {
 EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
                   "conjoint": "date_mariage", "enfant": "date_naissance",
                   "findependance": "date_fin", "interim": "date_debut",
-                  "suspension": "date_debut", "reprise": "date_reprise"}  # fmt: skip
+                  "suspension": "date_debut", "reprise": "date_reprise",
+                  "sortie": "date_sortie"}  # fmt: skip
 
 # Wives by matricule (wife D1): entered before the workflow, so already dependants.
 CONJOINTS = {
@@ -680,6 +693,7 @@ class Command(BaseCommand):
             mutation = self.mutation_en_attente()
             interims = sum(self.interim(demo) for demo in INTERIMS)
             suspensions = sum(self.suspension(demo) for demo in SUSPENSIONS_DEMO)
+            sorties = self.sortie(SORTIE_DEMO)
 
         done = (
             f"Agents de démonstration prêts : {created} créés, "
@@ -691,7 +705,7 @@ class Command(BaseCommand):
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent, "
             f"{en_attente} promotion en attente d'approbation créée, "
             f"{mutation} mutation en attente de validation créée, {interims} intérims créés, "
-            f"{suspensions} périodes de suspension créées."
+            f"{suspensions} périodes de suspension créées, {sorties} sortie créée."
         )
         self.stdout.write(self.style.SUCCESS(done))
 
@@ -836,13 +850,53 @@ class Command(BaseCommand):
             precedent, created = row, created + 1
         return created
 
+    def sortie(self, demo: dict) -> int:
+        """Enter, submit, validate and approve the demo exit once, when the demo accounts
+        exist and the exit reasons are loaded (exit, group 5)."""
+        User = get_user_model()
+        noms = ("demo.carriere", "demo.chef-bureau-carriere", "demo.direction")
+        comptes = {
+            name: User.objects.filter(username=name, agent__isnull=False).first() for name in noms
+        }
+        agent = Agent.objects.filter(matricule=demo["matricule"]).first()
+        if None in (agent, *comptes.values()) or Sortie.objects.filter(agent=agent).exists():
+            return 0
+        jour = timezone.localdate().replace(day=1) - timedelta(days=1)
+        motif = MotifSortie.objects.ouvertes(jour).filter(code=demo["motif"]).first()
+        if motif is None:
+            return 0  # create_demo_sorties loads the reasons
+        auteur = comptes["demo.carriere"]
+        row = Sortie(agent=agent, motif=motif, date_sortie=jour,
+                     reference_decision=demo["reference_decision"],
+                     date_decision=jour - timedelta(days=30), cree_par=auteur,
+                     modifie_par=auteur)  # fmt: skip
+        row.circuit = True
+        row.full_clean()
+        row.save()
+        operation = ouvrir_operation(row, auteur)
+        code, nom = demo["document"]
+        recipe = (
+            "pdf",
+            motif.nom,
+            f"{agent.prenom} {agent.nom}".strip(),
+            demo["reference_decision"],
+        )
+        self.document(agent, code, nom, row.date_decision, recipe, None)
+        self.lien(agent, nom, "sortie", jour)
+        operation = services.soumettre(operation, auteur)
+        operation = services.valider(operation, comptes["demo.chef-bureau-carriere"])
+        services.valider(operation, comptes["demo.direction"])
+        self.stdout.write(f"créé  {row} (Validée)")
+        return 1
+
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
         model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
                  "conjoint": Conjoint, "enfant": Enfant,
                  "findependance": FinDependance, "interim": Interim,
-                 "suspension": Suspension, "reprise": Reprise}[modele]  # fmt: skip
+                 "suspension": Suspension, "reprise": Reprise,
+                 "sortie": Sortie}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(

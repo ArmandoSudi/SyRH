@@ -91,8 +91,12 @@ function corrigeable(row: ClassementHistorique | AffectationHistorique) {
 
 // Classifications (promotions D14).
 const classementEnCours = computed(() => changementEnCours(classements.value))
+/** Exit D7: once the exit is validated, nothing new is entered; the buttons go. */
+const sorti = computed(
+  () => !!sortie.value && (!sortie.value.operation || sortie.value.operation.statut === 'validee'),
+)
 const peutAjouterClassement = computed(
-  () => auth.can('agents.add_classement') && classements.value.length > 0,
+  () => auth.can('agents.add_classement') && classements.value.length > 0 && !sorti.value,
 )
 const peutCorrigerClassement = (row: ClassementHistorique) =>
   auth.can('agents.change_classement') && corrigeable(row)
@@ -123,7 +127,7 @@ function ouvrirClassement(row: ClassementHistorique | null) {
 // Posts (transfers D14).
 const affectationEnCours = computed(() => changementEnCours(affectations.value))
 const peutAjouterAffectation = computed(
-  () => auth.can('agents.add_affectation') && affectations.value.length > 0,
+  () => auth.can('agents.add_affectation') && affectations.value.length > 0 && !sorti.value,
 )
 const peutCorrigerAffectation = (row: AffectationHistorique) =>
   auth.can('agents.change_affectation') && corrigeable(row)
@@ -152,7 +156,7 @@ function ouvrirAffectation(row: AffectationHistorique | null) {
 }
 
 // Interims (interims D14).
-const peutAjouterInterim = computed(() => auth.can('agents.add_interim'))
+const peutAjouterInterim = computed(() => auth.can('agents.add_interim') && !sorti.value)
 const peutCorrigerInterim = (row: InterimLigne) =>
   auth.can('agents.change_interim') &&
   row.role === 'assure' &&
@@ -181,7 +185,7 @@ function repriseActive(chaine: ChaineSuspension): Reprise | null {
 const chaineOuverte = computed(
   () => chaines.value.find((c) => derniere(c) !== null && !repriseActive(c)) ?? null,
 )
-const peutAjouterSuspension = computed(() => auth.can('agents.add_suspension'))
+const peutAjouterSuspension = computed(() => auth.can('agents.add_suspension') && !sorti.value)
 function peutRenouveler(chaine: ChaineSuspension) {
   const d = derniere(chaine)
   return (

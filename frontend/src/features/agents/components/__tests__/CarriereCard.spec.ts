@@ -452,4 +452,16 @@ describe('CarriereCard', () => {
     expect(wrapper.find('[data-test="sortie-ajouter"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="sortie-corriger"]').exists()).toBe(false)
   })
+
+  it('hides the new entries once the exit is validated (exit D7)', async () => {
+    signIn('agents.add_affectation', 'agents.add_interim', 'agents.add_suspension')
+    vi.mocked(sortieApi.getSortie).mockResolvedValue({
+      ...SORTIE,
+      operation: { ...operation('validee'), type_operation: 'sortie' },
+    })
+    const wrapper = await mountCard()
+    for (const test of ['poste-ajouter', 'interim-ajouter', 'position-ajouter']) {
+      expect(wrapper.find(`[data-test="${test}"]`).exists()).toBe(false)
+    }
+  })
 })
