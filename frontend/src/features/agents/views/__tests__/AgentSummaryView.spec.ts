@@ -74,7 +74,15 @@ const AGENT: api.AgentDetail = {
   },
   date_engagement: '2008-01-02',
   age: 40,
-  anciennete: { annees: 17, mois: 2, jours: 12 },
+  anciennete: {
+    annees: 17,
+    mois: 2,
+    jours: 12,
+    jours_non_comptes: 0,
+    date_reference: '2008-01-02',
+    prochaine_annuite: '2026-01-02',
+    suspendue: false,
+  },
   contrat_actuel: {
     id: 1,
     type_contrat: 1,
@@ -709,5 +717,49 @@ describe('AgentSummaryView suspension', () => {
     expect(wrapper.find('[data-test="fiche-reprise-attendue"]').text()).toBe(
       'Reprise attendue depuis le 01/11/2026',
     )
+  })
+})
+
+describe('AgentSummaryView seniority', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(evenementsApi.listEvenements).mockResolvedValue([])
+    vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+    vi.mocked(classementsApi.listClassements).mockResolvedValue([])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const lignes = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.findAll('[data-test="fiche-anciennete-detail"]').map((d) => d.text())
+
+  it('shows the next annuité when nothing is taken out (seniority D9)', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue(AGENT)
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-anciennete"]').text()).toBe('17 ans 2 mois')
+    expect(lignes(wrapper)).toEqual(['Prochaine annuité le 02/01/2026'])
+  })
+
+  it('shows the days not counted and a stopped annuité (seniority D5, D7)', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+      ...AGENT,
+      anciennete: {
+        annees: 4,
+        mois: 3,
+        jours: 0,
+        jours_non_comptes: 731,
+        date_reference: '2022-09-01',
+        prochaine_annuite: null,
+        suspendue: true,
+      },
+    })
+    const { wrapper } = await mountAt('/agents/7')
+    expect(lignes(wrapper)).toEqual(['dont 731 jours non comptés', 'Annuité suspendue'])
   })
 })

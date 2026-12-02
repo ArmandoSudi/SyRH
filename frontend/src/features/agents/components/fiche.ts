@@ -13,13 +13,28 @@ function pluriel(n: number, singulier: string, plurielForme = `${singulier}s`): 
 }
 
 /** "12 ans 3 mois", "1 an", "5 mois", "moins d'un mois"; a dash without seniority (D7). */
-export function formatAnciennete(anciennete: Anciennete | null | undefined): string {
+export function formatAnciennete(
+  anciennete: Pick<Anciennete, 'annees' | 'mois' | 'jours'> | null | undefined,
+): string {
   if (!anciennete) return '—'
   const { annees, mois } = anciennete
   const parts: string[] = []
   if (annees > 0) parts.push(pluriel(annees, 'an'))
   if (mois > 0) parts.push(`${mois} mois`)
   return parts.length ? parts.join(' ') : "moins d'un mois"
+}
+
+/** What qualifies the seniority (seniority D9): the days not counted, then the next
+ * annuité or that it is stopped. Empty without anything to say. */
+export function detailAnciennete(anciennete: Anciennete | null | undefined): string[] {
+  if (!anciennete) return []
+  const lignes: string[] = []
+  const n = anciennete.jours_non_comptes ?? 0
+  if (n > 0) lignes.push(`dont ${pluriel(n, 'jour')} non ${n > 1 ? 'comptés' : 'compté'}`)
+  if (anciennete.suspendue) lignes.push('Annuité suspendue')
+  else if (anciennete.prochaine_annuite)
+    lignes.push(`Prochaine annuité le ${formatDate(anciennete.prochaine_annuite)}`)
+  return lignes
 }
 
 /** "40 ans". */
