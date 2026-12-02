@@ -75,7 +75,8 @@ backend/            Django project
                     type does not count, with its reference date and next annuité, and
                     `carriere_au()`, the same measure for the 30-year career, roadmap 3.5); interims (`Interim`, posts held for a
                     period, roadmap 3.3); suspensions and reprises (`Suspension`,
-                    `Reprise`, roadmap 3.4); agents themselves read-only
+                    `Reprise`, roadmap 3.4); the exit (`Sortie`, roadmap 3.6); agents
+                    themselves read-only
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
@@ -166,6 +167,16 @@ specs/              this constitution
   pay and social care, and removes a suspended agent from the circuit and from
   `titulaire_du_poste()`. Entered through `/api/agents/<id>/suspensions/` (chains with their
   periods, reprise and state) and `/api/agents/<id>/reprises/`.
+- **Exit** (roadmap 3.6): `agents.Sortie`, one per agent, records the reason
+  (`referentiels.MotifSortie`, its document the required piece), the last day in service
+  (included) and the decision; it opens a Sortie operation the superior validates and the
+  directeur approves (rule on). From the day after a validated exit the agent is « Sorti »
+  (`Agent.sortie_au`, `AgentQuerySet.sortis()`); `hors_service()` (suspended or exited) keeps
+  them out of the circuit and of `titulaire_du_poste()`; `beneficie_au()` is False and seniority
+  stops. `check_apres_sortie()` refuses every event dated after a pending or validated exit. The
+  session authentication and the login refuse an exited agent's account
+  (`apps/accounts/authentication.py`). Entered through `/api/agents/<id>/sortie/`, which lists
+  the ayants droit for a death.
 - **The circuit reads interims**: in `circuit._titulaires()`, a validated interim in force holds
   its function's level in its unit for the day and the assignment holder at that level steps
   aside, for validations and approvals alike; the author's own level stays their assignment's.

@@ -119,7 +119,31 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-02
 
 ## Findings
 
-To be filled during implementation.
+- **The dependant readers counted the future.** `enfants_a_charge(jour)` and
+  `conjoint_a_charge(jour)` (2.14) counted a child born, or a wife married, after the day asked.
+  Asking about a past day (the date of death) showed it; both now require the birth or marriage on
+  or before the day.
+- **DRF renders `None` as an empty body.** The exit endpoint returns a JSON `null` when there is no
+  exit, so the frontend can read it.
+- **An exited agent kept the "new entry" buttons.** The server refused every entry (D7), but the
+  Carrière card still offered them; found in the walkthrough, they now hide once the exit is
+  validated.
+- **One check per request.** The session authentication reads the user's agent and exit on every
+  request to refuse an exited account (D11); two small queries. The agent detail runs one fixed
+  query more (10).
+- **Older tests updated**: the statuses (now with « Sorti »), the approval rules (13, Sortie
+  approved), the agent page's inlines and the detail's keys.
+- **The demo exit is dated at the end of last month** so it is always past; the transfer screenshot
+  of Mavungu (dated 01/11/2026) still comes before it.
+- **Walkthrough on the scratch servers (2026-12-02).** Every step passed: Ilunga's retirement
+  (last day yesterday) entered in the dialog, validated by `demo.chef-bureau-carriere` and approved
+  by `demo.direction` in Validations; « Sorti », « Sorti le 01/12/2026 », out of the default list,
+  found with the « Sorti » filter; a transfer and a child dated after the exit refused with the
+  exit's message; Nsimba's death listing her son as ayant droit; `demo.chef-carriere` refused at
+  sign-in with the French message; dark theme and phone width without horizontal scroll. The
+  decisions were attached and the exits submitted from a Django shell (no file picker in the
+  browser tool); Nsimba's death was validated and approved through `services.valider`, and the
+  refused transfer and child were sent through the endpoints the dialogs use.
 
 ## Open points
 
