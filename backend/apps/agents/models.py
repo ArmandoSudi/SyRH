@@ -271,6 +271,30 @@ class Agent(BaseModel):
                 rows = [e for e in rows if age_au(e.date_naissance, jour) < limite]
         return sorted(rows, key=lambda e: (e.date_naissance, e.pk))
 
+    def suspension_au(self, jour: date) -> "Suspension | None":
+        """The latest validated period of the suspension the agent is in on a day: the chain
+        started on or before it, without a validated reprise on or before it, past its
+        planned end included (suspensions D8, D9, D13). None when not suspended."""
+        if self.pk is None:
+            return None
+        row = (
+            Suspension.objects.filter(VALIDEE, agent_id=self.pk, date_debut__lte=jour)
+            .select_related("type_suspension", "reprise__operation")
+            .order_by("-date_debut")
+            .first()
+        )
+        if row is None:
+            return None
+        reprise = getattr(row, "reprise", None) if hasattr(row, "reprise") else None
+        if reprise is not None and validee(reprise) and reprise.date_reprise <= jour:
+            return None
+        return row
+
+    def beneficie_au(self, jour: date) -> bool:
+        """False while the agent is suspended: no pay, benefit or care for the agent and
+        their dependants (suspensions D17, Q4). Milestones 6 and 7 read it."""
+        return self.suspension_au(jour) is None
+
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
         return self._au("affectations", jour)
@@ -2638,7 +2662,7 @@ class Document(BaseModel):
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
 MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
-                     "findependance", "interim")  # fmt: skip
+                     "findependance", "interim", "suspension", "reprise")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."

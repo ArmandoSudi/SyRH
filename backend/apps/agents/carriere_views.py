@@ -14,10 +14,19 @@ GET   /api/agents/<agent>/interims/            the interims the agent holds or i
 POST  /api/agents/<agent>/interims/            an interim held by the agent; opens its
                                                Intérim operation
 PATCH /api/agents/<agent>/interims/<id>/       correct it while a draft or rejected
+GET   /api/agents/<agent>/suspensions/         the agent's suspensions, chain by chain,
+                                               newest first, each with its reprise
+POST  /api/agents/<agent>/suspensions/         a suspension or a renewal; opens the
+                                               operation of its type's kind
+PATCH /api/agents/<agent>/suspensions/<id>/    correct it while a draft or rejected
+POST  /api/agents/<agent>/reprises/            the reprise de service of a suspension
+PATCH /api/agents/<agent>/reprises/<id>/       correct it while a draft or rejected
 
 Every profile that reads the agent record reads the histories; Gestion de carrière
 writes.
 """
+
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -35,6 +44,8 @@ from apps.validations.models import (
     CHANGEMENTS_CLASSEMENT,
     INTERIMS,
     MODIFIABLES,
+    REPRISES,
+    SUSPENSIONS,
     StatutOperation,
 )
 
@@ -45,6 +56,8 @@ from .models import (
     Affectation,
     Classement,
     Interim,
+    Reprise,
+    Suspension,
     meme_grade,
     titulaire_du_poste,
     validee,
@@ -55,6 +68,8 @@ from .serializers import (
     AffectationActuelleSerializer,
     ClassementActuelSerializer,
     InterimSerializer,
+    RepriseSerializer,
+    SuspensionSerializer,
     derniers_motifs,
     operation_json,
 )
@@ -72,6 +87,16 @@ INTERIM_EN_VALIDATION = (
     "Cet intérim est en cours de validation ou validé : il ne se corrige plus ici."
 )
 PAS_UN_INTERIM = "Seul un intérim saisi dans le circuit de validation se corrige ici."
+SUSPENSION_EN_VALIDATION = (
+    "Cette suspension est en cours de validation ou validée : elle ne se corrige plus ici."
+)
+PAS_UNE_SUSPENSION = "Seule une suspension saisie dans le circuit de validation se corrige ici."
+REPRISE_EN_VALIDATION = (
+    "Cette reprise de service est en cours de validation ou validée : elle ne se corrige plus ici."
+)
+PAS_UNE_REPRISE = (
+    "Seule une reprise de service saisie dans le circuit de validation se corrige ici."
+)
 
 
 class CarrierePermission(DependantPermission):
@@ -297,3 +322,91 @@ class InterimViewSet(ChangementViewSet):
                                                        titulaire.prenom) if p)},
             "message": None,
         })  # fmt: skip
+
+
+def chaines_json(agent, jour, motifs) -> list[dict]:
+    """The agent's suspensions grouped by chain, newest chain first, its periods in order,
+    with its reprise and today's state (suspensions D9, D19)."""
+    rows = list(
+        Suspension.objects.filter(agent=agent)
+        .select_related("type_suspension", "operation", "renouvelle")
+        .order_by("date_debut", "pk")
+    )
+    reprises = {
+        r.suspension_id: r
+        for r in Reprise.objects.filter(agent=agent).select_related(
+            "suspension__type_suspension", "operation"
+        )
+    }
+    suivant = {row.renouvelle_id: row for row in rows if row.renouvelle_id}
+    en_cours_id = getattr(agent.suspension_au(jour), "pk", None)
+    chaines = []
+    for premier in (row for row in rows if not row.renouvelle_id):
+        periodes, row = [], premier
+        while row is not None:
+            periodes.append(row)
+            row = suivant.get(row.pk)
+        dernier = periodes[-1]
+        reprise = next((reprises[p.pk] for p in reversed(periodes) if p.pk in reprises), None)
+        en_cours = en_cours_id in {p.pk for p in periodes}
+        attendue = en_cours and dernier.date_fin < jour
+        chaines.append({
+            "id": premier.pk,
+            "evenement": premier.type_suspension.evenement,
+            "type_nom": premier.type_suspension.nom,
+            "periodes": [
+                {**SuspensionSerializer(p).data, "operation": operation_json(p, motifs)}
+                for p in periodes
+            ],
+            "reprise": reprise and {
+                **RepriseSerializer(reprise).data, "operation": operation_json(reprise, motifs)
+            },
+            "en_cours": en_cours,
+            "reprise_attendue": (dernier.date_fin + timedelta(days=1)) if attendue else None,
+        })  # fmt: skip
+    return list(reversed(chaines))
+
+
+class SuspensionViewSet(ChangementViewSet):
+    """Suspensions and renewals (suspensions D18, D19)."""
+
+    model = Suspension
+    writable = ["type_suspension", "date_debut", "date_fin", "renouvelle",
+                "reference_decision", "date_decision"]  # fmt: skip
+    read_serializer = SuspensionSerializer
+    refus = "Vous ne pouvez pas enregistrer de suspension."
+    en_validation = SUSPENSION_EN_VALIDATION
+    pas_un_changement = PAS_UNE_SUSPENSION
+    select = ("type_suspension",)
+    types = SUSPENSIONS
+
+    def json(self, row) -> dict:
+        row = Suspension.objects.select_related("type_suspension", "operation").get(pk=row.pk)
+        return {**SuspensionSerializer(row).data, "operation": operation_json(row)}
+
+    def list(self, request, agent_pk=None):
+        agent = self.agent()
+        ids = list(
+            Suspension.objects.filter(agent=agent).values_list("operation_id", flat=True)
+        ) + list(Reprise.objects.filter(agent=agent).values_list("operation_id", flat=True))
+        motifs = derniers_motifs([i for i in ids if i])
+        return Response(chaines_json(agent, timezone.localdate(), motifs))
+
+
+class RepriseViewSet(ChangementViewSet):
+    """The reprise de service (suspensions D8, D18)."""
+
+    model = Reprise
+    writable = ["suspension", "date_reprise", "reference_decision", "date_decision"]
+    read_serializer = RepriseSerializer
+    refus = "Vous ne pouvez pas enregistrer de reprise de service."
+    en_validation = REPRISE_EN_VALIDATION
+    pas_un_changement = PAS_UNE_REPRISE
+    select = ("suspension__type_suspension",)
+    types = REPRISES
+
+    def json(self, row) -> dict:
+        row = Reprise.objects.select_related("suspension__type_suspension", "operation").get(
+            pk=row.pk
+        )
+        return {**RepriseSerializer(row).data, "operation": operation_json(row)}

@@ -18,7 +18,9 @@ from .models import (
     Enfant,
     FinDependance,
     Interim,
+    Reprise,
     StatutAgent,
+    Suspension,
     fin_de,
     validee,
 )
@@ -510,6 +512,39 @@ class InterimSerializer(serializers.ModelSerializer):
         return nom_agent(row.titulaire_remplace)
 
 
+class SuspensionSerializer(serializers.ModelSerializer):
+    """A period of suspension: its type and kind, dates, decision and the period it renews
+    (suspensions D1, D12, D19)."""
+
+    type_code = serializers.CharField(source="type_suspension.code", read_only=True)
+    type_nom = serializers.CharField(source="type_suspension.nom", read_only=True)
+    evenement = serializers.CharField(source="type_suspension.evenement", read_only=True)
+    duree_max_mois = serializers.IntegerField(
+        source="type_suspension.duree_max_mois", read_only=True
+    )
+    renouvellements_max = serializers.IntegerField(
+        source="type_suspension.renouvellements_max", read_only=True
+    )
+
+    class Meta:
+        model = Suspension
+        fields = ["id", "type_suspension", "type_code", "type_nom", "evenement",
+                  "duree_max_mois", "renouvellements_max", "date_debut", "date_fin",
+                  "renouvelle", "reference_decision", "date_decision"]  # fmt: skip
+
+
+class RepriseSerializer(serializers.ModelSerializer):
+    """A reprise de service and the period it ends (suspensions D1, D8, D12)."""
+
+    type_nom = serializers.CharField(source="suspension.type_suspension.nom", read_only=True)
+    suspension_debut = serializers.DateField(source="suspension.date_debut", read_only=True)
+
+    class Meta:
+        model = Reprise
+        fields = ["id", "suspension", "type_nom", "suspension_debut", "date_reprise",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -518,6 +553,8 @@ DETAILS_EVENEMENT = {
     "enfant": EnfantEvenementSerializer,
     "findependance": FinDependanceEvenementSerializer,
     "interim": InterimSerializer,
+    "suspension": SuspensionSerializer,
+    "reprise": RepriseSerializer,
 }
 
 
