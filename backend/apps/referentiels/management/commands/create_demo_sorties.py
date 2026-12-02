@@ -18,11 +18,11 @@ MOTIFS = [
     ("DCD", "Décès", "ADC", False, True),
 ]
 
-# code, name, document code, counts toward seniority, maximum months, maximum renewals.
-# Section 2.3; the disponibilité does not count, per the Q3 assumption.
+# code, name, kind, document code, counts toward seniority, maximum months, maximum
+# renewals. Section 2.3; the disponibilité does not count (Q3).
 SUSPENSIONS = [
-    ("DISPO", "Mise en disponibilité", "DEC", False, 24, 1),
-    ("DETA", "Détachement", "DEC", True, None, None),
+    ("DISPO", "Mise en disponibilité", "disponibilite", "DEC", False, 24, 1),
+    ("DETA", "Détachement", "detachement", "DEC", True, None, None),
 ]
 
 
@@ -54,11 +54,11 @@ class Command(BaseCommand):
                 )  # fmt: skip
                 created += self.report(motif, new)
 
-            for code, nom, document, compte, duree, renouvellements in SUSPENSIONS:
+            for code, nom, genre, document, compte, duree, renouvellements in SUSPENSIONS:
                 suspension, new = TypeSuspension.objects.get_or_create(
                     code=code,
                     date_ouverture=OUVERTURE,
-                    defaults={"nom": nom, "type_document": documents[document],
+                    defaults={"nom": nom, "evenement": genre, "type_document": documents[document],
                               "compte_anciennete": compte, "duree_max_mois": duree,
                               "renouvellements_max": renouvellements},
                 )  # fmt: skip

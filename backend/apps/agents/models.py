@@ -16,7 +16,7 @@ The matricule is fixed and an agent is never deleted: two PostgreSQL triggers
 
 import re
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
@@ -1304,6 +1304,408 @@ class Interim(AvecDecision, BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(INTERIM_NEVER_DELETED)
+
+
+# Suspensions D1 to D10 (specs/2026-12-01-suspensions).
+TYPE_SUSPENSION_FERME = "Le type « {ref} » n'est pas ouvert le {jour}."
+SUSPENSION_FIN_AVANT_DEBUT = "La date de fin ne peut pas précéder la date de début."
+SUSPENSION_TROP_LONGUE = (
+    "Une période de {type} dure au plus {mois} mois : dernier jour le {limite} au plus tard."
+)
+SUSPENSION_HORS_CONTRAT = "L'agent n'est sous aucun contrat au premier jour de la suspension."
+SUSPENSION_CHEVAUCHE = "Cet agent a déjà une suspension sur une partie de cette période."
+SUSPENSION_CHEVAUCHE_PAR = "Cet agent est déjà en {type} du {debut} au {fin}."
+SUSPENSION_EN_COURS = (
+    "L'agent est en {type} depuis le {debut} : enregistrez sa reprise de service ou "
+    "renouvelez cette période avant une nouvelle suspension."
+)
+RENOUVELLEMENT_AUTRE_AGENT = "Cette période appartient à un autre agent."
+RENOUVELLEMENT_AUTRE_TYPE = "Un renouvellement garde le type de la période renouvelée ({type})."
+RENOUVELLEMENT_SUITE = (
+    "Un renouvellement commence le lendemain de la période renouvelée, le {jour}."
+)
+RENOUVELLEMENT_NON_VALIDE = "La période renouvelée doit d'abord être validée."
+RENOUVELLEMENT_APRES_REPRISE = "La reprise de service est enregistrée : la suspension est close."
+RENOUVELLEMENT_LIMITE = "{type} se renouvelle {n} fois au plus : la limite est atteinte."
+RENOUVELLEMENT_DEJA = "Cette période est déjà renouvelée."
+DECISION_REQUISE_SUSPENSION = "La {champ} de la décision est obligatoire pour une suspension."
+SUSPENSION_AGENT_FIXED = "Une suspension ne peut pas passer à un autre agent."
+SUSPENSION_NEVER_DELETED = "Une suspension n'est jamais supprimée : corrigez-la."
+REPRISE_AUTRE_AGENT = "Cette suspension appartient à un autre agent."
+REPRISE_NON_VALIDEE = "La suspension doit d'abord être validée."
+REPRISE_PAS_DERNIERE = (
+    "Cette période est renouvelée : la reprise se rattache à la dernière période ({periode})."
+)
+REPRISE_TROP_TOT = "La reprise de service suit le premier jour de la suspension ({jour})."
+REPRISE_DEJA = "La reprise de service de cette suspension est déjà enregistrée."
+DECISION_REQUISE_REPRISE = "La {champ} de la décision est obligatoire pour une reprise de service."
+REPRISE_AGENT_FIXED = "Une reprise de service ne peut pas passer à un autre agent."
+REPRISE_NEVER_DELETED = "Une reprise de service n'est jamais supprimée : corrigez-la."
+
+
+def non_rejetee(rows):
+    return rows.exclude(operation__statut=StatutOperation.REJETEE)
+
+
+class SuspensionQuerySet(BaseQuerySet):
+    def actives(self) -> "SuspensionQuerySet":
+        """The periods that take part in the history: validated or pending, not rejected."""
+        return non_rejetee(self)
+
+
+class Suspension(AvecDecision, BaseModel):
+    """A period of mise en disponibilité or détachement, on a decision (suspensions D1 to D7,
+    CAR-08). A renewal is a new period that names the one it renews; the chain lasts until
+    its reprise de service (D8). date_fin is the planned last day, included (D3)."""
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="suspensions"
+    )
+    type_suspension = models.ForeignKey(
+        "referentiels.TypeSuspension",
+        verbose_name="type de suspension",
+        on_delete=models.PROTECT,
+        related_name="suspensions",
+    )
+    date_debut = models.DateField("date de début", help_text="Premier jour de la période.")
+    date_fin = models.DateField(
+        "date de fin", help_text="Dernier jour prévu de la période, tel qu'écrit sur la décision."
+    )
+    renouvelle = models.OneToOneField(
+        "self",
+        verbose_name="période renouvelée",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="renouvellement",
+        help_text="Vide pour une première période.",
+    )
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="suspensions",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    objects = SuspensionQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "suspension"
+        verbose_name_plural = "suspensions"
+        ordering = ["agent", "date_debut"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(date_fin__gte=F("date_debut")),
+                name="suspension_fin_apres_debut",
+                violation_error_message=SUSPENSION_FIN_AVANT_DEBUT,
+            ),
+            decision_complete("suspension"),
+            ExclusionConstraint(
+                name="suspension_sans_chevauchement",
+                expressions=[
+                    ("agent", RangeOperators.EQUAL),
+                    (DateRange("date_debut", "date_fin", Value("[]")), RangeOperators.OVERLAPS),
+                ],
+                violation_error_message=SUSPENSION_CHEVAUCHE,
+            ),
+        ]
+
+    def __str__(self):
+        genre = self.type_suspension.nom if self.type_suspension_id else "Suspension"
+        debut = fr(self.date_debut) if self.date_debut else "?"
+        fin = fr(self.date_fin) if self.date_fin else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{genre} du {debut} au {fin} — {matricule}"
+
+    @property
+    def evenement(self) -> str | None:
+        return self.type_suspension.evenement if self.type_suspension_id else None
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_debut
+
+    @property
+    def piece_exigee(self) -> str:
+        """The type's document is the required piece (D11)."""
+        return self.type_suspension.type_document.code if self.type_suspension_id else ""
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import SUSPENSIONS
+
+        return SUSPENSIONS
+
+    def decision_requise(self, changement: bool) -> str | None:
+        return DECISION_REQUISE_SUSPENSION if changement else None
+
+    def chaine(self) -> list["Suspension"]:
+        """The periods from the chain's first to this one."""
+        rows, row = [], self
+        while row is not None:
+            rows.append(row)
+            row = row.renouvelle if row.renouvelle_id else None
+        return list(reversed(rows))
+
+    def reprise_active(self) -> "Reprise | None":
+        """This period's reprise, validated or pending, not rejected."""
+        if self.pk is None:
+            return None
+        return non_rejetee(Reprise.objects.filter(suspension_id=self.pk)).first()
+
+    def check_type_et_dates(self, errors: dict[str, list[str]]) -> None:
+        from .durees import ajoute_mois
+
+        debut, fin = self.date_debut, self.date_fin
+        type_suspension = self.type_suspension if self.type_suspension_id else None
+        if type_suspension and debut and ferme_le(type_suspension, debut):
+            errors.setdefault("type_suspension", []).append(
+                TYPE_SUSPENSION_FERME.format(ref=type_suspension.code, jour=fr(debut))
+            )
+        if not (debut and fin):
+            return
+        if fin < debut:
+            errors.setdefault("date_fin", []).append(SUSPENSION_FIN_AVANT_DEBUT)
+            return
+        if type_suspension and type_suspension.duree_max_mois:
+            limite = ajoute_mois(debut, type_suspension.duree_max_mois) - timedelta(days=1)
+            if fin > limite:
+                errors.setdefault("date_fin", []).append(SUSPENSION_TROP_LONGUE.format(
+                    type=type_suspension.nom.lower(), mois=type_suspension.duree_max_mois,
+                    limite=fr(limite),
+                ))  # fmt: skip
+        agent = self.agent if self.agent_id else None
+        if agent is not None and not (
+            agent.contrats.filter(date_debut__lte=debut)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=debut))
+            .exists()
+        ):
+            errors.setdefault("date_debut", []).append(SUSPENSION_HORS_CONTRAT)
+
+    def autres(self):
+        rows = non_rejetee(Suspension.objects.filter(agent_id=self.agent_id))
+        return rows.exclude(pk=self.pk) if self.pk else rows
+
+    def check_chevauchement(self, errors: dict[str, list[str]]) -> None:
+        """No overlap (D4); no new chain while one has no reprise (D8, D10)."""
+        if (
+            not (self.agent_id and self.date_debut and self.date_fin)
+            or self.date_fin < self.date_debut
+        ):
+            return
+        autre = (
+            Suspension.objects.filter(agent_id=self.agent_id)
+            .exclude(pk=self.pk)
+            .filter(date_debut__lte=self.date_fin, date_fin__gte=self.date_debut)
+            .select_related("type_suspension")
+            .first()
+        )
+        if autre is not None:
+            errors.setdefault("date_debut", []).append(SUSPENSION_CHEVAUCHE_PAR.format(
+                type=autre.type_suspension.nom.lower(), debut=fr(autre.date_debut),
+                fin=fr(autre.date_fin),
+            ))  # fmt: skip
+            return
+        dernier = (
+            self.autres()
+            .filter(date_debut__lt=self.date_debut)
+            .select_related("type_suspension")
+            .order_by("-date_debut")
+            .first()
+        )
+        if (
+            dernier is not None
+            and dernier.pk != self.renouvelle_id
+            and not dernier.reprise_active()
+        ):
+            premier = dernier.chaine()[0]
+            errors.setdefault("__all__", []).append(SUSPENSION_EN_COURS.format(
+                type=dernier.type_suspension.nom.lower(), debut=fr(premier.date_debut),
+            ))  # fmt: skip
+
+    def check_renouvellement(self, errors: dict[str, list[str]]) -> None:
+        """Same agent and type, the next day, after a validated period without reprise,
+        within the type's limit (D6, D7)."""
+        if not self.renouvelle_id:
+            return
+        precedent = Suspension.objects.select_related("type_suspension", "operation").get(
+            pk=self.renouvelle_id
+        )
+        message = None
+        if precedent.agent_id != self.agent_id:
+            message = RENOUVELLEMENT_AUTRE_AGENT
+        elif self.type_suspension_id and (
+            precedent.type_suspension.code != self.type_suspension.code
+        ):
+            message = RENOUVELLEMENT_AUTRE_TYPE.format(type=precedent.type_suspension.nom)
+        elif not validee(precedent):
+            message = RENOUVELLEMENT_NON_VALIDE
+        elif precedent.reprise_active():
+            message = RENOUVELLEMENT_APRES_REPRISE
+        elif Suspension.objects.filter(renouvelle_id=precedent.pk).exclude(pk=self.pk).exists():
+            message = RENOUVELLEMENT_DEJA
+        else:
+            limite = precedent.type_suspension.renouvellements_max
+            if limite is not None and len(precedent.chaine()) > limite:
+                message = RENOUVELLEMENT_LIMITE.format(type=precedent.type_suspension.nom, n=limite)
+        if message:
+            errors.setdefault("renouvelle", []).append(message)
+            return
+        suite = precedent.date_fin + timedelta(days=1)
+        if self.date_debut and self.date_debut != suite:
+            errors.setdefault("date_debut", []).append(RENOUVELLEMENT_SUITE.format(jour=fr(suite)))
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [SUSPENSION_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if not rattachement:
+            self.check_type_et_dates(errors)
+            self.check_renouvellement(errors)
+            if "renouvelle" not in errors:
+                self.check_chevauchement(errors)
+            self.check_decision(self.est_changement(), errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(SUSPENSION_NEVER_DELETED)
+
+
+class Reprise(AvecDecision, BaseModel):
+    """The return to service that ends a suspension (suspensions D8 to D10): it names the
+    latest period of the chain; the agent is suspended until the day before."""
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="reprises"
+    )
+    suspension = models.OneToOneField(
+        Suspension,
+        verbose_name="suspension",
+        on_delete=models.PROTECT,
+        related_name="reprise",
+        help_text="La dernière période de la suspension qui prend fin.",
+    )
+    date_reprise = models.DateField(
+        "date de reprise", help_text="Premier jour où l'agent reprend le service."
+    )
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="reprises",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    class Meta:
+        verbose_name = "reprise de service"
+        verbose_name_plural = "reprises de service"
+        ordering = ["agent", "date_reprise"]
+        default_permissions = NO_DELETE
+        constraints = [decision_complete("reprise")]
+
+    def __str__(self):
+        jour = fr(self.date_reprise) if self.date_reprise else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"Reprise de service le {jour} — {matricule}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.REPRISE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_reprise
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import REPRISES
+
+        return REPRISES
+
+    def decision_requise(self, changement: bool) -> str | None:
+        return DECISION_REQUISE_REPRISE if changement else None
+
+    def check_suspension(self, errors: dict[str, list[str]]) -> None:
+        if not self.suspension_id:
+            return
+        suspension = Suspension.objects.select_related("operation").get(pk=self.suspension_id)
+        message = None
+        if self.agent_id and suspension.agent_id != self.agent_id:
+            message = REPRISE_AUTRE_AGENT
+        elif not validee(suspension):
+            message = REPRISE_NON_VALIDEE
+        else:
+            suite = non_rejetee(Suspension.objects.filter(renouvelle_id=suspension.pk)).first()
+            if suite is not None:
+                message = REPRISE_PAS_DERNIERE.format(periode=f"du {fr(suite.date_debut)}")
+            elif (
+                non_rejetee(Reprise.objects.filter(suspension_id=suspension.pk))
+                .exclude(pk=self.pk)
+                .exists()
+            ):
+                message = REPRISE_DEJA
+        if message:
+            errors.setdefault("suspension", []).append(message)
+        elif self.date_reprise and self.date_reprise <= suspension.date_debut:
+            errors.setdefault("date_reprise", []).append(
+                REPRISE_TROP_TOT.format(jour=fr(suspension.date_debut))
+            )
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [REPRISE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if not rattachement:
+            self.check_suspension(errors)
+            self.check_decision(self.est_changement(), errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(REPRISE_NEVER_DELETED)
 
 
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."

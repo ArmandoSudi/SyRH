@@ -215,6 +215,8 @@ const SUSPENSIONS: TypeSuspension[] = [
     id: 1,
     code: 'DETA',
     nom: 'Détachement',
+    evenement: 'detachement',
+    evenement_libelle: 'Détachement',
     type_document: 2,
     type_document_libelle: 'DEC — Décision',
     compte_anciennete: true,
@@ -226,6 +228,8 @@ const SUSPENSIONS: TypeSuspension[] = [
     id: 2,
     code: 'DISPO',
     nom: 'Mise en disponibilité',
+    evenement: 'disponibilite',
+    evenement_libelle: 'Mise en disponibilité',
     type_document: 2,
     type_document_libelle: 'DEC — Décision',
     compte_anciennete: false,
@@ -752,6 +756,7 @@ describe('ReferentielsView', () => {
         [
           'DETA',
           'Détachement',
+          'Détachement',
           'DEC — Décision',
           'Oui',
           'Fixée par la décision',
@@ -761,6 +766,7 @@ describe('ReferentielsView', () => {
         ],
         [
           'DISPO',
+          'Mise en disponibilité',
           'Mise en disponibilité',
           'DEC — Décision',
           'Non',

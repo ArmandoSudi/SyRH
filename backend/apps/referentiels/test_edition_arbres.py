@@ -58,9 +58,14 @@ class TreeFixtures(EditionTestCase):
                                                 obligatoire=True, date_ouverture=D2015)  # fmt: skip
         cls.ret = MotifSortie.objects.create(code="RET", nom="Retraite", type_document=cls.dec,
                                              retraite=True, date_ouverture=D2015)  # fmt: skip
-        cls.deta = TypeSuspension.objects.create(code="DETA", nom="Détachement",
-                                                 type_document=cls.dec, compte_anciennete=True,
-                                                 date_ouverture=D2015)  # fmt: skip
+        cls.deta = TypeSuspension.objects.create(
+            evenement="detachement",
+            code="DETA",
+            nom="Détachement",
+            type_document=cls.dec,
+            compte_anciennete=True,
+            date_ouverture=D2015,
+        )
 
     def setUp(self):
         self.api = self.client_for(self.carriere)

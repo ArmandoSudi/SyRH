@@ -229,14 +229,16 @@ class MotifSortieAdmin(BaseModelAdmin, admin.ModelAdmin):
 class TypeSuspensionAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Suspension types (exit reasons D16)."""
 
-    list_display = ["code", "nom", "type_document", "compte_anciennete", "duree_max_mois",
+    list_display = ["code", "nom", "evenement", "type_document", "compte_anciennete",
+                    "duree_max_mois",
                     "renouvellements_max", "date_ouverture", "date_fermeture"]  # fmt: skip
-    list_filter = ["compte_anciennete", OuvertFilter]
+    list_filter = ["evenement", "compte_anciennete", OuvertFilter]
     search_fields = ["code", "nom"]
     autocomplete_fields = ["type_document"]
     list_select_related = ["type_document"]
-    fields = ["code", "nom", "type_document", "compte_anciennete", "duree_max_mois",
-              "renouvellements_max", "date_ouverture", "date_fermeture"]  # fmt: skip
+    fields = ["code", "nom", "evenement", "type_document", "compte_anciennete",
+              "duree_max_mois", "renouvellements_max", "date_ouverture",
+              "date_fermeture"]  # fmt: skip
 
 
 @admin.register(Banque)

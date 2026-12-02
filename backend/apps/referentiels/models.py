@@ -1080,6 +1080,19 @@ class MotifSortie(DocumentRules, BaseModel):
         super().clean()
 
 
+class GenreSuspension(models.TextChoices):
+    """What a suspension type is, with the Evenement value it records (suspensions D2)."""
+
+    DISPONIBILITE = "disponibilite", "Mise en disponibilité"
+    DETACHEMENT = "detachement", "Détachement"
+
+
+GENRE_FIXE = (
+    "Des suspensions de ce type sont déjà enregistrées : sa nature ne peut plus changer. "
+    "Fermez-le et ouvrez un nouveau type."
+)
+
+
 class TypeSuspension(DocumentRules, BaseModel):
     """A position that suspends a career without ending it, such as Détachement
     (exit reasons D1, D3, D4).
@@ -1094,6 +1107,12 @@ class TypeSuspension(DocumentRules, BaseModel):
 
     code = models.CharField("code", max_length=20)
     nom = models.CharField("nom", max_length=150)
+    evenement = models.CharField(
+        "nature",
+        max_length=20,
+        choices=GenreSuspension.choices,
+        help_text="Mise en disponibilité ou détachement : l'événement et le statut de l'agent.",
+    )  # suspensions D2
     type_document = models.ForeignKey(
         TypeDocument,
         verbose_name="pièce exigée",
@@ -1152,12 +1171,30 @@ class TypeSuspension(DocumentRules, BaseModel):
                 name="typesuspension_renouvellements_positifs",
                 violation_error_message="Le nombre de renouvellements ne peut pas être négatif.",
             ),
+            models.CheckConstraint(
+                condition=Q(evenement__in=GenreSuspension.values),
+                name="typesuspension_evenement_valide",
+                violation_error_message="Nature de suspension inconnue.",
+            ),
         ]
+
+    def check_genre(self) -> None:
+        """A used type keeps its kind (suspensions D2)."""
+        if self.pk is None:
+            return
+        old = TypeSuspension._base_manager.filter(pk=self.pk).values_list("evenement", flat=True)
+        if old.first() not in (None, self.evenement) and self.suspensions.exists():
+            raise ValidationError({"evenement": [GENRE_FIXE]})
 
     def clean(self):
         if self.duree_max_mois == 0:
             raise ValidationError({"duree_max_mois": [DUREE_NULLE]})
         super().clean()
+        self.check_genre()
+
+    def save(self, **kwargs):
+        self.check_genre()
+        super().save(**kwargs)
 
 
 SWIFT_PATTERN = r"^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$"

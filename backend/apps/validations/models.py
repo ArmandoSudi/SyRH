@@ -26,6 +26,9 @@ class TypeOperation(models.TextChoices):
     PROMOTION = "promotion", "Promotion"
     MUTATION = "mutation", "Mutation ou changement de fonction"
     INTERIM = "interim", "Intérim"  # interims D8
+    DISPONIBILITE = "disponibilite", "Mise en disponibilité"  # suspensions D11
+    DETACHEMENT = "detachement", "Détachement"
+    REPRISE = "reprise", "Reprise de service"
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -37,6 +40,9 @@ CHANGEMENTS_CLASSEMENT = (TypeOperation.PROMOTION, TypeOperation.AVANCEMENT)
 CHANGEMENTS_AFFECTATION = (TypeOperation.MUTATION,)
 # Interims D7, D8.
 INTERIMS = (TypeOperation.INTERIM,)
+# Suspensions D5, D11.
+SUSPENSIONS = (TypeOperation.DISPONIBILITE, TypeOperation.DETACHEMENT)
+REPRISES = (TypeOperation.REPRISE,)
 
 
 class StatutOperation(models.TextChoices):

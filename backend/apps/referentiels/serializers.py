@@ -241,12 +241,16 @@ class MotifSortieSerializer(DocumentRowSerializer):
 
 
 class TypeSuspensionSerializer(DocumentRowSerializer):
+    evenement_libelle = serializers.CharField(source="get_evenement_display", read_only=True)
+
     class Meta:
         model = TypeSuspension
         fields = [
             "id",
             "code",
             "nom",
+            "evenement",
+            "evenement_libelle",
             "type_document",
             "type_document_libelle",
             "compte_anciennete",
