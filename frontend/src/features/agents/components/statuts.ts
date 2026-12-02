@@ -11,6 +11,8 @@ export const STATUTS: { value: StatutAgent; label: string }[] = [
   { value: 'inactif', label: 'Sans contrat en cours' },
   { value: 'en_validation', label: 'Engagement à valider' },
   { value: 'sans_contrat', label: 'Sans contrat' },
+  { value: 'detache', label: 'Détaché' },
+  { value: 'en_disponibilite', label: 'En disponibilité' },
 ]
 
 export const STATUT_DEFAUT: StatutAgent[] = ['actif']
@@ -25,6 +27,9 @@ export function statutSeverity(statut: StatutAgent | undefined): string {
     case 'inactif':
     case 'en_validation':
       return 'warn'
+    case 'detache':
+    case 'en_disponibilite':
+      return 'contrast'
     default:
       return 'secondary'
   }

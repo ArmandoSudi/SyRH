@@ -2,7 +2,14 @@ import type { Interim } from '@/features/agents/api/interims'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { request } from '@/shared/utils/http'
 
-export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'en_validation' | 'sans_contrat'
+export type StatutAgent =
+  | 'actif'
+  | 'a_venir'
+  | 'inactif'
+  | 'en_validation'
+  | 'sans_contrat'
+  | 'detache'
+  | 'en_disponibilite'
 
 /** The assignment in force at the list's date (position history D20). */
 export interface AffectationActuelle {

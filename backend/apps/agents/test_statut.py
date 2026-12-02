@@ -57,7 +57,8 @@ class StatutTests(TestCase):
             S.choices,
             [("actif", "En activité"), ("a_venir", "À venir"),
              ("inactif", "Sans contrat en cours"), ("en_validation", "Engagement à valider"),
-             ("sans_contrat", "Sans contrat")],
+             ("sans_contrat", "Sans contrat"), ("detache", "Détaché"),
+             ("en_disponibilite", "En disponibilité")],
         )  # fmt: skip
 
     @override_settings(DEBUG=True)

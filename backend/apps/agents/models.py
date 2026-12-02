@@ -24,7 +24,7 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Case, Exists, F, Min, OuterRef, Q, Value, When
+from django.db.models import Case, Exists, F, Min, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Upper
 from django.utils import timezone
 
@@ -54,6 +54,13 @@ class StatutAgent(models.TextChoices):
     # Validation workflow D15: contracts entered, none validated yet.
     EN_VALIDATION = "en_validation", "Engagement à valider"
     SANS_CONTRAT = "sans_contrat", "Sans contrat"
+    # Suspensions D14: a validated suspension in progress takes precedence.
+    DETACHE = "detache", "Détaché"
+    EN_DISPONIBILITE = "en_disponibilite", "En disponibilité"
+
+
+# Suspensions D14: the status of each kind of suspension.
+STATUT_SUSPENSION = {"disponibilite": "en_disponibilite", "detachement": "detache"}
 
 
 # Validation workflow D12, D14: a contract, assignment or classification is in force
@@ -91,6 +98,31 @@ def check_operation_libre(row, errors: dict[str, list[str]]) -> None:
 
 
 class AgentQuerySet(BaseQuerySet):
+    def with_suspension(self, jour: date) -> "AgentQuerySet":
+        """Annotate `genre_suspension`, the kind of the suspension the agent is in on a day,
+        or None: the latest validated period started on or before it, unless a validated
+        reprise of it falls on or before it (suspensions D13). Agent.suspension_au() reads
+        the same rule."""
+        derniere = Suspension.objects.filter(VALIDEE, agent=OuterRef("pk"), date_debut__lte=jour)
+        reprise = Reprise.objects.filter(VALIDEE, suspension=OuterRef("pk"), date_reprise__lte=jour)
+        genre = (
+            derniere.annotate(finie=Exists(reprise))
+            .annotate(
+                genre=Case(
+                    When(finie=True, then=Value(None)),
+                    default=F("type_suspension__evenement"),
+                    output_field=models.CharField(),
+                )
+            )
+            .order_by("-date_debut")
+            .values("genre")[:1]
+        )
+        return self.annotate(genre_suspension=Subquery(genre, output_field=models.CharField()))
+
+    def suspendus(self, jour: date) -> "AgentQuerySet":
+        """The agents suspended on a day (suspensions D15, D16)."""
+        return self.with_suspension(jour).filter(genre_suspension__isnull=False)
+
     def with_statut(self, jour: date) -> "AgentQuerySet":
         """Annotate `statut` on a day, in SQL, so the list can filter on it (agent list D3).
 
@@ -102,8 +134,10 @@ class AgentQuerySet(BaseQuerySet):
         en_cours = contrats.filter(date_debut__lte=jour).filter(
             Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
         )
-        return self.annotate(
+        return self.with_suspension(jour).annotate(
             statut=Case(
+                When(genre_suspension="disponibilite", then=Value(StatutAgent.EN_DISPONIBILITE)),
+                When(genre_suspension="detachement", then=Value(StatutAgent.DETACHE)),
                 When(Exists(en_cours), then=Value(StatutAgent.ACTIF)),
                 When(
                     Exists(contrats.filter(date_debut__lte=jour)), then=Value(StatutAgent.INACTIF)
@@ -239,6 +273,9 @@ class Agent(BaseModel):
         else:
             tous = list(self.contrats.select_related("operation"))
         contrats = [c for c in tous if validee(c)]
+        suspension = self.suspension_au(jour)
+        if suspension is not None and contrats:
+            return STATUT_SUSPENSION[suspension.type_suspension.evenement]
         if any(c.en_vigueur(jour) for c in contrats):
             return StatutAgent.ACTIF
         if any(c.date_debut <= jour for c in contrats):
@@ -858,6 +895,8 @@ def titulaire_du_poste(unite_id, fonction, jour: date, sauf_agent_id=None) -> "A
     rows = Affectation.objects.filter(non_rejetee).filter(
         unite_id=unite_id, fonction__niveau_hierarchique=niveau, date_effet__lte=jour
     )
+    # Suspensions D16: a suspended holder frees the post.
+    rows = rows.exclude(agent__in=Agent.objects.suspendus(jour))
     if sauf_agent_id:
         rows = rows.exclude(agent_id=sauf_agent_id)
     return (
