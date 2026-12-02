@@ -17,7 +17,7 @@ The demo password is read from demo-users.md.
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
@@ -942,6 +942,62 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         page.locator("[data-test=fiche-carriere]").scroll_into_view_if_needed()
         shot(page, "74-interim-brouillon")
+
+    # --- Suspensions (creates one: take these against the scratch servers) -----
+    SUSPENSION_SHOTS = {"75-fiche-positions", "76-renouvellement-refuse",
+                        "77-suspension-ajouter", "78-suspension-brouillon"}  # fmt: skip
+    if not only or only & SUSPENSION_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.carriere")
+        # Ngalula is en disponibilité, already renewed once (create_demo_agents).
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0010/2020')}")
+        page.locator("[data-test=position-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=positions-liste]").scroll_into_view_if_needed()
+        shot(page, "75-fiche-positions")
+        page.locator("[data-test=position-renouveler]").click()
+        page.locator("[data-test=suspension-dialog]").wait_for()
+        debut = page.locator("[data-test=s-date-debut] input").input_value()
+        jour, mois, annee = (int(x) for x in debut.split("/"))
+        page.locator("[data-test=s-date-fin] input").fill(f"{jour:02d}/{mois:02d}/{annee + 1}")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=s-reference]").fill("DEC/DG/2026/199")
+        page.locator("[data-test=s-date-decision] input").fill(date.today().strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=suspension-enregistrer]").click()
+        page.locator("[data-test=suspension-renouvellement-erreur]").wait_for()
+        shot(page, "76-renouvellement-refuse")
+        page.keyboard.press("Escape")
+
+    if not only or only & {"77-suspension-ajouter", "78-suspension-brouillon"}:
+        # The chef of service Gestion de carrière puts the chef of bureau en disponibilité
+        # from today: her own superior, the directeur, validates it.
+        logout(page)
+        login(page, "demo.chef-carriere")
+        aujourdhui = date.today()
+        fin = aujourdhui.replace(year=aujourdhui.year + 1) - timedelta(days=1)
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0013/2019')}")
+        page.locator("[data-test=position-ajouter]").click()
+        page.locator("[data-test=suspension-dialog]").wait_for()
+        page.locator("[data-test=s-type]").click()
+        page.get_by_role("option", name="Mise en disponibilité").click()
+        page.locator("[data-test=s-date-debut] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=s-date-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=s-reference]").fill("DEC/DG/2026/200")
+        page.locator("[data-test=s-date-decision] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        shot(page, "77-suspension-ajouter")
+        page.locator("[data-test=suspension-enregistrer]").click()
+        page.locator("[data-test=position-statut]").wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=positions-liste]").scroll_into_view_if_needed()
+        shot(page, "78-suspension-brouillon")
 
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)

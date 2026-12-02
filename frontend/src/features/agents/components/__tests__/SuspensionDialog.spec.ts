@@ -92,7 +92,7 @@ describe('SuspensionDialog', () => {
     await select.vm.$emit('update:modelValue', 1)
     await flushPromises()
     expect(el('s-regles').textContent).toContain('24 mois au plus par période')
-    expect(el('s-regles').textContent).toContain('1 renouvellement(s) au plus')
+    expect(el('s-regles').textContent).toContain('1 renouvellement au plus')
   })
 
   it('renews with the same type from the next day, and shows the limit refusal', async () => {

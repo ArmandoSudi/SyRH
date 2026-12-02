@@ -80,9 +80,10 @@ the dev database is left as it is. **(asked)** Light and dark themes, a screensh
 1. As `demo.carriere`, open the demo agent en disponibilité: the Positions list shows the period
    and its renewal; **a second renewal is refused**, naming the limit. **(asked)**
 2. Open the détaché demo agent: "Reprise attendue" is flagged.
-3. Record a mise en disponibilité of `demo.chef-bureau-carriere` starting today, with its decision;
-   attach the Décision and submit.
-4. As `demo.chef-carriere` (her superior), validate it.
+3. As `demo.chef-carriere`, record a mise en disponibilité of `demo.chef-bureau-carriere`
+   starting today, with its decision; attach the Décision and submit. (Entered by
+   `demo.carriere`, it would go to the chef de bureau herself: see the findings.)
+4. As `demo.direction` (the author's superior), validate it.
 5. **Status and list filter** **(asked)**: her summary shows "En disponibilité"; the agent list
    filtered on that status finds her.
 6. **Circuit skips the agent** **(asked)**: an entry by `demo.carriere` waiting for her now

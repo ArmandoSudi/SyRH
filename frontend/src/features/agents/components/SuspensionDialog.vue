@@ -60,6 +60,13 @@ const jour = computed(() => (form.date_debut ? localDate(form.date_debut) : loca
 const typesOfferts = computed(() => types.value.filter((t) => ouvertLe(t, jour.value)))
 const typeChoisi = computed(() => types.value.find((t) => t.id === form.type_suspension) ?? null)
 
+/** "renouvellements sans limite", "aucun renouvellement", "1 renouvellement au plus"... */
+function renouvellementsLibelle(n: number | null): string {
+  if (n === null) return 'renouvellements sans limite'
+  if (n === 0) return 'aucun renouvellement'
+  return `${n} renouvellement${n > 1 ? 's' : ''} au plus`
+}
+
 function lendemain(iso: string): Date {
   const d = parseDate(iso)!
   d.setDate(d.getDate() + 1)
@@ -170,12 +177,7 @@ const erreur = (champ: string) => errors.value[champ] ?? []
               typeChoisi.duree_max_mois === null
                 ? 'Durée fixée par la décision'
                 : `${typeChoisi.duree_max_mois} mois au plus par période`
-            }},
-            {{
-              typeChoisi.renouvellements_max === null
-                ? 'renouvellements sans limite'
-                : `${typeChoisi.renouvellements_max} renouvellement(s) au plus`
-            }}.
+            }}, {{ renouvellementsLibelle(typeChoisi.renouvellements_max) }}.
           </small>
         </label>
         <span />
