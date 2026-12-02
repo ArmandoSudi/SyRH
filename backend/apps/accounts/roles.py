@@ -171,7 +171,7 @@ INTERIM_EDIT_PERMISSIONS = tuple(f"agents.{action}_interim" for action in ("view
 # Suspensions and reprises, entered by Gestion de carrière, never deleted (suspensions D18).
 SUSPENSION_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_{model}"
-    for model in ("suspension", "reprise")
+    for model in ("suspension", "reprise", "sortie")
     for action in ("view", "add", "change")
 )
 

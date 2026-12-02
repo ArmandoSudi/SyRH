@@ -25,6 +25,7 @@ from .models import (
     Interim,
     PieceJointe,
     Reprise,
+    Sortie,
     Suspension,
     meme_grade,
 )
@@ -111,6 +112,12 @@ def prefetch_evenements(queryset):
             ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
+            "sortie",
+            queryset=Sortie.objects.select_related(
+                "agent", "motif__type_document", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
             "classements",
             queryset=Classement.objects.select_related(
                 "echelon__grade__categorie", "agent", "operation"
@@ -178,8 +185,17 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     for row in agent.reprises.all():
         events.append(EvenementAgent(row, "reprise", Evenement.REPRISE, row.date_reprise))
 
+    # Exit D15: the Sortie, on its last day.
+    try:
+        sortie = agent.sortie
+    except Agent.sortie.RelatedObjectDoesNotExist:
+        sortie = None
+    if sortie is not None:
+        events.append(EvenementAgent(sortie, "sortie", Evenement.SORTIE, sortie.date_sortie))
+
     order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
-             "findependance": 5, "interim": 6, "suspension": 7, "reprise": 8}  # fmt: skip
+             "findependance": 5, "interim": 6, "suspension": 7, "reprise": 8,
+             "sortie": 9}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 

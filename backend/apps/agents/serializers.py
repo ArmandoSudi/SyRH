@@ -21,6 +21,7 @@ from .models import (
     FinDependance,
     Interim,
     Reprise,
+    Sortie,
     StatutAgent,
     Suspension,
     fin_de,
@@ -558,6 +559,20 @@ class RepriseSerializer(serializers.ModelSerializer):
                   "reference_decision", "date_decision"]  # fmt: skip
 
 
+class SortieSerializer(serializers.ModelSerializer):
+    """An exit: its reason with its flags, last day and decision (exit D1, D15)."""
+
+    motif_code = serializers.CharField(source="motif.code", read_only=True)
+    motif_nom = serializers.CharField(source="motif.nom", read_only=True)
+    retraite = serializers.BooleanField(source="motif.retraite", read_only=True)
+    deces = serializers.BooleanField(source="motif.deces", read_only=True)
+
+    class Meta:
+        model = Sortie
+        fields = ["id", "motif", "motif_code", "motif_nom", "retraite", "deces", "date_sortie",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -568,6 +583,7 @@ DETAILS_EVENEMENT = {
     "interim": InterimSerializer,
     "suspension": SuspensionSerializer,
     "reprise": RepriseSerializer,
+    "sortie": SortieSerializer,
 }
 
 

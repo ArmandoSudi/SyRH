@@ -6,6 +6,7 @@ from .carriere_views import (
     ClassementViewSet,
     InterimViewSet,
     RepriseViewSet,
+    SortieViewSet,
     SuspensionViewSet,
 )
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
@@ -40,6 +41,8 @@ suspensions = SuspensionViewSet.as_view({"get": "list", "post": "create"})
 suspension_detail = SuspensionViewSet.as_view({"patch": "partial_update"})
 reprises = RepriseViewSet.as_view({"post": "create"})
 reprise_detail = RepriseViewSet.as_view({"patch": "partial_update"})
+sortie = SortieViewSet.as_view({"get": "list", "post": "create"})
+sortie_detail = SortieViewSet.as_view({"patch": "partial_update"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -79,6 +82,8 @@ urlpatterns = [
     ),
     path("<int:agent_pk>/reprises/", reprises, name="agents-reprises"),
     path("<int:agent_pk>/reprises/<int:pk>/", reprise_detail, name="agents-reprise-detail"),
+    path("<int:agent_pk>/sortie/", sortie, name="agents-sortie"),
+    path("<int:agent_pk>/sortie/<int:pk>/", sortie_detail, name="agents-sortie-detail"),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),
     *router.urls,

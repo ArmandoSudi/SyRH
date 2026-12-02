@@ -77,6 +77,7 @@ def inline(initial=0, **row):
         **formset("interims"),
         **formset("suspensions"),
         **formset("reprises"),
+        **formset("sortie"),
     }
 
 
@@ -727,7 +728,15 @@ class PositionInlineTests(TestCase):
         prefixes = [f.formset.prefix for f in response.context["inline_admin_formsets"]]
         self.assertEqual(
             prefixes[1:],
-            ["contrats", "affectations", "classements", "interims", "suspensions", "reprises"],
+            [
+                "contrats",
+                "affectations",
+                "classements",
+                "interims",
+                "suspensions",
+                "reprises",
+                "sortie",
+            ],
         )
         for prefix in ("affectations", "classements"):
             formset = self.formset_of(response, prefix)

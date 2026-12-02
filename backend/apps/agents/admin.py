@@ -19,6 +19,7 @@ from .models import (
     Interim,
     PieceJointe,
     Reprise,
+    Sortie,
     Suspension,
 )
 from .validation import ajuster_type, ouvrir_operation
@@ -284,6 +285,29 @@ class RepriseInline(ValidationColumn, admin.TabularInline):
         return super().get_queryset(request).select_related("suspension", "agent", "operation")
 
 
+class SortieForm(forms.ModelForm):
+    class Meta:
+        model = Sortie
+        fields = ["motif", "date_sortie", "reference_decision", "date_decision"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
+class SortieInline(ValidationColumn, admin.StackedInline):
+    """The agent's exit (exit D1): one at most, never deleted; a new one opens its operation."""
+
+    model = Sortie
+    form = SortieForm
+    max_num = 1
+    extra = 0
+    can_delete = False
+    fields = ["motif", "date_sortie", "reference_decision", "date_decision", "validation"]
+    readonly_fields = ["validation"]
+
+
 @admin.register(Agent)
 class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Agents in Django admin until the creation form of phase 2.9 (agent identity D16).
@@ -296,7 +320,7 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     inlines = [
         CoordonneesInline, ContratInline, AffectationInline, ClassementInline, InterimInline,
-        SuspensionInline, RepriseInline, ConjointInline, EnfantInline,
+        SuspensionInline, RepriseInline, SortieInline, ConjointInline, EnfantInline,
     ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
@@ -330,7 +354,17 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
             # Validation workflow D13: a new event opens its operation, in brouillon.
             if nouveau and isinstance(
                 row,
-                (Contrat, Affectation, Classement, Conjoint, Enfant, Interim, Suspension, Reprise),
+                (
+                    Contrat,
+                    Affectation,
+                    Classement,
+                    Conjoint,
+                    Enfant,
+                    Interim,
+                    Suspension,
+                    Reprise,
+                    Sortie,
+                ),
             ):
                 ouvrir_operation(row, author)
             elif isinstance(row, Classement):
