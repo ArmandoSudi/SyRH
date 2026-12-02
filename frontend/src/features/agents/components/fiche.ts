@@ -92,6 +92,13 @@ export function detailEvenement(evenement: EvenementEtat): string {
         : ''
       return `${d.type_nom}${renouvellement} du ${formatDate(d.date_debut)} au ${formatDate(d.date_fin)}${decision}`
     }
+    case 'sortie': {
+      // Exit D15: the reason, the last day and the decision.
+      const decision = d.reference_decision
+        ? ` · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : ''
+      return `${d.motif_nom}, dernier jour de service le ${formatDate(d.date_sortie)}${decision}`
+    }
     case 'reprise': {
       const decision = d.reference_decision
         ? ` · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
@@ -112,6 +119,7 @@ export const MODELE_LIBELLE: Record<EvenementEtat['modele'], string> = {
   interim: 'Intérim',
   suspension: 'Suspension',
   reprise: 'Reprise de service',
+  sortie: 'Sortie',
 }
 
 /** One step of the timeline: the rows of one event on one day (D5). */

@@ -103,6 +103,7 @@ class AgentApiTests(TestCase):
                 "contrat_actuel": None,
                 "interim_actuel": None,
                 "reprise_attendue": None,
+                "date_sortie": None,
                 "engagement": None,
                 "conjoints": [],
                 "enfants": [],

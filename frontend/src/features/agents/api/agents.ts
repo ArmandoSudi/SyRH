@@ -157,6 +157,8 @@ export interface AgentDetail extends AgentResume {
   interim_actuel: Interim | null
   /** YYYY-MM-DD: the day after the planned end of a suspension without reprise (D9). */
   reprise_attendue: string | null
+  /** YYYY-MM-DD: the last day in service once the agent is out (exit D8). */
+  date_sortie: string | null
   /** The hiring's operation while it is not validated (validation workflow D19). */
   engagement: OperationEvenement | null
   /** The agent's wives by marriage date, whatever their status (end of dependant status D12). */

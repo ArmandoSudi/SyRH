@@ -31,6 +31,8 @@ export function statutSeverity(statut: StatutAgent | undefined): string {
     case 'detache':
     case 'en_disponibilite':
       return 'contrast'
+    case 'sorti':
+      return 'danger'
     default:
       return 'secondary'
   }

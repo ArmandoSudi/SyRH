@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import * as api from '@/features/agents/api/agents'
 import * as affectationsApi from '@/features/agents/api/affectations'
 import * as interimsApi from '@/features/agents/api/interims'
+import * as sortieApi from '@/features/agents/api/sortie'
 import * as suspensionsApi from '@/features/agents/api/suspensions'
 import * as classementsApi from '@/features/agents/api/classements'
 import * as evenementsApi from '@/features/agents/api/evenements'
@@ -23,6 +24,7 @@ vi.mock('@/features/agents/api/classements')
 vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/agents/api/interims')
 vi.mock('@/features/agents/api/suspensions')
+vi.mock('@/features/agents/api/sortie')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
 vi.mock('@/features/validations/api/validations')
@@ -94,6 +96,7 @@ const AGENT: api.AgentDetail = {
   },
   interim_actuel: null,
   reprise_attendue: null,
+  date_sortie: null,
   engagement: null,
   conjoints: [],
   enfants: [],
@@ -210,6 +213,7 @@ describe('AgentSummaryView', () => {
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
     vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
   })
 
   afterEach(() => {
@@ -654,6 +658,7 @@ describe('AgentSummaryView interim', () => {
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
     vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -700,6 +705,7 @@ describe('AgentSummaryView suspension', () => {
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
     vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -731,6 +737,7 @@ describe('AgentSummaryView seniority', () => {
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
     vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -761,5 +768,35 @@ describe('AgentSummaryView seniority', () => {
     })
     const { wrapper } = await mountAt('/agents/7')
     expect(lignes(wrapper)).toEqual(['dont 731 jours non comptés', 'Annuité suspendue'])
+  })
+})
+
+describe('AgentSummaryView exit', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(evenementsApi.listEvenements).mockResolvedValue([])
+    vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+    vi.mocked(classementsApi.listClassements).mockResolvedValue([])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('shows Sorti and the last day in the header (exit D8)', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+      ...AGENT,
+      statut: 'sorti',
+      statut_libelle: 'Sorti',
+      date_sortie: '2026-11-30',
+    })
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-statut"]').text()).toBe('Sorti')
+    expect(wrapper.find('[data-test="fiche-date-sortie"]').text()).toBe('Sorti le 30/11/2026')
   })
 })

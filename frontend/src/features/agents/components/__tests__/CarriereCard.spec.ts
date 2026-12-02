@@ -7,6 +7,7 @@ import ToastService from 'primevue/toastservice'
 import * as affectationsApi from '@/features/agents/api/affectations'
 import * as api from '@/features/agents/api/classements'
 import * as interimsApi from '@/features/agents/api/interims'
+import * as sortieApi from '@/features/agents/api/sortie'
 import * as suspensionsApi from '@/features/agents/api/suspensions'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -21,6 +22,7 @@ vi.mock('@/features/agents/api/classements', async (importOriginal) => ({
 vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/agents/api/interims')
 vi.mock('@/features/agents/api/suspensions')
+vi.mock('@/features/agents/api/sortie')
 vi.mock('@/features/referentiels/api/referentiels')
 
 function operation(statut: StatutOperation, motif: string | null = null): OperationEvenement {
@@ -208,6 +210,7 @@ describe('CarriereCard', () => {
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([MUTATION, POSTE_INITIAL])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
     vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -407,5 +410,46 @@ describe('CarriereCard', () => {
     wrapper = await mountCard()
     expect(wrapper.find('[data-test="position-ajouter"]').attributes('disabled')).toBeUndefined()
     expect(wrapper.find('[data-test="position-reprendre"]').exists()).toBe(false)
+  })
+
+  const SORTIE: sortieApi.Sortie = {
+    id: 40,
+    motif: 4,
+    motif_code: 'DCD',
+    motif_nom: 'Décès',
+    retraite: false,
+    deces: true,
+    date_sortie: '2026-11-15',
+    reference_decision: 'ADC/2026/12',
+    date_decision: '2026-11-20',
+    operation: { ...operation('soumise'), type_operation: 'sortie' },
+    ayants_droit: [
+      { lien: 'Épouse', id: 1, nom: 'Mbuyi Tshiela Marie', date_naissance: '1976-03-12' },
+      { lien: 'Fils', id: 2, nom: 'Mukendi Junior', date_naissance: '2010-05-01' },
+    ],
+  }
+
+  it('offers to record the exit by permission (exit D15)', async () => {
+    let wrapper = await mountCard()
+    expect(wrapper.find('[data-test="sortie-vide"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="sortie-ajouter"]').exists()).toBe(false)
+    signIn('agents.add_sortie')
+    wrapper = await mountCard()
+    expect(wrapper.find('[data-test="sortie-ajouter"]').exists()).toBe(true)
+  })
+
+  it('shows a death with its status and ayants droit (exit D12, D15)', async () => {
+    signIn('agents.add_sortie', 'agents.change_sortie')
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(SORTIE)
+    const wrapper = await mountCard()
+    const bloc = wrapper.find('[data-test="sortie-bloc"]')
+    expect(bloc.text()).toContain('Décès')
+    expect(bloc.text()).toContain('dernier jour de service le 15/11/2026')
+    expect(wrapper.find('[data-test="sortie-statut"]').text()).toBe('soumise')
+    expect(wrapper.find('[data-test="sortie-ayants-droit"]').text()).toContain(
+      'Épouse : Mbuyi Tshiela Marie',
+    )
+    expect(wrapper.find('[data-test="sortie-ajouter"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="sortie-corriger"]').exists()).toBe(false)
   })
 })
