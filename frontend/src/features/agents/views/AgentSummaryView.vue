@@ -24,6 +24,7 @@ import {
   detailEvenement,
   etatPieces,
   formatAge,
+  detailAnciennete,
   formatAnciennete,
   nomComplet,
 } from '@/features/agents/components/fiche'
@@ -317,6 +318,14 @@ const coordonnees = computed<[string, string][]>(() => {
           <div>
             <dt>Ancienneté</dt>
             <dd data-test="fiche-anciennete">{{ formatAnciennete(agent.anciennete) }}</dd>
+            <dd
+              v-for="ligne in detailAnciennete(agent.anciennete)"
+              :key="ligne"
+              class="precision"
+              data-test="fiche-anciennete-detail"
+            >
+              {{ ligne }}
+            </dd>
           </div>
           <div>
             <dt>Engagé le</dt>
@@ -783,6 +792,12 @@ const coordonnees = computed<[string, string][]>(() => {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 600;
+}
+
+.chiffres dd.precision {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--sy-muted);
 }
 
 .grille {

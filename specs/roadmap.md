@@ -86,7 +86,7 @@ in SyRH.
 - [x] **3.3 Interim assignments** — post, replaced holder, dates (`CAR-09`).
 - [x] **3.4 Suspensions** — mise en disponibilité (2 years, one renewal) and détachement, with
   return to service; no pay or benefits, dependants included (`CAR-08`, `Q4`).
-- [ ] **3.5 Seniority** — computed from hiring date, suspended during mise en disponibilité
+- [x] **3.5 Seniority** — computed from hiring date, suspended during mise en disponibilité
   (`SOC-07`, `CAR-10`, `Q3`).
 - [ ] **3.6 Exit** — reason (retirement, death, licenciement, révocation, inaptitude; resignation
   to confirm, `Q2`), effective date, document; agent deactivated everywhere, never deleted

@@ -111,6 +111,14 @@ export interface Anciennete {
   annees: number
   mois: number
   jours: number
+  /** Days of suspensions that do not count, taken out (seniority D5). */
+  jours_non_comptes: number
+  /** YYYY-MM-DD: the hiring date moved forward by those days. */
+  date_reference: string
+  /** YYYY-MM-DD: the next anniversary (annuité), null while stopped or after the last contract. */
+  prochaine_annuite: string | null
+  /** A suspension that does not count is in progress (seniority D7). */
+  suspendue: boolean
 }
 
 /** An agent's contact details (contact details D2). */

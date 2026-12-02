@@ -87,8 +87,8 @@ class AncienneteTests(TestCase):
     def test_from_the_hiring_day(self):
         agent = self.agent((date(2020, 3, 1), None))
         self.assertIsNone(anciennete_au(agent, date(2020, 2, 29)))
-        self.assertEqual(anciennete_au(agent, date(2020, 3, 1)), Anciennete(0, 0, 0))
-        self.assertEqual(anciennete_au(agent, date(2025, 6, 10)), Anciennete(5, 3, 9))
+        self.assertEqual(anciennete_au(agent, date(2020, 3, 1))[:3], (0, 0, 0))
+        self.assertEqual(anciennete_au(agent, date(2025, 6, 10))[:3], (5, 3, 9))
 
     def test_future_first_contract(self):
         agent = self.agent((date(2030, 1, 1), None))
@@ -97,12 +97,12 @@ class AncienneteTests(TestCase):
     def test_gap_between_contracts_counts(self):
         agent = self.agent((date(2018, 1, 1), date(2018, 12, 31)), (date(2020, 1, 1), None))
         # In the gap, a later contract is signed: seniority runs on.
-        self.assertEqual(anciennete_au(agent, date(2019, 7, 1)), Anciennete(1, 6, 0))
-        self.assertEqual(anciennete_au(agent, date(2021, 1, 1)), Anciennete(3, 0, 0))
+        self.assertEqual(anciennete_au(agent, date(2019, 7, 1))[:3], (1, 6, 0))
+        self.assertEqual(anciennete_au(agent, date(2021, 1, 1))[:3], (3, 0, 0))
 
     def test_stops_after_the_last_contract(self):
         agent = self.agent((date(2018, 1, 1), date(2018, 12, 31)),
                            (date(2019, 1, 1), date(2022, 12, 31)))  # fmt: skip
-        self.assertEqual(anciennete_au(agent, date(2022, 12, 31)), Anciennete(4, 11, 30))
-        self.assertEqual(anciennete_au(agent, date(2023, 1, 1)), Anciennete(5, 0, 0))
-        self.assertEqual(anciennete_au(agent, date(2030, 6, 1)), Anciennete(5, 0, 0))
+        self.assertEqual(anciennete_au(agent, date(2022, 12, 31))[:3], (4, 11, 30))
+        self.assertEqual(anciennete_au(agent, date(2023, 1, 1))[:3], (5, 0, 0))
+        self.assertEqual(anciennete_au(agent, date(2030, 6, 1))[:3], (5, 0, 0))

@@ -17,7 +17,16 @@ from .engagement import (
     engager,
     matricule_suivant,
 )
-from .models import Affectation, Agent, Classement, CompteBancaire, Conjoint, Contrat, Enfant
+from .models import (
+    Affectation,
+    Agent,
+    Classement,
+    CompteBancaire,
+    Conjoint,
+    Contrat,
+    Enfant,
+    Suspension,
+)
 from .recherche import AgentPagination, RechercheSerializer, rechercher
 from .serializers import AgentDetailSerializer, AgentSerializer, ComptesBancairesSerializer
 
@@ -134,8 +143,13 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
             "date_debut"
         )
         conjoints = Conjoint.objects.select_related("operation", "fin__operation")
+        # Seniority D2, D3: the suspensions with their type and reprise.
+        suspensions = Suspension.objects.select_related(
+            "type_suspension", "operation", "reprise__operation"
+        )
         return queryset.select_related("coordonnees").prefetch_related(
             Prefetch("contrats", queryset=contrats),
+            Prefetch("suspensions", queryset=suspensions),
             Prefetch("conjoints", queryset=conjoints),
             Prefetch(
                 "enfants", queryset=Enfant.objects.select_related("operation", "fin__operation")

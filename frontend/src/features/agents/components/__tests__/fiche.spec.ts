@@ -4,6 +4,7 @@ import type { EvenementEtat } from '@/features/agents/api/evenements'
 import type { Unite } from '@/features/referentiels/api/referentiels'
 
 import {
+  detailAnciennete,
   cheminUnite,
   chronologie,
   detailEvenement,
@@ -55,6 +56,35 @@ describe('small formatters', () => {
     expect(etatPieces(0)).toBe('Complet')
     expect(etatPieces(1)).toBe('1 pièce manquante')
     expect(etatPieces(3)).toBe('3 pièces manquantes')
+  })
+})
+
+describe('detailAnciennete', () => {
+  const base = {
+    annees: 5,
+    mois: 0,
+    jours: 0,
+    jours_non_comptes: 0,
+    date_reference: '2020-01-01',
+    prochaine_annuite: '2026-01-01',
+    suspendue: false,
+  }
+  it('says the days not counted, then the next annuité or that it is stopped', () => {
+    expect(detailAnciennete(null)).toEqual([])
+    expect(detailAnciennete(base)).toEqual(['Prochaine annuité le 01/01/2026'])
+    expect(detailAnciennete({ ...base, jours_non_comptes: 1 })).toEqual([
+      'dont 1 jour non compté',
+      'Prochaine annuité le 01/01/2026',
+    ])
+    expect(
+      detailAnciennete({
+        ...base,
+        jours_non_comptes: 40,
+        prochaine_annuite: null,
+        suspendue: true,
+      }),
+    ).toEqual(['dont 40 jours non comptés', 'Annuité suspendue'])
+    expect(detailAnciennete({ ...base, prochaine_annuite: null })).toEqual([])
   })
 })
 

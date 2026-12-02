@@ -567,7 +567,13 @@ profile that opens Agents can read it.
   hiring date. SyRH computes the age and the seniority on today's date: the age in completed
   years, the seniority from the first day of the first contract (shown in years and months, or
   "moins d'un mois"). Breaks between two contracts count; after the last contract has ended, the
-  seniority stops at its last day.
+  seniority stops at its last day. A validated suspension whose type does not count toward
+  seniority (the mise en disponibilité; see **Compte dans l'ancienneté** in Référentiels) stops it
+  from its first day until the day before the reprise de service, even past its planned end; a
+  détachement keeps it running. Underneath, **dont N jours non comptés** gives the days taken
+  out, then **Prochaine annuité le …**, the next anniversary of the seniority (the annual bonus
+  will follow it), or **Annuité suspendue** while the suspension lasts. The same count gives the
+  30 years of career.
 - **Poste actuel**: the service with the units above it (for example `DT › DT-CTL`), the
   function, the grade and échelon with the catégorie, and the contract in force with its end and
   the end of the probation period.
