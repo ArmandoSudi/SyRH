@@ -6,14 +6,17 @@ validators are the agents of the nearest unit holding a function of a higher
 level, the lowest such level, and only those linked to a user account. A vacant
 level is skipped. Nothing is stored: a change of chef reroutes pending entries.
 
-A validated interim in force holds its post for the day (interims D11): the interim
+A suspended agent neither holds a post nor validates (suspensions D15). A validated
+interim in force holds its post for the day (interims D11): the interim
 holder counts as holding the function's level in the unit, and whoever holds that
 level there by assignment does not. The author's own level stays their assignment's.
 """
 
 from datetime import date
 
-from apps.agents.models import Affectation, Interim
+from django.db.models import Exists, OuterRef
+
+from apps.agents.models import Affectation, Agent, Interim
 from apps.referentiels.models import NiveauHierarchique
 
 AUCUN_SUPERIEUR = "Aucun supérieur hiérarchique ne peut valider cette saisie."
@@ -29,8 +32,11 @@ def niveau(fonction) -> int:
 
 
 def poste(user, jour: date) -> Affectation | None:
-    """The user's assignment in force on the day, through their agent."""
+    """The user's assignment in force on the day, through their agent; None while the
+    agent is suspended (suspensions D15)."""
     if user is None or user.agent_id is None:
+        return None
+    if Agent.objects.suspendus(jour).filter(pk=user.agent_id).exists():
         return None
     return (
         Affectation.objects.en_vigueur(jour)
@@ -55,16 +61,28 @@ def _titulaires(unite, jour: date) -> list[Affectation | Interim]:
     """Who holds a post in the unit on the day: the assignments in force, except at
     the levels an interim in force holds, plus those interims (interims D11). Both
     give `agent` and `fonction`."""
-    interims = list(
+    suspendus = Agent.objects.suspendus(jour)  # suspensions D15
+    en_vigueur = list(
         Interim.objects.en_vigueur(jour)
-        .filter(unite=unite, agent__utilisateur__is_active=True)
+        .filter(unite=unite)
+        .annotate(suspendu=Exists(suspendus.filter(pk=OuterRef("agent_id"))))
         .select_related("fonction", "agent__utilisateur")
     )
-    tenus = {niveau(i.fonction) for i in interims}
+    # An interim in force holds its level even when its holder is suspended: the
+    # replaced holder does not take the post back, the entries go up.
+    tenus = {niveau(i.fonction) for i in en_vigueur}
+    interims = [
+        i
+        for i in en_vigueur
+        if not i.suspendu
+        and getattr(i.agent, "utilisateur", None)
+        and i.agent.utilisateur.is_active
+    ]
     affectations = [
         a
         for a in Affectation.objects.en_vigueur(jour)
         .filter(unite=unite, agent__utilisateur__is_active=True)
+        .exclude(agent__in=suspendus)
         .select_related("fonction", "agent__utilisateur")
         if niveau(a.fonction) not in tenus
     ]

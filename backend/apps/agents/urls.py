@@ -1,7 +1,13 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from .carriere_views import AffectationViewSet, ClassementViewSet, InterimViewSet
+from .carriere_views import (
+    AffectationViewSet,
+    ClassementViewSet,
+    InterimViewSet,
+    RepriseViewSet,
+    SuspensionViewSet,
+)
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
@@ -30,6 +36,10 @@ affectation_detail = AffectationViewSet.as_view({"patch": "partial_update"})
 interims = InterimViewSet.as_view({"get": "list", "post": "create"})
 interim_detail = InterimViewSet.as_view({"patch": "partial_update"})
 interim_titulaire = InterimViewSet.as_view({"get": "titulaire"})
+suspensions = SuspensionViewSet.as_view({"get": "list", "post": "create"})
+suspension_detail = SuspensionViewSet.as_view({"patch": "partial_update"})
+reprises = RepriseViewSet.as_view({"post": "create"})
+reprise_detail = RepriseViewSet.as_view({"patch": "partial_update"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -61,6 +71,14 @@ urlpatterns = [
     path("<int:agent_pk>/interims/", interims, name="agents-interims"),
     path("<int:agent_pk>/interims/titulaire/", interim_titulaire, name="agents-interim-titulaire"),
     path("<int:agent_pk>/interims/<int:pk>/", interim_detail, name="agents-interim-detail"),
+    path("<int:agent_pk>/suspensions/", suspensions, name="agents-suspensions"),
+    path(
+        "<int:agent_pk>/suspensions/<int:pk>/",
+        suspension_detail,
+        name="agents-suspension-detail",
+    ),
+    path("<int:agent_pk>/reprises/", reprises, name="agents-reprises"),
+    path("<int:agent_pk>/reprises/<int:pk>/", reprise_detail, name="agents-reprise-detail"),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),
     *router.urls,

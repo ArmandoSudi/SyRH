@@ -222,6 +222,7 @@ def suspension(code, nom=None, document=None, *, compte=False, duree=None, renou
                debut=D2015, fin=None):  # fmt: skip
     return TypeSuspension.objects.create(
         code=code, nom=nom or f"Suspension {code}",
+        evenement="disponibilite" if "DISPO" in code else "detachement",
         type_document=document or TypeDocument.objects.get(code="DEC"),
         compte_anciennete=compte, duree_max_mois=duree, renouvellements_max=renouvellements,
         date_ouverture=debut, date_fermeture=fin,
@@ -244,12 +245,18 @@ class TypeSuspensionTests(TestCase):
     def test_required_fields(self):
         self.assertEqual(
             set(errors_of(TypeSuspension().full_clean)),
-            {"code", "nom", "type_document", "compte_anciennete", "date_ouverture"},
+            {"code", "nom", "evenement", "type_document", "compte_anciennete", "date_ouverture"},
         )
 
     def test_blank_duration_and_renewals_are_accepted(self):
-        obj = TypeSuspension(code="deta", nom="Détachement", type_document=self.dec,
-                             compte_anciennete=True, date_ouverture=D2015)  # fmt: skip
+        obj = TypeSuspension(
+            evenement="detachement",
+            code="deta",
+            nom="Détachement",
+            type_document=self.dec,
+            compte_anciennete=True,
+            date_ouverture=D2015,
+        )
         obj.full_clean()
         obj.save()
         obj.refresh_from_db()
@@ -258,12 +265,26 @@ class TypeSuspensionTests(TestCase):
         )
 
     def test_zero_renewals_accepted_zero_months_reported_on_the_field(self):
-        ok = TypeSuspension(code="A", nom="A", type_document=self.dec, compte_anciennete=False,
-                            renouvellements_max=0, duree_max_mois=6,
-                            date_ouverture=D2015)  # fmt: skip
+        ok = TypeSuspension(
+            evenement="detachement",
+            code="A",
+            nom="A",
+            type_document=self.dec,
+            compte_anciennete=False,
+            renouvellements_max=0,
+            duree_max_mois=6,
+            date_ouverture=D2015,
+        )
         ok.full_clean()
-        zero = TypeSuspension(code="B", nom="B", type_document=self.dec, compte_anciennete=False,
-                              duree_max_mois=0, date_ouverture=D2015)  # fmt: skip
+        zero = TypeSuspension(
+            evenement="detachement",
+            code="B",
+            nom="B",
+            type_document=self.dec,
+            compte_anciennete=False,
+            duree_max_mois=0,
+            date_ouverture=D2015,
+        )
         self.assertIn("au moins un mois", errors_of(zero.full_clean)["duree_max_mois"][0])
 
     def test_ordered_by_name(self):
@@ -296,7 +317,8 @@ class TypeSuspensionConstraintTests(TestCase):
         suspension("DETA", "Détachement")
 
     def assert_refused(self, **values):
-        values = {"nom": "x", "type_document": self.dec, "compte_anciennete": False,
+        values = {"nom": "x", "evenement": "detachement", "type_document": self.dec,
+                  "compte_anciennete": False,
                   "date_ouverture": D2015, **values}  # fmt: skip
         with self.assertRaises(IntegrityError):
             raw(TypeSuspension, **values)
@@ -308,24 +330,46 @@ class TypeSuspensionConstraintTests(TestCase):
     def test_code_unique_over_overlapping_periods(self):
         self.assert_refused(code="DETA", date_ouverture=D2020)
         suspension("OLD", fin=D2020)
-        raw(TypeSuspension, code="OLD", nom="x", type_document=self.dec,
+        raw(TypeSuspension, evenement="detachement", code="OLD", nom="x", type_document=self.dec,
             compte_anciennete=False, date_ouverture=D2020)  # fmt: skip
         self.assert_refused(code="OLD", date_ouverture=date(2019, 12, 31))
 
     def test_duration_above_zero_and_renewals_not_negative(self):
         self.assert_refused(code="X3", duree_max_mois=0)
         self.assert_refused(code="X4", renouvellements_max=-1)
-        raw(TypeSuspension, code="OK", nom="x", type_document=self.dec, compte_anciennete=False,
-            date_ouverture=D2015, duree_max_mois=1, renouvellements_max=0)  # fmt: skip
+        raw(
+            TypeSuspension,
+            evenement="detachement",
+            code="OK",
+            nom="x",
+            type_document=self.dec,
+            compte_anciennete=False,
+            date_ouverture=D2015,
+            duree_max_mois=1,
+            renouvellements_max=0,
+        )
 
     def test_duplicate_code_has_a_french_message_in_forms(self):
-        obj = TypeSuspension(code="deta", nom="Bis", type_document=self.dec,
-                             compte_anciennete=True, date_ouverture=D2020)  # fmt: skip
+        obj = TypeSuspension(
+            evenement="detachement",
+            code="deta",
+            nom="Bis",
+            type_document=self.dec,
+            compte_anciennete=True,
+            date_ouverture=D2020,
+        )
         self.assertIn("porte déjà ce code", str(errors_of(obj.full_clean)))
 
     def test_reversed_dates_report_the_closing_date(self):
-        obj = TypeSuspension(code="X", nom="X", type_document=self.dec, compte_anciennete=True,
-                             date_ouverture=D2020, date_fermeture=D2015)  # fmt: skip
+        obj = TypeSuspension(
+            evenement="detachement",
+            code="X",
+            nom="X",
+            type_document=self.dec,
+            compte_anciennete=True,
+            date_ouverture=D2020,
+            date_fermeture=D2015,
+        )
         errors = errors_of(obj.full_clean)
         self.assertIn("postérieure à la date d'ouverture", errors["date_fermeture"][0])
         self.assertNotIn("__all__", errors)
@@ -337,8 +381,14 @@ class TypeSuspensionRuleTests(TestCase):
         cls.dec = type_document("DEC", "Décision", debut=D2020)
 
     def test_type_within_its_document_period(self):
-        early = TypeSuspension(code="DETA", nom="Détachement", type_document=self.dec,
-                               compte_anciennete=True, date_ouverture=D2015)  # fmt: skip
+        early = TypeSuspension(
+            evenement="detachement",
+            code="DETA",
+            nom="Détachement",
+            type_document=self.dec,
+            compte_anciennete=True,
+            date_ouverture=D2015,
+        )
         self.assertIn("ne peut pas ouvrir avant son type de pièce",
                       errors_of(early.full_clean)["date_ouverture"][0])  # fmt: skip
         with self.assertRaises(ValidationError):

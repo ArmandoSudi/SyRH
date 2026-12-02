@@ -18,6 +18,8 @@ from .models import (
     ImportDossiers,
     Interim,
     PieceJointe,
+    Reprise,
+    Suspension,
 )
 from .validation import ajuster_type, ouvrir_operation
 
@@ -223,6 +225,65 @@ class InterimInline(ValidationColumn, admin.TabularInline):
         )
 
 
+class SuspensionForm(forms.ModelForm):
+    """A new suspension entered here goes through the workflow (suspensions D5)."""
+
+    class Meta:
+        model = Suspension
+        fields = ["type_suspension", "date_debut", "date_fin", "renouvelle",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
+class SuspensionInline(ValidationColumn, admin.TabularInline):
+    """An agent's suspensions and renewals, on the agent page (suspensions D1). Never
+    deleted; a new one opens the operation of its type's kind."""
+
+    model = Suspension
+    fk_name = "agent"
+    form = SuspensionForm
+    extra = 0
+    can_delete = False
+    fields = ["type_suspension", "date_debut", "date_fin", "renouvelle", "reference_decision",
+              "date_decision", "validation"]  # fmt: skip
+    readonly_fields = ["validation"]
+    ordering = ["date_debut"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("type_suspension", "agent", "operation")
+
+
+class RepriseForm(forms.ModelForm):
+    class Meta:
+        model = Reprise
+        fields = ["suspension", "date_reprise", "reference_decision", "date_decision"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
+class RepriseInline(ValidationColumn, admin.TabularInline):
+    """An agent's reprises de service (suspensions D1, D8)."""
+
+    model = Reprise
+    fk_name = "agent"
+    form = RepriseForm
+    extra = 0
+    can_delete = False
+    fields = ["suspension", "date_reprise", "reference_decision", "date_decision", "validation"]
+    readonly_fields = ["validation"]
+    ordering = ["date_reprise"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("suspension", "agent", "operation")
+
+
 @admin.register(Agent)
 class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Agents in Django admin until the creation form of phase 2.9 (agent identity D16).
@@ -235,7 +296,7 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     inlines = [
         CoordonneesInline, ContratInline, AffectationInline, ClassementInline, InterimInline,
-        ConjointInline, EnfantInline,
+        SuspensionInline, RepriseInline, ConjointInline, EnfantInline,
     ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
@@ -268,7 +329,8 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
             row.save()
             # Validation workflow D13: a new event opens its operation, in brouillon.
             if nouveau and isinstance(
-                row, (Contrat, Affectation, Classement, Conjoint, Enfant, Interim)
+                row,
+                (Contrat, Affectation, Classement, Conjoint, Enfant, Interim, Suspension, Reprise),
             ):
                 ouvrir_operation(row, author)
             elif isinstance(row, Classement):

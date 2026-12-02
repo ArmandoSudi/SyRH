@@ -192,6 +192,17 @@ export const EDITIONS: Record<TableEditable, Edition> = {
     champs: [
       CODE,
       NOM,
+      {
+        nom: 'evenement',
+        libelle: 'Nature',
+        genre: 'choix',
+        requis: true,
+        aide: "Fixe l'événement et le statut de l'agent ; ne change plus une fois utilisée.",
+        choix: [
+          { value: 'disponibilite', label: 'Mise en disponibilité' },
+          { value: 'detachement', label: 'Détachement' },
+        ],
+      },
       PIECE,
       {
         nom: 'compte_anciennete',

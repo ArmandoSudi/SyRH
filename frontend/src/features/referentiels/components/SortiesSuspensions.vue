@@ -230,6 +230,7 @@ const {
       </template>
     </Column>
     <Column header="Nom" field="nom" />
+    <Column header="Nature" field="evenement_libelle" />
     <Column header="Pièce exigée" field="type_document_libelle" />
     <Column header="Compte dans l'ancienneté">
       <template #body="{ data }">

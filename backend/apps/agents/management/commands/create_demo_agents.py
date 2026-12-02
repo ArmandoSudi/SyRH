@@ -26,6 +26,8 @@ from apps.agents.models import (
     FinDependance,
     Interim,
     PieceJointe,
+    Reprise,
+    Suspension,
 )
 from apps.agents.validation import ouvrir_operation
 from apps.referentiels.models import (
@@ -35,6 +37,7 @@ from apps.referentiels.models import (
     Grade,
     TypeContrat,
     TypeDocument,
+    TypeSuspension,
     UniteOrganisationnelle,
 )
 from apps.validations import services
@@ -309,6 +312,25 @@ INTERIMS = [
     },
 ]
 
+# Suspensions entered through the workflow (suspensions, group 5), dated in months from
+# this month: demo.carriere enters and submits each period, demo.chef-bureau-carriere
+# validates it. Ngalula is en disponibilité, renewed once (the limit); Kahindo is
+# détachée, her period over without a reprise. Neither is in the Direction RH circuit.
+SUSPENSIONS_DEMO = [
+    {
+        "matricule": "ARPTC/0010/2020",
+        "type": "DISPO",
+        "periodes": [(-26, 24, "DEC/DG/2024/141"), (None, 12, "DEC/DG/2026/150")],
+        "document": "Décision de mise en disponibilité Ngalula.pdf",
+    },
+    {
+        "matricule": "ARPTC/0008/2016",
+        "type": "DETA",
+        "periodes": [(-14, 13, "DEC/DG/2025/090")],
+        "document": "Décision de détachement Kahindo.pdf",
+    },
+]
+
 # A promotion entered through the workflow (promotions, group 5): demo.carriere enters
 # it with its decision, submits it, and the chef de bureau validates it, so it waits
 # for the Direction RH's approval.
@@ -449,7 +471,8 @@ RETRAITS_APRES_LIENS = {
 }
 EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classement": "date_effet",
                   "conjoint": "date_mariage", "enfant": "date_naissance",
-                  "findependance": "date_fin", "interim": "date_debut"}  # fmt: skip
+                  "findependance": "date_fin", "interim": "date_debut",
+                  "suspension": "date_debut", "reprise": "date_reprise"}  # fmt: skip
 
 # Wives by matricule (wife D1): entered before the workflow, so already dependants.
 CONJOINTS = {
@@ -656,6 +679,7 @@ class Command(BaseCommand):
             en_attente = self.promotion_en_attente()
             mutation = self.mutation_en_attente()
             interims = sum(self.interim(demo) for demo in INTERIMS)
+            suspensions = sum(self.suspension(demo) for demo in SUSPENSIONS_DEMO)
 
         done = (
             f"Agents de démonstration prêts : {created} créés, "
@@ -666,7 +690,8 @@ class Command(BaseCommand):
             f"{documents} pièces déposées, "
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent, "
             f"{en_attente} promotion en attente d'approbation créée, "
-            f"{mutation} mutation en attente de validation créée, {interims} intérims créés."
+            f"{mutation} mutation en attente de validation créée, {interims} intérims créés, "
+            f"{suspensions} périodes de suspension créées."
         )
         self.stdout.write(self.style.SUCCESS(done))
 
@@ -766,12 +791,58 @@ class Command(BaseCommand):
         self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
         return 1
 
+    def suspension(self, demo: dict) -> int:
+        """Enter, submit and validate one demo suspension once, period by period, when the
+        demo accounts exist and are linked (suspensions, group 5). Each period starts the
+        given number of months from this month's first day (or the day after the previous
+        one) and lasts the given number of months."""
+        User = get_user_model()
+        auteur = User.objects.filter(username="demo.carriere", agent__isnull=False).first()
+        valideur = User.objects.filter(
+            username="demo.chef-bureau-carriere", agent__isnull=False
+        ).first()
+        agent = Agent.objects.filter(matricule=demo["matricule"]).first()
+        if None in (auteur, valideur, agent) or agent.suspensions.exists():
+            return 0
+        if not TypeSuspension.objects.filter(code=demo["type"]).exists():
+            return 0  # create_demo_sorties loads the types
+        today = timezone.localdate()
+        precedent, created = None, 0
+        for depart, mois, reference in demo["periodes"]:
+            if precedent is None:
+                debut = ajoute_mois(today.replace(day=1), depart)
+            else:
+                debut = precedent.date_fin + timedelta(days=1)
+            type_suspension = TypeSuspension.objects.ouvertes(debut).get(code=demo["type"])
+            row = Suspension(agent=agent, type_suspension=type_suspension, date_debut=debut,
+                             date_fin=ajoute_mois(debut, mois) - timedelta(days=1),
+                             renouvelle=precedent, reference_decision=reference,
+                             date_decision=debut - timedelta(days=10), cree_par=auteur,
+                             modifie_par=auteur)  # fmt: skip
+            row.circuit = True
+            row.full_clean()
+            row.save()
+            operation = ouvrir_operation(row, auteur)
+            nom = (
+                demo["document"]
+                if precedent is None
+                else demo["document"].replace(".pdf", " (renouvellement).pdf")
+            )
+            recipe = ("pdf", type_suspension.nom, f"{agent.prenom} {agent.nom}", reference)
+            self.document(agent, "DEC", nom, row.date_decision, recipe, None)
+            self.lien(agent, nom, "suspension", debut)
+            services.valider(services.soumettre(operation, auteur), valideur)
+            self.stdout.write(f"créé  {row} (Validée)")
+            precedent, created = row, created + 1
+        return created
+
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
         model = {"contrat": Contrat, "affectation": Affectation, "classement": Classement,
                  "conjoint": Conjoint, "enfant": Enfant,
-                 "findependance": FinDependance, "interim": Interim}[modele]  # fmt: skip
+                 "findependance": FinDependance, "interim": Interim,
+                 "suspension": Suspension, "reprise": Reprise}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(

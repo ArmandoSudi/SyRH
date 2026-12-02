@@ -17,10 +17,18 @@ import {
   type ClassementPrecedent,
 } from '@/features/agents/api/classements'
 import { listInterims, type InterimLigne } from '@/features/agents/api/interims'
+import {
+  listSuspensions,
+  type ChaineSuspension,
+  type PeriodeSuspension,
+  type Reprise,
+} from '@/features/agents/api/suspensions'
 import AffectationDialog from '@/features/agents/components/AffectationDialog.vue'
 import { changementEnCours, dernierClassement } from '@/features/agents/components/carriere'
 import ClassementDialog from '@/features/agents/components/ClassementDialog.vue'
 import InterimDialog from '@/features/agents/components/InterimDialog.vue'
+import RepriseDialog from '@/features/agents/components/RepriseDialog.vue'
+import SuspensionDialog from '@/features/agents/components/SuspensionDialog.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { modifiable, statutOperationSeverity } from '@/features/validations/components/statuts'
 import { formatDate } from '@/shared/utils/dates'
@@ -41,6 +49,7 @@ const toast = useToast()
 const classements = ref<ClassementHistorique[]>([])
 const affectations = ref<AffectationHistorique[]>([])
 const interims = ref<InterimLigne[]>([])
+const chaines = ref<ChaineSuspension[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -48,14 +57,16 @@ async function charger() {
   loading.value = true
   error.value = null
   try {
-    const [c, a, i] = await Promise.all([
+    const [c, a, i, s] = await Promise.all([
       listClassements(props.agentId),
       listAffectations(props.agentId),
       listInterims(props.agentId),
+      listSuspensions(props.agentId),
     ])
     classements.value = c
     affectations.value = a
     interims.value = i
+    chaines.value = s
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -151,6 +162,64 @@ function ouvrirInterim(row: InterimLigne | null) {
   interimDialogue.value = true
 }
 
+// Positions: suspensions, renewals and reprises (suspensions D19).
+const nonRejete = (op: { statut: string } | null) => op?.statut !== 'rejetee'
+const valide = (op: { statut: string } | null) => !op || op.statut === 'validee'
+/** The latest period of a chain that is not rejected. */
+function derniere(chaine: ChaineSuspension): PeriodeSuspension | null {
+  return [...chaine.periodes].reverse().find((p) => nonRejete(p.operation)) ?? null
+}
+function repriseActive(chaine: ChaineSuspension): Reprise | null {
+  return chaine.reprise && nonRejete(chaine.reprise.operation) ? chaine.reprise : null
+}
+/** The chain still open: a period not rejected and no reprise yet (D8, D10). */
+const chaineOuverte = computed(
+  () => chaines.value.find((c) => derniere(c) !== null && !repriseActive(c)) ?? null,
+)
+const peutAjouterSuspension = computed(() => auth.can('agents.add_suspension'))
+function peutRenouveler(chaine: ChaineSuspension) {
+  const d = derniere(chaine)
+  return (
+    auth.can('agents.add_suspension') &&
+    chaine === chaineOuverte.value &&
+    !!d &&
+    valide(d.operation) &&
+    d === chaine.periodes[chaine.periodes.length - 1]
+  )
+}
+function peutReprendre(chaine: ChaineSuspension) {
+  const d = derniere(chaine)
+  return (
+    auth.can('agents.add_reprise') &&
+    chaine === chaineOuverte.value &&
+    !!d &&
+    valide(d.operation) &&
+    d === chaine.periodes[chaine.periodes.length - 1]
+  )
+}
+const peutCorrigerPeriode = (p: PeriodeSuspension) =>
+  auth.can('agents.change_suspension') && !!p.operation && modifiable(p.operation.statut)
+const peutCorrigerReprise = (r: Reprise) =>
+  auth.can('agents.change_reprise') && !!r.operation && modifiable(r.operation.statut)
+
+const suspensionDialogue = ref(false)
+const suspensionChoisie = ref<PeriodeSuspension | null>(null)
+const periodeRenouvelee = ref<PeriodeSuspension | null>(null)
+function ouvrirSuspension(row: PeriodeSuspension | null, renouvelle: PeriodeSuspension | null) {
+  suspensionChoisie.value = row
+  periodeRenouvelee.value = renouvelle
+  suspensionDialogue.value = true
+}
+
+const repriseDialogue = ref(false)
+const reprisePeriode = ref<PeriodeSuspension | null>(null)
+const repriseChoisie = ref<Reprise | null>(null)
+function ouvrirReprise(chaine: ChaineSuspension, reprise: Reprise | null) {
+  reprisePeriode.value = derniere(chaine)
+  repriseChoisie.value = reprise
+  repriseDialogue.value = true
+}
+
 async function enregistre(summary: string) {
   toast.add({
     severity: 'success',
@@ -237,6 +306,122 @@ defineExpose({ charger })
         <small v-if="affectationEnCours" class="sy-muted" data-test="poste-en-cours">
           Une mutation est en cours ({{ affectationEnCours.unite_code }} ·
           {{ affectationEnCours.fonction_nom }}) : faites-la aboutir avant d'en saisir une autre.
+        </small>
+      </div>
+
+      <h3 class="sous-titre">Positions</h3>
+      <ol v-if="chaines.length" class="historique" data-test="positions-liste">
+        <li v-for="chaine in chaines" :key="chaine.id" data-test="position-ligne">
+          <div class="entete">
+            <span class="genre">{{ chaine.type_nom }}</span>
+            <Tag
+              v-if="chaine.en_cours"
+              value="En cours"
+              severity="info"
+              data-test="position-en-cours"
+            />
+            <Tag
+              v-if="chaine.reprise_attendue"
+              :value="`Reprise attendue depuis le ${formatDate(chaine.reprise_attendue)}`"
+              severity="warn"
+              data-test="position-reprise-attendue"
+            />
+          </div>
+          <ul class="periodes">
+            <li
+              v-for="periode in chaine.periodes"
+              :key="periode.id"
+              :class="{ rejete: periode.operation?.statut === 'rejetee' }"
+              data-test="position-periode"
+            >
+              <span class="sy-num"
+                >{{ periode.renouvelle ? 'Renouvellement' : 'Période' }} du
+                {{ formatDate(periode.date_debut) }} au {{ formatDate(periode.date_fin) }}</span
+              >
+              <Tag
+                v-if="periode.operation && periode.operation.statut !== 'validee'"
+                :value="periode.operation.statut_libelle"
+                :severity="statutOperationSeverity(periode.operation.statut)"
+                data-test="position-statut"
+              />
+              <div v-if="periode.reference_decision" class="sy-muted">
+                Décision {{ periode.reference_decision }} du {{ formatDate(periode.date_decision) }}
+              </div>
+              <div
+                v-if="periode.operation?.statut === 'rejetee' && periode.operation.dernier_motif"
+                class="motif"
+              >
+                Rejetée : « {{ periode.operation.dernier_motif }} »
+              </div>
+              <Button
+                v-if="peutCorrigerPeriode(periode)"
+                label="Corriger"
+                icon="pi pi-pencil"
+                size="small"
+                text
+                class="sy-no-print"
+                data-test="position-corriger"
+                @click="ouvrirSuspension(periode, null)"
+              />
+            </li>
+          </ul>
+          <div v-if="chaine.reprise" class="reprise" data-test="position-reprise">
+            Reprise de service le {{ formatDate(chaine.reprise.date_reprise) }}
+            <Tag
+              v-if="chaine.reprise.operation && chaine.reprise.operation.statut !== 'validee'"
+              :value="chaine.reprise.operation.statut_libelle"
+              :severity="statutOperationSeverity(chaine.reprise.operation.statut)"
+            />
+            <Button
+              v-if="peutCorrigerReprise(chaine.reprise)"
+              label="Corriger"
+              icon="pi pi-pencil"
+              size="small"
+              text
+              class="sy-no-print"
+              data-test="reprise-corriger"
+              @click="ouvrirReprise(chaine, chaine.reprise)"
+            />
+          </div>
+          <div class="actions-carte sy-no-print">
+            <Button
+              v-if="peutRenouveler(chaine)"
+              label="Renouveler"
+              icon="pi pi-replay"
+              size="small"
+              severity="secondary"
+              outlined
+              data-test="position-renouveler"
+              @click="ouvrirSuspension(null, derniere(chaine))"
+            />
+            <Button
+              v-if="peutReprendre(chaine)"
+              label="Reprise de service"
+              icon="pi pi-sign-in"
+              size="small"
+              severity="secondary"
+              outlined
+              data-test="position-reprendre"
+              @click="ouvrirReprise(chaine, null)"
+            />
+          </div>
+        </li>
+      </ol>
+      <p v-else class="sy-muted" data-test="positions-vide">Aucune suspension enregistrée.</p>
+      <div v-if="peutAjouterSuspension" class="actions-carte sy-no-print">
+        <Button
+          label="Nouvelle suspension"
+          icon="pi pi-plus"
+          size="small"
+          severity="secondary"
+          outlined
+          :disabled="!!chaineOuverte"
+          data-test="position-ajouter"
+          @click="ouvrirSuspension(null, null)"
+        />
+        <small v-if="chaineOuverte" class="sy-muted" data-test="position-ouverte">
+          Une suspension est en cours ({{ chaineOuverte.type_nom }}) : renouvelez la période ou
+          enregistrez sa reprise de service avant une nouvelle suspension.
         </small>
       </div>
 
@@ -389,6 +574,22 @@ defineExpose({ charger })
         :precedent="affectationPrecedente"
         @enregistre="enregistre('Affectation enregistrée.')"
       />
+      <SuspensionDialog
+        v-if="auth.can('agents.add_suspension') || auth.can('agents.change_suspension')"
+        v-model:visible="suspensionDialogue"
+        :agent-id="agentId"
+        :suspension="suspensionChoisie"
+        :renouvelle="periodeRenouvelee"
+        @enregistre="enregistre('Suspension enregistrée.')"
+      />
+      <RepriseDialog
+        v-if="auth.can('agents.add_reprise') || auth.can('agents.change_reprise')"
+        v-model:visible="repriseDialogue"
+        :agent-id="agentId"
+        :periode="reprisePeriode"
+        :reprise="repriseChoisie"
+        @enregistre="enregistre('Reprise de service enregistrée.')"
+      />
       <InterimDialog
         v-if="auth.can('agents.add_interim') || auth.can('agents.change_interim')"
         v-model:visible="interimDialogue"
@@ -465,6 +666,24 @@ defineExpose({ charger })
 
 .motif {
   color: var(--sy-danger);
+}
+
+.periodes {
+  list-style: none;
+  margin: var(--sy-space-1) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sy-space-1);
+}
+
+.periodes li.rejete {
+  opacity: 0.7;
+}
+
+.reprise {
+  margin-top: var(--sy-space-1);
+  font-weight: 600;
 }
 
 .actions-carte {

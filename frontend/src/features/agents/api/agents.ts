@@ -2,7 +2,14 @@ import type { Interim } from '@/features/agents/api/interims'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { request } from '@/shared/utils/http'
 
-export type StatutAgent = 'actif' | 'a_venir' | 'inactif' | 'en_validation' | 'sans_contrat'
+export type StatutAgent =
+  | 'actif'
+  | 'a_venir'
+  | 'inactif'
+  | 'en_validation'
+  | 'sans_contrat'
+  | 'detache'
+  | 'en_disponibilite'
 
 /** The assignment in force at the list's date (position history D20). */
 export interface AffectationActuelle {
@@ -139,6 +146,8 @@ export interface AgentDetail extends AgentResume {
   contrat_actuel: ContratResume | null
   /** The interim the agent holds today, validated (interims D15). */
   interim_actuel: Interim | null
+  /** YYYY-MM-DD: the day after the planned end of a suspension without reprise (D9). */
+  reprise_attendue: string | null
   /** The hiring's operation while it is not validated (validation workflow D19). */
   engagement: OperationEvenement | null
   /** The agent's wives by marriage date, whatever their status (end of dependant status D12). */

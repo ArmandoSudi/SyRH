@@ -24,6 +24,8 @@ from .models import (
     FinDependance,
     Interim,
     PieceJointe,
+    Reprise,
+    Suspension,
     meme_grade,
 )
 
@@ -97,6 +99,18 @@ def prefetch_evenements(queryset):
             ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
+            "suspensions",
+            queryset=Suspension.objects.select_related(
+                "agent", "type_suspension__type_document", "renouvelle", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
+            "reprises",
+            queryset=Reprise.objects.select_related(
+                "agent", "suspension__type_suspension", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
             "classements",
             queryset=Classement.objects.select_related(
                 "echelon__grade__categorie", "agent", "operation"
@@ -155,8 +169,17 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     for row in agent.interims.all():
         events.append(EvenementAgent(row, "interim", Evenement.INTERIM, row.date_debut))
 
+    # Suspensions D12: a suspension or renewal of its type's kind, on its first day; a
+    # reprise de service on its date.
+    for row in agent.suspensions.all():
+        events.append(
+            EvenementAgent(row, "suspension", row.type_suspension.evenement, row.date_debut)
+        )
+    for row in agent.reprises.all():
+        events.append(EvenementAgent(row, "reprise", Evenement.REPRISE, row.date_reprise))
+
     order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
-             "findependance": 5, "interim": 6}  # fmt: skip
+             "findependance": 5, "interim": 6, "suspension": 7, "reprise": 8}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 

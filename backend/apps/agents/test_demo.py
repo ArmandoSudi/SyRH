@@ -459,3 +459,32 @@ class DemoInterimsTests(TestCase):
                          ["demo.chef-bureau-carriere"])  # fmt: skip
         call_command("create_demo_agents", stdout=StringIO())
         self.assertEqual(Interim.objects.count(), 2)
+
+
+class DemoSuspensionsTests(TestCase):
+    """The demo suspensions (suspensions, group 5)."""
+
+    @override_settings(DEBUG=True)
+    def test_one_renewed_to_the_limit_one_awaiting_reprise_once(self):
+        from django.utils import timezone
+
+        from apps.validations import circuit
+
+        from .models import StatutAgent, Suspension
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        today = timezone.localdate()
+        ngalula = Agent.objects.get(matricule="ARPTC/0010/2020")
+        kahindo = Agent.objects.get(matricule="ARPTC/0008/2016")
+        self.assertEqual(ngalula.statut_au(today), StatutAgent.EN_DISPONIBILITE)
+        self.assertEqual(ngalula.suspensions.count(), 2)
+        self.assertEqual(kahindo.statut_au(today), StatutAgent.DETACHE)
+        self.assertLess(kahindo.suspension_au(today).date_fin, today)
+        self.assertTrue(all(s.pieces_jointes.exists() for s in Suspension.objects.all()))
+        carriere = get_user_model().objects.get(username="demo.carriere")
+        self.assertEqual([u.username for u in circuit.validateurs(carriere, today)],
+                         ["demo.chef-bureau-carriere"])  # fmt: skip
+        call_command("create_demo_agents", stdout=StringIO())
+        self.assertEqual(Suspension.objects.count(), 3)

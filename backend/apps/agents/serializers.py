@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from rest_framework import serializers
 
 from apps.core.models import BASE_FIELDS
@@ -18,7 +20,9 @@ from .models import (
     Enfant,
     FinDependance,
     Interim,
+    Reprise,
     StatutAgent,
+    Suspension,
     fin_de,
     validee,
 )
@@ -202,6 +206,7 @@ class AgentDetailSerializer(AgentSerializer):
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
     interim_actuel = serializers.SerializerMethodField()
+    reprise_attendue = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
@@ -219,6 +224,7 @@ class AgentDetailSerializer(AgentSerializer):
             "anciennete",
             "contrat_actuel",
             "interim_actuel",
+            "reprise_attendue",
             "engagement",
             "conjoints",
             "enfants",
@@ -256,6 +262,15 @@ class AgentDetailSerializer(AgentSerializer):
             .first()
         )
         return InterimSerializer(row).data if row else None
+
+    def get_reprise_attendue(self, agent):
+        """The day after the planned end of the suspension the agent is still in, or None
+        (suspensions D9)."""
+        jour = self.context["aujourdhui"]
+        row = agent.suspension_au(jour)
+        if row is None or row.date_fin >= jour:
+            return None
+        return row.date_fin + timedelta(days=1)
 
     def get_engagement(self, agent) -> dict | None:
         """The hiring's operation while it is not validated, else None (validation D19)."""
@@ -510,6 +525,39 @@ class InterimSerializer(serializers.ModelSerializer):
         return nom_agent(row.titulaire_remplace)
 
 
+class SuspensionSerializer(serializers.ModelSerializer):
+    """A period of suspension: its type and kind, dates, decision and the period it renews
+    (suspensions D1, D12, D19)."""
+
+    type_code = serializers.CharField(source="type_suspension.code", read_only=True)
+    type_nom = serializers.CharField(source="type_suspension.nom", read_only=True)
+    evenement = serializers.CharField(source="type_suspension.evenement", read_only=True)
+    duree_max_mois = serializers.IntegerField(
+        source="type_suspension.duree_max_mois", read_only=True
+    )
+    renouvellements_max = serializers.IntegerField(
+        source="type_suspension.renouvellements_max", read_only=True
+    )
+
+    class Meta:
+        model = Suspension
+        fields = ["id", "type_suspension", "type_code", "type_nom", "evenement",
+                  "duree_max_mois", "renouvellements_max", "date_debut", "date_fin",
+                  "renouvelle", "reference_decision", "date_decision"]  # fmt: skip
+
+
+class RepriseSerializer(serializers.ModelSerializer):
+    """A reprise de service and the period it ends (suspensions D1, D8, D12)."""
+
+    type_nom = serializers.CharField(source="suspension.type_suspension.nom", read_only=True)
+    suspension_debut = serializers.DateField(source="suspension.date_debut", read_only=True)
+
+    class Meta:
+        model = Reprise
+        fields = ["id", "suspension", "type_nom", "suspension_debut", "date_reprise",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -518,6 +566,8 @@ DETAILS_EVENEMENT = {
     "enfant": EnfantEvenementSerializer,
     "findependance": FinDependanceEvenementSerializer,
     "interim": InterimSerializer,
+    "suspension": SuspensionSerializer,
+    "reprise": RepriseSerializer,
 }
 
 

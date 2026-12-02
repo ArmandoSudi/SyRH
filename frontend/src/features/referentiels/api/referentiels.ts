@@ -136,6 +136,9 @@ export interface MotifSortie extends Periode {
 export interface TypeSuspension extends Periode {
   code: string
   nom: string
+  /** Mise en disponibilité or détachement: the agent's event and status (suspensions D2). */
+  evenement: 'disponibilite' | 'detachement'
+  evenement_libelle: string
   type_document: number
   type_document_libelle: string
   compte_anciennete: boolean

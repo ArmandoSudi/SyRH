@@ -738,6 +738,56 @@ the replaced holder the day after the last day. An interim directeur also approv
 Direction RH. An agent never validates their own entries: when the interim holder entered
 something themselves, it goes to the next superior up.
 
+### Record a suspension, a renewal and the return to service
+
+For **Gestion de carrière** and its head of service, on receipt of the signed decision. A
+suspension is a **mise en disponibilité** or a **détachement**: while it lasts, the agent and
+their dependants receive nothing from ARPTC (no pay, no allowance, no medical care). The
+**Carrière** card lists the agent's suspensions under **Positions**, newest first: each period
+and its renewals, the decision, the status, **En cours** while it applies today, the **reprise
+de service** once recorded, and **Reprise attendue** when the planned end has passed without one.
+
+![The Positions list: a mise en disponibilité and its renewal](./screenshots/75-fiche-positions.png)
+
+Click **Nouvelle suspension**, choose the type (the form shows its longest period and how many
+renewals it allows), enter the first and last days written on the decision, then the reference
+and date of the decision, and click **Enregistrer**.
+
+![Recording a mise en disponibilité](./screenshots/77-suspension-ajouter.png)
+
+- A period cannot be longer than its type allows: 24 months for a mise en disponibilité; a
+  détachement's length is set by its decision. The first day must fall within the agent's
+  contract; the decision date cannot be in the future.
+- An agent's periods never overlap, and a new suspension waits for the previous one's reprise.
+- **Renouveler** appears on the latest validated period: it keeps the type and starts the day
+  after. A mise en disponibilité is renewed once; one more renewal is refused with the limit.
+
+![A second renewal is refused](./screenshots/76-renouvellement-refuse.png)
+
+The suspension is saved as a **Brouillon** and appears on the timeline. Attach the **Décision**
+on the agent's [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées)
+and click **Soumettre**: your superior validates it, with no approval by the Direction RH unless
+it switches that on.
+
+![The suspension saved as a draft](./screenshots/78-suspension-brouillon.png)
+
+The suspension does not end on its own: when the agent comes back, click **Reprise de service**
+on it, enter the date of return and the decision, attach the decision and submit it. An early or
+late return is accepted. Until the reprise is validated, the agent stays suspended, even after the
+planned last day.
+
+#### What a suspension changes
+
+From its first day, once validated, and until the day before the validated reprise:
+
+- the agent shows as **En disponibilité** or **Détaché** on their summary and in the agent list,
+  where the status filter finds them;
+- they neither validate nor approve: the entries that would go to them go to the next superior;
+  they cannot submit entries of their own either;
+- their post counts as vacant: another chef can be appointed, and an interim of that post shows
+  **poste vacant**;
+- pay and medical care, when those modules arrive, give nothing to the agent or their dependants.
+
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
 For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the

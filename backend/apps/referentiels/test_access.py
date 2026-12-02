@@ -690,8 +690,8 @@ class SortiesAdminTests(TestCase):
             code="DCD", nom="Décès", type_document=cls.adc, deces=True, date_ouverture=D2015
         )
         cls.deta = TypeSuspension.objects.create(
-            code="DETA", nom="Détachement", type_document=cls.dec, compte_anciennete=True,
-            date_ouverture=D2020,
+            evenement="detachement", code="DETA", nom="Détachement", type_document=cls.dec,
+            compte_anciennete=True, date_ouverture=D2020,
         )  # fmt: skip
 
     def setUp(self):
@@ -719,8 +719,8 @@ class SortiesAdminTests(TestCase):
         self.assertEqual(dem.cree_par, self.carriere)
 
         response = self.client.post(f"{self.SUSPENSIONS}add/", {
-            "code": "dispo", "nom": "Mise en disponibilité", "type_document": self.dec.pk,
-            "duree_max_mois": "24", "renouvellements_max": "1",
+            "code": "dispo", "nom": "Mise en disponibilité", "evenement": "disponibilite",
+            "type_document": self.dec.pk, "duree_max_mois": "24", "renouvellements_max": "1",
             "date_ouverture": "2020-01-01", "date_fermeture": ""})  # fmt: skip
         self.assertEqual(response.status_code, 302)
         dispo = TypeSuspension.objects.get(code="DISPO")
@@ -1430,14 +1430,23 @@ class SortiesApiTests(TestCase):
         # Resignation's document changed on 2020-01-01: the old row closes.
         cls.old = motif("DEMO", "Ancienne démission", date_fermeture=D2020)
         cls.dispo = TypeSuspension.objects.create(
-            code="DISPO", nom="Mise en disponibilité", type_document=cls.dec,
-            compte_anciennete=False, duree_max_mois=24, renouvellements_max=1,
+            evenement="disponibilite",
+            code="DISPO",
+            nom="Mise en disponibilité",
+            type_document=cls.dec,
+            compte_anciennete=False,
+            duree_max_mois=24,
+            renouvellements_max=1,
             date_ouverture=D2015,
-        )  # fmt: skip
+        )
         cls.deta = TypeSuspension.objects.create(
-            code="DETA", nom="Détachement", type_document=cls.dec, compte_anciennete=True,
+            evenement="detachement",
+            code="DETA",
+            nom="Détachement",
+            type_document=cls.dec,
+            compte_anciennete=True,
             date_ouverture=D2015,
-        )  # fmt: skip
+        )
         cls.users = {name: member(slug, name) for name, (slug, _) in GROUPS.items()}
         cls.nobody = member("personne")
 
@@ -1524,7 +1533,8 @@ class SortiesApiTests(TestCase):
             MotifSortie.objects.create(code=f"M{i}", nom="x", type_document=doc,
                                        date_ouverture=D2015)  # fmt: skip
             TypeSuspension.objects.create(
-                code=f"S{i}", nom="x", type_document=doc, compte_anciennete=False,
+                code=f"S{i}", nom="x", evenement="detachement", type_document=doc,
+                compte_anciennete=False,
                 date_ouverture=D2015,
             )  # fmt: skip
 

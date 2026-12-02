@@ -237,9 +237,14 @@ class OtherListsEditionTests(EditionTestCase):
                                         date_ouverture=D2015)  # fmt: skip
         cls.dem = MotifSortie.objects.create(code="DEM", nom="Démission", type_document=cls.ldm,
                                              date_ouverture=D2015)  # fmt: skip
-        cls.deta = TypeSuspension.objects.create(code="DETA", nom="Détachement",
-                                                 type_document=cls.dec, compte_anciennete=True,
-                                                 date_ouverture=D2015)  # fmt: skip
+        cls.deta = TypeSuspension.objects.create(
+            evenement="detachement",
+            code="DETA",
+            nom="Détachement",
+            type_document=cls.dec,
+            compte_anciennete=True,
+            date_ouverture=D2015,
+        )
         cls.retraite = Parametre.objects.create(cle="age_retraite", valeur=65,
                                                 date_ouverture=D2015)  # fmt: skip
 
@@ -291,15 +296,35 @@ class OtherListsEditionTests(EditionTestCase):
 
     def test_suspension_types_and_the_zero_months_rule(self):
         url = "/api/referentiels/types-suspension/"
-        refused = self.post(self.carriere, url, {"code": "X", "nom": "X",
-                            "type_document": self.dec.pk, "compte_anciennete": False,
-                            "duree_max_mois": 0, "date_ouverture": "2015-01-01"})  # fmt: skip
+        refused = self.post(
+            self.carriere,
+            url,
+            {
+                "code": "X",
+                "nom": "X",
+                "evenement": "detachement",
+                "type_document": self.dec.pk,
+                "compte_anciennete": False,
+                "duree_max_mois": 0,
+                "date_ouverture": "2015-01-01",
+            },
+        )
         self.assertEqual(refused.status_code, 400)
         self.assertIn("au moins un mois", refused.json()["duree_max_mois"][0])
-        created = self.post(self.carriere, url, {"code": "dispo", "nom": "Disponibilité",
-                            "type_document": self.dec.pk, "compte_anciennete": False,
-                            "duree_max_mois": 24, "renouvellements_max": 1,
-                            "date_ouverture": "2015-01-01"})  # fmt: skip
+        created = self.post(
+            self.carriere,
+            url,
+            {
+                "code": "dispo",
+                "nom": "Disponibilité",
+                "evenement": "disponibilite",
+                "type_document": self.dec.pk,
+                "compte_anciennete": False,
+                "duree_max_mois": 24,
+                "renouvellements_max": 1,
+                "date_ouverture": "2015-01-01",
+            },
+        )
         self.assertEqual(created.status_code, 201)
         self.assertEqual(self.patch(self.carriere, f"{url}{self.deta.pk}/",
                                     {"duree_max_mois": None}).status_code, 200)  # fmt: skip
