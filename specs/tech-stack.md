@@ -71,7 +71,9 @@ backend/            Django project
                     first contract, assignment and classification all or nothing, plus the
                     matricule suggestion and duplicate check); age and seniority
                     (`durees.py`: computed from the birth and hiring dates, never stored,
-                    returned by the agent detail); interims (`Interim`, posts held for a
+                    returned by the agent detail; seniority net of the suspensions whose
+                    type does not count, with its reference date and next annuité, and
+                    `carriere_au()`, the same measure for the 30-year career, roadmap 3.5); interims (`Interim`, posts held for a
                     period, roadmap 3.3); suspensions and reprises (`Suspension`,
                     `Reprise`, roadmap 3.4); agents themselves read-only
 frontend/           Vue application, organised by feature (see "Frontend folder layout")

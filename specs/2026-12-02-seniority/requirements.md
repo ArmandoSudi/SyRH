@@ -101,7 +101,19 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-02
 
 ## Findings
 
-To be filled during implementation.
+- **Moving the reference date by days, not by calendar time.** Taking out 1827 days that include
+  two leap days moves the reference date to 2 January, so five calendar years of work before the
+  suspension show as 4 years 11 months 30 days. This is the usual way of shifting a seniority date;
+  a test records it. If HR expects whole calendar periods taken out instead, D5 changes.
+- **One fixed query more on the agent detail.** The suspensions are prefetched with their type and
+  reprise for the seniority (9 queries, still fixed); the older tests comparing the whole result or
+  the detail's seniority keys were updated to the new fields.
+- **Walkthrough on the scratch servers (2026-12-02).** Every step passed: Ngalula « 4 ans 1 mois »,
+  « dont 792 jours non comptés », « Annuité suspendue »; Kahindo (détachée) running, next annuité
+  01/02/2027; Mukendi's next annuité 01/01/2027; with DETA corrected to « ne compte pas » in
+  Référentiels, Kahindo showed 427 days not counted and « Annuité suspendue », and back once
+  restored (restored through the same endpoint the form uses); dark theme at phone width without
+  horizontal scroll.
 
 ## Open points
 
