@@ -1777,6 +1777,161 @@ class Reprise(AvecDecision, BaseModel):
         raise PermissionError(REPRISE_NEVER_DELETED)
 
 
+# Exit D1 to D5 (specs/2026-12-02-exit).
+MOTIF_SORTIE_FERME = "Le motif « {ref} » n'est pas ouvert le {jour}."
+SORTIE_HORS_CONTRAT = "L'agent n'est sous aucun contrat à cette date."
+SORTIE_AVANT_DERNIER = (
+    "La sortie ne peut pas précéder la dernière saisie du dossier ({libelle} du {jour})."
+)
+SORTIE_DEJA = "La sortie de cet agent est déjà enregistrée."
+DECISION_REQUISE_SORTIE = "La {champ} de la décision est obligatoire pour une sortie."
+SORTIE_AGENT_FIXED = "Une sortie ne peut pas passer à un autre agent."
+SORTIE_NEVER_DELETED = "Une sortie n'est jamais supprimée : corrigez-la."
+
+
+class Sortie(AvecDecision, BaseModel):
+    """An agent's exit, on a decision (exit D1 to D5, CAR-16): the reason and the last day
+    in service, included; the agent is out of service from the next day. One per agent;
+    the agent's record is kept, never deleted (CAR-19)."""
+
+    module = "agents"
+
+    agent = models.OneToOneField(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="sortie"
+    )
+    motif = models.ForeignKey(
+        "referentiels.MotifSortie",
+        verbose_name="motif",
+        on_delete=models.PROTECT,
+        related_name="sorties",
+    )
+    date_sortie = models.DateField(
+        "dernier jour de service", help_text="Dernier jour où l'agent est en service, inclus."
+    )
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="sorties",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    class Meta:
+        verbose_name = "sortie"
+        verbose_name_plural = "sorties"
+        ordering = ["date_sortie"]
+        default_permissions = NO_DELETE
+        constraints = [decision_complete("sortie")]
+
+    def __str__(self):
+        motif = self.motif.nom if self.motif_id else "Sortie"
+        jour = fr(self.date_sortie) if self.date_sortie else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{motif} le {jour} — {matricule}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.SORTIE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_sortie
+
+    @property
+    def piece_exigee(self) -> str:
+        """The reason's document is the required piece (D5)."""
+        return self.motif.type_document.code if self.motif_id else ""
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import SORTIES
+
+        return SORTIES
+
+    def decision_requise(self, changement: bool) -> str | None:
+        return DECISION_REQUISE_SORTIE if changement else None
+
+    def derniere_saisie(self) -> tuple[date, str] | None:
+        """The agent's latest dated entry that takes part in the record (D3): validated
+        or pending, not rejected."""
+        if not self.agent_id:
+            return None
+        candidats = []
+        for rows, champ, libelle in (
+            (Contrat.objects.filter(agent_id=self.agent_id), "date_debut", "contrat"),
+            (Affectation.objects.filter(agent_id=self.agent_id), "date_effet", "affectation"),
+            (Classement.objects.filter(agent_id=self.agent_id), "date_effet", "classement"),
+            (Interim.objects.filter(agent_id=self.agent_id), "date_debut", "intérim"),
+            (Suspension.objects.filter(agent_id=self.agent_id), "date_debut", "suspension"),
+            (Reprise.objects.filter(agent_id=self.agent_id), "date_reprise", "reprise de service"),
+        ):
+            jour = non_rejetee(rows).aggregate(m=models.Max(champ))["m"]
+            if jour:
+                candidats.append((jour, libelle))
+        return max(candidats) if candidats else None
+
+    def check_dates(self, errors: dict[str, list[str]]) -> None:
+        jour = self.date_sortie
+        if not jour:
+            return
+        if self.motif_id and ferme_le(self.motif, jour):
+            errors.setdefault("motif", []).append(
+                MOTIF_SORTIE_FERME.format(ref=self.motif.code, jour=fr(jour))
+            )
+        if self.agent_id and not (
+            Contrat.objects.filter(agent_id=self.agent_id, date_debut__lte=jour)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+            .exists()
+        ):
+            errors.setdefault("date_sortie", []).append(SORTIE_HORS_CONTRAT)
+        dernier = self.derniere_saisie()
+        if dernier is not None and dernier[0] > jour:
+            errors.setdefault("date_sortie", []).append(
+                SORTIE_AVANT_DERNIER.format(libelle=dernier[1], jour=fr(dernier[0]))
+            )
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [SORTIE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if not rattachement:
+            if (
+                self.agent_id
+                and Sortie.objects.filter(agent_id=self.agent_id).exclude(pk=self.pk).exists()
+            ):
+                errors.setdefault("agent", []).append(SORTIE_DEJA)
+            self.check_dates(errors)
+            self.check_decision(self.est_changement(), errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def validate_unique(self, exclude=None):
+        # The one-per-agent rule is check_rules' message (SORTIE_DEJA).
+        super().validate_unique(exclude={*(exclude or ()), "agent"})
+
+    def save(self, **kwargs):
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(SORTIE_NEVER_DELETED)
+
+
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
 CLASSEMENT_AGENT_FIXED = "Un classement ne peut pas passer à un autre agent."
 CLASSEMENT_NEVER_DELETED = "Un classement n'est jamais supprimé : corrigez-le."
