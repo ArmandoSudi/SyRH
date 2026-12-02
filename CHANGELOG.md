@@ -16,7 +16,13 @@ the work is merged.
   existing types by migration. Migrations `referentiels.0015`, `agents.0019`,
   `validations.0012` and `validations.0013`: run `migrate`. `create_demo_agents` adds two demo
   suspensions when `create_demo_sorties` has run.
-<!-- commits: 16ed2aa f4d2df2 6efdc6a c0cd5f1 d3ddd3c 0d42884 8c1a994 -->
+- Seniority (roadmap 3.5): a validated suspension whose type does not count toward seniority
+  (the mise en disponibilité) now stops it until the reprise; the agent summary shows the days not
+  counted and the next annuité, or « Annuité suspendue ». The same count will give the 30 years of
+  career.
+- An HR test guide for Milestones 1 and 2, in French, built by `docs/build_guide_rh.py` into the
+  ignored `docs/test-guide/` (it prints the demo password).
+<!-- commits: 16ed2aa f4d2df2 6efdc6a c0cd5f1 d3ddd3c 0d42884 8c1a994 8f29336 694f161 487f3ed 102e4ba 2ed3680 d7f6e32 -->
 
 ## 2026-12-01
 
