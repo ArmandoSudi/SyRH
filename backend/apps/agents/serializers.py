@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from rest_framework import serializers
 
 from apps.core.models import BASE_FIELDS
@@ -204,6 +206,7 @@ class AgentDetailSerializer(AgentSerializer):
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
     interim_actuel = serializers.SerializerMethodField()
+    reprise_attendue = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
@@ -221,6 +224,7 @@ class AgentDetailSerializer(AgentSerializer):
             "anciennete",
             "contrat_actuel",
             "interim_actuel",
+            "reprise_attendue",
             "engagement",
             "conjoints",
             "enfants",
@@ -258,6 +262,15 @@ class AgentDetailSerializer(AgentSerializer):
             .first()
         )
         return InterimSerializer(row).data if row else None
+
+    def get_reprise_attendue(self, agent):
+        """The day after the planned end of the suspension the agent is still in, or None
+        (suspensions D9)."""
+        jour = self.context["aujourdhui"]
+        row = agent.suspension_au(jour)
+        if row is None or row.date_fin >= jour:
+            return None
+        return row.date_fin + timedelta(days=1)
 
     def get_engagement(self, agent) -> dict | None:
         """The hiring's operation while it is not validated, else None (validation D19)."""

@@ -59,6 +59,35 @@ describe('small formatters', () => {
 })
 
 describe('detailEvenement', () => {
+  it('describes a suspension, a renewal and a reprise (suspensions D12)', () => {
+    const details = {
+      id: 3,
+      type_nom: 'Mise en disponibilité',
+      date_debut: '2024-01-01',
+      date_fin: '2025-12-31',
+      renouvelle: null,
+      reference_decision: 'DEC/S/1',
+      date_decision: '2023-12-15',
+    }
+    expect(detailEvenement(evenement({ modele: 'suspension', details }))).toBe(
+      'Mise en disponibilité du 01/01/2024 au 31/12/2025 · décision DEC/S/1 du 15/12/2023',
+    )
+    const renewal = { ...details, renouvelle: 2, reference_decision: '' }
+    expect(detailEvenement(evenement({ modele: 'suspension', details: renewal }))).toBe(
+      'Mise en disponibilité (renouvellement) du 01/01/2024 au 31/12/2025',
+    )
+    const reprise = {
+      id: 4,
+      type_nom: 'Détachement',
+      date_reprise: '2026-03-01',
+      suspension_debut: '2025-01-01',
+      reference_decision: '',
+    }
+    expect(detailEvenement(evenement({ modele: 'reprise', details: reprise }))).toBe(
+      'Reprise le 01/03/2026, fin de la suspension (Détachement) commencée le 01/01/2025',
+    )
+  })
+
   it('describes an interim with its replaced holder or a vacant post (interims D9)', () => {
     const details = {
       id: 5,

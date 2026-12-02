@@ -23,7 +23,15 @@ export interface PieceExigee {
 }
 
 export type ModeleEvenement =
-  'contrat' | 'affectation' | 'classement' | 'conjoint' | 'enfant' | 'findependance' | 'interim'
+  | 'contrat'
+  | 'affectation'
+  | 'classement'
+  | 'conjoint'
+  | 'enfant'
+  | 'findependance'
+  | 'interim'
+  | 'suspension'
+  | 'reprise'
 
 /** What an event records (agent summary page D6). */
 export interface DetailsEvenement {
@@ -62,6 +70,10 @@ export interface DetailsEvenement {
   fonction_code?: string
   titulaire_nom?: string | null
   titulaire_matricule?: string | null
+  // suspension and reprise (suspensions D12); also date_debut, date_fin, reference_decision
+  renouvelle?: number | null
+  date_reprise?: string
+  suspension_debut?: string
 }
 
 /** The operation an event belongs to; null for rows entered before the workflow

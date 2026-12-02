@@ -283,6 +283,12 @@ const coordonnees = computed<[string, string][]>(() => {
             :severity="statutSeverity(agent.statut)"
             data-test="fiche-statut"
           />
+          <Tag
+            v-if="agent.reprise_attendue"
+            :value="`Reprise attendue depuis le ${formatDate(agent.reprise_attendue)}`"
+            severity="warn"
+            data-test="fiche-reprise-attendue"
+          />
         </div>
         <div class="actions sy-no-print">
           <Button

@@ -102,6 +102,7 @@ class AgentApiTests(TestCase):
                 "anciennete": None,
                 "contrat_actuel": None,
                 "interim_actuel": None,
+                "reprise_attendue": None,
                 "engagement": None,
                 "conjoints": [],
                 "enfants": [],
@@ -195,7 +196,7 @@ class CoordonneesApiTests(TestCase):
             counts.append(len(queries))
         # The agent with its contact details, then its contracts with their types,
         # its assignments, its classifications, its wife and its children.
-        self.assertEqual(counts, [9, 9])  # interim in force (interims D15), suspension (D14)
+        self.assertEqual(counts, [8, 8])  # interim in force (interims D15), suspension (D14)
 
     def test_contact_details_cannot_be_written(self):
         editor = APIClient()
@@ -276,7 +277,7 @@ class ContratApiTests(TestCase):
         for target in (self.agent, self.without):
             with self.subTest(target=target.matricule), CaptureQueriesContext(connection) as q:
                 self.client.get(f"{AGENTS}{target.pk}/")
-            self.assertEqual(len(q), 9)  # interim in force (interims D15), suspension (D14)
+            self.assertEqual(len(q), 8)  # interim in force (interims D15), suspension (D14)
 
     def test_age_and_seniority_on_today(self):
         with frozen_today(date(2025, 3, 14)):

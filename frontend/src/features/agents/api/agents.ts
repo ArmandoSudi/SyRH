@@ -146,6 +146,8 @@ export interface AgentDetail extends AgentResume {
   contrat_actuel: ContratResume | null
   /** The interim the agent holds today, validated (interims D15). */
   interim_actuel: Interim | null
+  /** YYYY-MM-DD: the day after the planned end of a suspension without reprise (D9). */
+  reprise_attendue: string | null
   /** The hiring's operation while it is not validated (validation workflow D19). */
   engagement: OperationEvenement | null
   /** The agent's wives by marriage date, whatever their status (end of dependant status D12). */

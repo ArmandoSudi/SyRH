@@ -7,6 +7,7 @@ import ToastService from 'primevue/toastservice'
 import * as affectationsApi from '@/features/agents/api/affectations'
 import * as api from '@/features/agents/api/classements'
 import * as interimsApi from '@/features/agents/api/interims'
+import * as suspensionsApi from '@/features/agents/api/suspensions'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import type { StatutOperation } from '@/features/validations/api/validations'
@@ -19,6 +20,7 @@ vi.mock('@/features/agents/api/classements', async (importOriginal) => ({
 }))
 vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/agents/api/interims')
+vi.mock('@/features/agents/api/suspensions')
 vi.mock('@/features/referentiels/api/referentiels')
 
 function operation(statut: StatutOperation, motif: string | null = null): OperationEvenement {
@@ -135,6 +137,46 @@ const INTERIM: interimsApi.InterimLigne = {
   operation: { ...operation('validee'), type_operation: 'interim' },
 }
 
+function periode(
+  id: number,
+  debut: string,
+  fin: string,
+  extra: Partial<suspensionsApi.PeriodeSuspension> = {},
+): suspensionsApi.PeriodeSuspension {
+  return {
+    id,
+    type_suspension: 1,
+    type_code: 'DISPO',
+    type_nom: 'Mise en disponibilité',
+    evenement: 'disponibilite',
+    duree_max_mois: 24,
+    renouvellements_max: 1,
+    date_debut: debut,
+    date_fin: fin,
+    renouvelle: null,
+    reference_decision: 'DEC/S/1',
+    date_decision: '2023-12-15',
+    operation: { ...operation('validee'), type_operation: 'disponibilite' },
+    ...extra,
+  }
+}
+
+function chaine(
+  periodes: suspensionsApi.PeriodeSuspension[],
+  extra: Partial<suspensionsApi.ChaineSuspension> = {},
+): suspensionsApi.ChaineSuspension {
+  return {
+    id: periodes[0]!.id,
+    evenement: 'disponibilite',
+    type_nom: 'Mise en disponibilité',
+    periodes,
+    reprise: null,
+    en_cours: true,
+    reprise_attendue: null,
+    ...extra,
+  }
+}
+
 function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1,
@@ -165,6 +207,7 @@ describe('CarriereCard', () => {
     vi.mocked(api.listClassements).mockResolvedValue([PROMOTION, EMBAUCHE])
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([MUTATION, POSTE_INITIAL])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -284,5 +327,85 @@ describe('CarriereCard', () => {
   it('says when there is no interim', async () => {
     const wrapper = await mountCard()
     expect(wrapper.find('[data-test="interims-vide"]').text()).toBe('Aucun intérim enregistré.')
+  })
+
+  it('lists suspensions with their renewal, state and reprise (suspensions D19)', async () => {
+    const first = periode(31, '2024-01-01', '2025-12-31')
+    const renewal = periode(32, '2026-01-01', '2026-06-30', { renouvelle: 31 })
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([
+      chaine([first, renewal], { reprise_attendue: '2026-07-01' }),
+      chaine([periode(20, '2018-01-01', '2018-06-30')], {
+        en_cours: false,
+        reprise: {
+          id: 5,
+          suspension: 20,
+          type_nom: 'Mise en disponibilité',
+          suspension_debut: '2018-01-01',
+          date_reprise: '2018-07-01',
+          reference_decision: 'DEC/R/1',
+          date_decision: '2018-06-20',
+          operation: null,
+        },
+      }),
+    ])
+    const wrapper = await mountCard()
+    expect(suspensionsApi.listSuspensions).toHaveBeenCalledWith(7)
+    const lignes = wrapper.findAll('[data-test="position-ligne"]')
+    expect(lignes).toHaveLength(2)
+    const periodes = lignes[0]!.findAll('[data-test="position-periode"]')
+    expect(periodes.map((p) => p.text().split(' ')[0])).toEqual(['Période', 'Renouvellement'])
+    expect(lignes[0]!.find('[data-test="position-en-cours"]').exists()).toBe(true)
+    expect(lignes[0]!.find('[data-test="position-reprise-attendue"]').text()).toBe(
+      'Reprise attendue depuis le 01/07/2026',
+    )
+    expect(lignes[1]!.find('[data-test="position-reprise"]').text()).toContain(
+      'Reprise de service le 01/07/2018',
+    )
+  })
+
+  it('offers renewal and reprise on the open chain, by permission (suspensions D19)', async () => {
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([
+      chaine([periode(31, '2024-01-01', '2025-12-31')]),
+    ])
+    let wrapper = await mountCard()
+    expect(wrapper.find('[data-test="position-ajouter"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="position-renouveler"]').exists()).toBe(false)
+
+    signIn('agents.add_suspension', 'agents.add_reprise')
+    wrapper = await mountCard()
+    expect(wrapper.find('[data-test="position-renouveler"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="position-reprendre"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="position-ajouter"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="position-ouverte"]').text()).toContain('Mise en disponibilité')
+  })
+
+  it('waits for a pending period before renewing; a closed chain allows a new one', async () => {
+    signIn('agents.add_suspension', 'agents.add_reprise', 'agents.change_suspension')
+    const brouillon = periode(31, '2024-01-01', '2025-12-31', {
+      operation: { ...operation('brouillon'), type_operation: 'disponibilite' },
+    })
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([chaine([brouillon])])
+    let wrapper = await mountCard()
+    expect(wrapper.find('[data-test="position-renouveler"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="position-corriger"]').exists()).toBe(true)
+
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([
+      chaine([periode(20, '2018-01-01', '2018-06-30')], {
+        en_cours: false,
+        reprise: {
+          id: 5,
+          suspension: 20,
+          type_nom: 'Mise en disponibilité',
+          suspension_debut: '2018-01-01',
+          date_reprise: '2018-07-01',
+          reference_decision: '',
+          date_decision: null,
+          operation: null,
+        },
+      }),
+    ])
+    wrapper = await mountCard()
+    expect(wrapper.find('[data-test="position-ajouter"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-test="position-reprendre"]').exists()).toBe(false)
   })
 })

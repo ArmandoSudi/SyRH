@@ -145,6 +145,16 @@ class ApiTests(Base):
         self.assertFalse(body[1]["en_cours"])
         self.assertEqual(body[1]["reprise"]["date_reprise"], "2018-07-01")
 
+    def test_the_detail_flags_an_awaited_reprise(self):
+        today = timezone.localdate()
+        url = f"/api/agents/{self.juriste.agent.pk}/"
+        self.assertIsNone(self.api(self.attache).get(url).json()["reprise_attendue"])
+        row = self.saisir(today - timedelta(days=60), today - timedelta(days=10),
+                          type_suspension=self.deta, agent=self.juriste.agent)  # fmt: skip
+        body = self.api(self.attache).get(url).json()
+        self.assertEqual((body["statut"], body["reprise_attendue"]),
+                         ("detache", (row.date_fin + timedelta(days=1)).isoformat()))  # fmt: skip
+
     def test_errors_in_french_and_the_renewal_limit(self):
         missing = self.nouvelle(reference_decision="", date_decision=None)
         self.assertEqual(missing.status_code, 400)

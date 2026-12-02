@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import * as api from '@/features/agents/api/agents'
 import * as affectationsApi from '@/features/agents/api/affectations'
 import * as interimsApi from '@/features/agents/api/interims'
+import * as suspensionsApi from '@/features/agents/api/suspensions'
 import * as classementsApi from '@/features/agents/api/classements'
 import * as evenementsApi from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -21,6 +22,7 @@ vi.mock('@/features/agents/api/agents')
 vi.mock('@/features/agents/api/classements')
 vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/agents/api/interims')
+vi.mock('@/features/agents/api/suspensions')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
 vi.mock('@/features/validations/api/validations')
@@ -83,6 +85,7 @@ const AGENT: api.AgentDetail = {
     fin_periode_essai: '2008-04-01',
   },
   interim_actuel: null,
+  reprise_attendue: null,
   engagement: null,
   conjoints: [],
   enfants: [],
@@ -198,6 +201,7 @@ describe('AgentSummaryView', () => {
     vi.mocked(classementsApi.listClassements).mockResolvedValue([])
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -641,6 +645,7 @@ describe('AgentSummaryView interim', () => {
     vi.mocked(classementsApi.listClassements).mockResolvedValue([])
     vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -673,5 +678,36 @@ describe('AgentSummaryView interim', () => {
     const { wrapper } = await mountAt('/agents/7')
     expect(wrapper.find('[data-test="fiche-interim"]').text()).toContain('Chef de service, SCAR')
     expect(wrapper.find('[data-test="fiche-interim"]').text()).toContain("jusqu'au 20/12/2026")
+  })
+})
+
+describe('AgentSummaryView suspension', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(evenementsApi.listEvenements).mockResolvedValue([])
+    vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+    vi.mocked(classementsApi.listClassements).mockResolvedValue([])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('shows the status and an awaited reprise in the header (suspensions D9, D14)', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+      ...AGENT,
+      statut: 'detache',
+      statut_libelle: 'Détaché',
+      reprise_attendue: '2026-11-01',
+    })
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-statut"]').text()).toBe('Détaché')
+    expect(wrapper.find('[data-test="fiche-reprise-attendue"]').text()).toBe(
+      'Reprise attendue depuis le 01/11/2026',
+    )
   })
 })

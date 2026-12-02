@@ -69,6 +69,20 @@ export function detailEvenement(evenement: EvenementEtat): string {
         : ''
       return `${d.fonction_nom}, ${d.unite_code} — ${remplace}, ${periode}${decision}`
     }
+    case 'suspension': {
+      // Suspensions D12: the type, the period, a renewal and the decision.
+      const renouvellement = d.renouvelle ? ' (renouvellement)' : ''
+      const decision = d.reference_decision
+        ? ` · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : ''
+      return `${d.type_nom}${renouvellement} du ${formatDate(d.date_debut)} au ${formatDate(d.date_fin)}${decision}`
+    }
+    case 'reprise': {
+      const decision = d.reference_decision
+        ? ` · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : ''
+      return `Reprise le ${formatDate(d.date_reprise)}, fin de la suspension (${d.type_nom}) commencée le ${formatDate(d.suspension_debut)}${decision}`
+    }
   }
 }
 
@@ -81,6 +95,8 @@ export const MODELE_LIBELLE: Record<EvenementEtat['modele'], string> = {
   enfant: 'Enfant',
   findependance: 'Fin de qualité',
   interim: 'Intérim',
+  suspension: 'Suspension',
+  reprise: 'Reprise de service',
 }
 
 /** One step of the timeline: the rows of one event on one day (D5). */

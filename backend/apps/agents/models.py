@@ -314,6 +314,12 @@ class Agent(BaseModel):
         planned end included (suspensions D8, D9, D13). None when not suspended."""
         if self.pk is None:
             return None
+        cache = self.__dict__.setdefault("_suspensions_au", {})
+        if jour not in cache:
+            cache[jour] = self._suspension_au(jour)
+        return cache[jour]
+
+    def _suspension_au(self, jour: date) -> "Suspension | None":
         row = (
             Suspension.objects.filter(VALIDEE, agent_id=self.pk, date_debut__lte=jour)
             .select_related("type_suspension", "reprise__operation")
