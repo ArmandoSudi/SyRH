@@ -10,6 +10,7 @@ export type StatutAgent =
   | 'sans_contrat'
   | 'detache'
   | 'en_disponibilite'
+  | 'sorti'
 
 /** The assignment in force at the list's date (position history D20). */
 export interface AffectationActuelle {

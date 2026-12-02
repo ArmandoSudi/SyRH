@@ -112,6 +112,11 @@ def anciennete_au(agent: Agent, jour: date) -> Anciennete | None:
     sous_contrat = any(c.en_vigueur(jour) or c.date_debut > jour for c in contrats)
     if not sous_contrat:
         fin = min(jour, max(c.date_fin for c in contrats) + timedelta(days=1))
+    # Exit D10: seniority stops after the last day in service.
+    sortie = agent.sortie_au(jour)
+    if sortie is not None:
+        fin = min(fin, sortie.date_sortie + timedelta(days=1))
+        sous_contrat = False
     retranches, suspendue = 0, False
     for debut, dernier in periodes_non_comptees(agent):
         fin_periode = fin if dernier is None else min(fin, dernier + timedelta(days=1))
