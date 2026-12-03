@@ -136,3 +136,115 @@ def carriere_au(agent: Agent, jour: date) -> Anciennete | None:
     """The career length counted toward the 30 years: the same measure as seniority (Q3,
     seniority D8). Phase 3.7 reads it."""
     return anciennete_au(agent, jour)
+
+
+class Motif:
+    """Why an agent retires (retirement forecast D2)."""
+
+    AGE = "age"
+    CARRIERE = "carriere"
+    LABELS = {AGE: "Limite d'âge", CARRIERE: "30 ans de carrière"}
+
+
+# The marks of the forecast, nearest first (retirement forecast D8, D9).
+EN_RETARD = "retard"
+ECHEANCES = (3, 6, 12)
+
+
+class Retraite(NamedTuple):
+    """An agent's forecast retirement (retirement forecast D1 to D9): the last day in
+    service, its reason, both dates it comes from, and the marks. The career date is
+    None while the career is stopped or unknown."""
+
+    date: date
+    motif: str
+    date_age: date
+    date_carriere: date | None
+    marque: str | None = None
+    carriere_suspendue: bool = False
+    donnees_incompletes: bool = False
+    date_sortie: date | None = None
+
+    def as_dict(self) -> dict:
+        return {**self._asdict(), "motif_nom": Motif.LABELS[self.motif]}
+
+
+class Seuils(NamedTuple):
+    """The retirement age and career length in years, read once for a list (D4)."""
+
+    age: int
+    carriere: int
+
+    @classmethod
+    def au(cls, jour: date) -> "Seuils":
+        """Today's values (D4); raises ParametreManquant with a French message."""
+        from apps.referentiels.models import Cle, Parametre
+
+        return cls(Parametre.valeur_au(Cle.AGE_RETRAITE, jour),
+                   Parametre.valeur_au(Cle.DUREE_CARRIERE, jour))  # fmt: skip
+
+
+def veille_anniversaire(depart: date, annees: int) -> date:
+    """The day before the `annees`-th anniversary of `depart`: the last day in service
+    (D1). An anniversary on 29 February is reached on 1 March in a common year (module
+    rule), so the last day is 28 February."""
+    return ajoute_mois(depart, 12 * annees) - timedelta(days=1)
+
+
+def marque(prevue: date, jour: date) -> str | None:
+    """« En retard » once the last day has passed; else the smallest of 3, 6, 12 months
+    within which it falls (D8, D9)."""
+    if prevue < jour:
+        return EN_RETARD
+    for mois in ECHEANCES:
+        if prevue <= ajoute_mois(jour, mois):
+            return str(mois)
+    return None
+
+
+def _sortie(agent: Agent):
+    """The agent's validated exit whatever its date, or None (select `sortie__operation`
+    to read it without a query)."""
+    try:
+        row = agent.sortie
+    except Agent.sortie.RelatedObjectDoesNotExist:
+        return None
+    return row if validee(row) else None
+
+
+def retraite_prevue(agent: Agent, jour: date, seuils: Seuils | None = None) -> Retraite | None:
+    """The forecast retirement of an agent in service on the day (retirement forecast D1
+    to D9, D15), or None once they are out of service (a validated exit before the day).
+
+    The age date is the day before the birthday of the retirement age; the career date
+    the day before the career length is reached from the seniority reference date (days
+    not counted move it later, D3). The earlier wins, the age on a tie (D2). Age only
+    while the career is stopped (D5) or without a contract in force or signed (D6).
+    Reads prefetched contracts and suspensions and the selected exit when present.
+    """
+    sortie = _sortie(agent)
+    if sortie is not None and sortie.date_sortie < jour:
+        return None
+    seuils = seuils or Seuils.au(jour)
+    date_age = veille_anniversaire(agent.date_naissance, seuils.age)
+    date_carriere, suspendue, incompletes = None, False, False
+    anciennete = anciennete_au(agent, jour)
+    if anciennete is not None:
+        if anciennete.suspendue:
+            suspendue = True
+        elif anciennete.prochaine_annuite is None:
+            incompletes = True  # the last contract has ended
+        else:
+            date_carriere = veille_anniversaire(anciennete.date_reference, seuils.carriere)
+    else:
+        debuts = [c.date_debut for c in agent.validees("contrats")]
+        if debuts:  # hired on a later day: the career starts then
+            date_carriere = veille_anniversaire(min(debuts), seuils.carriere)
+        else:
+            incompletes = True
+    if date_carriere is not None and date_carriere < date_age:
+        prevue, motif = date_carriere, Motif.CARRIERE
+    else:
+        prevue, motif = date_age, Motif.AGE
+    return Retraite(prevue, motif, date_age, date_carriere, marque(prevue, jour), suspendue,
+                    incompletes, sortie.date_sortie if sortie else None)  # fmt: skip

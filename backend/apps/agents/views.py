@@ -1,4 +1,5 @@
 from django.db.models import Prefetch
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -6,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.accounts.permissions import HasModuleAccess
 from apps.core.mixins import request_author
+from apps.referentiels.models import ParametreManquant
 
 from .dependants import echeances_enfants
 from .engagement import (
@@ -17,6 +19,7 @@ from .engagement import (
     engager,
     matricule_suivant,
 )
+from .import_views import XLSX
 from .models import (
     Affectation,
     Agent,
@@ -28,6 +31,7 @@ from .models import (
     Suspension,
 )
 from .recherche import AgentPagination, RechercheSerializer, rechercher
+from .retraites import RetraitesSerializer, classeur, prevision
 from .serializers import AgentDetailSerializer, AgentSerializer, ComptesBancairesSerializer
 
 
@@ -98,6 +102,32 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
             for e, jour in rows
         ])  # fmt: skip
 
+    def _prevision(self, request):
+        params = RetraitesSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        return prevision(timezone.localdate(), **params.validated_data)
+
+    @action(detail=False, methods=["get"])
+    def retraites(self, request):
+        """GET /api/agents/retraites/?horizon=5&unite=&motif=: the retirement forecast,
+        overdue agents first, then by year (retirement forecast D7 to D11, D14)."""
+        try:
+            return Response(self._prevision(request))
+        except ParametreManquant as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=["get"], url_path="retraites/export")
+    def retraites_export(self, request):
+        """GET /api/agents/retraites/export/: the same forecast as an .xlsx (D13)."""
+        try:
+            data = self._prevision(request)
+        except ParametreManquant as error:
+            return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        response = HttpResponse(classeur(data), content_type=XLSX)
+        name = f"previsions-retraite-{data['date'].isoformat()}.xlsx"
+        response["Content-Disposition"] = f'attachment; filename="{name}"'
+        return response
+
     def get_queryset_for_detail(self):
         action, self.action = self.action, "retrieve"
         try:
@@ -147,7 +177,8 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
         suspensions = Suspension.objects.select_related(
             "type_suspension", "operation", "reprise__operation"
         )
-        return queryset.select_related("coordonnees").prefetch_related(
+        # Exit D8 and the forecast (retirement forecast D12): the exit read without a query.
+        return queryset.select_related("coordonnees", "sortie__operation").prefetch_related(
             Prefetch("contrats", queryset=contrats),
             Prefetch("suspensions", queryset=suspensions),
             Prefetch("conjoints", queryset=conjoints),

@@ -97,6 +97,7 @@ const AGENT: api.AgentDetail = {
   interim_actuel: null,
   reprise_attendue: null,
   date_sortie: null,
+  retraite_prevue: null,
   engagement: null,
   conjoints: [],
   enfants: [],
@@ -798,5 +799,49 @@ describe('AgentSummaryView exit', () => {
     const { wrapper } = await mountAt('/agents/7')
     expect(wrapper.find('[data-test="fiche-statut"]').text()).toBe('Sorti')
     expect(wrapper.find('[data-test="fiche-date-sortie"]').text()).toBe('Sorti le 30/11/2026')
+  })
+})
+
+describe('AgentSummaryView retirement forecast', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    signIn()
+    vi.mocked(evenementsApi.listEvenements).mockResolvedValue([])
+    vi.mocked(referentiels.fetchUnites).mockResolvedValue(UNITES)
+    vi.mocked(classementsApi.listClassements).mockResolvedValue([])
+    vi.mocked(affectationsApi.listAffectations).mockResolvedValue([])
+    vi.mocked(interimsApi.listInterims).mockResolvedValue([])
+    vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
+    vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('shows the forecast date, reason and mark (retirement forecast D12)', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({
+      ...AGENT,
+      retraite_prevue: {
+        date: '2027-02-27',
+        motif: 'age',
+        motif_nom: "Limite d'âge",
+        date_age: '2027-02-27',
+        date_carriere: '2038-12-31',
+        marque: '3',
+        carriere_suspendue: false,
+        donnees_incompletes: false,
+        date_sortie: null,
+      },
+    })
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.get('[data-test="fiche-retraite"]').text()).toBe("27/02/2027 (Limite d'âge)")
+    expect(wrapper.get('[data-test="fiche-retraite-marque"]').text()).toBe('Dans 3 mois')
+  })
+
+  it('shows nothing without a forecast', async () => {
+    vi.mocked(api.fetchAgentDetail).mockResolvedValue({ ...AGENT, retraite_prevue: null })
+    const { wrapper } = await mountAt('/agents/7')
+    expect(wrapper.find('[data-test="fiche-retraite"]').exists()).toBe(false)
   })
 })

@@ -44,6 +44,7 @@ import {
   statutOperationSeverity,
 } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
+import { MARQUES, remarques } from '@/features/agents/api/retraites'
 import { formatDate, localDate } from '@/shared/utils/dates'
 import { ApiError } from '@/shared/utils/http'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
@@ -337,6 +338,27 @@ const coordonnees = computed<[string, string][]>(() => {
             <dt>Engagé le</dt>
             <dd class="sy-num" data-test="fiche-engagement">
               {{ formatDate(agent.date_engagement) }}
+            </dd>
+          </div>
+          <div v-if="agent.retraite_prevue">
+            <dt>Retraite prévue le</dt>
+            <dd data-test="fiche-retraite">
+              <span class="sy-num">{{ formatDate(agent.retraite_prevue.date) }}</span>
+              ({{ agent.retraite_prevue.motif_nom }})
+            </dd>
+            <dd
+              v-if="agent.retraite_prevue.marque || remarques(agent.retraite_prevue).length"
+              class="precision"
+            >
+              <Tag
+                v-if="agent.retraite_prevue.marque"
+                :value="MARQUES[agent.retraite_prevue.marque].label"
+                :severity="MARQUES[agent.retraite_prevue.marque].severity"
+                data-test="fiche-retraite-marque"
+              />
+              <span v-for="note in remarques(agent.retraite_prevue)" :key="note">
+                {{ note }}
+              </span>
             </dd>
           </div>
         </dl>

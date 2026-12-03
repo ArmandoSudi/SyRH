@@ -387,9 +387,13 @@ class Agent(BaseModel):
 
     def sortie_au(self, jour: date) -> "Sortie | None":
         """The agent's validated exit when they are out of service on a day: its last day
-        is before it (exit D2, D8). Cached per instance."""
+        is before it (exit D2, D8). Cached per instance, or read from the selected exit."""
         if self.pk is None:
             return None
+        if "sortie" in self._state.fields_cache:
+            # Selected with the agent (select_related("sortie__operation")): no query.
+            row = self._state.fields_cache["sortie"]
+            return row if row is not None and validee(row) and row.date_sortie < jour else None
         cache = self.__dict__.setdefault("_sorties_au", {})
         if jour not in cache:
             cache[jour] = (

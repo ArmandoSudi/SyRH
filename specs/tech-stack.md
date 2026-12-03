@@ -34,7 +34,7 @@ the server.
 | Authentication | Django session cookie + CSRF | In place |
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
-| Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15) | In place |
+| Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15; retirement forecast export, 3.7) | In place |
 | Version control | Git | In place |
 
 ## Repository layout
@@ -177,6 +177,15 @@ specs/              this constitution
   session authentication and the login refuse an exited agent's account
   (`apps/accounts/authentication.py`). Entered through `/api/agents/<id>/sortie/`, which lists
   the ayants droit for a death.
+- **Retirement forecast** (roadmap 3.7): `durees.retraite_prevue(agent, jour, seuils)` gives the
+  last day in service (the day before the 65th birthday or the 30-year career anniversary, from
+  `carriere_au`'s reference date, the earlier one, the age on a tie), its reason and the 3/6/12
+  month or overdue mark; `Seuils.au(jour)` reads `AGE_RETRAITE` and `DUREE_CARRIERE` once. Age
+  only while the career is stopped or without a contract in force. `agents/retraites.py` builds
+  the forecast by year from `agents_en_service()` (exited agents left out, everything
+  prefetched, the exit selected so `Agent.sortie_au` needs no query) and its `.xlsx`; served at
+  `/api/agents/retraites/` and `retraites/export/` to every agent reader; the agent detail
+  returns `retraite_prevue`.
 - **The circuit reads interims**: in `circuit._titulaires()`, a validated interim in force holds
   its function's level in its unit for the day and the assignment holder at that level steps
   aside, for validations and approvals alike; the author's own level stays their assignment's.

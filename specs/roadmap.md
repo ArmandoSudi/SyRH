@@ -91,7 +91,7 @@ in SyRH.
 - [x] **3.6 Exit** — reason (retirement, death, licenciement, révocation, inaptitude; resignation
   to confirm, `Q2`), effective date, document; agent deactivated everywhere, never deleted
   (`CAR-16`, `CAR-19`).
-- [ ] **3.7 Retirement forecast** — agents reaching 30 years or 65 years, by year (`CAR-14`,
+- [x] **3.7 Retirement forecast** — agents reaching 30 years or 65 years, by year (`CAR-14`,
   `CAR-15`).
 - [ ] **3.8 Sanctions and distinctions** (`CAR-11`).
 
