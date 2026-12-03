@@ -25,7 +25,21 @@ the work is merged.
 - Migrations `referentiels.0016`, `agents.0021`, `validations.0016` and `validations.0017`: run
   `migrate`. `create_demo_agents` now loads the demo types and adds a validated blâme, a retenue
   awaiting approval and a distinction; user guide sections with screenshots.
-<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 -->
+- Alert engine (roadmap 4.1, opening Milestone 4): a daily run turns upcoming deadlines into
+  stored alerts, one per lead time reached; alerts go past due, and resolve when their deadline
+  goes away. Each run is journalled with its counts or its error; two runs never overlap.
+- Background jobs: Django Tasks queued in PostgreSQL (`django-tasks-db`), run by `db_worker`.
+  New systemd units `syrh-worker.service` and `syrh-alertes.timer` (daily at 06:00), installed
+  by `deploy/update.sh`; commands `planifier_alertes` (queue) and `calculer_alertes` (run now).
+- First alert kind: a child reaching 25, 90 and 30 days ahead, for Administration du personnel,
+  its chef de service and the Direction RH. Alert types, their lead times and recipient profiles
+  are edited in a new **Alertes** tab of Référentiels, which also shows the last run.
+- A read-only **Alertes** page, in the menu for recipients only: open alerts soonest first,
+  past due and resolved on demand, and the last run's state.
+- New dependency and migrations `referentiels.0017`, `referentiels.0018` and `alertes.0001`:
+  run `uv sync`, then `migrate`. `create_demo_agents` adds a second child near 25 and computes
+  the alerts; user guide section with screenshots.
+<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 c956847 7ecb46c 51e668d 5639901 15edfb8 1704a86 946c06d 8404151 d8e9432 ea8d9ca c85f28b 27b8cd6 -->
 
 ## 2026-12-02
 
