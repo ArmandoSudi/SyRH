@@ -132,3 +132,16 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
   its chef, the Direction RH and the Auditeur. Opening it to every agent reader would change the
   roles matrix, so the page sits beside the agents, under the Agents permission, and the
   « Carrière » placeholder stays.
+- **No career departure in the demo** (2026-12-03): the demo contract types open in 2015, so no
+  demo career reaches 30 years before 2045. The demo shows age departures (Ilunga within 3
+  months, Lokwa within 12, Uwimana overdue); the career reason is covered by the tests. Uwimana's
+  hiring is still in validation, so she also shows « Données incomplètes ».
+- **`Agent.sortie_au` reads a selected exit** (2026-12-03): with `select_related("sortie__operation")`
+  it needs no query; the agent detail and the forecast use it.
+- **Empty years are listed** with « Aucun départ prévu », so the horizon reads at a glance; with
+  real data most years will have departures.
+- **Walkthrough** (2026-12-03, scratch servers): the page as `demo.carriere` in light and dark
+  themes and at phone width, the export rows checked against the screen (read through the API
+  on the scratch database), Ilunga's fiche line. The horizon change and the filters were checked
+  through the API and the Vitest tests rather than by clicking. The Auditeur's access is
+  covered by the API tests, not clicked through.
