@@ -10,18 +10,27 @@ from django.test.utils import CaptureQueriesContext
 from apps.alertes import moteur
 from apps.alertes.models import Alerte
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import MotifSortie, TypeAlerte, TypeDocument, TypeSuspension
+from apps.referentiels.models import (
+    MotifSortie,
+    Site,
+    TypeAlerte,
+    TypeDocument,
+    TypeSuspension,
+)
 from apps.validations.models import StatutOperation
+from apps.validations.testing import N, fonction, unite
 
 from .alertes import (
     CARRIERE,
     FIN_CONTRAT,
+    FIN_INTERIM,
     FIN_PERIODE_ESSAI,
     FIN_SUSPENSION,
     libelle_contrat,
+    libelle_interim,
     libelle_suspension,
 )
-from .models import Agent, Contrat, Reprise, Sortie, Suspension
+from .models import Agent, Contrat, Interim, Reprise, Sortie, Suspension
 from .test_contrats import type_contrat
 from .test_fin_dependance import valider
 
@@ -105,6 +114,7 @@ class TypesTests(TestCase):
             (FIN_CONTRAT, "Fin de contrat", [90, 30]),
             (FIN_PERIODE_ESSAI, "Fin de période d'essai", [30, 15]),
             (FIN_SUSPENSION, "Fin de suspension", [30, 15]),
+            (FIN_INTERIM, "Fin d'intérim", [30, 7]),
         ):
             with self.subTest(code):
                 type_ = TypeAlerte.objects.get(code=code)
@@ -321,5 +331,70 @@ class FinSuspensionTests(Base):
     def test_the_query_count_does_not_grow_with_the_agents(self):
         def creer(agent, i):
             self.suspension(self.DEBUT, jours(5 + i % 10), agent=agent)
+
+        self.assertEqual(self.compter(10, creer), self.compter(200, creer))
+
+
+class FinInterimTests(Base):
+    code = FIN_INTERIM
+    DEBUT = date(2026, 6, 1)
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        Site.objects.get_or_create(code="KIN", defaults={"nom": "Kinshasa", "ville": "Kinshasa",
+                                                         "siege": True})  # fmt: skip
+        cls.service = unite("SPAI", "service", unite("DRH", "direction"))
+        cls.chef = fonction("CB", N.CHEF_BUREAU)
+
+    def interim(self, debut, fin, agent=None, code=None) -> Interim:
+        # One interim per post at a time: each row gets its own bureau.
+        code = code or f"B{Interim.objects.count() + 1}"
+        bureau = unite(code, "bureau", self.service)
+        row = Interim(agent=agent or self.agent, unite=bureau, fonction=self.chef,
+                      date_debut=debut, date_fin=fin)  # fmt: skip
+        Interim._base_manager.bulk_create([row])
+        return row
+
+    def test_opens_each_lead_time_reached(self):
+        loin = self.interim(self.DEBUT, jours(40))
+        proche = self.interim(self.DEBUT, jours(20), agent=nouvel_agent("A/2"))
+        tres_proche = self.interim(self.DEBUT, jours(5), agent=nouvel_agent("A/3"))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([
+            (proche.pk, 30, "ouverte"),
+            (tres_proche.pk, 7, "ouverte"), (tres_proche.pk, 30, "ouverte"),
+        ]))  # fmt: skip
+        self.assertNotIn(loin.pk, [a[0] for a in self.alertes()])
+        alerte = Alerte.objects.get(type=self.type, objet_id=proche.pk)
+        self.assertEqual((alerte.agent_id, alerte.echeance), (proche.agent_id, jours(20)))
+
+    def test_a_pending_interim_raises_nothing(self):
+        valider(self.interim(self.DEBUT, jours(20)), StatutOperation.SOUMISE)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+
+    def test_a_corrected_end_moves_the_alert(self):
+        row = self.interim(self.DEBUT, jours(20))
+        moteur.calculer(J)
+        Interim._base_manager.filter(pk=row.pk).update(date_fin=jours(60))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 30, "resolue")])
+
+    def test_an_exited_agent_gets_none(self):
+        row = self.interim(self.DEBUT, jours(20))
+        moteur.calculer(J)
+        self.sortie(jours(10))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 30, "resolue")])
+
+    def test_the_label(self):
+        row = self.interim(date(2026, 12, 1), date(2026, 12, 31), code="BPAI")
+        self.assertEqual(libelle_interim(row),
+                         "Intérim Fonction CB · BPAI du 01/12/2026 au 31/12/2026")  # fmt: skip
+
+    def test_the_query_count_does_not_grow_with_the_agents(self):
+        def creer(agent, i):
+            self.interim(self.DEBUT, jours(3 + i % 10), agent=agent)
 
         self.assertEqual(self.compter(10, creer), self.compter(200, creer))

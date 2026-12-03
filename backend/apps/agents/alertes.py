@@ -8,7 +8,7 @@ from django.db.models import DateField, Exists, ExpressionWrapper, OuterRef
 from apps.alertes.registre import Contexte, Echeance, enregistrer
 
 from .dependants import enfants_atteignant, limite_au
-from .models import VALIDEE, Agent, Contrat, Reprise, Sortie, Suspension
+from .models import VALIDEE, Agent, Contrat, Interim, Reprise, Sortie, Suspension
 
 CARRIERE = ("Gestion de carrière", "Chef de service — Gestion de carrière", "Direction RH")
 
@@ -150,4 +150,29 @@ def fins_de_suspension(contexte: Contexte):
         Echeance(s.agent_id, s, s.date_fin)
         for s in rows
         if en_service(sortie, s.agent_id, s.date_fin)
+    ]
+
+
+# Interims (career alerts D10).
+FIN_INTERIM = "FIN_INTERIM"
+
+
+def interims():
+    return Interim.objects.select_related("fonction", "unite")
+
+
+def libelle_interim(interim: Interim) -> str:
+    return f"Intérim {interim.poste} du {interim.periode}"
+
+
+@enregistrer(FIN_INTERIM, libelle=libelle_interim, groupes=CARRIERE, objets=interims)
+def fins_d_interim(contexte: Contexte):
+    """A validated interim ending within the horizon; the agent is the one assuring it
+    (D10)."""
+    rows = interims().filter(VALIDEE, date_fin__range=(contexte.jour, contexte.fin))
+    sortie = sorties()
+    return [
+        Echeance(i.agent_id, i, i.date_fin)
+        for i in rows
+        if en_service(sortie, i.agent_id, i.date_fin)
     ]
