@@ -208,17 +208,22 @@ specs/              this constitution
   aside, for validations and approvals alike; the author's own level stays their assignment's.
 - **Alert engine** (roadmap 4.1): `referentiels.TypeAlerte` holds each kind of alert's lead
   times (days, largest first), active flag and recipient groups; its rows come with the
-  migration of the phase that registers their calculator (`alertes.registre.enregistrer(code)`,
-  a function `Contexte -> Echeance(agent_id, objet, date)` plus a label function), and are only
-  corrected through `/api/referentiels/types-alerte/`, never created. `alertes.moteur.calculer(jour)`
+  migration of the phase that registers their calculator (`alertes.registre.enregistrer(code,
+  libelle=, groupes=, objets=)`: a function `Contexte -> Echeance(agent_id, objet, date)`, a label
+  function given the row and the due date, the default recipient groups, linked after `migrate`
+  by `alertes.defauts`, and the queryset that loads the rows for the page's `GenericPrefetch`),
+  and are only corrected through `/api/referentiels/types-alerte/`, never created. `alertes.moteur.calculer(jour)`
   runs in one transaction under a PostgreSQL advisory lock (a concurrent run records itself
   `ignoree`): it opens one `Alerte` per deadline and lead time reached (unique among non-resolved
   rows), marks past due those whose day has passed and resolves those whose deadline vanished,
   moved or whose type is inactive; a second run the same day changes nothing, and the query count
   depends on the number of types only. The journal row (`ExecutionAlertes`) is written outside the
   transaction, so a failed run keeps its error. Alerts are derived data, not audited row by row.
-  The first kind is `ENFANT_LIMITE_AGE` (`apps/agents/alertes.py`, built on
-  `dependants.enfants_atteignant`, which includes the birthday itself). The worker runs the
+  The kinds live in `apps/agents/alertes.py`: `ENFANT_LIMITE_AGE` (4.1, built on
+  `dependants.enfants_atteignant`, which includes the birthday itself), and the career kinds of
+  4.2, `FIN_PERIODE_ESSAI`, `FIN_CONTRAT`, `RETRAITE` (from `durees.retraite_prevue`),
+  `FIN_SUSPENSION` and `FIN_INTERIM`, which read validated rows only and leave out an agent whose
+  exit is validated on or before the deadline. The worker runs the
   `calculer_alertes` task queued every day at 06:00 by `syrh-alertes.timer`; tests run tasks at
   once (`ImmediateBackend`). `/api/alertes/` serves a user the alerts of the types their groups
   receive (`acces.types_recus`); `/api/auth/me/` says `recoit_alertes`, which the frontend reads as

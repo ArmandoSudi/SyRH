@@ -114,4 +114,34 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 
 ## Findings
 
-To be recorded during implementation.
+Recorded during implementation (2026-12-03).
+
+- **An exit on or before the due date settles it** (D3): a validated exit whose last day in
+  service falls on or before the deadline resolves the alert, not only an exit before the run
+  day. An exit on a CDD's last day, or a retirement exit on the forecast day, closes the matter.
+  An exit after the deadline leaves it open.
+- **Past retirements are not raised late** (D8): the engine opens alerts only for deadlines from
+  the run day onwards (4.1). An alert opened before the day goes past due; an overdue retirement
+  never seen before (Uwimana in the demo, overdue on the first run) opens none: the « Retraites »
+  page shows it as « En retard ».
+- **Labels receive the due date** (D11): the registry passes the alert's due date to the label
+  function. The retirement reason follows from it: the eve of a birthday is the age (the age wins
+  a tie, retirement forecast D2), anything else the career. No forecast is recomputed per row.
+- **Each kind loads its rows for the page in one query**: `enregistrer(..., objets=...)` gives
+  the queryset (with the contract type, the suspension type, the post) and the page uses
+  `GenericPrefetch` with them; the API's query count stays fixed.
+- **Demo**: a recent hire on probation, ARPTC/0016/2026 Mutombo Kasa Ruth, hired 60 days before
+  the first run, probation ending 20 days after it; Kabeya's current CDD ends 60 days after the
+  first run; Mbuyi's interim ends 25 days after it; Ngalula's renewal now runs to the end of the
+  current month (three months instead of twelve). A whole number in the demo's contract,
+  assignment, classification and bank account lists is a day counted from today; a row whose
+  first day is relative is created once. The demo has 16 agents.
+- **Walkthrough** (scratch servers, 3 December 2026): as Gestion de carrière, the page listed
+  one alert per career kind with its label and the type filter the five career types; a
+  validated renewal of Kabeya's CDD and a validated reprise of Ngalula resolved their alerts on
+  the run queued by `planifier_alertes` and executed by the worker; « Fin d'intérim » changed to
+  45, 30, 7 days opened a 45-day alert for Mbuyi on the next run; Rémunération has no « Alertes »
+  entry and is refused the page; dark theme and phone width read well.
+- **Cost**: each career kind runs in a fixed number of queries, checked with 10 and 200 agents;
+  retirement reuses the forecast's query (agents in service with their contracts, suspensions,
+  assignments and exit prefetched).
