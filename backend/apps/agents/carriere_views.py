@@ -47,9 +47,11 @@ from apps.referentiels.models import Fonction, NiveauHierarchique, fr
 from apps.validations.models import (
     CHANGEMENTS_AFFECTATION,
     CHANGEMENTS_CLASSEMENT,
+    DISTINCTIONS,
     INTERIMS,
     MODIFIABLES,
     REPRISES,
+    SANCTIONS,
     SORTIES,
     SUSPENSIONS,
     StatutOperation,
@@ -62,8 +64,10 @@ from .models import (
     Affectation,
     Agent,
     Classement,
+    Distinction,
     Interim,
     Reprise,
+    Sanction,
     Sortie,
     Suspension,
     meme_grade,
@@ -75,8 +79,10 @@ from .serializers import (
     CLASSEMENT_FIELDS,
     AffectationActuelleSerializer,
     ClassementActuelSerializer,
+    DistinctionSerializer,
     InterimSerializer,
     RepriseSerializer,
+    SanctionSerializer,
     SortieSerializer,
     SuspensionSerializer,
     derniers_motifs,
@@ -468,3 +474,67 @@ class SortieViewSet(ChangementViewSet):
         if row is None:  # DRF renders None as an empty body: send a JSON null
             return JsonResponse(None, safe=False)
         return Response(self.json(row))
+
+
+SANCTION_EN_VALIDATION = (
+    "Cette sanction est en cours de validation ou validée : elle ne se corrige plus ici."
+)
+DISTINCTION_EN_VALIDATION = (
+    "Cette distinction est en cours de validation ou validée : elle ne se corrige plus ici."
+)
+PAS_UNE_SANCTION = "Seule une sanction saisie dans le circuit de validation se corrige ici."
+PAS_UNE_DISTINCTION = "Seule une distinction saisie dans le circuit de validation se corrige ici."
+
+
+class SanctionPermission(CarrierePermission):
+    """Sanctions D14: read by the holders of view_sanction only (the profiles opening
+    Carrière); written like every career event."""
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        if request.method == "GET" and not request.user.has_perm("agents.view_sanction"):
+            self.message = "Vous ne pouvez pas consulter les sanctions."
+            return False
+        return True
+
+
+class DecisionAgentViewSet(ChangementViewSet):
+    """Sanctions and distinctions (D13 to D15): the agent's rows, newest first."""
+
+    select = ("type",)
+
+    def rows(self, agent_pk):
+        return self.model.objects.filter(agent_id=agent_pk).select_related(
+            *self.select, "operation"
+        )
+
+    def historique(self, rows) -> list[dict]:
+        motifs = derniers_motifs([row.operation_id for row in rows if row.operation_id])
+        return [{**self.read_serializer(row).data, "operation": operation_json(row, motifs)}
+                for row in rows]  # fmt: skip
+
+    def json(self, row) -> dict:
+        return self.historique([self.rows(row.agent_id).get(pk=row.pk)])[0]
+
+
+class SanctionViewSet(DecisionAgentViewSet):
+    model = Sanction
+    permission_classes = [SanctionPermission]
+    writable = ["type", "date_effet", "motif", "taux_retenue", "mois_retenue", "date_fin",
+                "reference_decision", "date_decision"]  # fmt: skip
+    read_serializer = SanctionSerializer
+    refus = "Vous ne pouvez pas enregistrer de sanction."
+    en_validation = SANCTION_EN_VALIDATION
+    pas_un_changement = PAS_UNE_SANCTION
+    types = SANCTIONS
+
+
+class DistinctionViewSet(DecisionAgentViewSet):
+    model = Distinction
+    writable = ["type", "date_effet", "motif", "montant", "reference_decision", "date_decision"]
+    read_serializer = DistinctionSerializer
+    refus = "Vous ne pouvez pas enregistrer de distinction."
+    en_validation = DISTINCTION_EN_VALIDATION
+    pas_un_changement = PAS_UNE_DISTINCTION
+    types = DISTINCTIONS

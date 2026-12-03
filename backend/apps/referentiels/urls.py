@@ -11,7 +11,9 @@ from .views import (
     PieceRequiseViewSet,
     SiteViewSet,
     TypeContratViewSet,
+    TypeDistinctionViewSet,
     TypeDocumentViewSet,
+    TypeSanctionViewSet,
     TypeSuspensionViewSet,
     UniteOrganisationnelleViewSet,
 )
@@ -28,6 +30,10 @@ router.register("types-document", TypeDocumentViewSet, basename="referentiels-ty
 router.register("pieces-requises", PieceRequiseViewSet, basename="referentiels-piecerequise")
 router.register("motifs-sortie", MotifSortieViewSet, basename="referentiels-motifsortie")
 router.register("types-suspension", TypeSuspensionViewSet, basename="referentiels-typesuspension")
+router.register("types-sanction", TypeSanctionViewSet, basename="referentiels-typesanction")
+router.register(
+    "types-distinction", TypeDistinctionViewSet, basename="referentiels-typedistinction"
+)
 router.register("banques", BanqueViewSet, basename="referentiels-banque")
 router.register("parametres", ParametreViewSet, basename="referentiels-parametre")
 

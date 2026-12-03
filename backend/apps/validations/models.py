@@ -29,6 +29,8 @@ class TypeOperation(models.TextChoices):
     DISPONIBILITE = "disponibilite", "Mise en disponibilité"  # suspensions D11
     DETACHEMENT = "detachement", "Détachement"
     REPRISE = "reprise", "Reprise de service"
+    SANCTION = "sanction", "Sanction"  # sanctions and distinctions D12
+    DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"  # exit D13
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
@@ -46,6 +48,9 @@ SUSPENSIONS = (TypeOperation.DISPONIBILITE, TypeOperation.DETACHEMENT)
 REPRISES = (TypeOperation.REPRISE,)
 # Exit D4, D13.
 SORTIES = (TypeOperation.SORTIE,)
+# Sanctions and distinctions D12.
+SANCTIONS = (TypeOperation.SANCTION,)
+DISTINCTIONS = (TypeOperation.DISTINCTION,)
 
 
 class StatutOperation(models.TextChoices):

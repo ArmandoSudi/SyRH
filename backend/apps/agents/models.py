@@ -2008,6 +2008,305 @@ class Sortie(AvecDecision, BaseModel):
         raise PermissionError(SORTIE_NEVER_DELETED)
 
 
+# Sanctions and distinctions (D4 to D11).
+TYPE_FERME = "Le type « {ref} » n'est pas ouvert le {jour}."
+HORS_CONTRAT = "L'agent n'est sous aucun contrat à cette date."
+DECISION_APRES_EFFET = "La décision ne peut pas être postérieure à la date d'effet."
+CHAMP_REQUIS = "Obligatoire pour ce type."
+CHAMP_REFUSE = "Ce type ne prévoit pas ce champ : laissez-le vide."
+TAUX_HORS_BORNES = "Le taux de retenue va de 1 à 100 %."
+MOIS_HORS_BORNES = "La retenue dure de 1 à 12 mois."
+FIN_AVANT_EFFET = "La fin ne peut pas précéder la date d'effet."
+MONTANT_NUL = "Le montant doit être positif."
+DECISION_REQUISE_SANCTION = "La {champ} de la décision est obligatoire pour une sanction."
+DECISION_REQUISE_DISTINCTION = "La {champ} de la décision est obligatoire pour une distinction."
+SANCTION_AGENT_FIXED = "Une sanction ne peut pas passer à un autre agent."
+DISTINCTION_AGENT_FIXED = "Une distinction ne peut pas passer à un autre agent."
+SANCTION_NEVER_DELETED = "Une sanction n'est jamais supprimée : corrigez-la."
+DISTINCTION_NEVER_DELETED = "Une distinction n'est jamais supprimée : corrigez-la."
+
+
+class DecisionAgent(AvecDecision, BaseModel):
+    """A decision about an agent on a date of effect, of a dated type that names its piece
+    (sanctions and distinctions D4 to D9): the type is open that day, the agent under
+    contract and not yet out, the decision no later than the date of effect. Subclasses
+    check the fields their type asks for in check_champs()."""
+
+    agent_fixe: str
+    jamais_supprime: str
+    requise: str
+
+    class Meta:
+        abstract = True
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_effet
+
+    @property
+    def piece_exigee(self) -> str:
+        """The type's document is the required piece (D9)."""
+        return self.type.type_document.code if self.type_id else ""
+
+    def decision_requise(self, changement: bool) -> str | None:
+        return self.requise if changement else None
+
+    def check_champs(self, errors: dict[str, list[str]]) -> None:
+        raise NotImplementedError
+
+    def check_dates(self, errors: dict[str, list[str]]) -> None:
+        jour = self.date_effet
+        if not jour:
+            return
+        if self.type_id and ferme_le(self.type, jour):
+            errors.setdefault("type", []).append(TYPE_FERME.format(ref=self.type.code,
+                                                                   jour=fr(jour)))  # fmt: skip
+        if self.agent_id and not (
+            Contrat.objects.filter(agent_id=self.agent_id, date_debut__lte=jour)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+            .exists()
+        ):
+            errors.setdefault("date_effet", []).append(HORS_CONTRAT)
+        check_apres_sortie(self, jour, "date_effet", errors)
+        if self.date_decision and self.date_decision > jour:
+            errors.setdefault("date_decision", []).append(DECISION_APRES_EFFET)
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [self.agent_fixe]
+        check_operation_libre(self, errors)
+        if not rattachement:
+            if self.type_id:
+                self.check_champs(errors)
+            self.check_dates(errors)
+            self.check_decision(self.est_changement(), errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(self.jamais_supprime)
+
+
+def champ(row, name: str, attendu: bool, errors: dict[str, list[str]]) -> bool:
+    """A field the type asks for is required, one it does not ask for is refused (D6).
+    True when the field is present and expected, for its own checks."""
+    present = getattr(row, name) not in (None, "")
+    if attendu and not present:
+        errors.setdefault(name, []).append(CHAMP_REQUIS)
+    elif present and not attendu:
+        errors.setdefault(name, []).append(CHAMP_REFUSE)
+    return present and attendu
+
+
+class Sanction(DecisionAgent):
+    """A disciplinary sanction, on a decision (sanctions and distinctions D4, CAR-11): its
+    type, date of effect and reason; a deduction (rate and months) when the type carries
+    one, an end date for a mise à pied, which changes no status (D10). Milestone 6 reads
+    retenue_au() (D11). Never deleted."""
+
+    module = "agents"
+    agent_fixe = SANCTION_AGENT_FIXED
+    jamais_supprime = SANCTION_NEVER_DELETED
+    requise = DECISION_REQUISE_SANCTION
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="sanctions"
+    )
+    type = models.ForeignKey(
+        "referentiels.TypeSanction",
+        verbose_name="type de sanction",
+        on_delete=models.PROTECT,
+        related_name="sanctions",
+    )
+    date_effet = models.DateField("date d'effet")
+    motif = models.TextField("motif", blank=True)
+    taux_retenue = models.PositiveSmallIntegerField(
+        "taux de retenue (%)", null=True, blank=True, help_text="Part du salaire retenue."
+    )
+    mois_retenue = models.PositiveSmallIntegerField(
+        "durée de la retenue (mois)", null=True, blank=True
+    )
+    date_fin = models.DateField(
+        "date de fin", null=True, blank=True, help_text="Dernier jour de la mise à pied, inclus."
+    )
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="sanctions",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    class Meta:
+        verbose_name = "sanction"
+        verbose_name_plural = "sanctions"
+        ordering = ["-date_effet", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            decision_complete("sanction"),
+            models.CheckConstraint(
+                condition=Q(taux_retenue__isnull=True)
+                | Q(taux_retenue__gte=1, taux_retenue__lte=100),
+                name="sanction_taux_retenue_borne",
+                violation_error_message=TAUX_HORS_BORNES,
+            ),
+            models.CheckConstraint(
+                condition=Q(mois_retenue__isnull=True)
+                | Q(mois_retenue__gte=1, mois_retenue__lte=12),
+                name="sanction_mois_retenue_borne",
+                violation_error_message=MOIS_HORS_BORNES,
+            ),
+            models.CheckConstraint(
+                condition=Q(date_fin__isnull=True) | Q(date_fin__gte=models.F("date_effet")),
+                name="sanction_fin_apres_effet",
+                violation_error_message=FIN_AVANT_EFFET,
+            ),
+        ]
+
+    def __str__(self):
+        nom = self.type.nom if self.type_id else "Sanction"
+        jour = fr(self.date_effet) if self.date_effet else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{nom} du {jour} — {matricule}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.SANCTION
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import SANCTIONS
+
+        return SANCTIONS
+
+    def check_champs(self, errors: dict[str, list[str]]) -> None:
+        if champ(self, "taux_retenue", self.type.retenue, errors) and not (
+            1 <= self.taux_retenue <= 100
+        ):
+            errors.setdefault("taux_retenue", []).append(TAUX_HORS_BORNES)
+        if champ(self, "mois_retenue", self.type.retenue, errors) and not (
+            1 <= self.mois_retenue <= 12
+        ):
+            errors.setdefault("mois_retenue", []).append(MOIS_HORS_BORNES)
+        if (
+            champ(self, "date_fin", self.type.datee, errors)
+            and self.date_effet
+            and self.date_fin < self.date_effet
+        ):
+            errors.setdefault("date_fin", []).append(FIN_AVANT_EFFET)
+
+    def fin_retenue(self) -> date | None:
+        """The first day after the deduction, or None without one."""
+        if not (self.taux_retenue and self.mois_retenue and self.date_effet):
+            return None
+        from .durees import ajoute_mois
+
+        return ajoute_mois(self.date_effet, self.mois_retenue)
+
+    def retenue_au(self, jour: date) -> int:
+        """The rate withheld from the salary on a day: the sanction's rate from its date of
+        effect for its number of months, once validated, else 0 (D11). Milestone 6 reads
+        it."""
+        fin = self.fin_retenue()
+        if fin is None or not validee(self) or not (self.date_effet <= jour < fin):
+            return 0
+        return self.taux_retenue
+
+
+class Distinction(DecisionAgent):
+    """A distinction, on a decision (sanctions and distinctions D5, CAR-11): its type, date
+    and reason; a one-off amount in Congolese francs when the type carries one, which
+    Milestone 6 pays (D11). Never deleted."""
+
+    module = "agents"
+    agent_fixe = DISTINCTION_AGENT_FIXED
+    jamais_supprime = DISTINCTION_NEVER_DELETED
+    requise = DECISION_REQUISE_DISTINCTION
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="distinctions"
+    )
+    type = models.ForeignKey(
+        "referentiels.TypeDistinction",
+        verbose_name="type de distinction",
+        on_delete=models.PROTECT,
+        related_name="distinctions",
+    )
+    date_effet = models.DateField("date")
+    motif = models.TextField("motif", blank=True)
+    montant = models.PositiveBigIntegerField("montant (FC)", null=True, blank=True)
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="distinctions",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    class Meta:
+        verbose_name = "distinction"
+        verbose_name_plural = "distinctions"
+        ordering = ["-date_effet", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            decision_complete("distinction"),
+            models.CheckConstraint(
+                condition=Q(montant__isnull=True) | Q(montant__gt=0),
+                name="distinction_montant_positif",
+                violation_error_message=MONTANT_NUL,
+            ),
+        ]
+
+    def __str__(self):
+        nom = self.type.nom if self.type_id else "Distinction"
+        jour = fr(self.date_effet) if self.date_effet else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{nom} du {jour} — {matricule}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.DISTINCTION
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import DISTINCTIONS
+
+        return DISTINCTIONS
+
+    def check_champs(self, errors: dict[str, list[str]]) -> None:
+        if champ(self, "montant", self.type.montant, errors) and self.montant <= 0:
+            errors.setdefault("montant", []).append(MONTANT_NUL)
+
+
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
 CLASSEMENT_AGENT_FIXED = "Un classement ne peut pas passer à un autre agent."
 CLASSEMENT_NEVER_DELETED = "Un classement n'est jamais supprimé : corrigez-le."
@@ -2942,7 +3241,8 @@ class Document(BaseModel):
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
 MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
-                     "findependance", "interim", "suspension", "reprise", "sortie")  # fmt: skip
+                     "findependance", "interim", "suspension", "reprise", "sortie",
+                     "sanction", "distinction")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."

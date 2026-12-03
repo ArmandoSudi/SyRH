@@ -4,8 +4,10 @@ from rest_framework.routers import SimpleRouter
 from .carriere_views import (
     AffectationViewSet,
     ClassementViewSet,
+    DistinctionViewSet,
     InterimViewSet,
     RepriseViewSet,
+    SanctionViewSet,
     SortieViewSet,
     SuspensionViewSet,
 )
@@ -43,6 +45,10 @@ reprises = RepriseViewSet.as_view({"post": "create"})
 reprise_detail = RepriseViewSet.as_view({"patch": "partial_update"})
 sortie = SortieViewSet.as_view({"get": "list", "post": "create"})
 sortie_detail = SortieViewSet.as_view({"patch": "partial_update"})
+sanctions = SanctionViewSet.as_view({"get": "list", "post": "create"})
+sanction_detail = SanctionViewSet.as_view({"patch": "partial_update"})
+distinctions = DistinctionViewSet.as_view({"get": "list", "post": "create"})
+distinction_detail = DistinctionViewSet.as_view({"patch": "partial_update"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -84,6 +90,14 @@ urlpatterns = [
     path("<int:agent_pk>/reprises/<int:pk>/", reprise_detail, name="agents-reprise-detail"),
     path("<int:agent_pk>/sortie/", sortie, name="agents-sortie"),
     path("<int:agent_pk>/sortie/<int:pk>/", sortie_detail, name="agents-sortie-detail"),
+    path("<int:agent_pk>/sanctions/", sanctions, name="agents-sanctions"),
+    path("<int:agent_pk>/sanctions/<int:pk>/", sanction_detail, name="agents-sanction-detail"),
+    path("<int:agent_pk>/distinctions/", distinctions, name="agents-distinctions"),
+    path(
+        "<int:agent_pk>/distinctions/<int:pk>/",
+        distinction_detail,
+        name="agents-distinction-detail",
+    ),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),
     *router.urls,

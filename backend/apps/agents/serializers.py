@@ -16,11 +16,13 @@ from .models import (
     Conjoint,
     Contrat,
     Coordonnees,
+    Distinction,
     Document,
     Enfant,
     FinDependance,
     Interim,
     Reprise,
+    Sanction,
     Sortie,
     StatutAgent,
     Suspension,
@@ -591,6 +593,36 @@ class SortieSerializer(serializers.ModelSerializer):
                   "reference_decision", "date_decision"]  # fmt: skip
 
 
+class SanctionSerializer(serializers.ModelSerializer):
+    """A sanction: its type with its rules, date, reason, deduction or end, decision
+    (sanctions and distinctions D4, D15)."""
+
+    type_code = serializers.CharField(source="type.code", read_only=True)
+    type_nom = serializers.CharField(source="type.nom", read_only=True)
+    retenue = serializers.BooleanField(source="type.retenue", read_only=True)
+    datee = serializers.BooleanField(source="type.datee", read_only=True)
+    fin_retenue = serializers.DateField(read_only=True)
+
+    class Meta:
+        model = Sanction
+        fields = ["id", "type", "type_code", "type_nom", "retenue", "datee", "date_effet",
+                  "motif", "taux_retenue", "mois_retenue", "fin_retenue", "date_fin",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+
+class DistinctionSerializer(serializers.ModelSerializer):
+    """A distinction: its type, date, reason, amount and decision (D5, D15)."""
+
+    type_code = serializers.CharField(source="type.code", read_only=True)
+    type_nom = serializers.CharField(source="type.nom", read_only=True)
+    avec_montant = serializers.BooleanField(source="type.montant", read_only=True)
+
+    class Meta:
+        model = Distinction
+        fields = ["id", "type", "type_code", "type_nom", "avec_montant", "date_effet", "motif",
+                  "montant", "reference_decision", "date_decision"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -602,6 +634,8 @@ DETAILS_EVENEMENT = {
     "suspension": SuspensionSerializer,
     "reprise": RepriseSerializer,
     "sortie": SortieSerializer,
+    "sanction": SanctionSerializer,
+    "distinction": DistinctionSerializer,
 }
 
 

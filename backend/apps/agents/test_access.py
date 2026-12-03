@@ -78,6 +78,8 @@ def inline(initial=0, **row):
         **formset("suspensions"),
         **formset("reprises"),
         **formset("sortie"),
+        **formset("sanctions"),
+        **formset("distinctions"),
     }
 
 
@@ -736,6 +738,8 @@ class PositionInlineTests(TestCase):
                 "suspensions",
                 "reprises",
                 "sortie",
+                "sanctions",
+                "distinctions",
             ],
         )
         for prefix in ("affectations", "classements"):

@@ -114,10 +114,20 @@ def _lisibles(agent: Agent, user) -> set[int] | None:
     return set(Document.objects.filter(agent=agent).lisibles_par(user).values_list("pk", flat=True))
 
 
+# Sanctions and distinctions D14: the sanctions are read by their readers only.
+LECTURE_RESTREINTE = {"sanction": "agents.view_sanction"}
+
+
+def voit_evenement(user, modele: str) -> bool:
+    """Whether a user reads events of this model; True without a user (internal reads)."""
+    permission = LECTURE_RESTREINTE.get(modele)
+    return user is None or permission is None or user.has_perm(permission)
+
+
 def etats_pieces(agent: Agent, user=None) -> list[EtatPieces]:
     """Every event of an agent with its pieces, newest first, in a fixed number of
     queries when the agent comes from prefetch_evenements() (D16)."""
-    evenements = evenements_de(agent)
+    evenements = [e for e in evenements_de(agent) if voit_evenement(user, e.modele)]
     exigences = _exigences(evenements)
     lisibles = _lisibles(agent, user)
     return [_etat(e, exigences, lisibles) for e in evenements]

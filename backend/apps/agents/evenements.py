@@ -20,11 +20,13 @@ from .models import (
     Classement,
     Conjoint,
     Contrat,
+    Distinction,
     Enfant,
     FinDependance,
     Interim,
     PieceJointe,
     Reprise,
+    Sanction,
     Sortie,
     Suspension,
     meme_grade,
@@ -118,6 +120,18 @@ def prefetch_evenements(queryset):
             ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
+            "sanctions",
+            queryset=Sanction.objects.select_related(
+                "agent", "type__type_document", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
+            "distinctions",
+            queryset=Distinction.objects.select_related(
+                "agent", "type__type_document", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
             "classements",
             queryset=Classement.objects.select_related(
                 "echelon__grade__categorie", "agent", "operation"
@@ -193,9 +207,15 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     if sortie is not None:
         events.append(EvenementAgent(sortie, "sortie", Evenement.SORTIE, sortie.date_sortie))
 
+    # Sanctions and distinctions D15: on their date of effect.
+    for row in agent.sanctions.all():
+        events.append(EvenementAgent(row, "sanction", Evenement.SANCTION, row.date_effet))
+    for row in agent.distinctions.all():
+        events.append(EvenementAgent(row, "distinction", Evenement.DISTINCTION, row.date_effet))
+
     order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
              "findependance": 5, "interim": 6, "suspension": 7, "reprise": 8,
-             "sortie": 9}  # fmt: skip
+             "sanction": 9, "distinction": 10, "sortie": 11}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 

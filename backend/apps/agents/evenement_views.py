@@ -21,7 +21,7 @@ from apps.core.mixins import request_author
 from apps.referentiels.edition import as_drf_errors
 
 from .models import MODELES_EVENEMENT, Agent, Document, PieceJointe
-from .pieces import etats_pieces_de
+from .pieces import etats_pieces_de, voit_evenement
 from .serializers import JoindreSerializer, derniers_motifs, etat_json
 
 PIECE_INTROUVABLE = "Cette pièce n'existe pas dans le dossier de l'agent."
@@ -56,7 +56,7 @@ class EvenementViewSet(viewsets.ViewSet):
     def evenement(self, agent: Agent):
         """The event row named in the URL; 404 unless it is one of the agent's."""
         modele = self.kwargs["modele"]
-        if modele not in MODELES_EVENEMENT:
+        if modele not in MODELES_EVENEMENT or not voit_evenement(self.request.user, modele):
             raise Http404
         content_type = ContentType.objects.get_by_natural_key("agents", modele)
         model = content_type.model_class()

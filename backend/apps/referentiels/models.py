@@ -1197,6 +1197,153 @@ class TypeSuspension(DocumentRules, BaseModel):
         super().save(**kwargs)
 
 
+REGLE_FIXE = (
+    "Des {objets} de ce type sont déjà enregistrées : {regle} ne peut plus changer. "
+    "Fermez-le et ouvrez un nouveau type."
+)
+
+
+class RegleFixeMixin:
+    """A used type keeps the rules its records follow (sanctions D6, as suspensions D2):
+    REGLES_FIXES maps each such field to its label in the message."""
+
+    REGLES_FIXES: dict[str, str] = {}
+    OBJETS = ""
+    RELATION = ""
+
+    def check_regles(self) -> None:
+        if self.pk is None:
+            return
+        old = type(self)._base_manager.filter(pk=self.pk).values(*self.REGLES_FIXES).first()
+        changed = [f for f in self.REGLES_FIXES if old and old[f] != getattr(self, f)]
+        if changed and getattr(self, self.RELATION).exists():
+            raise ValidationError({
+                f: [REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])]
+                for f in changed
+            })  # fmt: skip
+
+    def clean(self):
+        super().clean()
+        self.check_regles()
+
+    def save(self, **kwargs):
+        self.check_regles()
+        super().save(**kwargs)
+
+
+class TypeSanction(RegleFixeMixin, DocumentRules, BaseModel):
+    """A disciplinary sanction, such as Blâme (sanctions and distinctions D1 to D3).
+
+    Phase 3.8 records sanctions of this type: `retenue` asks for a deduction from salary
+    (a rate and a number of months), `datee` for start and end dates (a mise à pied).
+    Milestone 6 applies the deduction. A type whose rules change is closed and a
+    successor opened.
+    """
+
+    module = "referentiels"
+    SUBJECT = "Le type de sanction"
+    REGLES_FIXES = {"retenue": "la retenue", "datee": "la période"}
+    OBJETS = "sanctions"
+    RELATION = "sanctions"
+
+    code = models.CharField("code", max_length=20)
+    nom = models.CharField("nom", max_length=150)
+    type_document = models.ForeignKey(
+        TypeDocument,
+        verbose_name="pièce exigée",
+        on_delete=models.PROTECT,
+        related_name="types_sanction",
+        help_text="La pièce sur laquelle repose la sanction.",
+    )
+    retenue = models.BooleanField(
+        "retenue sur traitement",
+        default=False,
+        help_text="La sanction retient une part du salaire pendant quelques mois.",
+    )
+    datee = models.BooleanField(
+        "avec période",
+        default=False,
+        help_text="La sanction court d'une date de début à une date de fin (mise à pied).",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le type n'existe plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "type de sanction"
+        verbose_name_plural = "types de sanction"
+        ordering = ["nom", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("typesanction_fermeture_apres_ouverture"),
+            unique_per_period(
+                "typesanction_code_unique_par_periode",
+                "code",
+                message=(
+                    "Un autre type de sanction porte déjà ce code sur une partie de cette période."
+                ),
+            ),
+        ]
+
+
+class TypeDistinction(RegleFixeMixin, DocumentRules, BaseModel):
+    """A distinction, such as Lettre de félicitations (sanctions and distinctions D1 to
+    D3). `montant` asks for a one-off amount, which Milestone 6 pays."""
+
+    module = "referentiels"
+    SUBJECT = "Le type de distinction"
+    REGLES_FIXES = {"montant": "le montant"}
+    OBJETS = "distinctions"
+    RELATION = "distinctions"
+
+    code = models.CharField("code", max_length=20)
+    nom = models.CharField("nom", max_length=150)
+    type_document = models.ForeignKey(
+        TypeDocument,
+        verbose_name="pièce exigée",
+        on_delete=models.PROTECT,
+        related_name="types_distinction",
+        help_text="La pièce sur laquelle repose la distinction.",
+    )
+    montant = models.BooleanField(
+        "avec montant",
+        default=False,
+        help_text="La distinction s'accompagne d'une somme versée une fois.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le type n'existe plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "type de distinction"
+        verbose_name_plural = "types de distinction"
+        ordering = ["nom", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("typedistinction_fermeture_apres_ouverture"),
+            unique_per_period(
+                "typedistinction_code_unique_par_periode",
+                "code",
+                message=(
+                    "Un autre type de distinction porte déjà ce code sur une partie de cette "
+                    "période."
+                ),
+            ),
+        ]
+
+
 SWIFT_PATTERN = r"^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$"
 SWIFT_INVALIDE = (
     "Code SWIFT/BIC invalide : 8 ou 11 caractères, soit 4 lettres pour la banque, 2 pour le "

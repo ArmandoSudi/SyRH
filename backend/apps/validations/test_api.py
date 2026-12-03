@@ -125,10 +125,10 @@ class RuleTests(Base):
 
     def test_read_by_everyone_with_agents(self):
         rows = self.api(self.attache).get(self.URL).json()
-        self.assertEqual(len(rows), 13)
+        self.assertEqual(len(rows), 15)
         self.assertEqual(
             {r["type_operation"] for r in rows if r["approbation_direction_rh"]},
-            {"engagement", "promotion", "sortie"},
+            {"engagement", "promotion", "sortie", "sanction"},
         )
 
     def test_changed_by_the_direction_rh_only(self):

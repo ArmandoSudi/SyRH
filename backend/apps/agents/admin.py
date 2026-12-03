@@ -12,6 +12,7 @@ from .models import (
     Conjoint,
     Contrat,
     Coordonnees,
+    Distinction,
     Document,
     Enfant,
     FinDependance,
@@ -19,6 +20,7 @@ from .models import (
     Interim,
     PieceJointe,
     Reprise,
+    Sanction,
     Sortie,
     Suspension,
 )
@@ -308,6 +310,52 @@ class SortieInline(ValidationColumn, admin.StackedInline):
     readonly_fields = ["validation"]
 
 
+class SanctionForm(forms.ModelForm):
+    class Meta:
+        model = Sanction
+        fields = ["type", "date_effet", "motif", "taux_retenue", "mois_retenue", "date_fin",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
+class SanctionInline(ValidationColumn, admin.StackedInline):
+    """The agent's sanctions (sanctions and distinctions D4): never deleted; a new one opens
+    its operation."""
+
+    model = Sanction
+    form = SanctionForm
+    extra = 0
+    can_delete = False
+    fields = [*SanctionForm.Meta.fields, "validation"]
+    readonly_fields = ["validation"]
+
+
+class DistinctionForm(forms.ModelForm):
+    class Meta:
+        model = Distinction
+        fields = ["type", "date_effet", "motif", "montant", "reference_decision", "date_decision"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.instance.circuit = True
+
+
+class DistinctionInline(ValidationColumn, admin.StackedInline):
+    """The agent's distinctions (D5): never deleted; a new one opens its operation."""
+
+    model = Distinction
+    form = DistinctionForm
+    extra = 0
+    can_delete = False
+    fields = [*DistinctionForm.Meta.fields, "validation"]
+    readonly_fields = ["validation"]
+
+
 @admin.register(Agent)
 class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Agents in Django admin until the creation form of phase 2.9 (agent identity D16).
@@ -320,7 +368,8 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
 
     inlines = [
         CoordonneesInline, ContratInline, AffectationInline, ClassementInline, InterimInline,
-        SuspensionInline, RepriseInline, SortieInline, ConjointInline, EnfantInline,
+        SuspensionInline, RepriseInline, SortieInline, SanctionInline, DistinctionInline,
+        ConjointInline, EnfantInline,
     ]  # fmt: skip
     list_display = ["matricule", "nom", "postnom", "prenom", "sexe", "date_naissance"]
     list_filter = ["sexe"]
@@ -364,6 +413,8 @@ class AgentAdmin(BaseModelAdmin, admin.ModelAdmin):
                     Suspension,
                     Reprise,
                     Sortie,
+                    Sanction,
+                    Distinction,
                 ),
             ):
                 ouvrir_operation(row, author)
