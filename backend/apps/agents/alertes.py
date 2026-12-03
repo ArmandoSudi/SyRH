@@ -17,7 +17,15 @@ def libelle_enfant(enfant) -> str:
     return f"Enfant : {noms}, né(e) le {enfant.date_naissance:%d/%m/%Y}"
 
 
-@enregistrer(ENFANT_LIMITE_AGE, libelle=libelle_enfant)
+@enregistrer(
+    ENFANT_LIMITE_AGE,
+    libelle=libelle_enfant,
+    groupes=(
+        "Administration du personnel",
+        "Chef de service — Administration du personnel",
+        "Direction RH",
+    ),
+)
 def enfants_limite_age(contexte: Contexte):
     """A child reaching the age limit (ADM-16): the object is the child, the agent its
     parent, the due date the day it reaches the limit. An exited parent's children have no

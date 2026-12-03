@@ -7,7 +7,9 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
 from apps.alertes import moteur
+from apps.alertes.defauts import lier_groupes_par_defaut
 from apps.alertes.models import Alerte
+from apps.audit.models import EntreeAudit
 from apps.referentiels.models import MotifSortie, TypeAlerte, TypeDocument
 from apps.validations.models import StatutOperation
 
@@ -54,6 +56,31 @@ class TypeTests(Base):
             "Chef de service — Administration du personnel",
             "Direction RH",
         ])  # fmt: skip
+
+    def test_default_groups_are_linked_after_migrate_with_an_audit_entry(self):
+        entries = self.audit_groupes()
+
+        self.assertEqual(entries.count(), 1)
+        self.assertIsNone(entries.get().auteur)
+
+    def test_linking_again_writes_nothing(self):
+        lier_groupes_par_defaut()
+
+        self.assertEqual(self.audit_groupes().count(), 1)
+
+    def test_groups_an_administrator_removed_stay_removed(self):
+        self.type.set_groupes([])
+
+        lier_groupes_par_defaut()
+
+        self.assertFalse(self.type.groupes.exists())
+
+    def audit_groupes(self):
+        return EntreeAudit.objects.filter(
+            table__model="typealerte",
+            objet_id=self.type.pk,
+            changements__contains=[{"champ": "groupes"}],
+        )
 
 
 class KindTests(Base):

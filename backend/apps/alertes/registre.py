@@ -46,11 +46,15 @@ Libelle = Callable[[Model], str]
 
 _CALCULATEURS: dict[str, Calculateur] = {}
 _LIBELLES: dict[str, Libelle] = {}
+_GROUPES: dict[str, tuple[str, ...]] = {}
 
 
-def enregistrer(code: str, libelle: Libelle | None = None) -> Callable[[Calculateur], Calculateur]:
+def enregistrer(
+    code: str, libelle: Libelle | None = None, groupes: Iterable[str] = ()
+) -> Callable[[Calculateur], Calculateur]:
     """Decorator registering a calculator under a TypeAlerte code, with how the page names
-    the row an alert is about (default: the row's own label)."""
+    the row an alert is about (default: the row's own label) and the names of the groups
+    that receive its alerts by default (D7)."""
 
     def decorer(calculateur: Calculateur) -> Calculateur:
         if code in _CALCULATEURS and _CALCULATEURS[code] is not calculateur:
@@ -58,6 +62,7 @@ def enregistrer(code: str, libelle: Libelle | None = None) -> Callable[[Calculat
         _CALCULATEURS[code] = calculateur
         if libelle is not None:
             _LIBELLES[code] = libelle
+        _GROUPES[code] = tuple(groupes)
         return calculateur
 
     return decorer
@@ -72,6 +77,10 @@ def libelle(code: str, objet: Model | None) -> str:
     if objet is None:
         return "Objet introuvable"
     return _LIBELLES.get(code, str)(objet)
+
+
+def groupes_par_defaut(code: str) -> tuple[str, ...]:
+    return _GROUPES.get(code, ())
 
 
 def codes() -> list[str]:

@@ -170,6 +170,12 @@ Recorded during implementation (2026-12-03).
 - **The chef de service also receives the child alerts** (D7): the migration names Administration
   du personnel, its chef de service and the Direction RH. A chef de service opens the same modules
   as their service, so leaving them out would have hidden the alerts their staff see.
+- **Default groups are linked after `migrate`** (D6, D7): on a new database the profile groups do
+  not exist while migrations run; `sync_groups()` creates them afterwards, audited. Creating them
+  from the type's migration left three groups without their audit entry. The migration creates
+  the type only; the calculator names its default groups (`enregistrer(..., groupes=...)`) and a
+  post_migrate step links them, audited with no author, to a type whose groups were never set,
+  so groups an administrator removed are not put back.
 - **The birthday itself** (D16): `echeances_enfants` (the dashboard card) leaves out a child
   reaching 25 today, since it is no longer in force that day. The engine would then have resolved
   the alert on its due day. The shared query `dependants.enfants_atteignant` includes the day;

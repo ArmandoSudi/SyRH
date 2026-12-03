@@ -115,7 +115,7 @@ class AuditApiTests(TestCase):
         cases = {
             "period": ({"date_debut": "2026-01-01", "date_fin": "2026-01-31"}, {"Ancienne"}),
             "author": ({"auteur": "mbuy", "module": "agents"}, {"Ligne agents"}),
-            "module": ({"module": "referentiels"}, {"Ligne referentiels"}),
+            "module": ({"module": "referentiels", "table": "auth.group"}, {"Ligne referentiels"}),
             "action": ({"action": "creation", "table": "auth.group", "objet": 2000}, {"Ancienne"}),
             "combined": (
                 {"date_debut": today.isoformat(), "module": "agents", "action": "modification"},
