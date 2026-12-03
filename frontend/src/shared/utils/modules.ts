@@ -18,3 +18,10 @@ export const MODULE_PERMISSIONS = {
 } as const
 
 export type ModuleKey = keyof typeof MODULE_PERMISSIONS
+
+/**
+ * Not a Django permission: whether the user is in a recipient group of an alert type
+ * (alert engine D18), read from `recoit_alertes` on /api/auth/me/. The auth store's can()
+ * answers it, so routes and the menu use it like a permission.
+ */
+export const RECOIT_ALERTES = 'alertes.recevoir'

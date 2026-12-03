@@ -7,7 +7,7 @@ import ThemeToggle from '@/shared/ui/ThemeToggle.vue'
 import UserMenu from '@/features/auth/components/UserMenu.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import AccessDenied from '@/shared/layouts/AccessDenied.vue'
-import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
+import { MODULE_PERMISSIONS, RECOIT_ALERTES } from '@/shared/utils/modules'
 import { useValidationsStore } from '@/features/validations/stores/validations'
 
 interface NavItem {
@@ -42,6 +42,7 @@ const mainNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.agents,
     badge: () => validations.aValider,
   },
+  { to: '/alertes', label: 'Alertes', icon: 'pi pi-bell', permission: RECOIT_ALERTES },
   {
     to: '/carriere',
     label: 'Carrière',

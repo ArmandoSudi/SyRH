@@ -20,6 +20,7 @@ const marie: authApi.User = {
   groups: [],
   permissions: [],
   agent: null,
+  recoit_alertes: false,
 }
 
 async function mountLogin(url = '/connexion') {

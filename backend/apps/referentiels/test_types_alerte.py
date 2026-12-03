@@ -60,8 +60,8 @@ class ApiTests(Base):
     def test_readers_list_the_types(self):
         response = self.client_for(self.auditeur).get(URL)
         self.assertEqual(response.status_code, 200)
-        row = response.json()[0]
-        self.assertEqual((row["code"], row["delais_jours"]), ("TEST", [90, 30]))
+        rows = {row["code"]: row for row in response.json()}
+        self.assertEqual(rows["TEST"]["delais_jours"], [90, 30])
 
     def test_editor_corrects_lead_times_and_groups_audited(self):
         response = self.patch(self.carriere, {"delais_jours": [60, 120], "actif": False,
@@ -88,11 +88,17 @@ class ApiTests(Base):
         self.assertIn(DELAIS_REQUIS, response.json()["delais_jours"])
 
     def test_no_creation_through_the_api(self):
+        before = TypeAlerte.objects.count()
         response = self.client_for(self.carriere).post(
             URL, {"code": "X", "nom": "X", "delais_jours": [1]}, format="json"
         )
         self.assertIn(response.status_code, (403, 405))  # nobody holds add_typealerte
-        self.assertEqual(TypeAlerte.objects.count(), 1)
+        self.assertEqual(TypeAlerte.objects.count(), before)
+
+    def test_the_profiles_for_the_picker(self):
+        response = self.client_for(self.auditeur).get(f"{URL}groupes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Administration du personnel", [g["name"] for g in response.json()])
 
     def test_access(self):
         self.assertEqual(self.client_for(None).get(URL).status_code, 401)

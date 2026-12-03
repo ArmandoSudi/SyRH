@@ -41,6 +41,7 @@ async function signInWith(permissions: string[]) {
     groups: ['Auditeur'],
     permissions,
     agent: null,
+    recoit_alertes: false,
   })
   await useAuthStore().login('auditeur', 'x')
 }

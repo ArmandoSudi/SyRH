@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import * as agents from '@/features/agents/routes'
+import * as alertes from '@/features/alertes/routes'
 import * as audit from '@/features/audit/routes'
 import * as auth from '@/features/auth/routes'
 import * as dashboard from '@/features/dashboard/routes'
@@ -44,6 +45,7 @@ const router = createRouter({
         ...dashboard.routes,
         ...agents.routes,
         ...validations.routes,
+        ...alertes.routes,
         ...upcoming,
         ...referentiels.routes,
         ...audit.routes,

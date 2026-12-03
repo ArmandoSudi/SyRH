@@ -1,4 +1,7 @@
+from django.contrib.auth.models import Group
 from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from apps.accounts.permissions import HasModuleAccess
 from apps.core.mixins import AuthorMixin
@@ -193,3 +196,8 @@ class TypeAlerteViewSet(
     serializer_class = TypeAlerteSerializer
     queryset = TypeAlerte.objects.prefetch_related("groupes")
     http_method_names = ["get", "patch", "head", "options"]
+
+    @action(detail=False)
+    def groupes(self, request):
+        """The profiles a type can name as recipients, for the picker."""
+        return Response(list(Group.objects.order_by("name").values("id", "name")))

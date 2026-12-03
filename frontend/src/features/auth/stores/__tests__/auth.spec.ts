@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import * as authApi from '@/features/auth/api/auth'
 import { ApiError } from '@/shared/utils/http'
+import { RECOIT_ALERTES } from '@/shared/utils/modules'
 
 import { useAuthStore } from '../auth'
 
@@ -17,6 +18,7 @@ const marie: authApi.User = {
   groups: [],
   permissions: [],
   agent: null,
+  recoit_alertes: false,
 }
 
 describe('auth store', () => {
@@ -34,6 +36,16 @@ describe('auth store', () => {
     expect(auth.isAuthenticated).toBe(true)
     expect(auth.displayName).toBe('Marie Kabila')
     expect(auth.initials).toBe('MK')
+  })
+
+  it('opens the alerts page to recipients of an alert type (alert engine D18)', async () => {
+    vi.mocked(authApi.fetchMe).mockResolvedValue({ ...marie, recoit_alertes: true })
+    const auth = useAuthStore()
+    expect(auth.can(RECOIT_ALERTES)).toBe(false)
+
+    await auth.init()
+
+    expect(auth.can(RECOIT_ALERTES)).toBe(true)
   })
 
   it('treats a 401 on start-up as anonymous, not as an error', async () => {
@@ -95,6 +107,7 @@ describe('auth store', () => {
       groups: ['Rémunération'],
       permissions: ['accounts.access_agents', 'accounts.access_paie'],
       agent: null,
+      recoit_alertes: false,
     })
     const auth = useAuthStore()
 

@@ -26,6 +26,7 @@ async function mountAs(permissions: string[], url = '/', compteur = 0) {
     groups: permissions.length ? ['Profil'] : [],
     permissions,
     agent: null,
+    recoit_alertes: false,
   })
   vi.mocked(validationsApi.fetchCompteur).mockResolvedValue({ a_valider: compteur })
   await useAuthStore().login('u', 'p')

@@ -996,11 +996,11 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'parametres'
     })
 
-    it('comes after the banks tab, before the validation circuits', async () => {
+    it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(11)
-      expect(tabs.slice(-3)).toEqual(['Banques', 'Paramètres', 'Circuits de validation'])
+      expect(tabs).toHaveLength(12)
+      expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
     })
 
     it('lists every parameter of today, in order, with "Non renseigné" when missing', async () => {
@@ -1052,6 +1052,7 @@ describe('ReferentielsView', () => {
         groups: ['Gestion de carrière'],
         permissions,
         agent: null,
+        recoit_alertes: false,
       }
     }
 

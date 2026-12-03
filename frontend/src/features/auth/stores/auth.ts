@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 
 import * as authApi from '@/features/auth/api/auth'
 import { ApiError } from '@/shared/utils/http'
+import { RECOIT_ALERTES } from '@/shared/utils/modules'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<authApi.User | null>(null)
@@ -25,6 +26,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Whether the user holds a permission; no permission required means yes. */
   function can(permission?: string): boolean {
+    if (permission === RECOIT_ALERTES) return user.value?.recoit_alertes ?? false
     return !permission || permissions.value.has(permission)
   }
 

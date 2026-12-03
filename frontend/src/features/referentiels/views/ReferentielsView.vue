@@ -14,6 +14,7 @@ import PiecesTree from '@/features/referentiels/components/PiecesTree.vue'
 import SanctionsDistinctions from '@/features/referentiels/components/SanctionsDistinctions.vue'
 import SortiesSuspensions from '@/features/referentiels/components/SortiesSuspensions.vue'
 import SitesTable from '@/features/referentiels/components/SitesTable.vue'
+import TypesAlerteTable from '@/features/referentiels/components/TypesAlerteTable.vue'
 import TypesContratTable from '@/features/referentiels/components/TypesContratTable.vue'
 import { useReferentielsStore } from '@/features/referentiels/stores/referentiels'
 import ReglesApprobation from '@/features/validations/components/ReglesApprobation.vue'
@@ -44,6 +45,7 @@ const store = useReferentielsStore()
         <Tab value="banques" data-test="tab-banques">Banques</Tab>
         <Tab value="parametres" data-test="tab-parametres">Paramètres</Tab>
         <Tab value="validations" data-test="tab-validations">Circuits de validation</Tab>
+        <Tab value="alertes" data-test="tab-alertes">Alertes</Tab>
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="organisation">
@@ -78,6 +80,9 @@ const store = useReferentielsStore()
         </TabPanel>
         <TabPanel value="validations">
           <ReglesApprobation />
+        </TabPanel>
+        <TabPanel value="alertes">
+          <TypesAlerteTable />
         </TabPanel>
       </TabPanels>
     </Tabs>

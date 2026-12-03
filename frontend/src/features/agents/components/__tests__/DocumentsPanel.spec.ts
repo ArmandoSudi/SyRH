@@ -89,6 +89,7 @@ function signIn(...permissions: string[]) {
     groups: ['Gestion de carrière'],
     permissions: ['accounts.access_agents', ...permissions],
     agent: null,
+    recoit_alertes: false,
   }
 }
 
