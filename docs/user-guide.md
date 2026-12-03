@@ -830,6 +830,31 @@ From the day after the last day in service, once approved:
   and medical care, when those modules arrive, give them nothing;
 - if they had a SyRH account, it can no longer sign in: the sign-in page says why.
 
+### Retirement forecast (Retraites)
+
+For every profile that opens **Agents**: **Retraites** in the side menu lists the agents in
+service by the year they are due to retire. An agent retires at whichever comes first: the
+retirement age (65) or the career length (30 years from the hiring date, without the periods
+of mise en disponibilité); both values are kept in Référentiels → **Paramètres**. The date shown
+is the **last day in service**: the day before the 65th birthday or before the 30th anniversary
+of the career.
+
+![The retirement forecast: overdue agents, then one block per year](./screenshots/81-retraites.png)
+
+- **En retard** comes first: agents whose date has passed and whose exit is not recorded yet.
+  Record their [exit](#record-an-exit-sortie).
+- Then one block per year, with its number of agents. **Horizon** sets how many years are shown
+  (1 to 15, 5 by default); **Service** keeps one unit and the units below it; **Motif** keeps the
+  age or the career departures.
+- The tags **Dans 3 mois**, **Dans 6 mois** and **Dans 12 mois** mark the agents due soon.
+  **Carrière suspendue**: the agent is en disponibilité, so only the age is counted until they
+  resume. **Données incomplètes**: no validated contract in force, so only the age is counted.
+- **Exporter (Excel)** downloads the same list, with the same filters, as an Excel file.
+
+The agent's summary shows the same date, under **Retraite prévue le**, with its tag.
+
+![The forecast on the agent's summary](./screenshots/82-fiche-retraite.png)
+
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
 For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the

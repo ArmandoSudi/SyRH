@@ -999,6 +999,24 @@ with sync_playwright() as p:
         page.locator("[data-test=positions-liste]").scroll_into_view_if_needed()
         shot(page, "78-suspension-brouillon")
 
+    # --- Retirement forecast (read only; before the exit shots retire Ilunga) ---
+    RETRAITE_SHOTS = {"81-retraites", "82-fiche-retraite"}
+    if not only or only & RETRAITE_SHOTS:
+        logout(page)
+        login(page, "demo.carriere")
+        # Uwimana overdue, Ilunga within 3 months, Lokwa within 12 (create_demo_agents).
+        page.goto(f"{BASE}/agents/retraites")
+        page.locator("[data-test=retraites-annee]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        tall(page, "81-retraites")
+        page.get_by_role("link", name="Ilunga Kasongo Jean-Pierre").click()
+        page.locator("[data-test=fiche-retraite]").wait_for()
+        page.wait_for_load_state("networkidle")
+        box = page.locator("header", has=page.locator("[data-test=fiche-retraite]")).bounding_box()
+        shot(page, "82-fiche-retraite", clip={"x": box["x"] - 16, "y": box["y"] - 16,
+                                              "width": box["width"] + 32,
+                                              "height": box["height"] + 32})
+
     # --- Exit (creates one: take these against the scratch servers) ------------
     SORTIE_SHOTS = {"79-fiche-sortie", "80-sortie-ajouter"}
     if not only or only & SORTIE_SHOTS:

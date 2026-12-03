@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.management.commands.create_demo_users import lier_comptes_demo
 from apps.agents.documents import create_document
-from apps.agents.durees import ajoute_mois
+from apps.agents.durees import Seuils, ajoute_mois
 from apps.agents.management.commands.demo_files import pdf, png
 from apps.agents.models import (
     Affectation,
@@ -333,6 +333,12 @@ SUSPENSIONS_DEMO = [
     },
 ]
 
+# The retirement forecast (retirement forecast, group 4): births set from today so these
+# agents reach the retirement age that many months from now: Ilunga within 3 months, Lokwa
+# within 12, and Uwimana a month ago, overdue without an exit. A career departure cannot be
+# shown: the demo contract types open in 2015, so no demo career reaches 30 years before 2045.
+RETRAITES_DEMO = {"ARPTC/0003/2010": 2, "ARPTC/0006/2014": 10, "ARPTC/0012/2024": -1}
+
 # An exit entered through the workflow (exit, group 5): Mavungu retires on the last day of
 # last month; demo.carriere enters it, demo.chef-bureau-carriere validates it and
 # demo.direction approves it.
@@ -559,8 +565,12 @@ class Command(BaseCommand):
         created = contacts = contracts = assignments = classifications = accounts = documents = (
             links
         ) = conjoints = enfants = fins = 0
+        today = timezone.localdate()
+        age_retraite = Seuils.au(today).age
         with transaction.atomic():
             for matricule, nom, postnom, prenom, sexe, naissance, lieu, *nationalite in AGENTS:
+                if matricule in RETRAITES_DEMO:
+                    naissance = ajoute_mois(today, RETRAITES_DEMO[matricule] - 12 * age_retraite)
                 agent, new = Agent.objects.get_or_create(
                     matricule=matricule,
                     defaults={

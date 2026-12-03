@@ -512,3 +512,24 @@ class DemoSortieTests(TestCase):
         self.assertEqual(agent.statut_au(timezone.localdate()), StatutAgent.SORTI)
         call_command("create_demo_agents", stdout=StringIO())
         self.assertEqual(Sortie.objects.count(), 1)
+
+
+class DemoRetraitesTests(TestCase):
+    """The demo retirement forecast (retirement forecast, group 4)."""
+
+    @override_settings(DEBUG=True)
+    def test_due_soon_and_overdue(self):
+        from django.utils import timezone
+
+        from .retraites import prevision
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        data = prevision(timezone.localdate(), horizon=2)
+        marques = {row["matricule"]: row["retraite"]["marque"]
+                   for rows in [data["en_retard"], *(g["agents"] for g in data["annees"])]
+                   for row in rows}  # fmt: skip
+        self.assertEqual(marques, {"ARPTC/0012/2024": "retard", "ARPTC/0003/2010": "3",
+                                   "ARPTC/0006/2014": "12"})  # fmt: skip
+        self.assertNotIn("ARPTC/0009/2018", marques)  # retired (Mavungu)

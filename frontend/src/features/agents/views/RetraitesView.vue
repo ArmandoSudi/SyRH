@@ -304,10 +304,7 @@ function compte(rows: LigneRetraite[]): string {
 
 .ligne {
   display: grid;
-  grid-template-columns: minmax(12rem, 2fr) minmax(10rem, 2fr) 7rem minmax(9rem, 1fr) minmax(
-      8rem,
-      1.5fr
-    );
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 6.5rem minmax(0, 1.2fr) minmax(0, 1.5fr);
   align-items: center;
   gap: var(--sy-space-2);
   padding: var(--sy-space-2) 0;
