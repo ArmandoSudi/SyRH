@@ -122,6 +122,10 @@ PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
 )
 
+# Correcting the alert types, which come with their calculator's migration: no creation
+# (alert engine D5, D19).
+TYPE_ALERTE_EDIT_PERMISSIONS = ("referentiels.view_typealerte", "referentiels.change_typealerte")
+
 # Reference data the Gestion de carrière profiles and the administrator edit.
 REFERENTIELS_EDIT_PERMISSIONS = (
     ORGANISATION_EDIT_PERMISSIONS
@@ -131,6 +135,7 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + DOCUMENT_EDIT_PERMISSIONS
     + SORTIE_EDIT_PERMISSIONS
     + PARAMETRE_EDIT_PERMISSIONS
+    + TYPE_ALERTE_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them

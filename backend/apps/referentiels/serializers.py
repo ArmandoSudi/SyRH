@@ -16,6 +16,7 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
@@ -335,3 +336,48 @@ class PeriodeSerializer(serializers.Serializer):
     def validate(self, attrs):
         attrs.setdefault("date", timezone.localdate())
         return attrs
+
+
+class TypeAlerteSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """An alert type (alert engine D5): HR corrects its label, lead times, active flag and
+    recipient groups; its code comes from the migration that created it and never changes.
+
+    The groups are a many-to-many: kept out of the model's full_clean() and saved with an
+    audit entry of their own, as the document types' allowed groups.
+    """
+
+    groupes = serializers.PrimaryKeyRelatedField(
+        queryset=Group.objects.all(), many=True, required=False
+    )
+    groupes_noms = serializers.SlugRelatedField(
+        source="groupes", slug_field="name", many=True, read_only=True
+    )
+
+    class Meta:
+        model = TypeAlerte
+        fields = [
+            "id",
+            "code",
+            "nom",
+            "delais_jours",
+            "actif",
+            "groupes",
+            "groupes_noms",
+            *BASE_FIELDS,
+        ]
+        read_only_fields = ["code"]
+        extra_kwargs = {"delais_jours": {"allow_empty": True}}  # the model says it in French
+
+    def validate(self, attrs):
+        groupes = attrs.pop("groupes", None)
+        attrs = super().validate(attrs)
+        if groupes is not None:
+            attrs["groupes"] = groupes
+        return attrs
+
+    def update(self, instance, validated_data):
+        groupes = validated_data.pop("groupes", None)
+        instance = super().update(instance, validated_data)
+        if groupes is not None:
+            instance.set_groupes(groupes, auteur=instance.modifie_par)
+        return instance

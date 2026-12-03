@@ -8,6 +8,7 @@ Document types and the documents each event requires (specs/2026-11-19-document-
 Exit reasons and suspension types (specs/2026-11-19-exit-suspension-reasons).
 Banks (specs/2026-11-19-banks).
 General parameters (specs/2026-11-20-general-parameters).
+Alert types (specs/2026-12-03-alert-engine).
 
 Rules that only read the row itself are database constraints; rules that read
 other rows (levels, periods, fixed fields) live in check_rules(), called by
@@ -21,7 +22,7 @@ from datetime import date
 from typing import NamedTuple
 
 from django.contrib.postgres.constraints import ExclusionConstraint
-from django.contrib.postgres.fields import DateRangeField, RangeOperators
+from django.contrib.postgres.fields import ArrayField, DateRangeField, RangeOperators
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Case, F, Func, IntegerField, Q, Value, When
@@ -1557,3 +1558,109 @@ class Parametre(BaseModel):
     def save(self, **kwargs):
         self.check_rules()
         super().save(**kwargs)
+
+
+DELAI_MAX = 730
+DELAIS_MAX = 10
+DELAIS_REQUIS = "Indiquez au moins un délai d'alerte."
+DELAI_HORS_BORNES = "Chaque délai est un nombre de jours de 1 à {max}."
+DELAIS_EN_DOUBLE = "Un délai figure deux fois : {jours} jours."
+DELAIS_TROP = f"Au plus {DELAIS_MAX} délais par type d'alerte."
+
+
+class TypeAlerte(BaseModel):
+    """A kind of deadline the alert engine watches, such as a child reaching the age limit
+    (alert engine D5 to D7).
+
+    Each type matches a calculator registered in code (apps.alertes.registre): its rows are
+    created by the migration of the phase that brings the calculator, never through the API,
+    and its code never changes. HR sets the lead times and the groups who receive its
+    alerts; a change applies from the next run. Not dated: the run journal says which values
+    a run used.
+    """
+
+    module = "referentiels"
+
+    code = models.CharField("code", max_length=40, unique=True)
+    nom = models.CharField("nom", max_length=150)
+    delais_jours = ArrayField(
+        models.PositiveSmallIntegerField(),
+        verbose_name="délais d'alerte (jours)",
+        help_text="Nombre de jours avant l'échéance où l'alerte s'ouvre, par exemple 90 et 30.",
+    )
+    actif = models.BooleanField(
+        "actif", default=True, help_text="Un type inactif n'ouvre plus d'alerte."
+    )
+    groupes = models.ManyToManyField(
+        "auth.Group",
+        verbose_name="profils destinataires",
+        blank=True,
+        related_name="+",
+        help_text="Profils qui lisent les alertes de ce type.",
+    )
+
+    class Meta:
+        verbose_name = "type d'alerte"
+        verbose_name_plural = "types d'alerte"
+        ordering = ["nom"]
+        default_permissions = ("view", "change")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(delais_jours__len__gte=1),
+                name="typealerte_au_moins_un_delai",
+                violation_error_message=DELAIS_REQUIS,
+            ),
+            models.CheckConstraint(
+                condition=Q(delais_jours__len__lte=DELAIS_MAX),
+                name="typealerte_delais_max",
+                violation_error_message=DELAIS_TROP,
+            ),
+        ]
+
+    def __str__(self):
+        return self.nom
+
+    def normalise(self) -> None:
+        """Lead times are kept from the largest to the smallest."""
+        if self.delais_jours:
+            self.delais_jours = sorted(self.delais_jours, reverse=True)
+
+    def check_delais(self) -> None:
+        delais = list(self.delais_jours or [])
+        if not delais:
+            raise_if({"delais_jours": [DELAIS_REQUIS]})
+        if any(not 1 <= jours <= DELAI_MAX for jours in delais):
+            raise_if({"delais_jours": [DELAI_HORS_BORNES.format(max=DELAI_MAX)]})
+        doubles = sorted({jours for jours in delais if delais.count(jours) > 1})
+        if doubles:
+            raise_if({"delais_jours": [DELAIS_EN_DOUBLE.format(jours=doubles[0])]})
+
+    def clean(self):
+        super().clean()
+        self.check_delais()
+        self.normalise()
+
+    def save(self, **kwargs):
+        self.check_delais()
+        self.normalise()
+        super().save(**kwargs)
+
+    @property
+    def horizon(self) -> int:
+        """The largest lead time: how far ahead the engine looks."""
+        return max(self.delais_jours)
+
+    def set_groupes(self, groupes, auteur=None) -> None:
+        """Replace the recipient groups, with an audit entry of what was added and removed."""
+        from apps.audit import service
+
+        before = service.m2m_snapshot(self, ["groupes"])
+        self.groupes.set(groupes)
+        after = service.m2m_snapshot(self, ["groupes"])
+        service.record(
+            self,
+            service.Action.MODIFICATION,
+            service.m2m_changes(type(self), before, after),
+            module=self.module,
+            auteur=auteur,
+        )
