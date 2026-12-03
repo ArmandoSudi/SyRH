@@ -39,7 +39,7 @@ the work is merged.
 - New dependency and migrations `referentiels.0017`, `referentiels.0018` and `alertes.0001`:
   run `uv sync`, then `migrate`. `create_demo_agents` adds a second child near 25 and computes
   the alerts; user guide section with screenshots.
-<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 c956847 7ecb46c 51e668d 5639901 15edfb8 1704a86 946c06d 8404151 d8e9432 ea8d9ca c85f28b 27b8cd6 -->
+<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 c956847 7ecb46c 51e668d 5639901 15edfb8 1704a86 946c06d 8404151 d8e9432 ea8d9ca c85f28b 27b8cd6 2938b47 -->
 
 ## 2026-12-02
 
