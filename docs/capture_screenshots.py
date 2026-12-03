@@ -1083,6 +1083,31 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot(page, "88-referentiels-sanctions")
 
+    # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
+    # whose children David and Esther reach 25 within 90 and 30 days) ---
+    if not only or "89-alertes" in only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/alertes")
+        page.locator("[data-test=alertes] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "89-alertes")
+
+    if not only or only & {"90-referentiels-alertes", "91-type-alerte-modifier"}:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-alertes]").click()
+        page.locator("[data-test=types-alerte] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "90-referentiels-alertes")
+        page.locator("[data-test=type-alerte-modifier]").first.click()
+        page.locator("[data-test=type-alerte-form]").wait_for()
+        page.locator("[data-test=type-alerte-delais]").fill("120, 60, 30")
+        page.wait_for_timeout(300)
+        shot(page, "91-type-alerte-modifier")
+        page.keyboard.press("Escape")
+
     # --- Retirement forecast (read only; before the exit shots retire Ilunga) ---
     RETRAITE_SHOTS = {"81-retraites", "82-fiche-retraite"}
     if not only or only & RETRAITE_SHOTS:

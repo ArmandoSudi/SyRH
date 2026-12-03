@@ -23,10 +23,11 @@ in **bold**.
 6. [Agents](#6-agents)
 7. [Agents' supporting documents (Pièces des agents)](#7-agents-supporting-documents-pièces-des-agents)
 8. [Validations](#8-validations)
-9. [The audit log (Journal d'audit)](#9-the-audit-log-journal-daudit)
-10. [System status (Système)](#10-system-status-système)
-11. [Using SyRH on a smaller screen](#11-using-syrh-on-a-smaller-screen)
-12. [Common questions](#12-common-questions)
+9. [Alerts (Alertes)](#9-alerts-alertes)
+10. [The audit log (Journal d'audit)](#10-the-audit-log-journal-daudit)
+11. [System status (Système)](#11-system-status-système)
+12. [Using SyRH on a smaller screen](#12-using-syrh-on-a-smaller-screen)
+13. [Common questions](#13-common-questions)
 
 ---
 
@@ -518,7 +519,7 @@ Gestion de carrière.
 A reorganisation, a reform, a rename or a merger is recorded by closing the old row on a date and
 opening the new one, never by deleting it, so the history stays readable. The administration site
 (`/admin/`) still offers the same lists to the administrator, as a fallback. Every change is recorded in the
-[audit log](#9-the-audit-log-journal-daudit).
+[audit log](#10-the-audit-log-journal-daudit).
 
 ## 6. Agents
 
@@ -1285,7 +1286,59 @@ to the entries submitted afterwards. At first, the hiring and the promotion need
 
 ![The approval rule of each type of entry](./screenshots/43-circuits-validation.png)
 
-## 9. The audit log (Journal d'audit)
+## 9. Alerts (Alertes)
+
+Every morning SyRH looks for the deadlines coming up and opens an **alert** for each one that
+enters one of its lead times, for example 90 then 30 days before. For now it watches one
+deadline: a **child reaching 25 completed years**, the day it stops being a dependant. The
+career deadlines (end of probation, end of contract, retirement, end of suspension, end of
+interim) come next.
+
+The **Alertes** entry of the side menu shows only for the profiles that receive at least one
+kind of alert: at first Administration du personnel, its chef de service and the Direction RH.
+
+![The open alerts](./screenshots/89-alertes.png)
+
+Each row shows the **Échéance** (the due date) with how far off it is, red within 30 days and
+orange within 90, the agent (a link to their file), what the alert is about (the child, with
+their birth date), the type of alert and the **Délai atteint**: the lead time that opened it. A
+deadline found 20 days ahead has two rows, one for 90 days and one for 30.
+
+- **Ouvertes** is the default: the deadlines still ahead, soonest first.
+- **Échues** lists the alerts whose day has passed, **Résolues** those whose deadline went away
+  (the child's end of dependant status was validated earlier, the agent left, the birth date was
+  corrected). Both show the closed alerts of the last 90 days, with the day they closed.
+- **Type d'alerte** keeps one kind of alert.
+
+Nothing is entered on this page: an alert closes by itself on the next morning's run once its
+deadline has passed or gone away.
+
+**Dernier calcul.** The line above the list says when the last run took place and what it
+opened, marked past due and resolved. It turns **orange** when no run has taken place today yet
+and **red** when the last run failed: tell the system administrator, who reads the error in
+Référentiels.
+
+### Alert types (Référentiels → Alertes)
+
+The **Alertes** tab of Référentiels lists each type of alert with its lead times, the profiles
+who receive it and whether it is active. The **Dernier calcul** line is repeated above the
+list; for the system administrator, a failed run shows its error there.
+
+![The alert types and the last run](./screenshots/90-referentiels-alertes.png)
+
+The profiles that edit the reference data click the pencil at the end of a row to change:
+
+- the **Délais**: days before the due date, 1 to 730, separated by commas, for example
+  `120, 60, 30`;
+- the **Profils destinataires**: who reads the alerts of this type;
+- **Actif**: an inactive type opens no alert, and its open alerts are resolved on the next run.
+
+![Changing the lead times of an alert type](./screenshots/91-type-alerte-modifier.png)
+
+A change applies from the next morning's run; an alert already open stays open. Every change is
+recorded in the audit log.
+
+## 10. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,
 and the values before and after. Nobody can change or delete an entry.
@@ -1324,7 +1377,7 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 10. System status (Système)
+## 11. System status (Système)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
@@ -1335,7 +1388,7 @@ the state of the API and the database version. If SyRH cannot reach its server, 
 The **Design** entry, also for the system administrator, shows the colours and components SyRH is
 built with. End users do not need it.
 
-## 11. Using SyRH on a smaller screen
+## 12. Using SyRH on a smaller screen
 
 On a narrow window or a tablet, the side menu shrinks to icons. Hover over an icon to see the
 module's name. The agent search field is hidden, and the buttons of the Référentiels screen move
@@ -1343,7 +1396,7 @@ to their own line.
 
 ![Référentiels on a narrow screen: the side menu shows icons only](./screenshots/21-narrow-screen.png)
 
-## 12. Common questions
+## 13. Common questions
 
 **I forgot my password.**
 Ask the system administrator to set a new one, then change it from your account menu
