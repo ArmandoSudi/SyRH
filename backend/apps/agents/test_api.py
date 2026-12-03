@@ -104,6 +104,7 @@ class AgentApiTests(TestCase):
                 "interim_actuel": None,
                 "reprise_attendue": None,
                 "date_sortie": None,
+                "retraite_prevue": None,
                 "engagement": None,
                 "conjoints": [],
                 "enfants": [],

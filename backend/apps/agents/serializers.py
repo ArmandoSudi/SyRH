@@ -4,10 +4,10 @@ from rest_framework import serializers
 
 from apps.core.models import BASE_FIELDS
 from apps.core.serializers import BaseModelSerializer
-from apps.referentiels.models import TypeDocument
+from apps.referentiels.models import ParametreManquant, TypeDocument
 from apps.validations.models import Decision, StatutOperation
 
-from .durees import age_au, anciennete_au
+from .durees import age_au, anciennete_au, retraite_prevue
 from .models import (
     Affectation,
     Agent,
@@ -209,6 +209,7 @@ class AgentDetailSerializer(AgentSerializer):
     interim_actuel = serializers.SerializerMethodField()
     reprise_attendue = serializers.SerializerMethodField()
     date_sortie = serializers.SerializerMethodField()
+    retraite_prevue = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
@@ -228,6 +229,7 @@ class AgentDetailSerializer(AgentSerializer):
             "interim_actuel",
             "reprise_attendue",
             "date_sortie",
+            "retraite_prevue",
             "engagement",
             "conjoints",
             "enfants",
@@ -279,6 +281,15 @@ class AgentDetailSerializer(AgentSerializer):
         """The last day in service once the agent is out (exit D8), or None."""
         sortie = agent.sortie_au(self.context["aujourdhui"])
         return sortie.date_sortie if sortie else None
+
+    def get_retraite_prevue(self, agent) -> dict | None:
+        """The forecast retirement (retirement forecast D12): none once out of service or
+        while a retirement parameter has no value today."""
+        try:
+            retraite = retraite_prevue(agent, self.context["aujourdhui"])
+        except ParametreManquant:
+            return None
+        return retraite.as_dict() if retraite else None
 
     def get_engagement(self, agent) -> dict | None:
         """The hiring's operation while it is not validated, else None (validation D19)."""
