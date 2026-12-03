@@ -118,3 +118,11 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 - **The view permission is Django's own** (D14): `agents.view_sanction`. The Auditeur gets it
   through a new `READ_PERMISSIONS` list in `roles.py`, so its demo account does not become
   Django-admin staff (`EXTRA_PERMISSIONS` gives that).
+- **The decision documents stay in Pièces des agents** (D14): a reader without
+  `agents.view_sanction` no longer sees the sanction in the timeline, but the decision document
+  itself is listed on the agent's documents page unless its document type is confidential. Make
+  DEC confidential, or give sanctions their own confidential document type, if that matters.
+- **Amounts in francs** (D5): `toLocaleString('fr-FR')` groups digits with a narrow no-break
+  space the app's font does not draw; `formatFrancs` uses a no-break space instead.
+- **Demo agent** (group 5): the entries go to Bahati (`ARPTC/0005/2012`), who is not linked to a
+  demo account, so no demo user sees their own sanctions.

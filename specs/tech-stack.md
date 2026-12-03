@@ -186,6 +186,17 @@ specs/              this constitution
   prefetched, the exit selected so `Agent.sortie_au` needs no query) and its `.xlsx`; served at
   `/api/agents/retraites/` and `retraites/export/` to every agent reader; the agent detail
   returns `retraite_prevue`.
+- **Sanctions and distinctions** (roadmap 3.8): `referentiels.TypeSanction` (`retenue`, `datee`)
+  and `TypeDistinction` (`montant`), dated with their required document; `RegleFixeMixin` freezes
+  those flags once a type is used. `agents.Sanction` and `agents.Distinction` share the abstract
+  `DecisionAgent` (type open on the date of effect, under contract, `check_apres_sortie`, decision
+  on or before the date of effect, the type's fields required and others refused). Each opens an
+  operation of its kind (Sanction approval on, Distinction off). `Sanction.retenue_au(jour)` and
+  `fin_retenue()` give the deduction of validated rows for pay (Milestone 6). Reading sanctions
+  needs `agents.view_sanction`, given to the Carrière profiles, the Direction RH and, through
+  `roles.READ_PERMISSIONS` (no staff flag), the Auditeur; `pieces.voit_evenement()` drops them
+  from the timeline and refuses their pieces for other readers. Entered through
+  `/api/agents/<id>/sanctions/` and `/distinctions/`.
 - **The circuit reads interims**: in `circuit._titulaires()`, a validated interim in force holds
   its function's level in its unit for the day and the assignment holder at that level steps
   aside, for validations and approvals alike; the author's own level stays their assignment's.
