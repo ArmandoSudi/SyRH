@@ -17,6 +17,12 @@ import {
   type ClassementPrecedent,
 } from '@/features/agents/api/classements'
 import { listInterims, type InterimLigne } from '@/features/agents/api/interims'
+import {
+  listDistinctions,
+  listSanctions,
+  type Distinction,
+  type Sanction,
+} from '@/features/agents/api/sanctions'
 import { getSortie, type Sortie } from '@/features/agents/api/sortie'
 import {
   listSuspensions,
@@ -27,8 +33,11 @@ import {
 import AffectationDialog from '@/features/agents/components/AffectationDialog.vue'
 import { changementEnCours, dernierClassement } from '@/features/agents/components/carriere'
 import ClassementDialog from '@/features/agents/components/ClassementDialog.vue'
+import DistinctionDialog from '@/features/agents/components/DistinctionDialog.vue'
 import InterimDialog from '@/features/agents/components/InterimDialog.vue'
 import RepriseDialog from '@/features/agents/components/RepriseDialog.vue'
+import SanctionDialog from '@/features/agents/components/SanctionDialog.vue'
+import { effetSanction, formatFrancs } from '@/features/agents/components/sanctions'
 import SortieDialog from '@/features/agents/components/SortieDialog.vue'
 import SuspensionDialog from '@/features/agents/components/SuspensionDialog.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -39,8 +48,9 @@ import { formatDate } from '@/shared/utils/dates'
  * The agent's career, newest first: posts (old → new unit and function, transfers D14)
  * and classifications (old → new grade, promotions D14), each with its kind, effective
  * date, decision and workflow status; then the interims the agent holds or in which they
- * are replaced (interims D14). Gestion de carrière records a transfer, a promotion, an
- * advancement or an interim here and corrects a draft or rejected one.
+ * are replaced (interims D14), and the sanctions and distinctions (sanctions and
+ * distinctions D15; sanctions only for readers holding agents.view_sanction, D14).
+ * Gestion de carrière records each of them here and corrects a draft or rejected one.
  */
 const props = defineProps<{ agentId: number }>()
 const emit = defineEmits<{ change: [] }>()
@@ -53,6 +63,8 @@ const affectations = ref<AffectationHistorique[]>([])
 const interims = ref<InterimLigne[]>([])
 const chaines = ref<ChaineSuspension[]>([])
 const sortie = ref<Sortie | null>(null)
+const sanctions = ref<Sanction[]>([])
+const distinctions = ref<Distinction[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -60,13 +72,18 @@ async function charger() {
   loading.value = true
   error.value = null
   try {
-    const [c, a, i, s, so] = await Promise.all([
+    const [c, a, i, s, so, sa, di] = await Promise.all([
       listClassements(props.agentId),
       listAffectations(props.agentId),
       listInterims(props.agentId),
       listSuspensions(props.agentId),
       getSortie(props.agentId),
+      // Sanctions are read only with their permission; other readers never ask (D14).
+      auth.can('agents.view_sanction') ? listSanctions(props.agentId) : Promise.resolve([]),
+      listDistinctions(props.agentId),
     ])
+    sanctions.value = sa
+    distinctions.value = di
     sortie.value = so
     classements.value = c
     affectations.value = a
@@ -227,6 +244,48 @@ function ouvrirReprise(chaine: ChaineSuspension, reprise: Reprise | null) {
   reprisePeriode.value = derniere(chaine)
   repriseChoisie.value = reprise
   repriseDialogue.value = true
+}
+
+// Sanctions and distinctions, one list newest first (sanctions and distinctions D15).
+type LigneDecision =
+  | { genre: 'sanction'; cle: string; row: Sanction }
+  | { genre: 'distinction'; cle: string; row: Distinction }
+const decisions = computed<LigneDecision[]>(() =>
+  [
+    ...sanctions.value.map((row) => ({ genre: 'sanction' as const, cle: `s${row.id}`, row })),
+    ...distinctions.value.map((row) => ({
+      genre: 'distinction' as const,
+      cle: `d${row.id}`,
+      row,
+    })),
+  ].sort((a, b) => b.row.date_effet.localeCompare(a.row.date_effet) || b.row.id - a.row.id),
+)
+function effetDecision(ligne: LigneDecision): string {
+  if (ligne.genre === 'sanction') return effetSanction(ligne.row)
+  return ligne.row.montant ? formatFrancs(ligne.row.montant) : ''
+}
+const peutAjouterSanction = computed(() => auth.can('agents.add_sanction') && !sorti.value)
+const peutAjouterDistinction = computed(() => auth.can('agents.add_distinction') && !sorti.value)
+function peutCorrigerDecision(ligne: LigneDecision) {
+  return (
+    auth.can(`agents.change_${ligne.genre}`) &&
+    !!ligne.row.operation &&
+    modifiable(ligne.row.operation.statut)
+  )
+}
+
+const sanctionDialogue = ref(false)
+const sanctionChoisie = ref<Sanction | null>(null)
+const distinctionDialogue = ref(false)
+const distinctionChoisie = ref<Distinction | null>(null)
+function ouvrirDecision(ligne: LigneDecision | null, genre: LigneDecision['genre']) {
+  if (genre === 'sanction') {
+    sanctionChoisie.value = ligne?.genre === 'sanction' ? ligne.row : null
+    sanctionDialogue.value = true
+  } else {
+    distinctionChoisie.value = ligne?.genre === 'distinction' ? ligne.row : null
+    distinctionDialogue.value = true
+  }
 }
 
 // Exit (exit D15).
@@ -504,6 +563,85 @@ defineExpose({ charger })
         </small>
       </div>
 
+      <h3 class="sous-titre">Sanctions et distinctions</h3>
+      <ol v-if="decisions.length" class="historique" data-test="decisions-liste">
+        <li
+          v-for="ligne in decisions"
+          :key="ligne.cle"
+          :class="{ rejete: ligne.row.operation?.statut === 'rejetee', [ligne.genre]: true }"
+          data-test="decision-ligne"
+        >
+          <div class="entete">
+            <Tag
+              :value="ligne.genre === 'sanction' ? 'Sanction' : 'Distinction'"
+              :severity="ligne.genre === 'sanction' ? 'danger' : 'success'"
+              data-test="decision-genre"
+            />
+            <span class="genre">{{ ligne.row.type_nom }}</span>
+            <span class="sy-num sy-muted">{{ formatDate(ligne.row.date_effet) }}</span>
+            <Tag
+              v-if="ligne.row.operation && ligne.row.operation.statut !== 'validee'"
+              :value="ligne.row.operation.statut_libelle"
+              :severity="statutOperationSeverity(ligne.row.operation.statut)"
+              data-test="decision-statut"
+            />
+          </div>
+          <div v-if="effetDecision(ligne)" class="sy-num" data-test="decision-effet">
+            {{ effetDecision(ligne) }}
+          </div>
+          <div v-if="ligne.row.motif" data-test="decision-motif">{{ ligne.row.motif }}</div>
+          <div v-if="ligne.row.reference_decision" class="sy-muted">
+            Décision {{ ligne.row.reference_decision }} du
+            {{ formatDate(ligne.row.date_decision) }}
+          </div>
+          <div
+            v-if="ligne.row.operation?.statut === 'rejetee' && ligne.row.operation.dernier_motif"
+            class="motif"
+          >
+            Rejetée : « {{ ligne.row.operation.dernier_motif }} »
+          </div>
+          <Button
+            v-if="peutCorrigerDecision(ligne)"
+            label="Corriger"
+            icon="pi pi-pencil"
+            size="small"
+            text
+            class="sy-no-print"
+            data-test="decision-corriger"
+            @click="ouvrirDecision(ligne, ligne.genre)"
+          />
+        </li>
+      </ol>
+      <p v-else class="sy-muted" data-test="decisions-vide">
+        {{
+          auth.can('agents.view_sanction')
+            ? 'Aucune sanction ni distinction enregistrée.'
+            : 'Aucune distinction enregistrée.'
+        }}
+      </p>
+      <div v-if="peutAjouterSanction || peutAjouterDistinction" class="actions-carte sy-no-print">
+        <Button
+          v-if="peutAjouterSanction"
+          label="Nouvelle sanction"
+          icon="pi pi-plus"
+          size="small"
+          severity="secondary"
+          outlined
+          data-test="sanction-ajouter"
+          @click="ouvrirDecision(null, 'sanction')"
+        />
+        <Button
+          v-if="peutAjouterDistinction"
+          label="Nouvelle distinction"
+          icon="pi pi-plus"
+          size="small"
+          severity="secondary"
+          outlined
+          data-test="distinction-ajouter"
+          @click="ouvrirDecision(null, 'distinction')"
+        />
+      </div>
+
       <h3 class="sous-titre">Intérims</h3>
       <ol v-if="interims.length" class="historique" data-test="interims-liste">
         <li
@@ -675,6 +813,20 @@ defineExpose({ charger })
         :periode="reprisePeriode"
         :reprise="repriseChoisie"
         @enregistre="enregistre('Reprise de service enregistrée.')"
+      />
+      <SanctionDialog
+        v-if="auth.can('agents.add_sanction') || auth.can('agents.change_sanction')"
+        v-model:visible="sanctionDialogue"
+        :agent-id="agentId"
+        :sanction="sanctionChoisie"
+        @enregistre="enregistre('Sanction enregistrée.')"
+      />
+      <DistinctionDialog
+        v-if="auth.can('agents.add_distinction') || auth.can('agents.change_distinction')"
+        v-model:visible="distinctionDialogue"
+        :agent-id="agentId"
+        :distinction="distinctionChoisie"
+        @enregistre="enregistre('Distinction enregistrée.')"
       />
       <InterimDialog
         v-if="auth.can('agents.add_interim') || auth.can('agents.change_interim')"

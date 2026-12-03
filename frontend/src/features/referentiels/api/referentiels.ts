@@ -148,6 +148,28 @@ export interface TypeSuspension extends Periode {
   renouvellements_max: number | null
 }
 
+/** A disciplinary sanction type (sanctions and distinctions D1, D2). */
+export interface TypeSanction extends Periode {
+  code: string
+  nom: string
+  type_document: number
+  type_document_libelle: string
+  /** The sanction withholds part of the salary: a rate and a number of months. */
+  retenue: boolean
+  /** The sanction runs to an end date (a mise à pied). */
+  datee: boolean
+}
+
+/** A distinction type (D1, D2). */
+export interface TypeDistinction extends Periode {
+  code: string
+  nom: string
+  type_document: number
+  type_document_libelle: string
+  /** The distinction comes with a one-off amount. */
+  montant: boolean
+}
+
 /** A bank agents are paid through (banks D17); swift is "" when unknown. */
 export interface Banque extends Periode {
   code: string
@@ -242,6 +264,16 @@ export function fetchMotifsSortie(options: PeriodeOptions = {}): Promise<MotifSo
 /** Suspension types open on a date, by name, or all with toutes. */
 export function fetchTypesSuspension(options: PeriodeOptions = {}): Promise<TypeSuspension[]> {
   return request<TypeSuspension[]>(`/api/referentiels/types-suspension/${periode(options)}`)
+}
+
+/** Sanction types open on a date, by name, or all with toutes. */
+export function fetchTypesSanction(options: PeriodeOptions = {}): Promise<TypeSanction[]> {
+  return request<TypeSanction[]>(`/api/referentiels/types-sanction/${periode(options)}`)
+}
+
+/** Distinction types open on a date, by name, or all with toutes. */
+export function fetchTypesDistinction(options: PeriodeOptions = {}): Promise<TypeDistinction[]> {
+  return request<TypeDistinction[]>(`/api/referentiels/types-distinction/${periode(options)}`)
 }
 
 /** Banks open on a date (the API defaults to today), by name, or all with toutes. */

@@ -102,6 +102,27 @@ describe('detailEvenement', () => {
     )
   })
 
+  it('describes a sanction and a distinction with their effect (sanctions and distinctions D15)', () => {
+    const sanction = {
+      id: 3,
+      type_nom: 'Mise à pied',
+      date_effet: '2025-03-10',
+      date_fin: '2025-03-24',
+      taux_retenue: 100,
+      mois_retenue: 1,
+      motif: 'Absences',
+      reference_decision: 'DEC/SAN/1',
+      date_decision: '2025-03-01',
+    }
+    expect(detailEvenement(evenement({ modele: 'sanction', details: sanction }))).toBe(
+      'Mise à pied · du 10/03/2025 au 24/03/2025 · retenue de 100 % pendant 1 mois · Absences · décision DEC/SAN/1 du 01/03/2025',
+    )
+    const prime = { id: 4, type_nom: 'Prime exceptionnelle', montant: 250000, motif: '' }
+    expect(detailEvenement(evenement({ modele: 'distinction', details: prime }))).toBe(
+      `Prime exceptionnelle · ${(250000).toLocaleString('fr-FR')} FC`,
+    )
+  })
+
   it('describes a suspension, a renewal and a reprise (suspensions D12)', () => {
     const details = {
       id: 3,

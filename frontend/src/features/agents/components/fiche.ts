@@ -1,6 +1,7 @@
 import type { Anciennete } from '@/features/agents/api/agents'
 import type { EvenementEtat, OperationEvenement } from '@/features/agents/api/evenements'
 import type { Unite } from '@/features/referentiels/api/referentiels'
+import { effetSanction, formatFrancs } from '@/features/agents/components/sanctions'
 import { formatDate } from '@/shared/utils/dates'
 
 /** Nom, postnom and prénom, as the file prints them. */
@@ -105,6 +106,20 @@ export function detailEvenement(evenement: EvenementEtat): string {
         : ''
       return `Reprise le ${formatDate(d.date_reprise)}, fin de la suspension (${d.type_nom}) commencée le ${formatDate(d.suspension_debut)}${decision}`
     }
+    case 'sanction':
+    case 'distinction': {
+      // Sanctions and distinctions D15: the type, its effect, the reason and the decision.
+      const effet =
+        evenement.modele === 'sanction'
+          ? effetSanction(d)
+          : d.montant
+            ? formatFrancs(d.montant)
+            : ''
+      const decision = d.reference_decision
+        ? ` · décision ${d.reference_decision} du ${formatDate(d.date_decision)}`
+        : ''
+      return [d.type_nom, effet, d.motif].filter(Boolean).join(' · ') + decision
+    }
   }
 }
 
@@ -120,6 +135,8 @@ export const MODELE_LIBELLE: Record<EvenementEtat['modele'], string> = {
   suspension: 'Suspension',
   reprise: 'Reprise de service',
   sortie: 'Sortie',
+  sanction: 'Sanction',
+  distinction: 'Distinction',
 }
 
 /** One step of the timeline: the rows of one event on one day (D5). */

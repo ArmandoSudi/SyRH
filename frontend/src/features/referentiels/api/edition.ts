@@ -8,6 +8,8 @@ export type TableEditable =
   | 'banques'
   | 'motifs-sortie'
   | 'types-suspension'
+  | 'types-sanction'
+  | 'types-distinction'
   | 'parametres'
   | 'sites'
   | 'unites'
