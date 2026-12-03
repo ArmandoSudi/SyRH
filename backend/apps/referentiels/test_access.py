@@ -158,7 +158,7 @@ class PermissionTests(TestCase):
         )
 
     def test_editors_hold_view_add_change_on_exit_and_suspension_reasons(self):
-        self.assertEqual(len(SORTIE_EDIT_PERMISSIONS), 6)
+        self.assertEqual(len(SORTIE_EDIT_PERMISSIONS), 12)
         for permission in SORTIE_EDIT_PERMISSIONS:
             with self.subTest(permission):
                 self.assertEqual(self.holders(permission), EDITORS)

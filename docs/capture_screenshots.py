@@ -999,6 +999,90 @@ with sync_playwright() as p:
         page.locator("[data-test=positions-liste]").scroll_into_view_if_needed()
         shot(page, "78-suspension-brouillon")
 
+    # --- Sanctions and distinctions (creates two: take these against the scratch servers) ---
+    SANCTION_SHOTS = {"83-fiche-sanctions", "84-sanction-ajouter", "85-sanction-brouillon",
+                      "86-distinction-ajouter", "87-fiche-sanctions-lecteur",
+                      "88-referentiels-sanctions"}  # fmt: skip
+    if not only or only & SANCTION_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        def decisions(name: str) -> None:
+            page.wait_for_load_state("networkidle")
+            box = page.locator("[data-test=decisions-liste]").bounding_box()
+            page.mouse.wheel(0, box["y"] - 140)
+            page.wait_for_timeout(300)
+            shot(page, name)
+
+        logout(page)
+        login(page, "demo.carriere")
+        # Bahati: a validated blâme, a distinction, a retenue awaiting approval.
+        bahati = agent_id("ARPTC/0005/2012")
+        page.goto(f"{BASE}/agents/{bahati}")
+        page.locator("[data-test=decision-ligne]").first.wait_for()
+        decisions("83-fiche-sanctions")
+
+    if not only or only & {"84-sanction-ajouter", "85-sanction-brouillon"}:
+        # A two-week mise à pied from today, with its deduction.
+        aujourdhui = date.today()
+        page.locator("[data-test=sanction-ajouter]").click()
+        page.locator("[data-test=sanction-dialog]").wait_for()
+        page.locator("[data-test=sa-type]").click()
+        page.get_by_role("option", name="Mise à pied").click()
+        page.locator("[data-test=sa-date-effet] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        fin = aujourdhui + timedelta(days=13)
+        page.locator("[data-test=sa-date-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=sa-taux] input").fill("100")
+        page.locator("[data-test=sa-mois] input").fill("1")
+        page.locator("[data-test=sa-motif]").fill("Abandon de poste du 2 au 6 novembre")
+        page.locator("[data-test=sa-reference]").fill("DEC/DG/2026/210")
+        page.locator("[data-test=sa-date-decision] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+        shot(page, "84-sanction-ajouter")
+        page.locator("[data-test=sanction-enregistrer]").click()
+        page.locator("[data-test=sanction-dialog]").wait_for(state="hidden")
+        page.locator("[data-test=decision-corriger]").first.wait_for()
+        decisions("85-sanction-brouillon")
+
+    if not only or "86-distinction-ajouter" in only:
+        aujourdhui = date.today()
+        page.locator("[data-test=distinction-ajouter]").click()
+        page.locator("[data-test=distinction-dialog]").wait_for()
+        page.locator("[data-test=di-type]").click()
+        page.get_by_role("option", name="Prime exceptionnelle").click()
+        page.locator("[data-test=di-date-effet] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=di-montant] input").fill("250000")
+        page.locator("[data-test=di-motif]").fill("Bilan des autorisations 2026")
+        page.locator("[data-test=di-reference]").fill("DEC/DG/2026/211")
+        page.locator("[data-test=di-date-decision] input").fill(aujourdhui.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(500)
+        shot(page, "86-distinction-ajouter")
+        page.locator("[data-test=distinction-enregistrer]").dispatch_event("click")
+        page.locator("[data-test=distinction-dialog]").wait_for(state="hidden")
+
+    if not only or "87-fiche-sanctions-lecteur" in only:
+        # Social reads the agent file but not the sanctions (sanctions and distinctions D14).
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0005/2012')}")
+        page.locator("[data-test=decision-ligne]").first.wait_for()
+        decisions("87-fiche-sanctions-lecteur")
+
+    if not only or "88-referentiels-sanctions" in only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-sanctions]").click()
+        page.locator("[data-test=types-sanction] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "88-referentiels-sanctions")
+
     # --- Retirement forecast (read only; before the exit shots retire Ilunga) ---
     RETRAITE_SHOTS = {"81-retraites", "82-fiche-retraite"}
     if not only or only & RETRAITE_SHOTS:

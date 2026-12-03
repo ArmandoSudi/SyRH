@@ -184,6 +184,46 @@ export const EDITIONS: Record<TableEditable, Edition> = {
       },
     ],
   },
+  'types-sanction': {
+    table: 'types-sanction',
+    modele: 'typesanction',
+    un: 'un type de sanction',
+    confirmation: 'Type de sanction enregistré.',
+    champs: [
+      CODE,
+      NOM,
+      PIECE,
+      {
+        nom: 'retenue',
+        libelle: 'Retenue sur traitement',
+        genre: 'oui-non',
+        aide: 'La sanction retient une part du salaire ; ne change plus une fois utilisée.',
+      },
+      {
+        nom: 'datee',
+        libelle: 'Avec période',
+        genre: 'oui-non',
+        aide: "La sanction court jusqu'à une date de fin (mise à pied).",
+      },
+    ],
+  },
+  'types-distinction': {
+    table: 'types-distinction',
+    modele: 'typedistinction',
+    un: 'un type de distinction',
+    confirmation: 'Type de distinction enregistré.',
+    champs: [
+      CODE,
+      NOM,
+      PIECE,
+      {
+        nom: 'montant',
+        libelle: 'Avec montant',
+        genre: 'oui-non',
+        aide: "La distinction s'accompagne d'une somme versée une fois.",
+      },
+    ],
+  },
   'types-suspension': {
     table: 'types-suspension',
     modele: 'typesuspension',

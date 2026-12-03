@@ -93,7 +93,9 @@ in SyRH.
   (`CAR-16`, `CAR-19`).
 - [x] **3.7 Retirement forecast** — agents reaching 30 years or 65 years, by year (`CAR-14`,
   `CAR-15`).
-- [ ] **3.8 Sanctions and distinctions** (`CAR-11`).
+- [x] **3.8 Sanctions and distinctions** — dated types with their pay rule (deduction, period,
+  amount), records on a decision under the workflow, sanctions read by Carrière, Direction RH
+  and the Auditeur only (`CAR-11`).
 
 ## Milestone 4 — Alerts
 

@@ -70,7 +70,8 @@ def lignes(operation: Operation) -> list[Model]:
             *operation.conjoints.all(), *operation.enfants.all(),
             *operation.fins_dependance.all(), *operation.interims.all(),
             *operation.suspensions.all(), *operation.reprises.all(),
-            *operation.sorties.all()]  # fmt: skip
+            *operation.sorties.all(), *operation.sanctions.all(),
+            *operation.distinctions.all()]  # fmt: skip
 
 
 def verifier_pieces(operation: Operation) -> list[str]:

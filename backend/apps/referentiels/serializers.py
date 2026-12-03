@@ -17,7 +17,9 @@ from .models import (
     PieceRequise,
     Site,
     TypeContrat,
+    TypeDistinction,
     TypeDocument,
+    TypeSanction,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -234,6 +236,39 @@ class MotifSortieSerializer(DocumentRowSerializer):
             "type_document_libelle",
             "retraite",
             "deces",
+            "date_ouverture",
+            "date_fermeture",
+            *BASE_FIELDS,
+        ]
+
+
+class TypeSanctionSerializer(DocumentRowSerializer):
+    class Meta:
+        model = TypeSanction
+        fields = [
+            "id",
+            "code",
+            "nom",
+            "type_document",
+            "type_document_libelle",
+            "retenue",
+            "datee",
+            "date_ouverture",
+            "date_fermeture",
+            *BASE_FIELDS,
+        ]
+
+
+class TypeDistinctionSerializer(DocumentRowSerializer):
+    class Meta:
+        model = TypeDistinction
+        fields = [
+            "id",
+            "code",
+            "nom",
+            "type_document",
+            "type_document_libelle",
+            "montant",
             "date_ouverture",
             "date_fermeture",
             *BASE_FIELDS,

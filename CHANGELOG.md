@@ -13,7 +13,19 @@ the work is merged.
 - The agent's summary shows **Retraite prévue le …** with its reason and mark.
 - Demo: three agents' birth dates now follow today's date, so the forecast always shows an agent
   due within 3 months, one within 12 and one overdue; user guide section with screenshots.
-<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 -->
+- Sanctions and distinctions (roadmap 3.8, closing Milestone 3): Gestion de carrière records an
+  agent's sanctions and distinctions on their decision from a new **Sanctions et distinctions**
+  list of the Carrière card; a sanction is validated by the superior then approved by the
+  Direction RH, a distinction stops at the superior.
+- The type sets the fields: a retenue's percentage and months, a mise à pied's last day (it
+  changes no status), a prime's amount in francs; pay will read the deduction and the amount of
+  validated entries (Milestone 6). Types are kept in a new Référentiels tab.
+- Sanctions are confidential: only the Carrière profiles, the Direction RH and the Auditeur read
+  them (list, timeline, event pieces); other agent readers see the distinctions only.
+- Migrations `referentiels.0016`, `agents.0021`, `validations.0016` and `validations.0017`: run
+  `migrate`. `create_demo_agents` now loads the demo types and adds a validated blâme, a retenue
+  awaiting approval and a distinction; user guide sections with screenshots.
+<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 -->
 
 ## 2026-12-02
 

@@ -11,6 +11,7 @@ import FonctionsTable from '@/features/referentiels/components/FonctionsTable.vu
 import OrganisationTree from '@/features/referentiels/components/OrganisationTree.vue'
 import ParametresTable from '@/features/referentiels/components/ParametresTable.vue'
 import PiecesTree from '@/features/referentiels/components/PiecesTree.vue'
+import SanctionsDistinctions from '@/features/referentiels/components/SanctionsDistinctions.vue'
 import SortiesSuspensions from '@/features/referentiels/components/SortiesSuspensions.vue'
 import SitesTable from '@/features/referentiels/components/SitesTable.vue'
 import TypesContratTable from '@/features/referentiels/components/TypesContratTable.vue'
@@ -39,6 +40,7 @@ const store = useReferentielsStore()
         <Tab value="typesContrat" data-test="tab-types-contrat">Types de contrat</Tab>
         <Tab value="pieces" data-test="tab-pieces">Pièces justificatives</Tab>
         <Tab value="sorties" data-test="tab-sorties">Sorties et suspensions</Tab>
+        <Tab value="sanctions" data-test="tab-sanctions">Sanctions et distinctions</Tab>
         <Tab value="banques" data-test="tab-banques">Banques</Tab>
         <Tab value="parametres" data-test="tab-parametres">Paramètres</Tab>
         <Tab value="validations" data-test="tab-validations">Circuits de validation</Tab>
@@ -64,6 +66,9 @@ const store = useReferentielsStore()
         </TabPanel>
         <TabPanel value="sorties">
           <SortiesSuspensions />
+        </TabPanel>
+        <TabPanel value="sanctions">
+          <SanctionsDistinctions />
         </TabPanel>
         <TabPanel value="banques">
           <BanquesTable />

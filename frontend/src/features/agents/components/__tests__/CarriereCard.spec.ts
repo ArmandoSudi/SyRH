@@ -7,6 +7,7 @@ import ToastService from 'primevue/toastservice'
 import * as affectationsApi from '@/features/agents/api/affectations'
 import * as api from '@/features/agents/api/classements'
 import * as interimsApi from '@/features/agents/api/interims'
+import * as sanctionsApi from '@/features/agents/api/sanctions'
 import * as sortieApi from '@/features/agents/api/sortie'
 import * as suspensionsApi from '@/features/agents/api/suspensions'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
@@ -21,6 +22,7 @@ vi.mock('@/features/agents/api/classements', async (importOriginal) => ({
 }))
 vi.mock('@/features/agents/api/affectations')
 vi.mock('@/features/agents/api/interims')
+vi.mock('@/features/agents/api/sanctions')
 vi.mock('@/features/agents/api/suspensions')
 vi.mock('@/features/agents/api/sortie')
 vi.mock('@/features/referentiels/api/referentiels')
@@ -179,6 +181,50 @@ function chaine(
   }
 }
 
+const BLAME: sanctionsApi.Sanction = {
+  id: 41,
+  type: 2,
+  type_code: 'BLA',
+  type_nom: 'Blâme',
+  retenue: false,
+  datee: false,
+  date_effet: '2025-03-10',
+  motif: 'Retards répétés',
+  taux_retenue: null,
+  mois_retenue: null,
+  fin_retenue: null,
+  date_fin: null,
+  reference_decision: 'DEC/SAN/1',
+  date_decision: '2025-03-01',
+  operation: { ...operation('validee'), type_operation: 'sanction' },
+}
+const RETENUE: sanctionsApi.Sanction = {
+  ...BLAME,
+  id: 42,
+  type: 3,
+  type_code: 'RET',
+  type_nom: 'Retenue sur traitement',
+  retenue: true,
+  date_effet: '2026-11-02',
+  taux_retenue: 20,
+  mois_retenue: 3,
+  fin_retenue: '2027-02-02',
+  operation: { ...operation('a_approuver'), type_operation: 'sanction' },
+}
+const FELICITATIONS: sanctionsApi.Distinction = {
+  id: 51,
+  type: 1,
+  type_code: 'FEL',
+  type_nom: 'Lettre de félicitations',
+  avec_montant: false,
+  date_effet: '2025-06-30',
+  motif: 'Projet mené à terme',
+  montant: null,
+  reference_decision: 'DEC/DIS/1',
+  date_decision: '2025-06-20',
+  operation: { ...operation('brouillon'), type_operation: 'distinction' },
+}
+
 function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1,
@@ -211,6 +257,8 @@ describe('CarriereCard', () => {
     vi.mocked(interimsApi.listInterims).mockResolvedValue([])
     vi.mocked(suspensionsApi.listSuspensions).mockResolvedValue([])
     vi.mocked(sortieApi.getSortie).mockResolvedValue(null)
+    vi.mocked(sanctionsApi.listSanctions).mockResolvedValue([RETENUE, BLAME])
+    vi.mocked(sanctionsApi.listDistinctions).mockResolvedValue([FELICITATIONS])
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -463,5 +511,74 @@ describe('CarriereCard', () => {
     for (const test of ['poste-ajouter', 'interim-ajouter', 'position-ajouter']) {
       expect(wrapper.find(`[data-test="${test}"]`).exists()).toBe(false)
     }
+  })
+
+  describe('sanctions and distinctions (sanctions and distinctions D14, D15)', () => {
+    it('lists both newest first, with their effect, status and decision', async () => {
+      signIn('agents.view_sanction')
+      const wrapper = await mountCard()
+      expect(sanctionsApi.listSanctions).toHaveBeenCalledWith(7)
+      const lignes = wrapper.findAll('[data-test="decision-ligne"]')
+      expect(lignes.map((l) => l.find('.genre').text())).toEqual([
+        'Retenue sur traitement',
+        'Lettre de félicitations',
+        'Blâme',
+      ])
+      expect(lignes.map((l) => l.find('[data-test="decision-genre"]').text())).toEqual([
+        'Sanction',
+        'Distinction',
+        'Sanction',
+      ])
+      expect(lignes[0]!.find('[data-test="decision-effet"]').text()).toBe(
+        'retenue de 20 % pendant 3 mois',
+      )
+      expect(lignes[0]!.find('[data-test="decision-statut"]').text()).toBe('a_approuver')
+      expect(lignes[2]!.text()).toContain('Décision DEC/SAN/1 du 01/03/2025')
+      expect(lignes[2]!.find('[data-test="decision-statut"]').exists()).toBe(false)
+    })
+
+    it('asks no sanction without the permission and shows the distinctions only', async () => {
+      const wrapper = await mountCard()
+      expect(sanctionsApi.listSanctions).not.toHaveBeenCalled()
+      const lignes = wrapper.findAll('[data-test="decision-ligne"]')
+      expect(lignes.map((l) => l.find('.genre').text())).toEqual(['Lettre de félicitations'])
+
+      vi.mocked(sanctionsApi.listDistinctions).mockResolvedValue([])
+      const empty = await mountCard()
+      expect(empty.get('[data-test="decisions-vide"]').text()).toBe(
+        'Aucune distinction enregistrée.',
+      )
+    })
+
+    it('offers each add button and the correction by permission and state', async () => {
+      let wrapper = await mountCard()
+      expect(wrapper.find('[data-test="sanction-ajouter"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="distinction-ajouter"]').exists()).toBe(false)
+
+      signIn(
+        'agents.view_sanction',
+        'agents.add_sanction',
+        'agents.change_sanction',
+        'agents.add_distinction',
+        'agents.change_distinction',
+      )
+      wrapper = await mountCard()
+      expect(wrapper.find('[data-test="sanction-ajouter"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="distinction-ajouter"]').exists()).toBe(true)
+      // Only the draft distinction is corrected: the sanctions are validated or pending.
+      const corriger = wrapper.findAll('[data-test="decision-corriger"]')
+      expect(corriger).toHaveLength(1)
+    })
+
+    it('hides the add buttons once the exit is validated', async () => {
+      signIn('agents.view_sanction', 'agents.add_sanction', 'agents.add_distinction')
+      vi.mocked(sortieApi.getSortie).mockResolvedValue({
+        ...SORTIE,
+        operation: { ...operation('validee'), type_operation: 'sortie' },
+      })
+      const wrapper = await mountCard()
+      expect(wrapper.find('[data-test="sanction-ajouter"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="distinction-ajouter"]').exists()).toBe(false)
+    })
   })
 })

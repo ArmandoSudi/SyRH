@@ -17,7 +17,9 @@ import type {
   Parametre,
   PieceRequise,
   TypeContrat,
+  TypeDistinction,
   TypeDocument,
+  TypeSanction,
   TypeSuspension,
   Site,
   Unite,
@@ -239,6 +241,41 @@ const SUSPENSIONS: TypeSuspension[] = [
   },
 ]
 
+const SANCTIONS: TypeSanction[] = [
+  {
+    id: 1,
+    code: 'BLA',
+    nom: 'Blâme',
+    type_document: 2,
+    type_document_libelle: 'DEC — Décision',
+    retenue: false,
+    datee: false,
+    ...PERIODE,
+  },
+  {
+    id: 2,
+    code: 'MAP',
+    nom: 'Mise à pied',
+    type_document: 2,
+    type_document_libelle: 'DEC — Décision',
+    retenue: true,
+    datee: true,
+    ...PERIODE,
+  },
+]
+
+const DISTINCTIONS: TypeDistinction[] = [
+  {
+    id: 1,
+    code: 'PRX',
+    nom: 'Prime exceptionnelle',
+    type_document: 2,
+    type_document_libelle: 'DEC — Décision',
+    montant: true,
+    ...PERIODE,
+  },
+]
+
 const BANQUES: Banque[] = [
   { id: 1, code: 'BCF', nom: 'Banque Commerciale du Fleuve', swift: 'BCFLCDKI', ...PERIODE },
   { id: 2, code: 'TRC', nom: 'Trésor Crédit', swift: '', ...PERIODE },
@@ -327,6 +364,8 @@ describe('ReferentielsView', () => {
     vi.mocked(api.fetchPiecesRequises).mockResolvedValue(PIECES)
     vi.mocked(api.fetchMotifsSortie).mockResolvedValue(MOTIFS)
     vi.mocked(api.fetchTypesSuspension).mockResolvedValue(SUSPENSIONS)
+    vi.mocked(api.fetchTypesSanction).mockResolvedValue(SANCTIONS)
+    vi.mocked(api.fetchTypesDistinction).mockResolvedValue(DISTINCTIONS)
     vi.mocked(api.fetchBanques).mockResolvedValue(BANQUES)
     vi.mocked(api.fetchParametres).mockResolvedValue(PARAMETRES)
   })
@@ -823,6 +862,63 @@ describe('ReferentielsView', () => {
     })
   })
 
+  describe('sanction and distinction tab', () => {
+    function table(wrapper: Awaited<ReturnType<typeof mountView>>, name: string) {
+      return wrapper
+        .findAll(`[data-test="${name}"] tbody tr`)
+        .map((tr) => tr.findAll('td').map((td) => td.text().replace(/\s+/g, ' ').trim()))
+    }
+
+    beforeEach(() => {
+      useReferentielsStore().onglet = 'sanctions'
+    })
+
+    it('comes after the exit and suspension tab', async () => {
+      const wrapper = await mountView()
+      const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
+      expect(tabs.slice(6, 8)).toEqual(['Sorties et suspensions', 'Sanctions et distinctions'])
+    })
+
+    it('lists the types of today with their pay rules', async () => {
+      const wrapper = await mountView()
+
+      const today = { date: localDate(new Date()) }
+      expect(api.fetchTypesSanction).toHaveBeenCalledWith(today)
+      expect(api.fetchTypesDistinction).toHaveBeenCalledWith(today)
+      expect(table(wrapper, 'types-sanction')).toEqual([
+        ['BLA', 'Blâme', 'DEC — Décision', '01/01/2015', '—'],
+        ['MAP', 'Mise à pied RetenueAvec période', 'DEC — Décision', '01/01/2015', '—'],
+      ])
+      expect(table(wrapper, 'types-distinction')).toEqual([
+        ['PRX', 'Prime exceptionnelle Avec montant', 'DEC — Décision', '01/01/2015', '—'],
+      ])
+    })
+
+    it('filters both tables and reloads them at the chosen date', async () => {
+      const wrapper = await mountView()
+      await wrapper.get('[data-test="sanctions-search"]').setValue('blame')
+      expect(table(wrapper, 'types-sanction').map((r) => r[0])).toEqual(['BLA'])
+      expect(table(wrapper, 'types-distinction')).toEqual([
+        ['Aucun type ne correspond à cette recherche.'],
+      ])
+
+      const store = useReferentielsStore()
+      store.sanctions.date = new Date(2014, 11, 31)
+      await flushPromises()
+      expect(api.fetchTypesSanction).toHaveBeenLastCalledWith({ date: '2014-12-31' })
+      expect(api.fetchTypesDistinction).toHaveBeenLastCalledWith({ date: '2014-12-31' })
+      expect(localDate(store.sorties.date)).toBe(localDate(new Date()))
+    })
+
+    it('shows each error on its own table', async () => {
+      vi.mocked(api.fetchTypesDistinction).mockRejectedValue(new Error('HTTP 502'))
+      const wrapper = await mountView()
+      expect(wrapper.get('[data-test="types-distinction-error"]').text()).toContain('HTTP 502')
+      expect(wrapper.find('[data-test="types-sanction-error"]').exists()).toBe(false)
+      expect(table(wrapper, 'types-sanction')).toHaveLength(2)
+    })
+  })
+
   describe('banks tab', () => {
     function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
       return wrapper
@@ -834,10 +930,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'banques'
     })
 
-    it('comes after the exit and suspension tab', async () => {
+    it('comes after the sanction and distinction tab', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(6, 8)).toEqual(['Sorties et suspensions', 'Banques'])
+      expect(tabs.slice(7, 9)).toEqual(['Sanctions et distinctions', 'Banques'])
     })
 
     it('lists the banks of today with their SWIFT/BIC, or a dash', async () => {
@@ -903,7 +999,7 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(10)
+      expect(tabs).toHaveLength(11)
       expect(tabs.slice(-3)).toEqual(['Banques', 'Paramètres', 'Circuits de validation'])
     })
 
@@ -964,6 +1060,8 @@ describe('ReferentielsView', () => {
       'typecontrat',
       'motifsortie',
       'typesuspension',
+      'typesanction',
+      'typedistinction',
       'parametre',
       'site',
       'uniteorganisationnelle',
@@ -985,6 +1083,7 @@ describe('ReferentielsView', () => {
         'typesContrat',
         'pieces',
         'sorties',
+        'sanctions',
         'banques',
         'parametres',
       ]) {
@@ -1056,6 +1155,17 @@ describe('ReferentielsView', () => {
       expect(wrapper.find('[data-test="suspensions-ajouter"]').exists()).toBe(true)
       expect(wrapper.findAll('[data-test="ligne-actions"]')).toHaveLength(
         MOTIFS.length + SUSPENSIONS.length,
+      )
+    })
+
+    it('gives each table of Sanctions et distinctions its own actions', async () => {
+      signIn(...CARRIERE)
+      useReferentielsStore().onglet = 'sanctions'
+      const wrapper = await mountView()
+      expect(wrapper.find('[data-test="types-sanction-ajouter"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="types-distinction-ajouter"]').exists()).toBe(true)
+      expect(wrapper.findAll('[data-test="ligne-actions"]')).toHaveLength(
+        SANCTIONS.length + DISTINCTIONS.length,
       )
     })
 

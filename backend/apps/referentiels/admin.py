@@ -16,7 +16,9 @@ from .models import (
     PieceRequise,
     Site,
     TypeContrat,
+    TypeDistinction,
     TypeDocument,
+    TypeSanction,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -239,6 +241,33 @@ class TypeSuspensionAdmin(BaseModelAdmin, admin.ModelAdmin):
     fields = ["code", "nom", "evenement", "type_document", "compte_anciennete",
               "duree_max_mois", "renouvellements_max", "date_ouverture",
               "date_fermeture"]  # fmt: skip
+
+
+@admin.register(TypeSanction)
+class TypeSanctionAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Sanction types (sanctions and distinctions D1, D2)."""
+
+    list_display = ["code", "nom", "type_document", "retenue", "datee", "date_ouverture",
+                    "date_fermeture"]  # fmt: skip
+    list_filter = ["retenue", "datee", OuvertFilter]
+    search_fields = ["code", "nom"]
+    autocomplete_fields = ["type_document"]
+    list_select_related = ["type_document"]
+    fields = ["code", "nom", "type_document", "retenue", "datee", "date_ouverture",
+              "date_fermeture"]  # fmt: skip
+
+
+@admin.register(TypeDistinction)
+class TypeDistinctionAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Distinction types (sanctions and distinctions D1, D2)."""
+
+    list_display = ["code", "nom", "type_document", "montant", "date_ouverture",
+                    "date_fermeture"]  # fmt: skip
+    list_filter = ["montant", OuvertFilter]
+    search_fields = ["code", "nom"]
+    autocomplete_fields = ["type_document"]
+    list_select_related = ["type_document"]
+    fields = ["code", "nom", "type_document", "montant", "date_ouverture", "date_fermeture"]
 
 
 @admin.register(Banque)

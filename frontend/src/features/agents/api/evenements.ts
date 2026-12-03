@@ -33,6 +33,8 @@ export type ModeleEvenement =
   | 'suspension'
   | 'reprise'
   | 'sortie'
+  | 'sanction'
+  | 'distinction'
 
 /** What an event records (agent summary page D6). */
 export interface DetailsEvenement {
@@ -78,6 +80,12 @@ export interface DetailsEvenement {
   // sortie (exit D15); also reference_decision, date_decision
   motif_nom?: string
   date_sortie?: string
+  // sanction and distinction (sanctions and distinctions D15); also type_nom, motif,
+  // date_fin, reference_decision, date_decision
+  date_effet?: string
+  taux_retenue?: number | null
+  mois_retenue?: number | null
+  montant?: number | null
 }
 
 /** The operation an event belongs to; null for rows entered before the workflow

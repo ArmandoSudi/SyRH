@@ -109,10 +109,11 @@ DOCUMENT_EDIT_PERMISSIONS = tuple(
     for action in ("view", "add", "change")
 )
 
-# Editing the exit reasons and suspension types, never deleted (exit reasons D14, D15).
+# Editing the exit reasons, suspension, sanction and distinction types, never deleted (exit
+# reasons D14, D15; sanctions and distinctions D1).
 SORTIE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_{model}"
-    for model in ("motifsortie", "typesuspension")
+    for model in ("motifsortie", "typesuspension", "typesanction", "typedistinction")
     for action in ("view", "add", "change")
 )
 
@@ -168,10 +169,11 @@ CLASSEMENT_EDIT_PERMISSIONS = tuple(
 )
 # Interims, entered by Gestion de carrière, never deleted (interims D13).
 INTERIM_EDIT_PERMISSIONS = tuple(f"agents.{action}_interim" for action in ("view", "add", "change"))
-# Suspensions and reprises, entered by Gestion de carrière, never deleted (suspensions D18).
+# Suspensions, reprises, exits, sanctions and distinctions, entered by Gestion de carrière,
+# never deleted (suspensions D18, exit D14, sanctions and distinctions D13).
 SUSPENSION_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_{model}"
-    for model in ("suspension", "reprise", "sortie")
+    for model in ("suspension", "reprise", "sortie", "sanction", "distinction")
     for action in ("view", "add", "change")
 )
 
@@ -215,6 +217,10 @@ AGENT_RECORD_EDIT_PERMISSIONS = (
     + AGENT_FILE_EDIT_PERMISSIONS
 )
 
+# Sanctions and distinctions D14: the sanctions are read by the profiles opening Carrière;
+# Gestion de carrière reads them through its edit rights.
+SANCTION_READ_PERMISSIONS = ("agents.view_sanction",)
+
 # Validation workflow D9, D18: the Direction RH follows every pending operation and sets
 # which kinds it must approve.
 VALIDATION_DRH_PERMISSIONS = (
@@ -243,9 +249,16 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Direction RH": (
-        COORDONNEES_READ_PERMISSIONS + VALIDATION_DRH_PERMISSIONS + IMPORT_PERMISSIONS
+        COORDONNEES_READ_PERMISSIONS
+        + VALIDATION_DRH_PERMISSIONS
+        + IMPORT_PERMISSIONS
+        + SANCTION_READ_PERMISSIONS
     ),
 }
+
+# Group name -> read rights of profiles that do not work in Django admin (their demo
+# accounts get no "Statut équipe"): the Auditeur reads the sanctions (sanctions D14).
+READ_PERMISSIONS: dict[str, tuple[str, ...]] = {"Auditeur": SANCTION_READ_PERMISSIONS}
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
 # so a right a profile has lost is listed here to be removed from existing databases.
@@ -268,7 +281,11 @@ def module_permission(module: str) -> str:
 
 def group_permissions(name: str) -> list[str]:
     _, modules = GROUPS[name]
-    return [module_permission(module) for module in modules] + list(EXTRA_PERMISSIONS.get(name, ()))
+    return (
+        [module_permission(module) for module in modules]
+        + list(EXTRA_PERMISSIONS.get(name, ()))
+        + list(READ_PERMISSIONS.get(name, ()))
+    )
 
 
 def sync_groups() -> None:

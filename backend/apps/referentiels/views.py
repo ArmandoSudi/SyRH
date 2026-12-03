@@ -14,7 +14,9 @@ from .models import (
     PieceRequise,
     Site,
     TypeContrat,
+    TypeDistinction,
     TypeDocument,
+    TypeSanction,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -30,7 +32,9 @@ from .serializers import (
     PieceRequiseSerializer,
     SiteSerializer,
     TypeContratSerializer,
+    TypeDistinctionSerializer,
     TypeDocumentSerializer,
+    TypeSanctionSerializer,
     TypeSuspensionSerializer,
     UniteOrganisationnelleSerializer,
 )
@@ -146,6 +150,20 @@ class TypeSuspensionViewSet(EditionMixin, ClassificationViewSet):
 
     serializer_class = TypeSuspensionSerializer
     queryset = TypeSuspension.objects.select_related("type_document")
+
+
+class TypeSanctionViewSet(EditionMixin, ClassificationViewSet):
+    """Sanction types by name, with their document and pay rules (sanctions D1, D2)."""
+
+    serializer_class = TypeSanctionSerializer
+    queryset = TypeSanction.objects.select_related("type_document")
+
+
+class TypeDistinctionViewSet(EditionMixin, ClassificationViewSet):
+    """Distinction types by name, with their document and amount rule (sanctions D1, D2)."""
+
+    serializer_class = TypeDistinctionSerializer
+    queryset = TypeDistinction.objects.select_related("type_document")
 
 
 class BanqueViewSet(EditionMixin, ClassificationViewSet):
