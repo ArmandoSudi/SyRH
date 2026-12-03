@@ -69,6 +69,8 @@ AGENTS = [
     ("ARPTC/0014/2021", "Kanku", "Tshimanga", "Benjamin", "M", date(1994, 9, 16), "Kinshasa"),
     # The chef of Service Administration du personnel, who validates its entries (wife).
     ("ARPTC/0015/2017", "Mwamba", "Ilunga", "Agnès", "F", date(1981, 6, 30), "Likasi"),
+    # A recent hire on probation (career alerts): her dates follow today.
+    ("ARPTC/0016/2026", "Mutombo", "Kasa", "Ruth", "F", date(1998, 4, 12), "Lubumbashi"),
 ]
 
 # Fictional contact details by matricule (contact details D19): phones that
@@ -138,6 +140,10 @@ COORDONNEES = {
         "adresse": "Boulevard du 30 Juin 150", "commune": "Gombe", "ville": "Kinshasa",
         "telephone": "+243 82 000 1101", "courriel": "o.kabeya@arptc.example",
     },
+    "ARPTC/0016/2026": {
+        "adresse": "Avenue Kasa-Vubu 12", "commune": "Kasa-Vubu", "ville": "Kinshasa",
+        "telephone": "+243 82 000 1601", "courriel": "r.mutombo@arptc.example",
+    },
     "ARPTC/0013/2019": {
         "adresse": "Avenue des Huileries 21", "commune": "Lingwala", "ville": "Kinshasa",
         "telephone": "+243 81 000 1301", "courriel": "h.kalala@arptc.example",
@@ -177,15 +183,22 @@ CONTRATS = {
     ],
     "ARPTC/0009/2018": [("CDI", date(2018, 4, 1), None, date(2018, 6, 30))],
     "ARPTC/0010/2020": [("CDI", date(2020, 9, 1), None, date(2020, 11, 30))],
-    # Still on a CDD, renewed once, running until mid-2027.
+    # Still on a CDD, renewed once, ending 60 days from the first run (career alerts).
     "ARPTC/0011/2022": [
         ("CDD", date(2022, 7, 1), date(2024, 6, 30), date(2022, 9, 30)),
-        ("CDD", date(2024, 7, 1), date(2027, 6, 30), None),
+        ("CDD", date(2024, 7, 1), 60, None),
     ],
     "ARPTC/0013/2019": [("CDI", date(2019, 3, 1), None, None)],
     "ARPTC/0014/2021": [("CDI", date(2021, 10, 1), None, date(2021, 12, 31))],
     "ARPTC/0015/2017": [("CDI", date(2017, 5, 2), None, None)],
+    # Hired 60 days ago on a one-year CDD, probation ending in 20 days (career alerts).
+    "ARPTC/0016/2026": [("CDD", -60, 304, 20)],
 }  # fmt: skip
+
+# A whole number in CONTRATS, AFFECTATIONS, CLASSEMENTS or COMPTES_BANCAIRES is a day counted
+# from today, so the career alerts always show (career alerts, group 5). A row whose first
+# day is relative is created only with its agent's first such row: a later run, on another
+# day, would otherwise add a second one.
 
 # Assignments by matricule (position history D22): effective date, unit code,
 # function code, looked up among the rows open on that date. Each agent with a
@@ -223,6 +236,7 @@ AFFECTATIONS = {
     "ARPTC/0013/2019": [(date(2019, 3, 1), "DRH-CAR-GES", "CB")],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "DRH-CAR-GES", "ATB")],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "DRH-ADM", "CS")],
+    "ARPTC/0016/2026": [(-60, "DRH-REM-PAI", "CPT")],
 }
 
 # Classifications by matricule (position history D22): effective date, grade code,
@@ -264,6 +278,7 @@ CLASSEMENTS = {
     "ARPTC/0013/2019": [(date(2019, 3, 1), "ATP", 1)],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "CDP", 1)],
+    "ARPTC/0016/2026": [(-60, "AGM", 1)],
 }
 
 # A transfer entered through the workflow (transfers, group 5): demo.carriere enters it
@@ -299,7 +314,7 @@ INTERIMS = [
         "unite": "DT",
         "fonction": "DIR",
         "debut": -10,
-        "fin": 50,
+        "fin": 25,
         "reference_decision": "DEC/DG/2026/171",
         "decision": -15,
         "document": ("Décision d'intérim Mbuyi.pdf", "Directeur technique"),
@@ -320,13 +335,14 @@ INTERIMS = [
 
 # Suspensions entered through the workflow (suspensions, group 5), dated in months from
 # this month: demo.carriere enters and submits each period, demo.chef-bureau-carriere
-# validates it. Ngalula is en disponibilité, renewed once (the limit); Kahindo is
-# détachée, her period over without a reprise. Neither is in the Direction RH circuit.
+# validates it. Ngalula is en disponibilité, renewed once (the limit) until the end of this
+# month (career alerts); Kahindo is détachée, her period over without a reprise. Neither is
+# in the Direction RH circuit.
 SUSPENSIONS_DEMO = [
     {
         "matricule": "ARPTC/0010/2020",
         "type": "DISPO",
-        "periodes": [(-26, 24, "DEC/DG/2024/141"), (None, 12, "DEC/DG/2026/150")],
+        "periodes": [(-26, 24, "DEC/DG/2024/141"), (None, 3, "DEC/DG/2026/150")],
         "document": "Décision de mise en disponibilité Ngalula.pdf",
     },
     {
@@ -426,6 +442,7 @@ COMPTES_BANCAIRES = {
     "ARPTC/0013/2019": [(date(2019, 3, 1), "BCF", "05100 0001013")],
     "ARPTC/0014/2021": [(date(2021, 10, 1), "BCF", "05100 0001014")],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "BCF", "05100 0001015")],
+    "ARPTC/0016/2026": [(-60, "BCF", "05100 0001016")],
     # A change of bank already announced, effective in 2027: not current yet.
     "ARPTC/0002/2008": [
         (date(2015, 1, 1), "BCF", "05100 0001002"),
@@ -577,6 +594,16 @@ ENFANTS_PROCHES_25 = {"ARPTC/0003/2010": [
 FINS = {"ARPTC/0005/2012": [(date(2009, 5, 16), FinDependance.Motif.DIVORCE, date(2021, 3, 12))]}
 
 
+def jour_demo(value, today: date):
+    """A demo date: a date as is, a whole number as that many days from today."""
+    return today + timedelta(days=value) if isinstance(value, int) else value
+
+
+def deja_relatif(modele, agent, value) -> bool:
+    """A relative first day: the agent's row is created once, on the first run."""
+    return isinstance(value, int) and modele.objects.filter(agent=agent).exists()
+
+
 def demo_file(recipe: tuple) -> bytes:
     kind, *lines = recipe
     if kind == "png":
@@ -645,6 +672,9 @@ class Command(BaseCommand):
                     contacts += int(new)
 
                 for code, debut, fin, essai in CONTRATS.get(matricule, []):
+                    if deja_relatif(Contrat, agent, debut):
+                        continue
+                    debut, fin, essai = (jour_demo(v, today) for v in (debut, fin, essai))
                     type_contrat = TypeContrat.objects.ouvertes(debut).get(code=code)
                     row, new = Contrat.objects.get_or_create(
                         agent=agent,
@@ -660,6 +690,9 @@ class Command(BaseCommand):
                     contracts += int(new)
 
                 for jour, unite, fonction, *decision in AFFECTATIONS.get(matricule, []):
+                    if deja_relatif(Affectation, agent, jour):
+                        continue
+                    jour = jour_demo(jour, today)
                     reference, decide = decision or ("", None)
                     row, new = Affectation.objects.get_or_create(
                         agent=agent,
@@ -680,6 +713,9 @@ class Command(BaseCommand):
                     assignments += int(new)
 
                 for jour, grade, numero, *decision in CLASSEMENTS.get(matricule, []):
+                    if deja_relatif(Classement, agent, jour):
+                        continue
+                    jour = jour_demo(jour, today)
                     echelon = Echelon.objects.ouvertes(jour).get(
                         grade__code=grade, grade__in=Grade.objects.ouvertes(jour), numero=numero
                     )
@@ -701,6 +737,9 @@ class Command(BaseCommand):
                         row.save()
                     classifications += int(new)
                 for jour, banque, numero in COMPTES_BANCAIRES.get(matricule, []):
+                    if deja_relatif(CompteBancaire, agent, jour):
+                        continue
+                    jour = jour_demo(jour, today)
                     row, new = CompteBancaire.objects.get_or_create(
                         agent=agent,
                         date_effet=jour,
