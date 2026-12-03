@@ -8,7 +8,7 @@ from django.db.models import DateField, Exists, ExpressionWrapper, OuterRef
 from apps.alertes.registre import Contexte, Echeance, enregistrer
 
 from .dependants import enfants_atteignant, limite_au
-from .models import VALIDEE, Agent, Contrat, Sortie
+from .models import VALIDEE, Agent, Contrat, Reprise, Sortie, Suspension
 
 CARRIERE = ("Gestion de carrière", "Chef de service — Gestion de carrière", "Direction RH")
 
@@ -115,4 +115,39 @@ def fins_de_periode_essai(contexte: Contexte):
         Echeance(c.agent_id, c, c.fin_periode_essai)
         for c in rows
         if en_service(sortie, c.agent_id, c.fin_periode_essai)
+    ]
+
+
+# Suspensions (career alerts D9).
+FIN_SUSPENSION = "FIN_SUSPENSION"
+
+
+def suspensions():
+    return Suspension.objects.select_related("type_suspension")
+
+
+def libelle_suspension(suspension: Suspension) -> str:
+    return (
+        f"{suspension.type_suspension.nom} du {fr(suspension.date_debut)} "
+        f"au {fr(suspension.date_fin)}"
+    )
+
+
+@enregistrer(FIN_SUSPENSION, libelle=libelle_suspension, groupes=CARRIERE, objets=suspensions)
+def fins_de_suspension(contexte: Contexte):
+    """The planned end of a chain's last validated period, within the horizon: a validated
+    renewal moves it to the new period, a validated reprise de service settles it (D9)."""
+    renouvelee = Suspension.objects.filter(VALIDEE, renouvelle=OuterRef("pk"))
+    reprise = Reprise.objects.filter(VALIDEE, suspension=OuterRef("pk"))
+    rows = (
+        suspensions()
+        .filter(VALIDEE, date_fin__range=(contexte.jour, contexte.fin))
+        .exclude(Exists(renouvelee))
+        .exclude(Exists(reprise))
+    )
+    sortie = sorties()
+    return [
+        Echeance(s.agent_id, s, s.date_fin)
+        for s in rows
+        if en_service(sortie, s.agent_id, s.date_fin)
     ]

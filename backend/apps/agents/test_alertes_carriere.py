@@ -10,11 +10,18 @@ from django.test.utils import CaptureQueriesContext
 from apps.alertes import moteur
 from apps.alertes.models import Alerte
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import MotifSortie, TypeAlerte, TypeDocument
+from apps.referentiels.models import MotifSortie, TypeAlerte, TypeDocument, TypeSuspension
 from apps.validations.models import StatutOperation
 
-from .alertes import CARRIERE, FIN_CONTRAT, FIN_PERIODE_ESSAI, libelle_contrat
-from .models import Agent, Contrat, Sortie
+from .alertes import (
+    CARRIERE,
+    FIN_CONTRAT,
+    FIN_PERIODE_ESSAI,
+    FIN_SUSPENSION,
+    libelle_contrat,
+    libelle_suspension,
+)
+from .models import Agent, Contrat, Reprise, Sortie, Suspension
 from .test_contrats import type_contrat
 from .test_fin_dependance import valider
 
@@ -45,6 +52,10 @@ class Base(TestCase):
                                           date_ouverture=date(2000, 1, 1))  # fmt: skip
         cls.motif = MotifSortie.objects.create(code="DEM", nom="Démission", type_document=dec,
                                                date_ouverture=date(2000, 1, 1))  # fmt: skip
+        cls.dispo = TypeSuspension.objects.create(
+            code="DISPO", nom="Mise en disponibilité", evenement="disponibilite",
+            type_document=dec, compte_anciennete=False, date_ouverture=date(2000, 1, 1),
+        )  # fmt: skip
 
     def contrat(self, type_contrat, debut, fin=None, essai=None, agent=None) -> Contrat:
         row = Contrat(agent=agent or self.agent, type_contrat=type_contrat, date_debut=debut,
@@ -55,6 +66,17 @@ class Base(TestCase):
     def sortie(self, jour, agent=None) -> Sortie:
         row = Sortie(agent=agent or self.agent, motif=self.motif, date_sortie=jour)
         Sortie._base_manager.bulk_create([row])
+        return row
+
+    def suspension(self, debut, fin, renouvelle=None, agent=None) -> Suspension:
+        row = Suspension(agent=agent or self.agent, type_suspension=self.dispo, date_debut=debut,
+                         date_fin=fin, renouvelle=renouvelle)  # fmt: skip
+        Suspension._base_manager.bulk_create([row])
+        return row
+
+    def reprise(self, suspension, jour) -> Reprise:
+        row = Reprise(agent=suspension.agent, suspension=suspension, date_reprise=jour)
+        Reprise._base_manager.bulk_create([row])
         return row
 
     def alertes(self, **filtre):
@@ -82,6 +104,7 @@ class TypesTests(TestCase):
         for code, nom, delais in (
             (FIN_CONTRAT, "Fin de contrat", [90, 30]),
             (FIN_PERIODE_ESSAI, "Fin de période d'essai", [30, 15]),
+            (FIN_SUSPENSION, "Fin de suspension", [30, 15]),
         ):
             with self.subTest(code):
                 type_ = TypeAlerte.objects.get(code=code)
@@ -220,5 +243,83 @@ class FinPeriodeEssaiTests(Base):
     def test_the_query_count_does_not_grow_with_the_agents(self):
         def creer(agent, i):
             self.contrat(self.cdi, date(2026, 6, 1), essai=jours(5 + i % 10), agent=agent)
+
+        self.assertEqual(self.compter(10, creer), self.compter(200, creer))
+
+
+class FinSuspensionTests(Base):
+    code = FIN_SUSPENSION
+    DEBUT = date(2026, 6, 1)
+
+    def test_opens_each_lead_time_reached(self):
+        loin = self.suspension(self.DEBUT, jours(40))
+        proche = self.suspension(self.DEBUT, jours(20), agent=nouvel_agent("A/2"))
+        tres_proche = self.suspension(self.DEBUT, jours(10), agent=nouvel_agent("A/3"))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([
+            (proche.pk, 30, "ouverte"),
+            (tres_proche.pk, 15, "ouverte"), (tres_proche.pk, 30, "ouverte"),
+        ]))  # fmt: skip
+        self.assertNotIn(loin.pk, [a[0] for a in self.alertes()])
+        alerte = Alerte.objects.get(type=self.type, objet_id=proche.pk)
+        self.assertEqual((alerte.agent_id, alerte.echeance), (proche.agent_id, jours(20)))
+
+    def test_a_validated_renewal_moves_the_deadline_a_pending_one_does_not(self):
+        premiere = self.suspension(self.DEBUT, jours(20))
+        moteur.calculer(J)
+        renouvellement = self.suspension(jours(21), jours(25), renouvelle=premiere)
+        valider(renouvellement, StatutOperation.SOUMISE)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(premiere.pk, 30, "ouverte")])
+
+        valider(renouvellement)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([
+            (premiere.pk, 30, "resolue"), (renouvellement.pk, 30, "ouverte"),
+        ]))  # fmt: skip
+
+    def test_a_validated_reprise_settles_it(self):
+        row = self.suspension(self.DEBUT, jours(20))
+        moteur.calculer(J)
+        self.reprise(row, jours(5))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 30, "resolue")])
+
+    def test_a_pending_reprise_does_not(self):
+        row = self.suspension(self.DEBUT, jours(20))
+        valider(self.reprise(row, jours(5)), StatutOperation.SOUMISE)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 30, "ouverte")])
+
+    def test_a_pending_suspension_raises_nothing(self):
+        valider(self.suspension(self.DEBUT, jours(20)), StatutOperation.SOUMISE)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+
+    def test_a_corrected_end_moves_the_alert(self):
+        row = self.suspension(self.DEBUT, jours(20))
+        moteur.calculer(J)
+        Suspension._base_manager.filter(pk=row.pk).update(date_fin=jours(10))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [
+            (row.pk, 15, "ouverte"), (row.pk, 30, "ouverte"), (row.pk, 30, "resolue"),
+        ])  # fmt: skip
+
+    def test_an_exited_agent_gets_none(self):
+        row = self.suspension(self.DEBUT, jours(20))
+        moteur.calculer(J)
+        self.sortie(jours(3))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 30, "resolue")])
+
+    def test_the_label(self):
+        row = self.suspension(date(2026, 3, 1), date(2026, 8, 31))
+        self.assertEqual(
+            libelle_suspension(row), "Mise en disponibilité du 01/03/2026 au 31/08/2026"
+        )
+
+    def test_the_query_count_does_not_grow_with_the_agents(self):
+        def creer(agent, i):
+            self.suspension(self.DEBUT, jours(5 + i % 10), agent=agent)
 
         self.assertEqual(self.compter(10, creer), self.compter(200, creer))
