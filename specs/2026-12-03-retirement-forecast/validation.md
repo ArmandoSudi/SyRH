@@ -26,7 +26,7 @@ Each criterion is covered by at least one automated test, run against PostgreSQL
 | # | Criterion | Decision |
 | --- | --- | --- |
 | C1 | The forecast date is the day before the earlier of the 65th birthday and the 30-year anniversary, with its reason; on a tie the age wins. **(asked)** | D1, D2 |
-| C2 | Born on 29 February: 65 is reached on 28 February of a non-leap year, the forecast is 27 February; the same for a hiring on 29 February. **(asked)** | D3 |
+| C2 | Born on 29 February: 65 is reached on 1 March of a common year (the `durees.py` rule), the forecast is 28 February; the same for a hiring on 29 February. **(asked)** | D3 |
 | C3 | An ended disponibilité pushes the career date later by its days; a détachement does not; a disponibilité running today gives the age date only, marked « Carrière suspendue ». **(asked)** | D3, D5 |
 | C4 | Without a validated contract: the age date only, marked « Données incomplètes ». **(asked)** | D6 |
 | C5 | A validated exit on or before today removes the agent; a pending or rejected one does not; a future validated exit keeps the agent with its date. **(asked)** | D7 |
@@ -42,8 +42,8 @@ Each criterion is covered by at least one automated test, run against PostgreSQL
 
 | # | Check |
 | --- | --- |
-| P1 | Every agent-reading profile (all RH profiles, Auditeur) reads the page and the export and sees the « Carrière » menu entry. |
-| P2 | Anonymous gets `401`; a profile without agent access gets `403`. |
+| P1 | Every agent-reading profile (all RH profiles, Auditeur) reads the page and the export and sees the « Retraites » menu entry. |
+| P2 | Anonymous gets `401`; the Administrateur système (no Agents module) gets `403`. |
 
 ## 4. Browser walkthrough **(asked)**
 
@@ -51,7 +51,7 @@ On the **scratch servers** (`backend-scratch` and `frontend-scratch`, database `
 rebuilt with `migrate`, `create_demo_users`, `create_demo_sorties` and `create_demo_agents`).
 Light and dark themes, a screenshot per step:
 
-1. **Agents due this year** **(asked)**: as `demo.carriere`, open « Carrière »: the demo agents
+1. **Agents due this year** **(asked)**: as `demo.carriere`, open « Retraites »: the demo agents
    reaching 65 within 3 months and 30 years within 12 months show in the current year with
    « Dans 3 mois » and « Dans 12 mois ».
 2. **Overdue** **(asked)**: the overdue demo agent shows first, « En retard »; the retired agent

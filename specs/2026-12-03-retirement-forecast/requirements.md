@@ -70,33 +70,35 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 - **D3 — The career date.** The career reaches 30 years on the anniversary of the reference date
   from `carriere_au` (hiring date moved forward by the days that do not count, 3.5 D4), so a
   disponibilité already ended pushes it later. An agent born or hired on 29 February reaches the
-  anniversary on 28 February in a non-leap year (Python's `relativedelta` rule), so the date is
-  27 February.
+  anniversary on 1 March in a common year, the rule `durees.py` already applies to age and
+  seniority, so the last day is 28 February (see Findings).
 - **D4 — Today's parameter values.** **(asked)** `AGE_RETRAITE` and `DUREE_CARRIERE` are read as
   they stand today; a value dated later is ignored until it applies. A missing parameter shows a
   French error on the page, not an empty list.
-- **D5 — A stopped career.** **(asked)** While the career is suspended today (a disponibilité past
-  its end without reprise, `suspendue`), the career date cannot be known: the agent is forecast by
+- **D5 — A stopped career.** **(asked)** While the career is suspended today (a disponibilité in
+  progress, or past its end without reprise: `suspendue`), the career date cannot be known: the agent is forecast by
   the age date only, marked « Carrière suspendue ».
-- **D6 — Incomplete data.** **(asked)** An agent without a validated contract has no career
-  measure: forecast by the age date only, marked « Données incomplètes ». (The birth date is
+- **D6 — Incomplete data.** **(asked)** An agent without a validated contract, or whose last
+  contract has ended, has no career to project: forecast by the age date only, marked « Données
+  incomplètes ». An agent hired on a later day is projected from that day. (The birth date is
   always present.)
 
 ### Who is listed
 
-- **D7 — Agents in service.** Every agent without a validated exit on or before today, whatever
-  their status (suspended agents included). A pending exit does not remove the agent; an agent
+- **D7 — Agents in service.** Every agent not out of service today (no validated exit whose last
+  day is before today, 3.6 D8), whatever their status (suspended agents included). A pending exit does not remove the agent; an agent
   with a validated exit in the future is still listed, with the exit's date shown alongside.
 - **D8 — Overdue.** **(asked)** An agent whose forecast date has passed without a validated exit
   is « En retard » and shows first, before the years.
 - **D9 — The marks.** **(asked)** « Dans 3 mois », « Dans 6 mois » or « Dans 12 mois » when the
-  forecast date falls within that many months from today (the smallest that applies). They are
+  forecast date falls on or before the same day that many months from today (the smallest that applies). They are
   computed on display; alerts stay in 4.2.
 
 ### The page
 
-- **D10 — A page under « Carrière ».** **(asked)** The « Carrière » placeholder becomes the
-  « Prévisions de retraite » page: overdue agents first, then one group per year with its count;
+- **D10 — A page beside the agents.** **(asked)** A « Prévisions de retraite » page at
+  `/agents/retraites`, with its own « Retraites » menu entry like « Pièces des agents » (see
+  Findings: the « Carrière » module does not open for every agent reader): overdue agents first, then one group per year with its count;
   each row shows the agent (link to the fiche), unit and function today, birth date, hiring date,
   forecast date, reason and marks.
 - **D11 — The horizon.** **(asked)** The user chooses 1 to 15 years, from the current year;
@@ -109,8 +111,9 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 ### Access
 
 - **D14 — Readers.** **(asked)** Every profile that reads agent records (all RH profiles and
-  Auditeur) reads the forecast and the export; the « Carrière » menu entry opens for them;
-  anonymous gets `401`. Nothing is written, so nothing is audited.
+  Auditeur) reads the forecast and the export, under the Agents module's permission; the
+  « Retraites » menu entry shows for them; anonymous gets `401`, a profile without Agents
+  (Administrateur système) `403`. Nothing is written, so nothing is audited.
 
 ### The computation
 
@@ -121,4 +124,11 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 
 ## Findings
 
-To be filled in at wrap-up.
+- **29 February** (D3, 2026-12-03): the spec question said 28 February for the anniversary;
+  `durees.py` already reaches it on 1 March in a common year, for age and seniority. The forecast
+  keeps that one rule, so the last day in service is 28 February: the agent is never shown 65
+  years old while still forecast in service.
+- **Access** (D10, D14, 2026-12-03): the « Carrière » module opens only for Gestion de carrière,
+  its chef, the Direction RH and the Auditeur. Opening it to every agent reader would change the
+  roles matrix, so the page sits beside the agents, under the Agents permission, and the
+  « Carrière » placeholder stays.

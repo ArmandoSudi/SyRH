@@ -32,9 +32,9 @@ tests passing and is committed on its own. Reuse `durees.carriere_au`, `Parametr
 
 ## 3. Screens
 
-1. The « Carrière » route becomes `features/carriere`: `api/retraites.ts`, `RetraitesView.vue`
-   (horizon, unit and reason filters, overdue block, year groups with counts, tags, export
-   button), the menu entry for the agent readers.
+1. `features/agents`: `api/retraites.ts`, `RetraitesView.vue` at `/agents/retraites` (horizon,
+   unit and reason filters, overdue block, year groups with counts, tags, export button), the
+   « Retraites » menu entry for the agent readers.
 2. The summary line « Retraite prévue le … » with its tag.
 3. Vitest tests; light and dark themes, phone width.
 
