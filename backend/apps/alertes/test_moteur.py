@@ -47,6 +47,10 @@ class Calcul:
 class Base(TestCase):
     @classmethod
     def setUpTestData(cls):
+        # Only the test type: the migrated kinds stay out of these runs.
+        for type_ in TypeAlerte.objects.all():
+            type_.actif = False
+            type_.save()
         cls.type = TypeAlerte.objects.create(code=CODE, nom="Échéance de test",
                                              delais_jours=[90, 30])  # fmt: skip
         cls.a, cls.b = agent(1), agent(2)
@@ -72,7 +76,7 @@ class OpeningTests(Base):
         self.assertEqual((alerte.ouverte_le, alerte.execution_ouverture), (J, execution))
         self.assertEqual(alerte.objet, self.a)
         self.assertEqual(execution.etat, EtatExecution.REUSSIE)
-        self.assertEqual(execution.bilan, {CODE: {"ouvertes": 1, "echues": 0, "resolues": 0}})
+        self.assertEqual(execution.bilan[CODE], {"ouvertes": 1, "echues": 0, "resolues": 0})
 
     def test_crossing_the_second_lead_time_adds_its_alert(self):
         self.calcul.mettre((self.a, 60))

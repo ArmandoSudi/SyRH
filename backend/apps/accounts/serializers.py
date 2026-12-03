@@ -7,11 +7,12 @@ class UserSerializer(serializers.ModelSerializer):
     groups = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
     agent = serializers.SerializerMethodField()
+    recoit_alertes = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
         fields = ["id", "username", "first_name", "last_name", "email", "groups", "permissions",
-                  "agent"]  # fmt: skip
+                  "agent", "recoit_alertes"]  # fmt: skip
         read_only_fields = fields
 
     def get_agent(self, user) -> dict | None:
@@ -22,6 +23,13 @@ class UserSerializer(serializers.ModelSerializer):
             return None
         noms = " ".join(part for part in (agent.nom, agent.postnom, agent.prenom) if part)
         return {"id": agent.pk, "matricule": agent.matricule, "nom": noms}
+
+    def get_recoit_alertes(self, user) -> bool:
+        """Whether the user is in a recipient group of an alert type: the « Alertes » menu
+        entry shows for them (alert engine D18)."""
+        from apps.alertes.acces import recoit_alertes
+
+        return recoit_alertes(user)
 
     def get_groups(self, user) -> list[str]:
         return sorted(user.groups.values_list("name", flat=True))

@@ -12,7 +12,12 @@ SANS_LIMITE = (
 )
 
 
-@enregistrer(ENFANT_LIMITE_AGE)
+def libelle_enfant(enfant) -> str:
+    noms = " ".join(p.strip() for p in (enfant.prenom, enfant.nom, enfant.postnom) if p.strip())
+    return f"Enfant : {noms}, né(e) le {enfant.date_naissance:%d/%m/%Y}"
+
+
+@enregistrer(ENFANT_LIMITE_AGE, libelle=libelle_enfant)
 def enfants_limite_age(contexte: Contexte):
     """A child reaching the age limit (ADM-16): the object is the child, the agent its
     parent, the due date the day it reaches the limit. An exited parent's children have no

@@ -88,6 +88,7 @@ class LoginTests(AuthTestCase):
                 "groups": [],
                 "permissions": [],
                 "agent": None,
+                "recoit_alertes": False,
             },
         )
 
