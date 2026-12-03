@@ -140,11 +140,18 @@ class ExecutionTests(Base):
                          (failed.pk, "echouee", "Échoué"))  # fmt: skip
         self.assertIsNone(body["erreur"])
 
-    def test_administrators_read_the_error(self):
+    def test_administrators_read_the_error_without_receiving_alerts(self):
         ExecutionAlertes.objects.create(jour=TODAY, etat="echouee", erreur="Trace")
-        self.admin.groups.add(Group.objects.get(name="Administration du personnel"))
-        body = self.get(self.admin, f"{URL}derniere-execution/").json()
-        self.assertEqual(body["erreur"], "Trace")
+        response = self.get(self.admin, f"{URL}derniere-execution/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["erreur"], "Trace")
+        self.assertEqual(self.get(self.admin).status_code, 403)  # the alerts themselves
+
+    def test_who_reads_the_last_run(self):
+        url = f"{URL}derniere-execution/"
+        self.assertEqual(self.get(None, url).status_code, 401)
+        self.assertEqual(self.get(self.auditeur, url).status_code, 200)  # Référentiels reader
+        self.assertEqual(self.get(member("personne"), url).status_code, 403)
 
     def test_totals(self):
         body = self.get(self.personnel, f"{URL}derniere-execution/").json()

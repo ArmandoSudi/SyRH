@@ -10,16 +10,15 @@ import {
   echeanceEnMots,
   ETATS,
   fetchAlertes,
-  fetchDerniereExecution,
   fetchTypesRecus,
   urgence,
   type Alerte,
-  type Execution,
   type FiltresAlertes,
   type FiltreEtat,
   type TypeRecu,
 } from '@/features/alertes/api/alertes'
-import { formatDate, localDate } from '@/shared/utils/dates'
+import DernierCalcul from '@/features/alertes/components/DernierCalcul.vue'
+import { formatDate } from '@/shared/utils/dates'
 
 /**
  * « Alertes » (alert engine D17, D18): the deadlines the engine found for the alert types
@@ -32,7 +31,6 @@ const filtres = ref<FiltresAlertes>({ etat: 'ouverte', type: null, page: 1 })
 const alertes = ref<Alerte[]>([])
 const total = ref(0)
 const types = ref<TypeRecu[]>([])
-const execution = ref<Execution | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -58,9 +56,11 @@ async function charger() {
 
 onMounted(async () => {
   void charger()
-  const [recus, derniere] = await Promise.allSettled([fetchTypesRecus(), fetchDerniereExecution()])
-  if (recus.status === 'fulfilled') types.value = recus.value
-  if (derniere.status === 'fulfilled') execution.value = derniere.value
+  try {
+    types.value = await fetchTypesRecus()
+  } catch {
+    types.value = []
+  }
 })
 watch(filtres, () => void charger(), { deep: true })
 
@@ -74,21 +74,6 @@ function page(event: DataTablePageEvent) {
 }
 
 const ouvertes = computed(() => filtres.value.etat === 'ouverte')
-
-/** The last run, in words; a failed or skipped run, or none today, is flagged (D17). */
-type Severite = 'warn' | 'error' | 'info' | 'secondary'
-const calcul = computed((): { texte: string; severity: Severite } => {
-  const e = execution.value
-  if (!e) return { texte: 'Aucun calcul des alertes n’a encore eu lieu.', severity: 'warn' }
-  const quand = `Dernier calcul le ${formatDate(e.jour)}`
-  if (e.etat === 'echouee') return { texte: `${quand} : échoué.`, severity: 'error' }
-  if (e.etat === 'en_cours') return { texte: `${quand} : en cours.`, severity: 'info' }
-  const t = e.totaux
-  const bilan = `${t.ouvertes} ouverte(s), ${t.echues} échue(s), ${t.resolues} résolue(s)`
-  const ancien = e.jour < localDate(new Date())
-  if (ancien) return { texte: `${quand}, pas encore aujourd’hui (${bilan}).`, severity: 'warn' }
-  return { texte: `${quand} (${bilan}).`, severity: 'secondary' }
-})
 
 function vide(): string {
   if (filtres.value.etat === 'ouverte') return 'Aucune alerte ouverte.'
@@ -123,20 +108,7 @@ function vide(): string {
       />
     </div>
 
-    <Message
-      :severity="calcul.severity"
-      :closable="false"
-      class="calcul"
-      data-test="alertes-calcul"
-    >
-      <span>{{ calcul.texte }}</span>
-      <pre v-if="execution?.erreur" class="erreur" data-test="alertes-erreur">{{
-        execution.erreur
-      }}</pre>
-      <ul v-if="execution?.avertissements.length" class="avertissements">
-        <li v-for="message in execution.avertissements" :key="message">{{ message }}</li>
-      </ul>
-    </Message>
+    <DernierCalcul />
 
     <Message v-if="error" severity="error" :closable="false" data-test="alertes-error">
       Les alertes n'ont pas pu être chargées : {{ error }}
@@ -185,7 +157,9 @@ function vide(): string {
       <Column header="Type" field="type_nom" />
       <Column header="Délai atteint">
         <template #body="{ data }">
-          <span class="sy-num">{{ data.delai_jours }} j</span>
+          <span class="sy-num"
+            ><span class="libelle-mobile">Délai atteint : </span>{{ data.delai_jours }} j</span
+          >
         </template>
       </Column>
       <Column v-if="!ouvertes" header="État">
@@ -216,25 +190,6 @@ function vide(): string {
   max-width: 20rem;
 }
 
-.calcul :deep(.p-message-text) {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sy-space-1);
-}
-
-.erreur {
-  margin: 0;
-  max-height: 12rem;
-  overflow: auto;
-  font-size: 0.8rem;
-  white-space: pre-wrap;
-}
-
-.avertissements {
-  margin: 0;
-  padding-left: 1.2rem;
-}
-
 .echeance {
   display: flex;
   flex-wrap: wrap;
@@ -252,5 +207,33 @@ function vide(): string {
 
 .lien {
   color: inherit;
+}
+
+.libelle-mobile {
+  display: none;
+}
+
+/* Phone width: each alert as a stacked card rather than a table row too wide to read. */
+@media (max-width: 760px) {
+  .alertes :deep(thead) {
+    display: none;
+  }
+
+  .alertes :deep(tbody tr) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sy-space-1);
+    padding: var(--sy-space-2) var(--sy-space-3);
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+
+  .alertes :deep(tbody td) {
+    border: none;
+    padding: 0;
+  }
+
+  .libelle-mobile {
+    display: inline;
+  }
 }
 </style>

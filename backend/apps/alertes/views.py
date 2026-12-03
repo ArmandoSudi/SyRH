@@ -9,7 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from .acces import RecoitAlertes, est_administrateur, types_recus
+from .acces import LitDernierCalcul, RecoitAlertes, est_administrateur, types_recus
 from .models import Alerte, EtatAlerte, ExecutionAlertes
 from .serializers import AlerteSerializer, ExecutionSerializer, FiltreSerializer, TypeRecuSerializer
 
@@ -56,7 +56,7 @@ class AlerteViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         types = types_recus(request.user).order_by("nom")
         return Response(TypeRecuSerializer(types, many=True).data)
 
-    @action(detail=False, url_path="derniere-execution")
+    @action(detail=False, url_path="derniere-execution", permission_classes=[LitDernierCalcul])
     def derniere_execution(self, request):
         execution = ExecutionAlertes.objects.first()
         if execution is None:

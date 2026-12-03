@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
 
+import * as alertesApi from '@/features/alertes/api/alertes'
 import * as authApi from '@/features/auth/api/auth'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as api from '@/features/referentiels/api/referentiels'
@@ -13,6 +14,10 @@ import { ApiError } from '@/shared/utils/http'
 import TypesAlerteTable from '../TypesAlerteTable.vue'
 
 vi.mock('@/features/auth/api/auth')
+vi.mock('@/features/alertes/api/alertes', async (original) => ({
+  ...(await original<typeof alertesApi>()),
+  fetchDerniereExecution: vi.fn<typeof alertesApi.fetchDerniereExecution>(),
+}))
 vi.mock('@/features/referentiels/api/referentiels', async (original) => ({
   ...(await original<typeof api>()),
   fetchTypesAlerte: vi.fn<typeof api.fetchTypesAlerte>(),
@@ -83,6 +88,23 @@ describe('TypesAlerteTable', () => {
     expect(row).toContain('30 j')
     expect(row).toContain('Administration du personnel, Direction RH')
     expect(row).toContain('Actif')
+  })
+
+  it('shows the last run beside the types, with the error for the administrator (D18)', async () => {
+    vi.mocked(alertesApi.fetchDerniereExecution).mockResolvedValue({
+      id: 1,
+      jour: '2026-12-03',
+      debut: '2026-12-03T06:00:00+01:00',
+      fin: null,
+      etat: 'echouee',
+      etat_libelle: 'Échoué',
+      totaux: { ouvertes: 0, echues: 0, resolues: 0 },
+      avertissements: [],
+      erreur: 'RuntimeError: boom',
+    })
+    const wrapper = await mountAs([])
+    expect(wrapper.get('[data-test="alertes-calcul"]').text()).toContain('échoué')
+    expect(wrapper.get('[data-test="alertes-erreur"]').text()).toBe('RuntimeError: boom')
   })
 
   it('offers no edit button to a reader (D19)', async () => {

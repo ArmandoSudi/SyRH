@@ -11,6 +11,7 @@ import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 
+import DernierCalcul from '@/features/alertes/components/DernierCalcul.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import {
   corrigerTypeAlerte,
@@ -114,6 +115,8 @@ async function enregistrer() {
     dans un des délais de son type, par exemple 90 puis 30 jours avant. Seuls les profils
     destinataires la lisent, dans la page Alertes.
   </p>
+
+  <DernierCalcul class="dernier-calcul" />
 
   <Message v-if="error" severity="error" :closable="false" data-test="types-alerte-error">
     Les types d'alerte n'ont pas pu être chargés : {{ error }}
@@ -225,6 +228,10 @@ async function enregistrer() {
 .intro {
   margin: 0 0 var(--sy-space-4);
   max-width: 48rem;
+}
+
+.dernier-calcul {
+  margin-bottom: var(--sy-space-3);
 }
 
 .delais {
