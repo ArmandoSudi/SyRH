@@ -1093,6 +1093,16 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot(page, "89-alertes")
 
+    # The career alerts (career alerts): the demo probation, interim, suspension, contract
+    # and retirements, as Gestion de carrière reads them.
+    if not only or "92-alertes-carriere" in only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/alertes")
+        page.locator("[data-test=alertes] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "92-alertes-carriere")
+
     if not only or only & {"90-referentiels-alertes", "91-type-alerte-modifier"}:
         logout(page)
         login(page, "demo.admin")
