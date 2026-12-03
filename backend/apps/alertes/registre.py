@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 
 
 @dataclass(frozen=True)
@@ -42,19 +42,24 @@ class Contexte:
 
 
 Calculateur = Callable[[Contexte], Iterable[Echeance]]
-Libelle = Callable[[Model], str]
+Libelle = Callable[[Model, date | None], str]
 
 _CALCULATEURS: dict[str, Calculateur] = {}
 _LIBELLES: dict[str, Libelle] = {}
 _GROUPES: dict[str, tuple[str, ...]] = {}
+_OBJETS: dict[str, Callable[[], QuerySet]] = {}
 
 
 def enregistrer(
-    code: str, libelle: Libelle | None = None, groupes: Iterable[str] = ()
+    code: str,
+    libelle: Libelle | None = None,
+    groupes: Iterable[str] = (),
+    objets: Callable[[], QuerySet] | None = None,
 ) -> Callable[[Calculateur], Calculateur]:
     """Decorator registering a calculator under a TypeAlerte code, with how the page names
-    the row an alert is about (default: the row's own label) and the names of the groups
-    that receive its alerts by default (D7)."""
+    the row an alert is about (default: the row's own label), the names of the groups that
+    receive its alerts by default (D7), and the queryset that loads those rows with what
+    the label reads (so the page reads each kind's rows in one query)."""
 
     def decorer(calculateur: Calculateur) -> Calculateur:
         if code in _CALCULATEURS and _CALCULATEURS[code] is not calculateur:
@@ -63,6 +68,8 @@ def enregistrer(
         if libelle is not None:
             _LIBELLES[code] = libelle
         _GROUPES[code] = tuple(groupes)
+        if objets is not None:
+            _OBJETS[code] = objets
         return calculateur
 
     return decorer
@@ -72,15 +79,26 @@ def calculateur(code: str) -> Calculateur | None:
     return _CALCULATEURS.get(code)
 
 
-def libelle(code: str, objet: Model | None) -> str:
-    """The label of the row an alert is about, by its type's registered function."""
+def libelle(code: str, objet: Model | None, echeance: date | None = None) -> str:
+    """The label of the row an alert is about, by its type's registered function, which
+    also receives the alert's due date (a retirement's reason follows from it)."""
     if objet is None:
         return "Objet introuvable"
-    return _LIBELLES.get(code, str)(objet)
+    fonction = _LIBELLES.get(code)
+    return str(objet) if fonction is None else fonction(objet, echeance)
 
 
 def groupes_par_defaut(code: str) -> tuple[str, ...]:
     return _GROUPES.get(code, ())
+
+
+def chargements() -> list[QuerySet]:
+    """One queryset per model of the registered kinds' rows, for GenericPrefetch."""
+    par_modele: dict[type[Model], QuerySet] = {}
+    for objets in _OBJETS.values():
+        queryset = objets()
+        par_modele.setdefault(queryset.model, queryset)
+    return list(par_modele.values())
 
 
 def codes() -> list[str]:

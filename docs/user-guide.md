@@ -1289,25 +1289,40 @@ to the entries submitted afterwards. At first, the hiring and the promotion need
 ## 9. Alerts (Alertes)
 
 Every morning SyRH looks for the deadlines coming up and opens an **alert** for each one that
-enters one of its lead times, for example 90 then 30 days before. For now it watches one
-deadline: a **child reaching 25 completed years**, the day it stops being a dependant. The
-career deadlines (end of probation, end of contract, retirement, end of suspension, end of
-interim) come next.
+enters one of its lead times, for example 90 then 30 days before. Only validated entries count:
+a contract, suspension or interim waiting in the validation circuit opens nothing yet.
+
+| Type of alert | Due date | Lead times | Closes when |
+| --- | --- | --- | --- |
+| Enfant atteignant la limite d'âge | The child's 25th birthday | 90, 30 days | The end of dependant status is validated, the birth date is corrected |
+| Fin de période d'essai | The last day of probation | 30, 15 days | The date is corrected |
+| Fin de contrat | The last day of a CDD or a stage | 90, 30 days | A validated contract starts the next day (a renewal), the date is corrected |
+| Départ à la retraite | The last day in service of the retirement forecast (age or 30 years of career) | 365, 180, 90 days | The date moves (a suspension not counted, a corrected birth date) |
+| Fin de suspension | The planned end of the last period of a mise en disponibilité or a détachement | 30, 15 days | A renewal is validated (the alert moves to the new end), the reprise de service is validated |
+| Fin d'intérim | The last day of the interim | 30, 7 days | The date is corrected |
+
+For every type, an agent whose exit is validated on or before the due date gets no alert, and
+their open alerts are resolved. Child alerts go to Administration du personnel, its chef de
+service and the Direction RH; the five career alerts to Gestion de carrière, its chef de service
+and the Direction RH. The lead times and the profiles can be changed (see below).
 
 The **Alertes** entry of the side menu shows only for the profiles that receive at least one
-kind of alert: at first Administration du personnel, its chef de service and the Direction RH.
+kind of alert.
 
-![The open alerts](./screenshots/89-alertes.png)
+![The open alerts, as Administration du personnel reads them](./screenshots/89-alertes.png)
+
+![The career alerts, as Gestion de carrière reads them](./screenshots/92-alertes-carriere.png)
 
 Each row shows the **Échéance** (the due date) with how far off it is, red within 30 days and
-orange within 90, the agent (a link to their file), what the alert is about (the child, with
-their birth date), the type of alert and the **Délai atteint**: the lead time that opened it. A
+orange within 90, the agent (a link to their file), what the alert is about (the child with
+their birth date, the contract, the suspension or the interim with its dates, or the reason of
+the retirement), the type of alert and the **Délai atteint**: the lead time that opened it. A
 deadline found 20 days ahead has two rows, one for 90 days and one for 30.
 
 - **Ouvertes** is the default: the deadlines still ahead, soonest first.
 - **Échues** lists the alerts whose day has passed, **Résolues** those whose deadline went away
-  (the child's end of dependant status was validated earlier, the agent left, the birth date was
-  corrected). Both show the closed alerts of the last 90 days, with the day they closed.
+  (see the last column of the table above). Both show the closed alerts of the last 90 days,
+  with the day they closed.
 - **Type d'alerte** keeps one kind of alert.
 
 Nothing is entered on this page: an alert closes by itself on the next morning's run once its

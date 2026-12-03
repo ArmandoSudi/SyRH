@@ -39,7 +39,7 @@ class AlerteSerializer(serializers.ModelSerializer):
         return {"id": agent.pk, "matricule": agent.matricule, "nom": noms}
 
     def get_objet_libelle(self, alerte) -> str:
-        return registre.libelle(alerte.type.code, alerte.objet)
+        return registre.libelle(alerte.type.code, alerte.objet, alerte.echeance)
 
     def get_jours_restants(self, alerte) -> int:
         return (alerte.echeance - timezone.localdate()).days

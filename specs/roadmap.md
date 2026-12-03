@@ -100,7 +100,7 @@ in SyRH.
 ## Milestone 4 — Alerts
 
 - [x] **4.1 Alert engine** — scheduled job that computes upcoming deadlines.
-- [ ] **4.2 Career alerts** — end of probation, end of contract, retirement at 12/6/3 months,
+- [x] **4.2 Career alerts** — end of probation, end of contract, retirement at 12/6/3 months,
   end of suspension, end of interim.
 - [ ] **4.3 Dependant alerts** — child approaching 25.
 - [ ] **4.4 Notifications** — in-app list, then email (`TRA-04`).

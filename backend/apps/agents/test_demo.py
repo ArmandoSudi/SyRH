@@ -1,12 +1,13 @@
 """create_demo_agents (agent identity D20, contact details D19, contract D20, position
 history D22, bank account D19)."""
 
-from datetime import date
+from datetime import date, timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from apps.audit.models import EntreeAudit
 
@@ -27,7 +28,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_creates_valid_agents_once(self):
-        self.assertIn("15 créés", self.run_command())
+        self.assertIn("16 créés", self.run_command())
         for obj in Agent.objects.all():
             obj.full_clean()  # every rule holds
         self.assertEqual(set(Agent.objects.values_list("sexe", flat=True)), {"M", "F"})
@@ -42,10 +43,10 @@ class DemoAgentsTests(TestCase):
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
 
     @override_settings(DEBUG=True)
-    def test_gives_fourteen_agents_valid_contact_details_once(self):
-        self.assertIn("14 fiches de coordonnées créées", self.run_command())
+    def test_gives_fifteen_agents_valid_contact_details_once(self):
+        self.assertIn("15 fiches de coordonnées créées", self.run_command())
         rows = Coordonnees.objects.all()
-        self.assertEqual(rows.count(), 14)
+        self.assertEqual(rows.count(), 15)
         for row in rows:
             row.full_clean()  # every rule holds
         self.assertEqual(
@@ -68,7 +69,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_types_then_valid_contracts_once(self):
-        self.assertIn("19 contrats créés", self.run_command())
+        self.assertIn("20 contrats créés", self.run_command())
         for row in Contrat.objects.select_related("type_contrat"):
             row.full_clean()  # every rule holds, the type open on the start date
 
@@ -80,8 +81,14 @@ class DemoAgentsTests(TestCase):
         self.assertEqual(shape("ARPTC/0012/2024"), [])
         self.assertTrue(Contrat.objects.exclude(fin_periode_essai=None).exists())
 
-        current = Agent.objects.get(matricule="ARPTC/0011/2022").contrat_au(date(2026, 11, 21))
-        self.assertEqual((current.type_contrat.code, current.date_fin), ("CDD", date(2027, 6, 30)))
+        # Kabeya's current CDD ends 60 days from today (career alerts).
+        today = timezone.localdate()
+        current = Agent.objects.get(matricule="ARPTC/0011/2022").contrat_au(today)
+        self.assertEqual((current.type_contrat.code, current.date_fin),
+                         ("CDD", today + timedelta(days=60)))  # fmt: skip
+        ruth = Agent.objects.get(matricule="ARPTC/0016/2026").contrat_au(today)
+        self.assertEqual((ruth.date_debut, ruth.fin_periode_essai),
+                         (today - timedelta(days=60), today + timedelta(days=20)))  # fmt: skip
 
         hired = {a.matricule: a.date_engagement for a in Agent.objects.all()}
         self.assertEqual(hired["ARPTC/0001/2008"], date(2015, 1, 1))  # demo types open in 2015
@@ -98,8 +105,8 @@ class DemoAgentsTests(TestCase):
     @override_settings(DEBUG=True)
     def test_loads_the_reference_data_then_valid_positions_once(self):
         out = self.run_command()
-        self.assertIn("18 affectations créées", out)
-        self.assertIn("20 classements créés", out)
+        self.assertIn("19 affectations créées", out)
+        self.assertIn("21 classements créés", out)
         for model in (Affectation, Classement):
             for row in model.objects.all():
                 row.full_clean()  # references open and the date under contract
@@ -160,7 +167,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_banks_then_valid_accounts_once(self):
-        self.assertIn("17 comptes bancaires créés", self.run_command())
+        self.assertIn("18 comptes bancaires créés", self.run_command())
         for row in CompteBancaire.objects.all():
             row.full_clean()  # format, bank open on the date, number held by one agent
         numbers = CompteBancaire.objects.values_list("banque_id", "numero", "agent_id")
@@ -378,9 +385,20 @@ class DemoCircuitTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("3 ouverte(s)", out.getvalue())
-        self.assertEqual(sorted((a.objet.prenom, a.delai_jours) for a in Alerte.objects.all()),
+        self.assertIn("9 ouverte(s)", out.getvalue())
+        enfants = Alerte.objects.filter(type__code="ENFANT_LIMITE_AGE")
+        self.assertEqual(sorted((a.objet.prenom, a.delai_jours) for a in enfants),
                          [("David", 90), ("Esther", 30), ("Esther", 90)])  # fmt: skip
+        carriere = Alerte.objects.exclude(type__code="ENFANT_LIMITE_AGE")
+        rows = sorted((a.type.code, a.agent.matricule, a.delai_jours) for a in carriere)
+        self.assertEqual(rows, [
+            ("FIN_CONTRAT", "ARPTC/0011/2022", 90),
+            ("FIN_PERIODE_ESSAI", "ARPTC/0016/2026", 30),
+            ("RETRAITE", "ARPTC/0003/2010", 90),
+            ("RETRAITE", "ARPTC/0003/2010", 180),
+            ("RETRAITE", "ARPTC/0003/2010", 365),
+            ("RETRAITE", "ARPTC/0006/2014", 365),
+        ])  # fmt: skip
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 ouverte(s)", out.getvalue())

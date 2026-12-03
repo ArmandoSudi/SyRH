@@ -144,7 +144,7 @@ class KindTests(Base):
         self.child(20)
         run = moteur.calculer(J)
         self.assertFalse(Alerte.objects.exists())
-        self.assertEqual(run.avertissements, [SANS_LIMITE.format(jour="03/12/2026")])
+        self.assertIn(SANS_LIMITE.format(jour="03/12/2026"), run.avertissements)
 
     def test_the_dashboard_list_still_leaves_out_the_birthday(self):
         today, soon = self.child(0), self.child(10, prenom="Paul")
