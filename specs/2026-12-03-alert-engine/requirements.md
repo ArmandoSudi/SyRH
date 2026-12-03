@@ -154,4 +154,40 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 
 ## Findings
 
-Recorded during implementation.
+Recorded during implementation (2026-12-03).
+
+- **`django-tasks-db`, not `django-tasks`** (D1): since 0.12 the `django-tasks` package is only a
+  backport of `django.tasks` for Django before 6.0; the database backend and `db_worker` moved
+  to `django-tasks-db` (0.13). Its classifiers stop at Django 6.0, but it runs on Django 6.1.3:
+  a task queued from a shell was picked up and run by `db_worker`, locally and on the scratch
+  servers. Settings: `django_tasks_db` in `INSTALLED_APPS`, `TASKS` with
+  `django_tasks_db.DatabaseBackend`, and Django's own `ImmediateBackend` under tests.
+- **No creation through the API** (D6): rather than refusing an unknown code, the types endpoint
+  offers no creation at all (list and correct only, as the approval rules); no profile holds
+  `add_typealerte`. A type comes only with the migration that registers its calculator, and its
+  code is read-only. The engine warns about, and resolves the alerts of, a type left without a
+  calculator.
+- **The chef de service also receives the child alerts** (D7): the migration names Administration
+  du personnel, its chef de service and the Direction RH. A chef de service opens the same modules
+  as their service, so leaving them out would have hidden the alerts their staff see.
+- **The birthday itself** (D16): `echeances_enfants` (the dashboard card) leaves out a child
+  reaching 25 today, since it is no longer in force that day. The engine would then have resolved
+  the alert on its due day. The shared query `dependants.enfants_atteignant` includes the day;
+  the dashboard keeps its rule on top of it.
+- **The administrator reads the error beside the alert types** (D18): the Administrateur système
+  is in no recipient group, so the alerts page refuses them and the error was out of their reach.
+  The last run is also served to the Référentiels readers, and the « Alertes » tab of Référentiels
+  shows the same « Dernier calcul » line; the error text stays for administrators only.
+- **A removed lead time keeps its open alerts** (D11): when HR removes a lead time, the alerts it
+  already opened stay open until their deadline passes or goes away (seen on the walkthrough:
+  after 90, 30 became 120, 60, 30, David kept his 90-day alert beside the new 120 and 60-day ones).
+- **The run command has no `--maintenant` flag** (D2): `calculer_alertes` always runs at once and
+  `planifier_alertes` queues; both take `--jour`.
+- **Cost** (D13, R2): 500 agents with 1,000 children, a fifth within the horizon: 0.04 s and 12
+  queries for the first run, 10 for the second; the query count is the same with 10 and 200
+  children.
+- **Phone width**: the alerts table did not fit a 375 px screen; each alert stacks as a card
+  there, with the lead time labelled.
+- **The systemd units were not run here**: `systemd-analyze` is not available on the development
+  Mac, so `syrh-worker.service`, `syrh-alertes.service` and `syrh-alertes.timer` are checked on
+  the next `update.sh` on the test server (`systemctl list-timers syrh-alertes.timer`).
