@@ -29,6 +29,7 @@ class TypeOperation(models.TextChoices):
     DISPONIBILITE = "disponibilite", "Mise en disponibilité"  # suspensions D11
     DETACHEMENT = "detachement", "Détachement"
     REPRISE = "reprise", "Reprise de service"
+    SORTIE = "sortie", "Sortie"  # exit D13
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -43,6 +44,8 @@ INTERIMS = (TypeOperation.INTERIM,)
 # Suspensions D5, D11.
 SUSPENSIONS = (TypeOperation.DISPONIBILITE, TypeOperation.DETACHEMENT)
 REPRISES = (TypeOperation.REPRISE,)
+# Exit D4, D13.
+SORTIES = (TypeOperation.SORTIE,)
 
 
 class StatutOperation(models.TextChoices):

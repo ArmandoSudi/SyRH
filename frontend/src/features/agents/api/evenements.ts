@@ -32,6 +32,7 @@ export type ModeleEvenement =
   | 'interim'
   | 'suspension'
   | 'reprise'
+  | 'sortie'
 
 /** What an event records (agent summary page D6). */
 export interface DetailsEvenement {
@@ -74,6 +75,9 @@ export interface DetailsEvenement {
   renouvelle?: number | null
   date_reprise?: string
   suspension_debut?: string
+  // sortie (exit D15); also reference_decision, date_decision
+  motif_nom?: string
+  date_sortie?: string
 }
 
 /** The operation an event belongs to; null for rows entered before the workflow

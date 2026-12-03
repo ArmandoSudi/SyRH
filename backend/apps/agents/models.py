@@ -57,6 +57,8 @@ class StatutAgent(models.TextChoices):
     # Suspensions D14: a validated suspension in progress takes precedence.
     DETACHE = "detache", "Détaché"
     EN_DISPONIBILITE = "en_disponibilite", "En disponibilité"
+    # Exit D8: from the day after a validated exit, ahead of every other status.
+    SORTI = "sorti", "Sorti"
 
 
 # Suspensions D14: the status of each kind of suspension.
@@ -86,6 +88,28 @@ def fin_au(dependant, jour: date) -> bool:
     """Whether a dependant has a validated end on or before a day (end of status D8)."""
     fin = fin_de(dependant)
     return fin is not None and validee(fin) and fin.date_fin <= jour
+
+
+APRES_SORTIE = (
+    "L'agent quitte le service le {jour} ({motif}) : rien ne peut être saisi après cette date."
+)
+
+
+def check_apres_sortie(row, jour, champ: str, errors: dict[str, list[str]]) -> None:
+    """Nothing is entered after the agent's exit, validated or pending, not rejected
+    (exit D7)."""
+    if not (jour and getattr(row, "agent_id", None)):
+        return
+    sortie = (
+        Sortie.objects.filter(agent_id=row.agent_id)
+        .exclude(operation__statut=StatutOperation.REJETEE)
+        .select_related("motif")
+        .first()
+    )
+    if sortie is not None and jour > sortie.date_sortie:
+        errors.setdefault(champ, []).append(
+            APRES_SORTIE.format(jour=fr(sortie.date_sortie), motif=sortie.motif.nom.lower())
+        )
 
 
 def check_operation_libre(row, errors: dict[str, list[str]]) -> None:
@@ -123,6 +147,20 @@ class AgentQuerySet(BaseQuerySet):
         """The agents suspended on a day (suspensions D15, D16)."""
         return self.with_suspension(jour).filter(genre_suspension__isnull=False)
 
+    def sortis(self, jour: date) -> "AgentQuerySet":
+        """The agents out of service on a day: a validated exit before it (exit D8)."""
+        return self.filter(
+            Exists(Sortie.objects.filter(VALIDEE, agent=OuterRef("pk"), date_sortie__lt=jour))
+        )
+
+    def hors_service(self, jour: date) -> "AgentQuerySet":
+        """Suspended or exited on a day: neither validates nor holds a post (suspensions
+        D15, D16; exit D9)."""
+        return self.filter(
+            Q(pk__in=self.model.objects.suspendus(jour).values("pk"))
+            | Q(pk__in=self.model.objects.sortis(jour).values("pk"))
+        )
+
     def with_statut(self, jour: date) -> "AgentQuerySet":
         """Annotate `statut` on a day, in SQL, so the list can filter on it (agent list D3).
 
@@ -134,8 +172,10 @@ class AgentQuerySet(BaseQuerySet):
         en_cours = contrats.filter(date_debut__lte=jour).filter(
             Q(date_fin__isnull=True) | Q(date_fin__gte=jour)
         )
+        sortie = Sortie.objects.filter(VALIDEE, agent=OuterRef("pk"), date_sortie__lt=jour)
         return self.with_suspension(jour).annotate(
             statut=Case(
+                When(Exists(sortie), then=Value(StatutAgent.SORTI)),
                 When(genre_suspension="disponibilite", then=Value(StatutAgent.EN_DISPONIBILITE)),
                 When(genre_suspension="detachement", then=Value(StatutAgent.DETACHE)),
                 When(Exists(en_cours), then=Value(StatutAgent.ACTIF)),
@@ -273,6 +313,8 @@ class Agent(BaseModel):
         else:
             tous = list(self.contrats.select_related("operation"))
         contrats = [c for c in tous if validee(c)]
+        if self.sortie_au(jour) is not None:
+            return StatutAgent.SORTI
         suspension = self.suspension_au(jour)
         if suspension is not None and contrats:
             return STATUT_SUSPENSION[suspension.type_suspension.evenement]
@@ -288,17 +330,27 @@ class Agent(BaseModel):
 
     def conjoint_a_charge(self, jour: date) -> "Conjoint | None":
         """The wife who is a dependant on a day: validated, without a validated end on
-        or before it (end of dependant status D8; wife D7)."""
-        return next((c for c in self.validees("conjoints") if not fin_au(c, jour)), None)
+        or before it, married on or before it (end of dependant status D8; wife D7)."""
+        return next(
+            (
+                c
+                for c in self.validees("conjoints")
+                if c.date_mariage <= jour and not fin_au(c, jour)
+            ),
+            None,
+        )
 
     def enfants_a_charge(self, jour: date) -> list["Enfant"]:
         """The children who are dependants on a day, oldest first: validated, without a
-        validated end on or before it, under the age limit read on that day (D8, D9)."""
+        validated end on or before it, born on or before it, under the age limit read on
+        that day (D8, D9)."""
         from apps.referentiels.models import Cle, Parametre, ParametreManquant
 
         from .durees import age_au
 
-        rows = [e for e in self.validees("enfants") if not fin_au(e, jour)]
+        rows = [
+            e for e in self.validees("enfants") if e.date_naissance <= jour and not fin_au(e, jour)
+        ]
         if rows:
             try:
                 limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
@@ -333,10 +385,25 @@ class Agent(BaseModel):
             return None
         return row
 
+    def sortie_au(self, jour: date) -> "Sortie | None":
+        """The agent's validated exit when they are out of service on a day: its last day
+        is before it (exit D2, D8). Cached per instance."""
+        if self.pk is None:
+            return None
+        cache = self.__dict__.setdefault("_sorties_au", {})
+        if jour not in cache:
+            cache[jour] = (
+                Sortie.objects.filter(VALIDEE, agent_id=self.pk, date_sortie__lt=jour)
+                .select_related("motif")
+                .first()
+            )
+        return cache[jour]
+
     def beneficie_au(self, jour: date) -> bool:
-        """False while the agent is suspended: no pay, benefit or care for the agent and
-        their dependants (suspensions D17, Q4). Milestones 6 and 7 read it."""
-        return self.suspension_au(jour) is None
+        """False while the agent is suspended or after their exit: no pay, benefit or care
+        for the agent and their dependants (suspensions D17, Q4; exit D10). Milestones 6
+        and 7 read it."""
+        return self.suspension_au(jour) is None and self.sortie_au(jour) is None
 
     def affectation_au(self, jour: date) -> "Affectation | None":
         """The assignment in force on a day, or None (position history D12)."""
@@ -675,6 +742,7 @@ class Contrat(BaseModel):
         if agent_change(self):
             errors["agent"] = [CONTRAT_AGENT_FIXED]
         check_operation_libre(self, errors)
+        check_apres_sortie(self, self.date_debut, "date_debut", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -901,8 +969,8 @@ def titulaire_du_poste(unite_id, fonction, jour: date, sauf_agent_id=None) -> "A
     rows = Affectation.objects.filter(non_rejetee).filter(
         unite_id=unite_id, fonction__niveau_hierarchique=niveau, date_effet__lte=jour
     )
-    # Suspensions D16: a suspended holder frees the post.
-    rows = rows.exclude(agent__in=Agent.objects.suspendus(jour))
+    # Suspensions D16, exit D9: a suspended or exited holder frees the post.
+    rows = rows.exclude(agent__in=Agent.objects.hors_service(jour))
     if sauf_agent_id:
         rows = rows.exclude(agent_id=sauf_agent_id)
     return (
@@ -1093,6 +1161,7 @@ class Affectation(ChangementCarriere, BaseModel):
         if not rattachement and (self.operation_id or (self.pk is None and self.circuit)):
             self.check_titulaire(errors)
         self.check_decision(changement, errors)
+        check_apres_sortie(self, self.date_effet, "date_effet", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -1359,6 +1428,7 @@ class Interim(AvecDecision, BaseModel):
             self.check_poste(errors)
             self.check_periode(errors)
             self.check_decision(self.est_changement(), errors)
+        check_apres_sortie(self, self.date_fin, "date_fin", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -1647,6 +1717,7 @@ class Suspension(AvecDecision, BaseModel):
             if "renouvelle" not in errors:
                 self.check_chevauchement(errors)
             self.check_decision(self.est_changement(), errors)
+        check_apres_sortie(self, self.date_debut, "date_debut", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -1762,6 +1833,7 @@ class Reprise(AvecDecision, BaseModel):
         if not rattachement:
             self.check_suspension(errors)
             self.check_decision(self.est_changement(), errors)
+        check_apres_sortie(self, self.date_reprise, "date_reprise", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -1775,6 +1847,161 @@ class Reprise(AvecDecision, BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(REPRISE_NEVER_DELETED)
+
+
+# Exit D1 to D5 (specs/2026-12-02-exit).
+MOTIF_SORTIE_FERME = "Le motif « {ref} » n'est pas ouvert le {jour}."
+SORTIE_HORS_CONTRAT = "L'agent n'est sous aucun contrat à cette date."
+SORTIE_AVANT_DERNIER = (
+    "La sortie ne peut pas précéder la dernière saisie du dossier ({libelle} du {jour})."
+)
+SORTIE_DEJA = "La sortie de cet agent est déjà enregistrée."
+DECISION_REQUISE_SORTIE = "La {champ} de la décision est obligatoire pour une sortie."
+SORTIE_AGENT_FIXED = "Une sortie ne peut pas passer à un autre agent."
+SORTIE_NEVER_DELETED = "Une sortie n'est jamais supprimée : corrigez-la."
+
+
+class Sortie(AvecDecision, BaseModel):
+    """An agent's exit, on a decision (exit D1 to D5, CAR-16): the reason and the last day
+    in service, included; the agent is out of service from the next day. One per agent;
+    the agent's record is kept, never deleted (CAR-19)."""
+
+    module = "agents"
+
+    agent = models.OneToOneField(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="sortie"
+    )
+    motif = models.ForeignKey(
+        "referentiels.MotifSortie",
+        verbose_name="motif",
+        on_delete=models.PROTECT,
+        related_name="sorties",
+    )
+    date_sortie = models.DateField(
+        "dernier jour de service", help_text="Dernier jour où l'agent est en service, inclus."
+    )
+    reference_decision = models.CharField("référence de la décision", max_length=100, blank=True)
+    date_decision = models.DateField("date de la décision", null=True, blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="sorties",
+        help_text="Vide pour les lignes saisies hors du circuit de validation.",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    class Meta:
+        verbose_name = "sortie"
+        verbose_name_plural = "sorties"
+        ordering = ["date_sortie"]
+        default_permissions = NO_DELETE
+        constraints = [decision_complete("sortie")]
+
+    def __str__(self):
+        motif = self.motif.nom if self.motif_id else "Sortie"
+        jour = fr(self.date_sortie) if self.date_sortie else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{motif} le {jour} — {matricule}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.SORTIE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_sortie
+
+    @property
+    def piece_exigee(self) -> str:
+        """The reason's document is the required piece (D5)."""
+        return self.motif.type_document.code if self.motif_id else ""
+
+    @property
+    def types_changement(self) -> tuple[str, ...]:
+        from apps.validations.models import SORTIES
+
+        return SORTIES
+
+    def decision_requise(self, changement: bool) -> str | None:
+        return DECISION_REQUISE_SORTIE if changement else None
+
+    def derniere_saisie(self) -> tuple[date, str] | None:
+        """The agent's latest dated entry that takes part in the record (D3): validated
+        or pending, not rejected."""
+        if not self.agent_id:
+            return None
+        candidats = []
+        for rows, champ, libelle in (
+            (Contrat.objects.filter(agent_id=self.agent_id), "date_debut", "contrat"),
+            (Affectation.objects.filter(agent_id=self.agent_id), "date_effet", "affectation"),
+            (Classement.objects.filter(agent_id=self.agent_id), "date_effet", "classement"),
+            (Interim.objects.filter(agent_id=self.agent_id), "date_debut", "intérim"),
+            (Suspension.objects.filter(agent_id=self.agent_id), "date_debut", "suspension"),
+            (Reprise.objects.filter(agent_id=self.agent_id), "date_reprise", "reprise de service"),
+        ):
+            jour = non_rejetee(rows).aggregate(m=models.Max(champ))["m"]
+            if jour:
+                candidats.append((jour, libelle))
+        return max(candidats) if candidats else None
+
+    def check_dates(self, errors: dict[str, list[str]]) -> None:
+        jour = self.date_sortie
+        if not jour:
+            return
+        if self.motif_id and ferme_le(self.motif, jour):
+            errors.setdefault("motif", []).append(
+                MOTIF_SORTIE_FERME.format(ref=self.motif.code, jour=fr(jour))
+            )
+        if self.agent_id and not (
+            Contrat.objects.filter(agent_id=self.agent_id, date_debut__lte=jour)
+            .filter(Q(date_fin__isnull=True) | Q(date_fin__gte=jour))
+            .exists()
+        ):
+            errors.setdefault("date_sortie", []).append(SORTIE_HORS_CONTRAT)
+        dernier = self.derniere_saisie()
+        if dernier is not None and dernier[0] > jour:
+            errors.setdefault("date_sortie", []).append(
+                SORTIE_AVANT_DERNIER.format(libelle=dernier[1], jour=fr(dernier[0]))
+            )
+
+    def check_rules(self, rattachement: bool = False) -> None:
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [SORTIE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if not rattachement:
+            if (
+                self.agent_id
+                and Sortie.objects.filter(agent_id=self.agent_id).exclude(pk=self.pk).exists()
+            ):
+                errors.setdefault("agent", []).append(SORTIE_DEJA)
+            self.check_dates(errors)
+            self.check_decision(self.est_changement(), errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def validate_unique(self, exclude=None):
+        # The one-per-agent rule is check_rules' message (SORTIE_DEJA).
+        super().validate_unique(exclude={*(exclude or ()), "agent"})
+
+    def save(self, **kwargs):
+        self.check_rules(rattachement=list(kwargs.get("update_fields") or []) == ["operation"])
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(SORTIE_NEVER_DELETED)
 
 
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
@@ -1951,6 +2178,7 @@ class Classement(ChangementCarriere, BaseModel):
         if changement:
             self.check_changement(errors)
         self.check_decision(changement, errors)
+        check_apres_sortie(self, self.date_effet, "date_effet", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -2234,6 +2462,7 @@ class Conjoint(BaseModel):
         if agent_change(self):
             errors["agent"] = [CONJOINT_AGENT_FIXED]
         check_operation_libre(self, errors)
+        check_apres_sortie(self, self.date_mariage, "date_mariage", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -2374,6 +2603,7 @@ class Enfant(BaseModel):
         if agent_change(self):
             errors["agent"] = [ENFANT_AGENT_FIXED]
         check_operation_libre(self, errors)
+        check_apres_sortie(self, self.date_naissance, "date_naissance", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -2535,6 +2765,7 @@ class FinDependance(BaseModel):
             if old is not None and old != now:
                 errors["__all__"] = [*errors.get("__all__", []), FIN_FIXE]
         check_operation_libre(self, errors)
+        check_apres_sortie(self, self.date_fin, "date_fin", errors)  # exit D7
         if errors:
             raise ValidationError(errors)
 
@@ -2707,7 +2938,7 @@ class Document(BaseModel):
 # Documents attached to the events they justify (documents on events D1 to D5).
 # The event models wired so far; later phases add theirs (D7).
 MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
-                     "findependance", "interim", "suspension", "reprise")  # fmt: skip
+                     "findependance", "interim", "suspension", "reprise", "sortie")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."

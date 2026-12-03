@@ -999,6 +999,38 @@ with sync_playwright() as p:
         page.locator("[data-test=positions-liste]").scroll_into_view_if_needed()
         shot(page, "78-suspension-brouillon")
 
+    # --- Exit (creates one: take these against the scratch servers) ------------
+    SORTIE_SHOTS = {"79-fiche-sortie", "80-sortie-ajouter"}
+    if not only or only & SORTIE_SHOTS:
+        def agent_id(matricule: str) -> int:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            return one(rows, matricule=matricule)["id"]
+
+        logout(page)
+        login(page, "demo.carriere")
+        # Mavungu retired at the end of last month (create_demo_agents).
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0009/2018')}")
+        page.locator("[data-test=sortie-bloc]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "79-fiche-sortie")
+
+    if not only or "80-sortie-ajouter" in only:
+        # Ilunga, directeur technique, retires: his last day was yesterday.
+        hier = date.fromordinal(date.today().toordinal() - 1)
+        page.goto(f"{BASE}/agents/{agent_id('ARPTC/0003/2010')}")
+        page.locator("[data-test=sortie-ajouter]").click()
+        page.locator("[data-test=sortie-dialog]").wait_for()
+        page.locator("[data-test=so-motif]").click()
+        page.get_by_role("option", name="Retraite pour limite d'âge").click()
+        page.locator("[data-test=so-date] input").fill(hier.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=so-reference]").fill("DEC/DG/2026/205")
+        page.locator("[data-test=so-date-decision] input").fill(hier.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        shot(page, "80-sortie-ajouter")
+        page.locator("[data-test=sortie-enregistrer]").click()
+        page.locator("[data-test=sortie-statut]").wait_for()
+
     # --- Access denied (Social cannot open Paie) -----------------------------
     logout(page)
     login(page, "demo.social")

@@ -488,3 +488,27 @@ class DemoSuspensionsTests(TestCase):
                          ["demo.chef-bureau-carriere"])  # fmt: skip
         call_command("create_demo_agents", stdout=StringIO())
         self.assertEqual(Suspension.objects.count(), 3)
+
+
+class DemoSortieTests(TestCase):
+    """The demo exit (exit, group 5)."""
+
+    @override_settings(DEBUG=True)
+    def test_a_retired_agent_once(self):
+        from django.utils import timezone
+
+        from apps.validations.models import StatutOperation
+
+        from .models import Sortie, StatutAgent
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        sortie = Sortie.objects.select_related("operation", "agent").get()
+        self.assertEqual(sortie.agent.matricule, "ARPTC/0009/2018")
+        self.assertEqual(sortie.operation.statut, StatutOperation.VALIDEE)
+        self.assertEqual(sortie.pieces_jointes.count(), 1)
+        agent = Agent.objects.get(pk=sortie.agent_id)
+        self.assertEqual(agent.statut_au(timezone.localdate()), StatutAgent.SORTI)
+        call_command("create_demo_agents", stdout=StringIO())
+        self.assertEqual(Sortie.objects.count(), 1)

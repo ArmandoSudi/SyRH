@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from apps.audit import service
 from apps.audit.models import COMPTES
 
-from .authentication import SessionAuthentication
+from .authentication import COMPTE_SORTI, SessionAuthentication, sortie_du_compte
 from .serializers import LoginSerializer, PasswordChangeSerializer, UserSerializer
 
 # One message for every failure, so the API never reveals which accounts exist.
@@ -41,6 +41,15 @@ def login(request):
         user = authenticate(request, **serializer.validated_data)
     if user is None:
         raise ValidationError({"non_field_errors": [LOGIN_ERROR]})
+    sortie = sortie_du_compte(user)  # exit D11
+    if sortie is not None:
+        raise ValidationError(
+            {
+                "non_field_errors": [
+                    COMPTE_SORTI.format(jour=sortie.date_sortie.strftime("%d/%m/%Y"))
+                ]
+            }
+        )
 
     auth_login(request, user)  # rotates the session key and the CSRF token
     return Response(UserSerializer(user).data)

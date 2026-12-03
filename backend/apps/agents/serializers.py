@@ -21,6 +21,7 @@ from .models import (
     FinDependance,
     Interim,
     Reprise,
+    Sortie,
     StatutAgent,
     Suspension,
     fin_de,
@@ -207,6 +208,7 @@ class AgentDetailSerializer(AgentSerializer):
     contrat_actuel = serializers.SerializerMethodField()
     interim_actuel = serializers.SerializerMethodField()
     reprise_attendue = serializers.SerializerMethodField()
+    date_sortie = serializers.SerializerMethodField()
     engagement = serializers.SerializerMethodField()
     conjoints = serializers.SerializerMethodField()
     enfants = serializers.SerializerMethodField()
@@ -225,6 +227,7 @@ class AgentDetailSerializer(AgentSerializer):
             "contrat_actuel",
             "interim_actuel",
             "reprise_attendue",
+            "date_sortie",
             "engagement",
             "conjoints",
             "enfants",
@@ -271,6 +274,11 @@ class AgentDetailSerializer(AgentSerializer):
         if row is None or row.date_fin >= jour:
             return None
         return row.date_fin + timedelta(days=1)
+
+    def get_date_sortie(self, agent):
+        """The last day in service once the agent is out (exit D8), or None."""
+        sortie = agent.sortie_au(self.context["aujourdhui"])
+        return sortie.date_sortie if sortie else None
 
     def get_engagement(self, agent) -> dict | None:
         """The hiring's operation while it is not validated, else None (validation D19)."""
@@ -558,6 +566,20 @@ class RepriseSerializer(serializers.ModelSerializer):
                   "reference_decision", "date_decision"]  # fmt: skip
 
 
+class SortieSerializer(serializers.ModelSerializer):
+    """An exit: its reason with its flags, last day and decision (exit D1, D15)."""
+
+    motif_code = serializers.CharField(source="motif.code", read_only=True)
+    motif_nom = serializers.CharField(source="motif.nom", read_only=True)
+    retraite = serializers.BooleanField(source="motif.retraite", read_only=True)
+    deces = serializers.BooleanField(source="motif.deces", read_only=True)
+
+    class Meta:
+        model = Sortie
+        fields = ["id", "motif", "motif_code", "motif_nom", "retraite", "deces", "date_sortie",
+                  "reference_decision", "date_decision"]  # fmt: skip
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -568,6 +590,7 @@ DETAILS_EVENEMENT = {
     "interim": InterimSerializer,
     "suspension": SuspensionSerializer,
     "reprise": RepriseSerializer,
+    "sortie": SortieSerializer,
 }
 
 

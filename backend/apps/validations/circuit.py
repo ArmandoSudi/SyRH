@@ -36,7 +36,7 @@ def poste(user, jour: date) -> Affectation | None:
     agent is suspended (suspensions D15)."""
     if user is None or user.agent_id is None:
         return None
-    if Agent.objects.suspendus(jour).filter(pk=user.agent_id).exists():
+    if Agent.objects.hors_service(jour).filter(pk=user.agent_id).exists():
         return None
     return (
         Affectation.objects.en_vigueur(jour)
@@ -61,7 +61,7 @@ def _titulaires(unite, jour: date) -> list[Affectation | Interim]:
     """Who holds a post in the unit on the day: the assignments in force, except at
     the levels an interim in force holds, plus those interims (interims D11). Both
     give `agent` and `fonction`."""
-    suspendus = Agent.objects.suspendus(jour)  # suspensions D15
+    suspendus = Agent.objects.hors_service(jour)  # suspensions D15, exit D9
     en_vigueur = list(
         Interim.objects.en_vigueur(jour)
         .filter(unite=unite)

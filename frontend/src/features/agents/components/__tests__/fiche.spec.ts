@@ -89,6 +89,19 @@ describe('detailAnciennete', () => {
 })
 
 describe('detailEvenement', () => {
+  it('describes an exit (exit D15)', () => {
+    const details = {
+      id: 9,
+      motif_nom: 'Retraite pour limite d’âge',
+      date_sortie: '2026-11-30',
+      reference_decision: 'DRT/2026/3',
+      date_decision: '2026-10-01',
+    }
+    expect(detailEvenement(evenement({ modele: 'sortie', details }))).toBe(
+      'Retraite pour limite d’âge, dernier jour de service le 30/11/2026 · décision DRT/2026/3 du 01/10/2026',
+    )
+  })
+
   it('describes a suspension, a renewal and a reprise (suspensions D12)', () => {
     const details = {
       id: 3,

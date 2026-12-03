@@ -794,6 +794,42 @@ From its first day, once validated, and until the day before the validated repri
   **poste vacant**;
 - pay and medical care, when those modules arrive, give nothing to the agent or their dependants.
 
+### Record an exit (Sortie)
+
+For **Gestion de carrière** and its head of service, on receipt of the signed decision or
+certificate: a retirement, a death, a licenciement, a révocation, an inaptitude or a resignation
+(the reasons are kept in Référentiels → Sorties et suspensions). The agent's record is never
+deleted. The **Carrière** card shows the exit under **Sortie**, with its reason, the last day in
+service, the decision and the status; for a death, it lists the **ayants droit**: the wife and the
+children who were dependants on that day.
+
+![An agent who has retired: the header and the Sortie block](./screenshots/79-fiche-sortie.png)
+
+Click **Enregistrer la sortie**, choose the reason (the form names the piece it requires), enter
+the **last day in service** (included), the reference and date of the decision, and click
+**Enregistrer**.
+
+![Recording a retirement](./screenshots/80-sortie-ajouter.png)
+
+- The last day must fall within the agent's contract and cannot come before the latest entry of
+  the record (an assignment, a classification, a suspension…). It may be in the future for a
+  planned retirement. An agent has one exit.
+- Attach the required piece (the retirement decision, the death certificate…) on the agent's
+  [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées) and click
+  **Soumettre**: your superior validates it, then the **Direction RH approves it**.
+
+#### What an exit changes
+
+From the day after the last day in service, once approved:
+
+- the agent shows as **Sorti** (with **Sorti le …** in the header) and leaves the agent list, which
+  shows them again when **Sorti** is chosen in the status filter;
+- nothing can be entered for the agent after that day (contract, post, classification, interim,
+  suspension, wife, child…); documents can still be added;
+- they neither validate nor approve, their post counts as vacant, their seniority stops, and pay
+  and medical care, when those modules arrive, give them nothing;
+- if they had a SyRH account, it can no longer sign in: the sign-in page says why.
+
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
 For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the

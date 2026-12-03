@@ -285,6 +285,12 @@ const coordonnees = computed<[string, string][]>(() => {
             data-test="fiche-statut"
           />
           <Tag
+            v-if="agent.date_sortie"
+            :value="`Sorti le ${formatDate(agent.date_sortie)}`"
+            severity="danger"
+            data-test="fiche-date-sortie"
+          />
+          <Tag
             v-if="agent.reprise_attendue"
             :value="`Reprise attendue depuis le ${formatDate(agent.reprise_attendue)}`"
             severity="warn"

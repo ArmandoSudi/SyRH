@@ -17,6 +17,7 @@ import {
   type ClassementPrecedent,
 } from '@/features/agents/api/classements'
 import { listInterims, type InterimLigne } from '@/features/agents/api/interims'
+import { getSortie, type Sortie } from '@/features/agents/api/sortie'
 import {
   listSuspensions,
   type ChaineSuspension,
@@ -28,6 +29,7 @@ import { changementEnCours, dernierClassement } from '@/features/agents/componen
 import ClassementDialog from '@/features/agents/components/ClassementDialog.vue'
 import InterimDialog from '@/features/agents/components/InterimDialog.vue'
 import RepriseDialog from '@/features/agents/components/RepriseDialog.vue'
+import SortieDialog from '@/features/agents/components/SortieDialog.vue'
 import SuspensionDialog from '@/features/agents/components/SuspensionDialog.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { modifiable, statutOperationSeverity } from '@/features/validations/components/statuts'
@@ -50,6 +52,7 @@ const classements = ref<ClassementHistorique[]>([])
 const affectations = ref<AffectationHistorique[]>([])
 const interims = ref<InterimLigne[]>([])
 const chaines = ref<ChaineSuspension[]>([])
+const sortie = ref<Sortie | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -57,12 +60,14 @@ async function charger() {
   loading.value = true
   error.value = null
   try {
-    const [c, a, i, s] = await Promise.all([
+    const [c, a, i, s, so] = await Promise.all([
       listClassements(props.agentId),
       listAffectations(props.agentId),
       listInterims(props.agentId),
       listSuspensions(props.agentId),
+      getSortie(props.agentId),
     ])
+    sortie.value = so
     classements.value = c
     affectations.value = a
     interims.value = i
@@ -86,8 +91,12 @@ function corrigeable(row: ClassementHistorique | AffectationHistorique) {
 
 // Classifications (promotions D14).
 const classementEnCours = computed(() => changementEnCours(classements.value))
+/** Exit D7: once the exit is validated, nothing new is entered; the buttons go. */
+const sorti = computed(
+  () => !!sortie.value && (!sortie.value.operation || sortie.value.operation.statut === 'validee'),
+)
 const peutAjouterClassement = computed(
-  () => auth.can('agents.add_classement') && classements.value.length > 0,
+  () => auth.can('agents.add_classement') && classements.value.length > 0 && !sorti.value,
 )
 const peutCorrigerClassement = (row: ClassementHistorique) =>
   auth.can('agents.change_classement') && corrigeable(row)
@@ -118,7 +127,7 @@ function ouvrirClassement(row: ClassementHistorique | null) {
 // Posts (transfers D14).
 const affectationEnCours = computed(() => changementEnCours(affectations.value))
 const peutAjouterAffectation = computed(
-  () => auth.can('agents.add_affectation') && affectations.value.length > 0,
+  () => auth.can('agents.add_affectation') && affectations.value.length > 0 && !sorti.value,
 )
 const peutCorrigerAffectation = (row: AffectationHistorique) =>
   auth.can('agents.change_affectation') && corrigeable(row)
@@ -147,7 +156,7 @@ function ouvrirAffectation(row: AffectationHistorique | null) {
 }
 
 // Interims (interims D14).
-const peutAjouterInterim = computed(() => auth.can('agents.add_interim'))
+const peutAjouterInterim = computed(() => auth.can('agents.add_interim') && !sorti.value)
 const peutCorrigerInterim = (row: InterimLigne) =>
   auth.can('agents.change_interim') &&
   row.role === 'assure' &&
@@ -176,7 +185,7 @@ function repriseActive(chaine: ChaineSuspension): Reprise | null {
 const chaineOuverte = computed(
   () => chaines.value.find((c) => derniere(c) !== null && !repriseActive(c)) ?? null,
 )
-const peutAjouterSuspension = computed(() => auth.can('agents.add_suspension'))
+const peutAjouterSuspension = computed(() => auth.can('agents.add_suspension') && !sorti.value)
 function peutRenouveler(chaine: ChaineSuspension) {
   const d = derniere(chaine)
   return (
@@ -220,6 +229,19 @@ function ouvrirReprise(chaine: ChaineSuspension, reprise: Reprise | null) {
   repriseDialogue.value = true
 }
 
+// Exit (exit D15).
+const sortieActive = computed(() =>
+  sortie.value && sortie.value.operation?.statut !== 'rejetee' ? sortie.value : null,
+)
+const peutEnregistrerSortie = computed(() => auth.can('agents.add_sortie') && !sortie.value)
+const peutCorrigerSortie = computed(
+  () =>
+    auth.can('agents.change_sortie') &&
+    !!sortie.value?.operation &&
+    modifiable(sortie.value.operation.statut),
+)
+const sortieDialogue = ref(false)
+
 async function enregistre(summary: string) {
   toast.add({
     severity: 'success',
@@ -243,6 +265,63 @@ defineExpose({ charger })
     <p v-if="loading" class="sy-muted">Chargement…</p>
     <Message v-else-if="error" severity="error" :closable="false">{{ error }}</Message>
     <template v-else>
+      <h3 class="sous-titre">Sortie</h3>
+      <div v-if="sortie" class="sortie" :class="{ rejete: !sortieActive }" data-test="sortie-bloc">
+        <div class="entete">
+          <span class="genre">{{ sortie.motif_nom }}</span>
+          <span class="sy-num sy-muted"
+            >dernier jour de service le {{ formatDate(sortie.date_sortie) }}</span
+          >
+          <Tag
+            v-if="sortie.operation && sortie.operation.statut !== 'validee'"
+            :value="sortie.operation.statut_libelle"
+            :severity="statutOperationSeverity(sortie.operation.statut)"
+            data-test="sortie-statut"
+          />
+        </div>
+        <div v-if="sortie.reference_decision" class="sy-muted">
+          Décision {{ sortie.reference_decision }} du {{ formatDate(sortie.date_decision) }}
+        </div>
+        <div
+          v-if="sortie.operation?.statut === 'rejetee' && sortie.operation.dernier_motif"
+          class="motif"
+        >
+          Rejetée : « {{ sortie.operation.dernier_motif }} »
+        </div>
+        <div v-if="sortie.deces" class="ayants-droit" data-test="sortie-ayants-droit">
+          <strong>Ayants droit</strong>
+          <ul v-if="sortie.ayants_droit.length">
+            <li v-for="a in sortie.ayants_droit" :key="`${a.lien}-${a.id}`">
+              {{ a.lien }} : {{ a.nom }}
+              <span class="sy-muted">(naissance le {{ formatDate(a.date_naissance) }})</span>
+            </li>
+          </ul>
+          <p v-else class="sy-muted">Aucun dépendant à cette date.</p>
+        </div>
+        <Button
+          v-if="peutCorrigerSortie"
+          label="Corriger"
+          icon="pi pi-pencil"
+          size="small"
+          text
+          class="sy-no-print"
+          data-test="sortie-corriger"
+          @click="sortieDialogue = true"
+        />
+      </div>
+      <p v-else class="sy-muted" data-test="sortie-vide">Aucune sortie enregistrée.</p>
+      <div v-if="peutEnregistrerSortie" class="actions-carte sy-no-print">
+        <Button
+          label="Enregistrer la sortie"
+          icon="pi pi-sign-out"
+          size="small"
+          severity="secondary"
+          outlined
+          data-test="sortie-ajouter"
+          @click="sortieDialogue = true"
+        />
+      </div>
+
       <h3 class="sous-titre">Postes</h3>
       <ol v-if="affectations.length" class="historique" data-test="postes-liste">
         <li
@@ -574,6 +653,13 @@ defineExpose({ charger })
         :precedent="affectationPrecedente"
         @enregistre="enregistre('Affectation enregistrée.')"
       />
+      <SortieDialog
+        v-if="auth.can('agents.add_sortie') || auth.can('agents.change_sortie')"
+        v-model:visible="sortieDialogue"
+        :agent-id="agentId"
+        :sortie="sortie"
+        @enregistre="enregistre('Sortie enregistrée.')"
+      />
       <SuspensionDialog
         v-if="auth.can('agents.add_suspension') || auth.can('agents.change_suspension')"
         v-model:visible="suspensionDialogue"
@@ -684,6 +770,26 @@ defineExpose({ charger })
 .reprise {
   margin-top: var(--sy-space-1);
   font-weight: 600;
+}
+
+.sortie {
+  border-left: 2px solid var(--sy-danger);
+  padding-left: var(--sy-space-3);
+  overflow-wrap: break-word;
+}
+
+.sortie.rejete {
+  opacity: 0.7;
+  border-left-color: var(--sy-border);
+}
+
+.ayants-droit ul {
+  margin: var(--sy-space-1) 0 0;
+  padding-left: var(--sy-space-4);
+}
+
+.ayants-droit p {
+  margin: var(--sy-space-1) 0 0;
 }
 
 .actions-carte {

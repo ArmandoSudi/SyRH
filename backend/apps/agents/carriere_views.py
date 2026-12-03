@@ -21,6 +21,10 @@ POST  /api/agents/<agent>/suspensions/         a suspension or a renewal; opens 
 PATCH /api/agents/<agent>/suspensions/<id>/    correct it while a draft or rejected
 POST  /api/agents/<agent>/reprises/            the reprise de service of a suspension
 PATCH /api/agents/<agent>/reprises/<id>/       correct it while a draft or rejected
+GET   /api/agents/<agent>/sortie/              the agent's exit, with the ayants droit for a
+                                               death, or null
+POST  /api/agents/<agent>/sortie/              record the exit; opens its Sortie operation
+PATCH /api/agents/<agent>/sortie/<id>/         correct it while a draft or rejected
 
 Every profile that reads the agent record reads the histories; Gestion de carrière
 writes.
@@ -30,6 +34,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -45,6 +50,7 @@ from apps.validations.models import (
     INTERIMS,
     MODIFIABLES,
     REPRISES,
+    SORTIES,
     SUSPENSIONS,
     StatutOperation,
 )
@@ -54,9 +60,11 @@ from .models import (
     INTERIM_NIVEAU,
     INTERIM_PROPRE_POSTE,
     Affectation,
+    Agent,
     Classement,
     Interim,
     Reprise,
+    Sortie,
     Suspension,
     meme_grade,
     titulaire_du_poste,
@@ -69,6 +77,7 @@ from .serializers import (
     ClassementActuelSerializer,
     InterimSerializer,
     RepriseSerializer,
+    SortieSerializer,
     SuspensionSerializer,
     derniers_motifs,
     operation_json,
@@ -94,6 +103,10 @@ PAS_UNE_SUSPENSION = "Seule une suspension saisie dans le circuit de validation 
 REPRISE_EN_VALIDATION = (
     "Cette reprise de service est en cours de validation ou validée : elle ne se corrige plus ici."
 )
+SORTIE_EN_VALIDATION = (
+    "Cette sortie est en cours de validation ou validée : elle ne se corrige plus ici."
+)
+PAS_UNE_SORTIE = "Seule une sortie saisie dans le circuit de validation se corrige ici."
 PAS_UNE_REPRISE = (
     "Seule une reprise de service saisie dans le circuit de validation se corrige ici."
 )
@@ -410,3 +423,48 @@ class RepriseViewSet(ChangementViewSet):
             pk=row.pk
         )
         return {**RepriseSerializer(row).data, "operation": operation_json(row)}
+
+
+def ayants_droit(sortie) -> list[dict]:
+    """For a death, the wife and children who were dependants on its date (exit D12)."""
+    if not sortie.motif.deces:
+        return []
+    agent = Agent.objects.get(pk=sortie.agent_id)
+    jour = sortie.date_sortie
+    rows = []
+    conjoint = agent.conjoint_a_charge(jour)
+    if conjoint is not None:
+        rows.append({"lien": "Épouse", "id": conjoint.pk, "date_naissance": conjoint.date_naissance,
+                     "nom": " ".join(p for p in (conjoint.nom, conjoint.postnom, conjoint.prenom)
+                                     if p)})  # fmt: skip
+    for enfant in agent.enfants_a_charge(jour):
+        rows.append({"lien": "Fille" if enfant.sexe == "F" else "Fils", "id": enfant.pk,
+                     "date_naissance": enfant.date_naissance,
+                     "nom": " ".join(p for p in (enfant.nom, enfant.postnom, enfant.prenom)
+                                     if p)})  # fmt: skip
+    return rows
+
+
+class SortieViewSet(ChangementViewSet):
+    """The agent's exit (exit D14, D15)."""
+
+    model = Sortie
+    writable = ["motif", "date_sortie", "reference_decision", "date_decision"]
+    read_serializer = SortieSerializer
+    refus = "Vous ne pouvez pas enregistrer de sortie."
+    en_validation = SORTIE_EN_VALIDATION
+    pas_un_changement = PAS_UNE_SORTIE
+    select = ("motif",)
+    types = SORTIES
+
+    def json(self, row) -> dict:
+        row = Sortie.objects.select_related("motif", "operation").get(pk=row.pk)
+        return {**SortieSerializer(row).data, "operation": operation_json(row),
+                "ayants_droit": ayants_droit(row)}  # fmt: skip
+
+    def list(self, request, agent_pk=None):
+        agent = self.agent()
+        row = Sortie.objects.filter(agent=agent).first()
+        if row is None:  # DRF renders None as an empty body: send a JSON null
+            return JsonResponse(None, safe=False)
+        return Response(self.json(row))

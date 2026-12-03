@@ -22,7 +22,15 @@ the work is merged.
   career.
 - An HR test guide for Milestones 1 and 2, in French, built by `docs/build_guide_rh.py` into the
   ignored `docs/test-guide/` (it prints the demo password).
-<!-- commits: 16ed2aa f4d2df2 6efdc6a c0cd5f1 d3ddd3c 0d42884 8c1a994 8f29336 694f161 487f3ed 102e4ba 2ed3680 d7f6e32 -->
+- Exit (roadmap 3.6): Gestion de carrière records an agent's exit from the **Sortie** block of the
+  Carrière card (reason, last day in service, decision); the superior validates it and the
+  Direction RH approves it. From the next day the agent is **Sorti**, leaves the default agent
+  list, nothing can be entered after that day, they no longer validate or hold a post, and their
+  SyRH account can no longer sign in. A death lists the ayants droit.
+- The dependants on a past day no longer include a child born, or a wife married, after it.
+- Migrations `agents.0020`, `validations.0014` and `validations.0015`: run `migrate`.
+  `create_demo_agents` adds a retired demo agent when `create_demo_sorties` has run.
+<!-- commits: 16ed2aa f4d2df2 6efdc6a c0cd5f1 d3ddd3c 0d42884 8c1a994 8f29336 694f161 487f3ed 102e4ba 2ed3680 d7f6e32 4fba8b9 d197168 8095510 2a301b7 d3fad08 15fabbe 52cc75c -->
 
 ## 2026-12-01
 
