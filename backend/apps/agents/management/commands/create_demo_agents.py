@@ -21,12 +21,14 @@ from apps.agents.models import (
     Conjoint,
     Contrat,
     Coordonnees,
+    Distinction,
     Document,
     Enfant,
     FinDependance,
     Interim,
     PieceJointe,
     Reprise,
+    Sanction,
     Sortie,
     Suspension,
 )
@@ -38,7 +40,9 @@ from apps.referentiels.models import (
     Grade,
     MotifSortie,
     TypeContrat,
+    TypeDistinction,
     TypeDocument,
+    TypeSanction,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -349,6 +353,44 @@ SORTIE_DEMO = {
     "document": ("DRT", "Décision de retraite Mavungu.pdf"),
 }
 
+# Sanctions and distinctions entered through the workflow (sanctions and distinctions,
+# group 5) for Bahati, dated in months from this month's 10th: demo.carriere enters and
+# submits each, demo.chef-bureau-carriere validates it and demo.direction approves the
+# blâme; the retenue waits for that approval; the distinction needs none.
+DECISIONS_DEMO = {
+    "matricule": "ARPTC/0005/2012",
+    "entrees": [
+        # model, type code, months, reason, extra fields, reference, approved
+        (
+            "sanction",
+            "BLA",
+            -8,
+            "Absences répétées sans justification",
+            {},
+            "DEC/DG/2026/031",
+            True,
+        ),
+        (
+            "distinction",
+            "FEL",
+            -4,
+            "Conduite du projet de numérisation des dossiers",
+            {},
+            "DEC/DG/2026/097",
+            True,
+        ),
+        (
+            "sanction",
+            "RET",
+            -1,
+            "Retards répétés après le blâme",
+            {"taux_retenue": 20, "mois_retenue": 3},
+            "DEC/DG/2026/178",
+            False,
+        ),
+    ],
+}
+
 # A promotion entered through the workflow (promotions, group 5): demo.carriere enters
 # it with its decision, submits it, and the chef de bureau validates it, so it waits
 # for the Direction RH's approval.
@@ -491,7 +533,8 @@ EVENEMENT_DATE = {"contrat": "date_debut", "affectation": "date_effet", "classem
                   "conjoint": "date_mariage", "enfant": "date_naissance",
                   "findependance": "date_fin", "interim": "date_debut",
                   "suspension": "date_debut", "reprise": "date_reprise",
-                  "sortie": "date_sortie"}  # fmt: skip
+                  "sortie": "date_sortie", "sanction": "date_effet",
+                  "distinction": "date_effet"}  # fmt: skip
 
 # Wives by matricule (wife D1): entered before the workflow, so already dependants.
 CONJOINTS = {
@@ -559,6 +602,7 @@ class Command(BaseCommand):
             "create_demo_banques",
             "create_demo_pieces",
             "create_demo_parametres",
+            "create_demo_sanctions",
         ):
             call_command(command, stdout=self.stdout)
 
@@ -704,6 +748,7 @@ class Command(BaseCommand):
             interims = sum(self.interim(demo) for demo in INTERIMS)
             suspensions = sum(self.suspension(demo) for demo in SUSPENSIONS_DEMO)
             sorties = self.sortie(SORTIE_DEMO)
+            decisions = self.decisions(DECISIONS_DEMO)
 
         done = (
             f"Agents de démonstration prêts : {created} créés, "
@@ -715,7 +760,8 @@ class Command(BaseCommand):
             f"{links} pièces jointes à des événements, {liens_comptes} comptes liés à leur agent, "
             f"{en_attente} promotion en attente d'approbation créée, "
             f"{mutation} mutation en attente de validation créée, {interims} intérims créés, "
-            f"{suspensions} périodes de suspension créées, {sorties} sortie créée."
+            f"{suspensions} périodes de suspension créées, {sorties} sortie créée, "
+            f"{decisions} sanctions et distinctions créées."
         )
         self.stdout.write(self.style.SUCCESS(done))
 
@@ -899,6 +945,45 @@ class Command(BaseCommand):
         self.stdout.write(f"créé  {row} (Validée)")
         return 1
 
+    def decisions(self, demo: dict) -> int:
+        """Enter and submit the demo sanctions and distinctions once, validated by the chef
+        de bureau and approved by the Direction RH when asked, when the demo accounts exist
+        and the types are loaded (sanctions and distinctions, group 5)."""
+        User = get_user_model()
+        noms = ("demo.carriere", "demo.chef-bureau-carriere", "demo.direction")
+        comptes = {
+            name: User.objects.filter(username=name, agent__isnull=False).first() for name in noms
+        }
+        agent = Agent.objects.filter(matricule=demo["matricule"]).first()
+        if None in (agent, *comptes.values()) or agent.sanctions.exists():
+            return 0
+        auteur = comptes["demo.carriere"]
+        base = timezone.localdate().replace(day=10)
+        created = 0
+        for modele, code, mois, motif, extra, reference, approuvee in demo["entrees"]:
+            jour = ajoute_mois(base, mois)
+            model, types = {"sanction": (Sanction, TypeSanction),
+                            "distinction": (Distinction, TypeDistinction)}[modele]  # fmt: skip
+            type_ = types.objects.ouvertes(jour).get(code=code)
+            row = model(agent=agent, type=type_, date_effet=jour, motif=motif,
+                        reference_decision=reference, date_decision=jour - timedelta(days=7),
+                        cree_par=auteur, modifie_par=auteur, **extra)  # fmt: skip
+            row.circuit = True
+            row.full_clean()
+            row.save()
+            operation = ouvrir_operation(row, auteur)
+            nom = f"{type_.nom} {agent.nom}.pdf"
+            recipe = ("pdf", type_.nom, f"{agent.prenom} {agent.nom}".strip(), reference)
+            self.document(agent, type_.type_document.code, nom, row.date_decision, recipe, None)
+            self.lien(agent, nom, modele, jour)
+            operation = services.soumettre(operation, auteur)
+            operation = services.valider(operation, comptes["demo.chef-bureau-carriere"])
+            if approuvee and operation.approbation_requise:
+                operation = services.valider(operation, comptes["demo.direction"])
+            self.stdout.write(f"créé  {row} ({operation.get_statut_display()})")
+            created += 1
+        return created
+
     def lien(self, agent, nom, modele, jour) -> int:
         """Attach a demo document to an event once (documents on events D25)."""
         document = Document.objects.get(agent=agent, nom_original=nom)
@@ -906,7 +991,8 @@ class Command(BaseCommand):
                  "conjoint": Conjoint, "enfant": Enfant,
                  "findependance": FinDependance, "interim": Interim,
                  "suspension": Suspension, "reprise": Reprise,
-                 "sortie": Sortie}[modele]  # fmt: skip
+                 "sortie": Sortie, "sanction": Sanction,
+                 "distinction": Distinction}[modele]  # fmt: skip
         evenement = model.objects.get(agent=agent, **{EVENEMENT_DATE[modele]: jour})
         content_type = ContentType.objects.get_for_model(model)
         if PieceJointe.objects.filter(

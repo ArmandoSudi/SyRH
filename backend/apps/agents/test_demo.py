@@ -490,6 +490,32 @@ class DemoSuspensionsTests(TestCase):
         self.assertEqual(Suspension.objects.count(), 3)
 
 
+class DemoSanctionTests(TestCase):
+    """The demo sanctions and distinctions (sanctions and distinctions, group 5)."""
+
+    @override_settings(DEBUG=True)
+    def test_a_validated_blame_a_pending_retenue_and_a_distinction_once(self):
+        from apps.validations.models import StatutOperation as S
+
+        from .models import Distinction, Sanction
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        bahati = Agent.objects.get(matricule="ARPTC/0005/2012")
+        sanctions = {s.type.code: s for s in bahati.sanctions.select_related("operation")}
+        self.assertEqual(sanctions["BLA"].operation.statut, S.VALIDEE)
+        self.assertEqual(sanctions["RET"].operation.statut, S.A_APPROUVER)
+        self.assertEqual(sanctions["RET"].retenue_au(sanctions["RET"].date_effet), 0)
+        distinction = bahati.distinctions.get()
+        self.assertEqual((distinction.type.code, distinction.operation.statut),
+                         ("FEL", S.VALIDEE))  # fmt: skip
+        rows = [*Sanction.objects.all(), *Distinction.objects.all()]
+        self.assertTrue(all(row.pieces_jointes.exists() for row in rows))
+        call_command("create_demo_agents", stdout=StringIO())
+        self.assertEqual((Sanction.objects.count(), Distinction.objects.count()), (2, 1))
+
+
 class DemoSortieTests(TestCase):
     """The demo exit (exit, group 5)."""
 
