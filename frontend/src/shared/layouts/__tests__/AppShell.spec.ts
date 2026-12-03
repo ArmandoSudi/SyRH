@@ -75,6 +75,7 @@ describe('AppShell', () => {
       '/',
       '/agents',
       '/agents/pieces',
+      '/agents/retraites',
       '/validations',
       '/paie',
       '/referentiels',
@@ -94,6 +95,7 @@ describe('AppShell', () => {
       '/',
       '/agents',
       '/agents/pieces',
+      '/agents/retraites',
       '/validations',
       '/audit',
     ])

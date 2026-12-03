@@ -30,6 +30,12 @@ const mainNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.agents,
   },
   {
+    to: '/agents/retraites',
+    label: 'Retraites',
+    icon: 'pi pi-calendar-clock',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
     to: '/validations',
     label: 'Validations',
     icon: 'pi pi-check-square',
