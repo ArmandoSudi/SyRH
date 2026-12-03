@@ -1,0 +1,13 @@
+# Queues today's alert computation for the worker (roadmap 4.1, alert engine D2). Started by
+# syrh-alertes.timer; installed by deploy/update.sh. See docs/deployment.md.
+[Unit]
+Description=SyRH: queue the daily alert computation
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=armando
+Group=armando
+WorkingDirectory=/srv/syrh/backend
+ExecStart=/srv/syrh/backend/.venv/bin/python manage.py planifier_alertes

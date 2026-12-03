@@ -1,0 +1,12 @@
+# Every day at 06:00, Kinshasa time: queue the alert computation (alert engine D2). A day
+# missed while the server was off runs at the next boot (Persistent). Installed by
+# deploy/update.sh. See docs/deployment.md.
+[Unit]
+Description=SyRH: daily alert computation
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 Africa/Kinshasa
+Persistent=true
+
+[Install]
+WantedBy=timers.target

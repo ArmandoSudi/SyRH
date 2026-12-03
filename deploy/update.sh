@@ -32,12 +32,14 @@ main() {
   npm run build-only
 
   echo "== Services"
-  sudo install -m 644 "$APP/deploy/syrh.service" /etc/systemd/system/syrh.service
+  for unit in syrh.service syrh-worker.service syrh-alertes.service syrh-alertes.timer; do
+    sudo install -m 644 "$APP/deploy/$unit" "/etc/systemd/system/$unit"
+  done
   sudo install -m 644 "$APP/deploy/nginx-syrh.conf" /etc/nginx/sites-available/syrh
   sudo ln -sf /etc/nginx/sites-available/syrh /etc/nginx/sites-enabled/syrh
   sudo systemctl daemon-reload
-  sudo systemctl enable --now syrh nginx
-  sudo systemctl restart syrh
+  sudo systemctl enable --now syrh syrh-worker syrh-alertes.timer nginx
+  sudo systemctl restart syrh syrh-worker
   sudo nginx -t
   sudo systemctl reload nginx
 
