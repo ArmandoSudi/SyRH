@@ -387,6 +387,23 @@ suspension positions:
 
 ![Searching for "décision"](./screenshots/14k-sorties-decision.png)
 
+### Sanctions et distinctions
+
+The **Sanctions et distinctions** tab shows two lists, one above the other: the **types de
+sanction** (avertissement, blâme, retenue sur traitement, mise à pied…) and the **types de
+distinction** (lettre de félicitations, prime exceptionnelle, médaille…). Each one names the
+**Pièce exigée**, usually the decision. Tags mark what a type asks for when it is recorded:
+
+- **Retenue**: the sanction withholds part of the salary, so it is recorded with a percentage
+  (1 to 100 %) and a number of months (1 to 12);
+- **Avec période**: the sanction runs to a last day, such as a mise à pied;
+- **Avec montant**: the distinction comes with a sum paid once, in Congolese francs.
+
+Once a type has been used for an agent, these tags can no longer change: close the type and open
+a new one instead. One search box and one **Au** date serve both lists.
+
+![The Sanctions et distinctions tab](./screenshots/88-referentiels-sanctions.png)
+
 ### Banques
 
 The **Banques** tab lists the banks agents can be paid through, in alphabetical order, with their
@@ -854,6 +871,51 @@ of the career.
 The agent's summary shows the same date, under **Retraite prévue le**, with its tag.
 
 ![The forecast on the agent's summary](./screenshots/82-fiche-retraite.png)
+
+### Record a sanction or a distinction
+
+For **Gestion de carrière** and its head of service, on receipt of the signed decision. The
+**Carrière** card lists the agent's sanctions and distinctions under **Sanctions et
+distinctions**, newest first, each with its type, date, effect, reason, decision and status.
+
+![Sanctions and distinctions on the Carrière card](./screenshots/83-fiche-sanctions.png)
+
+Click **Nouvelle sanction** or **Nouvelle distinction**, choose the type, then enter the date of
+effect, the reason, the reference and date of the decision, and click **Enregistrer**. The form
+asks only for what the type needs (set in Référentiels → **Sanctions et distinctions**):
+
+- a **retenue**: the percentage withheld and for how many months;
+- a **mise à pied**: its **Dernier jour** (the date of effect is its first day) and its deduction;
+- a **prime**: the amount in Congolese francs.
+
+![Recording a mise à pied with its deduction](./screenshots/84-sanction-ajouter.png)
+
+![The sanction saved as a draft](./screenshots/85-sanction-brouillon.png)
+
+- The date must fall within the agent's contract and before any exit; the decision cannot be
+  dated after the date of effect, nor in the future. Several entries may share a day.
+- Attach the decision on the agent's
+  [documents page](#events-and-their-required-pieces-événements-et-pièces-exigées) and click
+  **Soumettre**: your superior validates it. A **sanction** is then **approved by the Direction
+  RH**; a **distinction** needs no approval. Both rules can be changed in Référentiels →
+  **Circuits de validation**.
+
+![Recording a prime exceptionnelle with its amount](./screenshots/86-distinction-ajouter.png)
+
+#### What a sanction or a distinction changes
+
+- A mise à pied **does not change the agent's position**: they stay in service, with their
+  benefits; its dates are shown on the card and in the timeline.
+- The deduction and the amount are recorded for pay, which will apply them once the Paie module
+  arrives. Only validated entries count.
+
+#### Who reads the sanctions
+
+Sanctions are confidential. Only **Gestion de carrière**, its head of service, the **Direction
+RH** and the **Auditeur** see them, on the card and in the timeline. The other profiles that open
+an agent's file see the distinctions only: for them, the sanctions are simply absent.
+
+![The same card, read by the Social profile: the distinctions only](./screenshots/87-fiche-sanctions-lecteur.png)
 
 ### Record a promotion or an échelon advancement (Nouveau classement)
 

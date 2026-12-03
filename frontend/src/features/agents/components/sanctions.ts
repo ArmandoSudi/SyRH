@@ -2,7 +2,8 @@ import { formatDate } from '@/shared/utils/dates'
 
 /** "250 000 FC": an amount in Congolese francs. */
 export function formatFrancs(montant: number): string {
-  return `${montant.toLocaleString('fr-FR')} FC`
+  // fr-FR groups with a narrow no-break space, which the app's font does not draw.
+  return `${montant.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0')}\u00a0FC`
 }
 
 /** What a sanction does beyond its name (sanctions and distinctions D4, D10, D11):

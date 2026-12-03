@@ -119,7 +119,7 @@ describe('detailEvenement', () => {
     )
     const prime = { id: 4, type_nom: 'Prime exceptionnelle', montant: 250000, motif: '' }
     expect(detailEvenement(evenement({ modele: 'distinction', details: prime }))).toBe(
-      `Prime exceptionnelle · ${(250000).toLocaleString('fr-FR')} FC`,
+      'Prime exceptionnelle · 250\u00a0000\u00a0FC',
     )
   })
 
