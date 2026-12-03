@@ -42,7 +42,7 @@ class Contexte:
 
 
 Calculateur = Callable[[Contexte], Iterable[Echeance]]
-Libelle = Callable[[Model], str]
+Libelle = Callable[[Model, date | None], str]
 
 _CALCULATEURS: dict[str, Calculateur] = {}
 _LIBELLES: dict[str, Libelle] = {}
@@ -79,11 +79,13 @@ def calculateur(code: str) -> Calculateur | None:
     return _CALCULATEURS.get(code)
 
 
-def libelle(code: str, objet: Model | None) -> str:
-    """The label of the row an alert is about, by its type's registered function."""
+def libelle(code: str, objet: Model | None, echeance: date | None = None) -> str:
+    """The label of the row an alert is about, by its type's registered function, which
+    also receives the alert's due date (a retirement's reason follows from it)."""
     if objet is None:
         return "Objet introuvable"
-    return _LIBELLES.get(code, str)(objet)
+    fonction = _LIBELLES.get(code)
+    return str(objet) if fonction is None else fonction(objet, echeance)
 
 
 def groupes_par_defaut(code: str) -> tuple[str, ...]:

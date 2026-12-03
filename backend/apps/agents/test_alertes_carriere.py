@@ -11,7 +11,9 @@ from apps.alertes import moteur
 from apps.alertes.models import Alerte
 from apps.audit.models import EntreeAudit
 from apps.referentiels.models import (
+    Cle,
     MotifSortie,
+    Parametre,
     Site,
     TypeAlerte,
     TypeDocument,
@@ -26,8 +28,11 @@ from .alertes import (
     FIN_INTERIM,
     FIN_PERIODE_ESSAI,
     FIN_SUSPENSION,
+    RETRAITE,
+    SANS_SEUILS,
     libelle_contrat,
     libelle_interim,
+    libelle_retraite,
     libelle_suspension,
 )
 from .models import Agent, Contrat, Interim, Reprise, Sortie, Suspension
@@ -115,6 +120,7 @@ class TypesTests(TestCase):
             (FIN_PERIODE_ESSAI, "Fin de période d'essai", [30, 15]),
             (FIN_SUSPENSION, "Fin de suspension", [30, 15]),
             (FIN_INTERIM, "Fin d'intérim", [30, 7]),
+            (RETRAITE, "Départ à la retraite", [365, 180, 90]),
         ):
             with self.subTest(code):
                 type_ = TypeAlerte.objects.get(code=code)
@@ -396,5 +402,117 @@ class FinInterimTests(Base):
     def test_the_query_count_does_not_grow_with_the_agents(self):
         def creer(agent, i):
             self.interim(self.DEBUT, jours(3 + i % 10), agent=agent)
+
+        self.assertEqual(self.compter(10, creer), self.compter(200, creer))
+
+
+def ne_le(echeance: date, age: int = 65) -> date:
+    """The birth date whose `age`-th birthday falls the day after `echeance`."""
+    lendemain = echeance + timedelta(days=1)
+    return lendemain.replace(year=lendemain.year - age)
+
+
+class RetraiteTests(Base):
+    code = RETRAITE
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        Agent._base_manager.filter(pk=cls.agent.pk).update(date_naissance=date(1990, 1, 1))
+        D2000 = date(2000, 1, 1)
+        Parametre.objects.create(cle=Cle.AGE_RETRAITE, valeur=65, date_ouverture=D2000)
+        Parametre.objects.create(cle=Cle.DUREE_CARRIERE, valeur=30, date_ouverture=D2000)
+        cls.dispo_sans = TypeSuspension.objects.create(
+            code="DISPO2", nom="Mise en disponibilité", evenement="disponibilite",
+            type_document=cls.dispo.type_document, compte_anciennete=False,
+            date_ouverture=date(2000, 1, 1),
+        )  # fmt: skip
+
+    def test_opens_each_lead_time_reached_for_the_age(self):
+        loin = nouvel_agent("R/1", ne_le(jours(400)))
+        an = nouvel_agent("R/2", ne_le(jours(200)))
+        proche = nouvel_agent("R/3", ne_le(jours(60)))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([
+            (an.pk, 365, "ouverte"),
+            (proche.pk, 90, "ouverte"), (proche.pk, 180, "ouverte"), (proche.pk, 365, "ouverte"),
+        ]))  # fmt: skip
+        self.assertNotIn(loin.pk, [a[0] for a in self.alertes()])
+        alerte = Alerte.objects.get(type=self.type, objet_id=an.pk)
+        self.assertEqual((alerte.agent, alerte.objet, alerte.echeance), (an, an, jours(200)))
+
+    def test_the_career_date_wins_when_earlier(self):
+        row = nouvel_agent("R/1", date(1970, 5, 5))
+        debut = (jours(101)).replace(year=jours(101).year - 30)
+        self.contrat(self.cdi, debut, agent=row)
+        moteur.calculer(J)
+        alerte = Alerte.objects.get(type=self.type, objet_id=row.pk, delai_jours=180)
+        self.assertEqual(alerte.echeance, jours(100))
+        self.assertEqual(libelle_retraite(row, alerte.echeance), "Retraite : 30 ans de carrière")
+
+    def test_a_suspension_not_counted_moves_the_date(self):
+        row = nouvel_agent("R/1", date(1970, 5, 5))
+        debut = (jours(101)).replace(year=jours(101).year - 30)
+        self.contrat(self.cdi, debut, agent=row)
+        moteur.calculer(J)
+        periode = Suspension(agent=row, type_suspension=self.dispo_sans,
+                             date_debut=date(2020, 1, 1), date_fin=date(2020, 1, 10))  # fmt: skip
+        Suspension._base_manager.bulk_create([periode])
+        self.reprise(periode, date(2020, 1, 11))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(objet_id=row.pk), [
+            (row.pk, 180, "ouverte"), (row.pk, 180, "resolue"),
+            (row.pk, 365, "ouverte"), (row.pk, 365, "resolue"),
+        ])  # fmt: skip
+        nouvelle = Alerte.objects.get(type=self.type, objet_id=row.pk, etat="ouverte",
+                                      delai_jours=365)  # fmt: skip
+        self.assertEqual(nouvelle.echeance, jours(110))
+
+    def test_past_its_day_an_open_alert_is_past_due(self):
+        row = nouvel_agent("R/1", ne_le(jours(10)))
+        moteur.calculer(J)
+        moteur.calculer(jours(11))
+        self.assertEqual({a[2] for a in self.alertes(objet_id=row.pk)}, {"echue"})
+
+    def test_an_exit_on_or_before_the_day_settles_it(self):
+        row = nouvel_agent("R/1", ne_le(jours(60)))
+        moteur.calculer(J)
+        self.sortie(jours(60), agent=row)
+        moteur.calculer(J)
+        self.assertEqual({a[2] for a in self.alertes(objet_id=row.pk)}, {"resolue"})
+
+    def test_an_agent_already_out_of_service_gets_none(self):
+        row = nouvel_agent("R/1", ne_le(jours(60)))
+        self.sortie(J - timedelta(days=1), agent=row)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(objet_id=row.pk), [])
+
+    def test_without_a_parameter_nothing_and_a_warning(self):
+        Parametre._base_manager.filter(cle=Cle.DUREE_CARRIERE)._raw_delete(
+            Parametre._base_manager.db
+        )
+        nouvel_agent("R/1", ne_le(jours(60)))
+        run = moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+        cle = "« Durée de carrière avant la retraite »"
+        attendu = SANS_SEUILS.format(erreur=f"Aucune valeur du paramètre {cle} au 03/12/2026.")
+        self.assertIn(attendu, run.avertissements)
+
+    def test_the_label_for_the_age(self):
+        row = nouvel_agent("R/1", date(1962, 6, 22))
+        self.assertEqual(
+            libelle_retraite(row, date(2027, 6, 21)), "Retraite : limite d'âge, 65 ans"
+        )
+
+    def test_the_label_for_a_29_february_birth(self):
+        row = nouvel_agent("R/1", date(1964, 2, 29))
+        self.assertEqual(
+            libelle_retraite(row, date(2029, 2, 28)), "Retraite : limite d'âge, 65 ans"
+        )
+
+    def test_the_query_count_does_not_grow_with_the_agents(self):
+        def creer(agent, i):
+            Agent._base_manager.filter(pk=agent.pk).update(date_naissance=ne_le(jours(30 + i % 10)))
+            self.contrat(self.cdi, date(2010, 1, 1), agent=agent)
 
         self.assertEqual(self.compter(10, creer), self.compter(200, creer))

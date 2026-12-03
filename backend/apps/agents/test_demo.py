@@ -378,8 +378,9 @@ class DemoCircuitTests(TestCase):
 
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("3 ouverte(s)", out.getvalue())
-        self.assertEqual(sorted((a.objet.prenom, a.delai_jours) for a in Alerte.objects.all()),
+        self.assertIn("7 ouverte(s)", out.getvalue())
+        enfants = Alerte.objects.filter(type__code="ENFANT_LIMITE_AGE")
+        self.assertEqual(sorted((a.objet.prenom, a.delai_jours) for a in enfants),
                          [("David", 90), ("Esther", 30), ("Esther", 90)])  # fmt: skip
         out = StringIO()
         call_command("create_demo_agents", stdout=out)

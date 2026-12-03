@@ -6,8 +6,10 @@ from datetime import date, timedelta
 from django.db.models import DateField, Exists, ExpressionWrapper, OuterRef
 
 from apps.alertes.registre import Contexte, Echeance, enregistrer
+from apps.referentiels.models import ParametreManquant
 
 from .dependants import enfants_atteignant, limite_au
+from .durees import Motif, Seuils, retraite_prevue, veille_anniversaire
 from .models import VALIDEE, Agent, Contrat, Interim, Reprise, Sortie, Suspension
 
 CARRIERE = ("Gestion de carrière", "Chef de service — Gestion de carrière", "Direction RH")
@@ -19,7 +21,7 @@ SANS_LIMITE = (
 )
 
 
-def libelle_enfant(enfant) -> str:
+def libelle_enfant(enfant, echeance: date | None = None) -> str:
     noms = " ".join(p.strip() for p in (enfant.prenom, enfant.nom, enfant.postnom) if p.strip())
     return f"Enfant : {noms}, né(e) le {enfant.date_naissance:%d/%m/%Y}"
 
@@ -74,7 +76,7 @@ def contrats():
     return Contrat.objects.select_related("type_contrat")
 
 
-def libelle_contrat(contrat: Contrat) -> str:
+def libelle_contrat(contrat: Contrat, echeance: date | None = None) -> str:
     code = contrat.type_contrat.code
     if contrat.date_fin:
         texte = f"Contrat {code} du {fr(contrat.date_debut)} au {fr(contrat.date_fin)}"
@@ -126,7 +128,7 @@ def suspensions():
     return Suspension.objects.select_related("type_suspension")
 
 
-def libelle_suspension(suspension: Suspension) -> str:
+def libelle_suspension(suspension: Suspension, echeance: date | None = None) -> str:
     return (
         f"{suspension.type_suspension.nom} du {fr(suspension.date_debut)} "
         f"au {fr(suspension.date_fin)}"
@@ -161,7 +163,7 @@ def interims():
     return Interim.objects.select_related("fonction", "unite")
 
 
-def libelle_interim(interim: Interim) -> str:
+def libelle_interim(interim: Interim, echeance: date | None = None) -> str:
     return f"Intérim {interim.poste} du {interim.periode}"
 
 
@@ -176,3 +178,49 @@ def fins_d_interim(contexte: Contexte):
         for i in rows
         if en_service(sortie, i.agent_id, i.date_fin)
     ]
+
+
+# Retirement (career alerts D8).
+RETRAITE = "RETRAITE"
+SANS_SEUILS = "{erreur} Aucune alerte de retraite n'a été calculée."
+
+
+def motif_retraite(agent: Agent, echeance: date) -> str:
+    """The reason of a retirement due on a day: the age when the day is the eve of a
+    birthday (the age wins a tie, retirement forecast D2), else the career."""
+    annees = (echeance + timedelta(days=1)).year - agent.date_naissance.year
+    if veille_anniversaire(agent.date_naissance, annees) == echeance:
+        return Motif.AGE
+    return Motif.CARRIERE
+
+
+def libelle_retraite(agent: Agent, echeance: date | None = None) -> str:
+    if echeance is None:
+        return "Retraite"
+    if motif_retraite(agent, echeance) == Motif.AGE:
+        annees = (echeance + timedelta(days=1)).year - agent.date_naissance.year
+        return f"Retraite : {Motif.LABELS[Motif.AGE].lower()}, {annees} ans"
+    return f"Retraite : {Motif.LABELS[Motif.CARRIERE]}"
+
+
+@enregistrer(RETRAITE, libelle=libelle_retraite, groupes=CARRIERE)
+def retraites(contexte: Contexte):
+    """The last day in service of each agent in service, from the retirement forecast
+    (3.7), when it falls within the horizon; an exit validated on or before it settles it
+    (D3, D8). Without the age or career parameter, nothing, with a warning."""
+    from .retraites import agents_en_service
+
+    try:
+        seuils = Seuils.au(contexte.jour)
+    except ParametreManquant as erreur:
+        contexte.avertir(SANS_SEUILS.format(erreur=erreur))
+        return []
+    echeances = []
+    for agent in agents_en_service(contexte.jour):
+        retraite = retraite_prevue(agent, contexte.jour, seuils)
+        if retraite is None or not contexte.jour <= retraite.date <= contexte.fin:
+            continue
+        if retraite.date_sortie is not None and retraite.date_sortie <= retraite.date:
+            continue
+        echeances.append(Echeance(agent.pk, agent, retraite.date))
+    return echeances
