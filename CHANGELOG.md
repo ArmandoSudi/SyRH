@@ -3,6 +3,18 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-03
+
+- Retirement forecast (roadmap 3.7): a new **Retraites** page, open to every agent reader, lists
+  the agents in service by the year of their last day in service (the day before 65 years of age
+  or 30 years of career, whichever comes first), overdue agents first.
+- The forecast marks agents due within 3, 6 or 12 months, notes a stopped career or incomplete
+  data, filters by horizon (1 to 15 years), unit and reason, and exports to Excel.
+- The agent's summary shows **Retraite prévue le …** with its reason and mark.
+- Demo: three agents' birth dates now follow today's date, so the forecast always shows an agent
+  due within 3 months, one within 12 and one overdue; user guide section with screenshots.
+<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 -->
+
 ## 2026-12-02
 
 - Suspensions (roadmap 3.4): Gestion de carrière records a mise en disponibilité or a
