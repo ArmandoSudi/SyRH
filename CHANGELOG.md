@@ -39,7 +39,18 @@ the work is merged.
 - New dependency and migrations `referentiels.0017`, `referentiels.0018` and `alertes.0001`:
   run `uv sync`, then `migrate`. `create_demo_agents` adds a second child near 25 and computes
   the alerts; user guide section with screenshots.
-<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 c956847 7ecb46c 51e668d 5639901 15edfb8 1704a86 946c06d 8404151 d8e9432 ea8d9ca c85f28b 27b8cd6 2938b47 -->
+- Career alerts (roadmap 4.2): five more alert types for Gestion de carrière, its chef de
+  service and the Direction RH: end of probation (30, 15 days), end of a CDD or stage (90, 30;
+  none when a validated contract follows the next day), retirement (365, 180, 90 days, from the
+  forecast), end of a suspension (30, 15; a renewal moves it, the reprise settles it) and end of
+  an interim (30, 7). Validated entries only; an exit on or before the due date settles it.
+- The « Alertes » page names what each alert is about (the contract, the suspension, the
+  interim with its dates, or the retirement's reason). Migrations `referentiels.0019` to
+  `referentiels.0022`: run `migrate`.
+- Demo: a 16th agent, a recent hire on probation; Kabeya's CDD, Mbuyi's interim and Ngalula's
+  suspension now end soon after the first run, so each career alert shows; user guide table of
+  the alert types with a new screenshot.
+<!-- commits: b1a1164 053f444 4bed091 73795bf 08be7d5 41b43e1 b0b23dd fa17e65 e876762 58cf071 1c20954 4de8f1b 9672ff3 c956847 7ecb46c 51e668d 5639901 15edfb8 1704a86 946c06d 8404151 d8e9432 ea8d9ca c85f28b 27b8cd6 2938b47 42b9d48 dd64a67 846839b c7f4104 6e5a72a 9d2d60a f3f06a7 fe66c91 -->
 
 ## 2026-12-02
 
