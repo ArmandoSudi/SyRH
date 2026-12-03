@@ -1,0 +1,224 @@
+"""The career alert kinds. See specs/2026-12-03-career-alerts (D1 to D11; validation C1 to C4,
+T1, K1 to K6, L1)."""
+
+from datetime import date, timedelta
+
+from django.db import connection, transaction
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+
+from apps.alertes import moteur
+from apps.alertes.models import Alerte
+from apps.audit.models import EntreeAudit
+from apps.referentiels.models import MotifSortie, TypeAlerte, TypeDocument
+from apps.validations.models import StatutOperation
+
+from .alertes import CARRIERE, FIN_CONTRAT, FIN_PERIODE_ESSAI, libelle_contrat
+from .models import Agent, Contrat, Sortie
+from .test_contrats import type_contrat
+from .test_fin_dependance import valider
+
+J = date(2026, 12, 3)
+
+
+def jours(n: int) -> date:
+    return J + timedelta(days=n)
+
+
+def nouvel_agent(matricule: str, naissance=date(1985, 3, 14)) -> Agent:
+    return Agent.objects.create(matricule=matricule, nom="Mukendi", sexe="M",
+                                date_naissance=naissance, lieu_naissance="Kinshasa")  # fmt: skip
+
+
+class Base(TestCase):
+    """Common helpers: rows are saved without the model checks, which read today's date."""
+
+    code: str
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.type = TypeAlerte.objects.get(code=cls.code)
+        cls.cdi = type_contrat("CDI", False, True)
+        cls.cdd = type_contrat("CDD", True, True)
+        cls.agent = nouvel_agent("A/1")
+        dec = TypeDocument.objects.create(code="DEC", nom="Décision",
+                                          date_ouverture=date(2000, 1, 1))  # fmt: skip
+        cls.motif = MotifSortie.objects.create(code="DEM", nom="Démission", type_document=dec,
+                                               date_ouverture=date(2000, 1, 1))  # fmt: skip
+
+    def contrat(self, type_contrat, debut, fin=None, essai=None, agent=None) -> Contrat:
+        row = Contrat(agent=agent or self.agent, type_contrat=type_contrat, date_debut=debut,
+                      date_fin=fin, fin_periode_essai=essai)  # fmt: skip
+        Contrat._base_manager.bulk_create([row])
+        return row
+
+    def sortie(self, jour, agent=None) -> Sortie:
+        row = Sortie(agent=agent or self.agent, motif=self.motif, date_sortie=jour)
+        Sortie._base_manager.bulk_create([row])
+        return row
+
+    def alertes(self, **filtre):
+        rows = Alerte.objects.filter(type=self.type, **filtre)
+        return sorted((a.objet_id, a.delai_jours, a.etat) for a in rows)
+
+    def compter(self, n: int, creer) -> int:
+        """The queries of a second run over n agents, each given a deadline by `creer`."""
+        with transaction.atomic():
+            agents = Agent.objects.bulk_create(
+                Agent(matricule=f"Q/{n}/{i}", nom="Q", sexe="M", date_naissance=date(1975, 1, 1),
+                      lieu_naissance="K") for i in range(n)
+            )  # fmt: skip
+            for i, agent in enumerate(agents):
+                creer(agent, i)
+            moteur.calculer(J)
+            with CaptureQueriesContext(connection) as context:
+                moteur.calculer(jours(1))
+            transaction.set_rollback(True)
+        return len(context.captured_queries)
+
+
+class TypesTests(TestCase):
+    def test_the_migrations_create_the_types_with_their_default_groups(self):
+        for code, nom, delais in (
+            (FIN_CONTRAT, "Fin de contrat", [90, 30]),
+            (FIN_PERIODE_ESSAI, "Fin de période d'essai", [30, 15]),
+        ):
+            with self.subTest(code):
+                type_ = TypeAlerte.objects.get(code=code)
+                self.assertEqual((type_.nom, type_.delais_jours, type_.actif), (nom, delais, True))
+                self.assertEqual(set(type_.groupes.values_list("name", flat=True)), set(CARRIERE))
+                self.assertTrue(
+                    EntreeAudit.objects.filter(
+                        table__model="typealerte",
+                        objet_id=type_.pk,
+                        changements__contains=[{"champ": "groupes"}],
+                        auteur=None,
+                    ).exists()
+                )
+
+
+class FinContratTests(Base):
+    code = FIN_CONTRAT
+
+    def test_opens_each_lead_time_reached(self):
+        loin = self.contrat(self.cdd, date(2026, 1, 1), jours(100), agent=nouvel_agent("A/2"))
+        milieu = self.contrat(self.cdd, date(2026, 1, 1), jours(60), agent=nouvel_agent("A/3"))
+        proche = self.contrat(self.cdd, date(2026, 1, 1), jours(20), agent=nouvel_agent("A/4"))
+        jour_meme = self.contrat(self.cdd, date(2026, 1, 1), J, agent=nouvel_agent("A/5"))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([
+            (milieu.pk, 90, "ouverte"), (proche.pk, 30, "ouverte"), (proche.pk, 90, "ouverte"),
+            (jour_meme.pk, 30, "ouverte"), (jour_meme.pk, 90, "ouverte"),
+        ]))  # fmt: skip
+        self.assertNotIn(loin.pk, [a[0] for a in self.alertes()])
+        alerte = Alerte.objects.get(type=self.type, objet_id=milieu.pk)
+        self.assertEqual((alerte.objet, alerte.echeance), (milieu, jours(60)))
+
+    def test_a_cdi_raises_nothing(self):
+        self.contrat(self.cdi, date(2026, 1, 1), essai=date(2026, 3, 31))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+
+    def test_a_validated_renewal_resolves_a_pending_one_does_not(self):
+        a = self.contrat(self.cdd, date(2026, 1, 1), jours(60))
+        other = nouvel_agent("A/2")
+        b = self.contrat(self.cdd, date(2026, 1, 1), jours(60), agent=other)
+        moteur.calculer(J)
+        self.contrat(self.cdd, jours(61), jours(400))
+        valider(self.contrat(self.cdd, jours(61), jours(400), agent=other),
+                StatutOperation.SOUMISE)  # fmt: skip
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([(a.pk, 90, "resolue"), (b.pk, 90, "ouverte")]))
+
+    def test_a_pending_contract_raises_nothing(self):
+        valider(self.contrat(self.cdd, date(2026, 1, 1), jours(20)), StatutOperation.SOUMISE)
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+
+    def test_a_corrected_end_moves_the_alert(self):
+        row = self.contrat(self.cdd, date(2026, 1, 1), jours(60))
+        moteur.calculer(J)
+        Contrat._base_manager.filter(pk=row.pk).update(date_fin=jours(20))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [
+            (row.pk, 30, "ouverte"), (row.pk, 90, "ouverte"), (row.pk, 90, "resolue"),
+        ])  # fmt: skip
+
+    def test_an_exit_on_or_before_the_end_settles_it(self):
+        row = self.contrat(self.cdd, date(2026, 1, 1), jours(60))
+        moteur.calculer(J)
+        self.sortie(jours(60))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 90, "resolue")])
+
+    def test_an_exit_after_the_end_does_not(self):
+        row = self.contrat(self.cdd, date(2026, 1, 1), jours(60))
+        self.sortie(jours(90))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 90, "ouverte")])
+
+    def test_past_its_end_the_alert_is_past_due(self):
+        row = self.contrat(self.cdd, date(2026, 1, 1), jours(10))
+        moteur.calculer(J)
+        moteur.calculer(jours(11))
+        self.assertEqual({a[2] for a in self.alertes(objet_id=row.pk)}, {"echue"})
+
+    def test_the_label(self):
+        row = self.contrat(self.cdd, date(2026, 2, 1), date(2027, 1, 31), essai=date(2026, 4, 30))
+        attendu = "Contrat CDD du 01/02/2026 au 31/01/2027 — essai jusqu'au 30/04/2026"
+        self.assertEqual(libelle_contrat(row), attendu)
+
+    def test_the_query_count_does_not_grow_with_the_agents(self):
+        def creer(agent, i):
+            self.contrat(self.cdd, date(2026, 1, 1), jours(20 + i % 10), agent=agent)
+
+        self.assertEqual(self.compter(10, creer), self.compter(200, creer))
+
+
+class FinPeriodeEssaiTests(Base):
+    code = FIN_PERIODE_ESSAI
+
+    def test_opens_each_lead_time_reached(self):
+        loin = self.contrat(self.cdi, date(2026, 6, 1), essai=jours(40))
+        proche = self.contrat(self.cdd, date(2026, 6, 1), jours(300), jours(20),
+                              agent=nouvel_agent("A/2"))  # fmt: skip
+        tres_proche = self.contrat(self.cdi, date(2026, 6, 1), essai=jours(10),
+                                   agent=nouvel_agent("A/3"))  # fmt: skip
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), sorted([
+            (proche.pk, 30, "ouverte"),
+            (tres_proche.pk, 15, "ouverte"), (tres_proche.pk, 30, "ouverte"),
+        ]))  # fmt: skip
+        self.assertNotIn(loin.pk, [a[0] for a in self.alertes()])
+        moteur.calculer(jours(5))
+        self.assertIn((proche.pk, 15, "ouverte"), self.alertes())
+
+    def test_a_corrected_date_moves_the_alert(self):
+        row = self.contrat(self.cdi, date(2026, 6, 1), essai=jours(20))
+        moteur.calculer(J)
+        Contrat._base_manager.filter(pk=row.pk).update(fin_periode_essai=jours(25))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [(row.pk, 30, "ouverte"), (row.pk, 30, "resolue")])
+
+    def test_a_pending_contract_raises_nothing(self):
+        valider(self.contrat(self.cdi, date(2026, 6, 1), essai=jours(20)),
+                StatutOperation.SOUMISE)  # fmt: skip
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+
+    def test_an_exited_agent_gets_none(self):
+        self.contrat(self.cdi, date(2026, 6, 1), essai=jours(20))
+        self.sortie(J - timedelta(days=1))
+        moteur.calculer(J)
+        self.assertEqual(self.alertes(), [])
+
+    def test_the_label_without_an_end(self):
+        row = self.contrat(self.cdi, date(2026, 6, 1), essai=date(2026, 8, 31))
+        attendu = "Contrat CDI depuis le 01/06/2026 — essai jusqu'au 31/08/2026"
+        self.assertEqual(libelle_contrat(row), attendu)
+
+    def test_the_query_count_does_not_grow_with_the_agents(self):
+        def creer(agent, i):
+            self.contrat(self.cdi, date(2026, 6, 1), essai=jours(5 + i % 10), agent=agent)
+
+        self.assertEqual(self.compter(10, creer), self.compter(200, creer))

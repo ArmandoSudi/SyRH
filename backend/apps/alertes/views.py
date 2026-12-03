@@ -2,13 +2,14 @@
 
 from datetime import timedelta
 
-from django.db.models import Prefetch
+from django.contrib.contenttypes.prefetch import GenericPrefetch
 from django.utils import timezone
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from . import registre
 from .acces import LitDernierCalcul, RecoitAlertes, est_administrateur, types_recus
 from .models import Alerte, EtatAlerte, ExecutionAlertes
 from .serializers import AlerteSerializer, ExecutionSerializer, FiltreSerializer, TypeRecuSerializer
@@ -39,7 +40,7 @@ class AlerteViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         queryset = (
             Alerte.objects.filter(type__in=types_recus(self.request.user))
             .select_related("type", "agent")
-            .prefetch_related(Prefetch("objet"))
+            .prefetch_related(GenericPrefetch("objet", registre.chargements()))
         )
         if "type" in filtre.validated_data:
             queryset = queryset.filter(type_id=filtre.validated_data["type"])

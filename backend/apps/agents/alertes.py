@@ -1,9 +1,16 @@
-"""The agents' alert kinds, registered with the alert engine (alert engine D8, D16)."""
+"""The agents' alert kinds, registered with the alert engine (alert engine D8, D16; career
+alerts D1 to D11)."""
+
+from datetime import date, timedelta
+
+from django.db.models import DateField, Exists, ExpressionWrapper, OuterRef
 
 from apps.alertes.registre import Contexte, Echeance, enregistrer
 
 from .dependants import enfants_atteignant, limite_au
-from .models import Agent
+from .models import VALIDEE, Agent, Contrat, Sortie
+
+CARRIERE = ("Gestion de carrière", "Chef de service — Gestion de carrière", "Direction RH")
 
 ENFANT_LIMITE_AGE = "ENFANT_LIMITE_AGE"
 SANS_LIMITE = (
@@ -39,4 +46,73 @@ def enfants_limite_age(contexte: Contexte):
         Echeance(enfant.agent_id, enfant, jour_limite)
         for enfant, jour_limite in enfants_atteignant(contexte.jour, contexte.fin, limite)
         if enfant.agent_id not in sortis
+    ]
+
+
+def fr(jour: date) -> str:
+    return f"{jour:%d/%m/%Y}"
+
+
+def sorties() -> dict[int, date]:
+    """The last day in service of each agent with a validated exit, in one query."""
+    return dict(Sortie.objects.filter(VALIDEE).values_list("agent_id", "date_sortie"))
+
+
+def en_service(sortie: dict[int, date], agent_id: int, echeance: date) -> bool:
+    """Whether the agent is still in service on a deadline: a validated exit on or before
+    it settles it (career alerts D3)."""
+    depart = sortie.get(agent_id)
+    return depart is None or depart > echeance
+
+
+# Contracts (career alerts D6, D7).
+FIN_CONTRAT = "FIN_CONTRAT"
+FIN_PERIODE_ESSAI = "FIN_PERIODE_ESSAI"
+
+
+def contrats():
+    return Contrat.objects.select_related("type_contrat")
+
+
+def libelle_contrat(contrat: Contrat) -> str:
+    code = contrat.type_contrat.code
+    if contrat.date_fin:
+        texte = f"Contrat {code} du {fr(contrat.date_debut)} au {fr(contrat.date_fin)}"
+    else:
+        texte = f"Contrat {code} depuis le {fr(contrat.date_debut)}"
+    if contrat.fin_periode_essai:
+        texte += f" — essai jusqu'au {fr(contrat.fin_periode_essai)}"
+    return texte
+
+
+@enregistrer(FIN_CONTRAT, libelle=libelle_contrat, groupes=CARRIERE, objets=contrats)
+def fins_de_contrat(contexte: Contexte):
+    """A validated fixed-term contract ending within the horizon, unless a validated contract
+    of the same agent starts the next day (a renewal, D7)."""
+    lendemain = ExpressionWrapper(
+        OuterRef("date_fin") + timedelta(days=1), output_field=DateField()
+    )
+    suivant = Contrat.objects.filter(VALIDEE, agent=OuterRef("agent"), date_debut=lendemain)
+    rows = (
+        contrats()
+        .filter(VALIDEE, date_fin__range=(contexte.jour, contexte.fin))
+        .exclude(Exists(suivant))
+    )
+    sortie = sorties()
+    return [
+        Echeance(c.agent_id, c, c.date_fin)
+        for c in rows
+        if en_service(sortie, c.agent_id, c.date_fin)
+    ]
+
+
+@enregistrer(FIN_PERIODE_ESSAI, libelle=libelle_contrat, groupes=CARRIERE, objets=contrats)
+def fins_de_periode_essai(contexte: Contexte):
+    """A validated contract whose probation ends within the horizon (D6)."""
+    rows = contrats().filter(VALIDEE, fin_periode_essai__range=(contexte.jour, contexte.fin))
+    sortie = sorties()
+    return [
+        Echeance(c.agent_id, c, c.fin_periode_essai)
+        for c in rows
+        if en_service(sortie, c.agent_id, c.fin_periode_essai)
     ]
