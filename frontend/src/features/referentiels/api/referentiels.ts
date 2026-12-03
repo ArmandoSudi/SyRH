@@ -285,3 +285,44 @@ export function fetchBanques(options: PeriodeOptions = {}): Promise<Banque[]> {
 export function fetchParametres(options: PeriodeOptions = {}): Promise<Parametre[]> {
   return request<Parametre[]>(`/api/referentiels/parametres/${periode(options)}`)
 }
+
+/** An alert type (alert engine D5): lead times in days, largest first, and the profiles
+ * who receive its alerts. Created by the backend's migrations, corrected in place. */
+export interface TypeAlerte {
+  id: number
+  code: string
+  nom: string
+  delais_jours: number[]
+  actif: boolean
+  groupes: number[]
+  groupes_noms: string[]
+}
+
+export interface Groupe {
+  id: number
+  name: string
+}
+
+const TYPES_ALERTE = '/api/referentiels/types-alerte/'
+
+export function fetchTypesAlerte(): Promise<TypeAlerte[]> {
+  return request<TypeAlerte[]>(TYPES_ALERTE)
+}
+
+export function fetchGroupesAlerte(): Promise<Groupe[]> {
+  return request<Groupe[]>(`${TYPES_ALERTE}groupes/`)
+}
+
+export function corrigerTypeAlerte(
+  id: number,
+  data: Partial<Pick<TypeAlerte, 'nom' | 'delais_jours' | 'actif' | 'groupes'>>,
+): Promise<TypeAlerte> {
+  return request<TypeAlerte>(`${TYPES_ALERTE}${id}/`, { method: 'PATCH', body: data })
+}
+
+/** "90, 30" or "90 30" as [90, 30]; null when a part is not a whole number. */
+export function lireDelais(texte: string): number[] | null {
+  const parts = texte.split(/[\s,;]+/).filter(Boolean)
+  if (parts.some((p) => !/^\d+$/.test(p))) return null
+  return parts.map(Number)
+}

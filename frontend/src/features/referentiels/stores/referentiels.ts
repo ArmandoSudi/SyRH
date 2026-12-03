@@ -13,6 +13,7 @@ export type Onglet =
   | 'banques'
   | 'parametres'
   | 'validations'
+  | 'alertes'
 
 /**
  * What the reader chose on the Référentiels screen, kept in Pinia so it

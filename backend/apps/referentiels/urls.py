@@ -10,6 +10,7 @@ from .views import (
     ParametreViewSet,
     PieceRequiseViewSet,
     SiteViewSet,
+    TypeAlerteViewSet,
     TypeContratViewSet,
     TypeDistinctionViewSet,
     TypeDocumentViewSet,
@@ -35,6 +36,7 @@ router.register(
     "types-distinction", TypeDistinctionViewSet, basename="referentiels-typedistinction"
 )
 router.register("banques", BanqueViewSet, basename="referentiels-banque")
+router.register("types-alerte", TypeAlerteViewSet, basename="referentiels-typealerte")
 router.register("parametres", ParametreViewSet, basename="referentiels-parametre")
 
 urlpatterns = router.urls

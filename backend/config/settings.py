@@ -34,12 +34,14 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.postgres",
     "rest_framework",
+    "django_tasks_db",
     "apps.accounts",
     "apps.core",
     "apps.audit",
     "apps.referentiels",
     "apps.agents",
     "apps.validations",
+    "apps.alertes",
 ]
 
 MIDDLEWARE = [
@@ -121,6 +123,20 @@ if TESTING:
 # No request body above 50 Mo, the highest value of the size limit parameter (D12).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
+
+# Background tasks (alert engine D1): Django's Tasks framework, queued in PostgreSQL by
+# django-tasks-db and executed by its db_worker command (systemd unit syrh-worker). Tests
+# run every task at once.
+TASKS = {
+    "default": {
+        "BACKEND": (
+            "django.tasks.backends.immediate.ImmediateBackend"
+            if TESTING
+            else "django_tasks_db.DatabaseBackend"
+        ),
+        "QUEUES": ["default"],
+    },
+}
 
 MAILERS = {
     "default": {

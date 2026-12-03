@@ -47,6 +47,15 @@
         "SYRH_API=http://127.0.0.1:8001 exec npm --prefix frontend run dev -- --port 5174 --strictPort"
       ],
       "port": 5174
+    },
+    {
+      "name": "worker-scratch",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "DATABASE_URL=$(grep '^DATABASE_URL=' backend/.env | cut -d= -f2- | sed 's#/[^/]*$#/syrh_walkthrough#') exec uv run --project backend python backend/manage.py db_worker --interval 2"
+      ],
+      "port": 8099
     }
   ]
 }

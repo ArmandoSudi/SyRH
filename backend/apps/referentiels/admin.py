@@ -15,6 +15,7 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
@@ -297,3 +298,29 @@ class ParametreAdmin(BaseModelAdmin, admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
         return [*fields, "cle"] if obj is not None else fields
+
+
+@admin.register(TypeAlerte)
+class TypeAlerteAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Alert types (alert engine D5): created by migrations, the code read-only."""
+
+    list_display = ["nom", "code", "delais_jours", "actif"]
+    list_filter = ["actif"]
+    fields = ["code", "nom", "delais_jours", "actif", "groupes"]
+    readonly_fields = ["code"]
+    filter_horizontal = ["groupes"]
+
+    def save_related(self, request, form, formsets, change):
+        """The groups are saved after the row: audit what changed."""
+        from apps.audit import service
+
+        obj = form.instance
+        before = service.m2m_snapshot(obj, ["groupes"])
+        super().save_related(request, form, formsets, change)
+        service.record(
+            obj,
+            service.Action.MODIFICATION,
+            service.m2m_changes(TypeAlerte, before, service.m2m_snapshot(obj, ["groupes"])),
+            module=obj.module,
+            auteur=request_author(request),
+        )

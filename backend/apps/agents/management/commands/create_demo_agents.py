@@ -562,10 +562,15 @@ ENFANTS = {
     ],
 }  # fmt: skip
 
-# A child who reaches 25 in 45 days from the day the command first runs, for the
-# dashboard's deadlines (end of dependant status D14).
-ENFANT_PROCHE_25 = ("ARPTC/0003/2010", {"nom": "Ilunga", "postnom": "Kasongo", "prenom": "David",
-                                        "sexe": "M", "lieu_naissance": "Lubumbashi"})  # fmt: skip
+# Children who reach 25 a number of days after the day the command first runs, for the
+# dashboard's deadlines (end of dependant status D14) and the alerts (alert engine): David
+# within 90 days, Esther within 30.
+ENFANTS_PROCHES_25 = {"ARPTC/0003/2010": [
+    ({"nom": "Ilunga", "postnom": "Kasongo", "prenom": "David", "sexe": "M",
+      "lieu_naissance": "Lubumbashi"}, 45),
+    ({"nom": "Ilunga", "postnom": "Mwamba", "prenom": "Esther", "sexe": "F",
+      "lieu_naissance": "Lubumbashi"}, 20),
+]}  # fmt: skip
 
 # Ends of dependant status (end of dependant status D1), entered before the workflow:
 # matricule -> the wife's marriage date, cause, end date.
@@ -715,9 +720,9 @@ class Command(BaseCommand):
                         self.stdout.write(f"créé  {row}")
                     conjoints += int(new)
                 enfants_demo = list(ENFANTS.get(matricule, []))
-                if matricule == ENFANT_PROCHE_25[0]:
-                    naissance = ajoute_mois(timezone.localdate() + timedelta(days=45), -12 * 25)
-                    enfants_demo.append({**ENFANT_PROCHE_25[1], "date_naissance": naissance})
+                for values, jours in ENFANTS_PROCHES_25.get(matricule, []):
+                    naissance = ajoute_mois(timezone.localdate() + timedelta(days=jours), -12 * 25)
+                    enfants_demo.append({**values, "date_naissance": naissance})
                 for values in enfants_demo:
                     row, new = Enfant.objects.get_or_create(
                         agent=agent, nom=values["nom"], prenom=values["prenom"], defaults=values
@@ -764,6 +769,8 @@ class Command(BaseCommand):
             f"{decisions} sanctions et distinctions créées."
         )
         self.stdout.write(self.style.SUCCESS(done))
+        # The alerts of the demo data, as the daily run would find them (alert engine).
+        call_command("calculer_alertes", stdout=self.stdout)
 
     def promotion_en_attente(self) -> int:
         """Enter, submit and validate PROMOTION_EN_ATTENTE once, when the demo accounts

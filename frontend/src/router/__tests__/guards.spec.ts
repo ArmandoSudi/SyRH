@@ -21,6 +21,7 @@ const marie: authApi.User = {
   groups: [],
   permissions: [],
   agent: null,
+  recoit_alertes: false,
 }
 
 const page = { template: '<div />' }

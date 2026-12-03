@@ -24,6 +24,7 @@ async function mountMenu() {
     groups: ['Gestion de carrière'],
     permissions: [],
     agent: null,
+    recoit_alertes: false,
   })
   await useAuthStore().login('mkabila', 'secret')
 

@@ -1,8 +1,12 @@
-from rest_framework import viewsets
+from django.contrib.auth.models import Group
+from rest_framework import mixins, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from apps.accounts.permissions import HasModuleAccess
+from apps.core.mixins import AuthorMixin
 
-from .edition import EditionMixin
+from .edition import EditionMixin, ModelPermission
 from .models import (
     Banque,
     Categorie,
@@ -13,6 +17,7 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
@@ -31,6 +36,7 @@ from .serializers import (
     PeriodeSerializer,
     PieceRequiseSerializer,
     SiteSerializer,
+    TypeAlerteSerializer,
     TypeContratSerializer,
     TypeDistinctionSerializer,
     TypeDocumentSerializer,
@@ -178,3 +184,20 @@ class ParametreViewSet(EditionMixin, ClassificationViewSet):
 
     serializer_class = ParametreSerializer
     queryset = Parametre.objects.all()
+
+
+class TypeAlerteViewSet(
+    AuthorMixin, mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet
+):
+    """Alert types by name (alert engine D5, D19): read with Référentiels, corrected in place
+    by the reference data editors. No creation: a type comes with its calculator's migration."""
+
+    permission_classes = [ModelPermission]
+    serializer_class = TypeAlerteSerializer
+    queryset = TypeAlerte.objects.prefetch_related("groupes")
+    http_method_names = ["get", "patch", "head", "options"]
+
+    @action(detail=False)
+    def groupes(self, request):
+        """The profiles a type can name as recipients, for the picker."""
+        return Response(list(Group.objects.order_by("name").values("id", "name")))

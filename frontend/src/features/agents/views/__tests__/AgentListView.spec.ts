@@ -224,6 +224,7 @@ describe('AgentListView', () => {
       groups: ['Gestion de carrière'],
       permissions: ['accounts.access_agents', 'agents.add_agent'],
       agent: null,
+      recoit_alertes: false,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-nouveau"]').attributes('href')).toBe('/agents/nouveau')
@@ -242,6 +243,7 @@ describe('AgentListView', () => {
       groups: ['Direction RH'],
       permissions: ['accounts.access_agents', 'agents.importer_dossiers'],
       agent: null,
+      recoit_alertes: false,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-import"]').attributes('href')).toBe('/agents/import')

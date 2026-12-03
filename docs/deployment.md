@@ -9,6 +9,8 @@ GitHub by hand for now; a CI/CD pipeline will later run the same update script.
 | Address | <http://192.168.1.67:8080> (port 80 belongs to the GLPI container already on the machine) |
 | Code | `/srv/syrh`, a clone of `https://github.com/ArmandoSudi/SyRH.git` (public, so no key), owned by `armando` |
 | Backend | gunicorn on `127.0.0.1:8001`, systemd unit `syrh` ([`deploy/syrh.service`](../deploy/syrh.service)); a 120 s timeout, in gunicorn and nginx, for the data import of about 500 agents |
+| Worker | `db_worker` from django-tasks-db, systemd unit `syrh-worker` ([`deploy/syrh-worker.service`](../deploy/syrh-worker.service)): runs the tasks queued in PostgreSQL |
+| Daily alerts | systemd timer `syrh-alertes.timer` at 06:00 Kinshasa time, starting `syrh-alertes.service`, which queues the alert computation for the worker ([`deploy/syrh-alertes.timer`](../deploy/syrh-alertes.timer)) |
 | Frontend | the built Vue app (`frontend/dist`), served by nginx with `/api`, `/admin` and `/static` ([`deploy/nginx-syrh.conf`](../deploy/nginx-syrh.conf)) |
 | Database | PostgreSQL 18, database and role `syrh`, local only |
 | Secrets | `/srv/syrh/backend/.env` and `~/syrh-secrets.env`, both readable by `armando` only, never committed |
@@ -22,8 +24,8 @@ Push the branch to GitHub, then on the server:
 ```
 
 The script resets `/srv/syrh` to `origin/<branch>`, installs the backend dependencies, migrates,
-collects the static files, builds the frontend, reinstalls the systemd unit and the nginx site,
-and restarts both. It stops at the first error. Django's `check --deploy` only prints a note:
+collects the static files, builds the frontend, reinstalls the systemd units (backend, worker,
+daily alerts timer) and the nginx site, and restarts them. It stops at the first error. Django's `check --deploy` only prints a note:
 it reports the missing HTTPS and the console email backend, both expected on this server for now. A branch other than `main` can be shown to the
 stakeholders the same way.
 
@@ -92,6 +94,30 @@ These steps were done by hand the first time; they don't need repeating for an u
    as in the developer's local `demo-users.md`, so that list works on the test server too, with
    <http://192.168.1.67:8080> in place of `localhost:5173`.
 
+## Daily alerts
+
+Every morning at 06:00 the timer queues the alert computation; the worker runs it within a few
+seconds (roadmap 4.1). The « Alertes » page shows « Dernier calcul le … » with its outcome, in
+red when it failed; the Administrateur système reads the error there.
+
+```bash
+systemctl list-timers syrh-alertes.timer   # next and last start
+sudo journalctl -u syrh-alertes -n 20      # the queuing
+sudo journalctl -u syrh-worker -n 50       # the computation, task by task
+```
+
+To compute a day again by hand, through the worker or directly (a run never duplicates an
+alert, so it is safe to repeat):
+
+```bash
+cd /srv/syrh/backend
+uv run --no-sync python manage.py planifier_alertes --jour 2026-12-03
+uv run --no-sync python manage.py calculer_alertes --jour 2026-12-03
+```
+
+The worker keeps the result of every task in the `django_tasks_db_dbtaskresult` table; prune
+the old ones from time to time with `manage.py prune_db_task_results`.
+
 ## Troubleshooting
 
 | Symptom | Look at |
@@ -101,3 +127,5 @@ These steps were done by hand the first time; they don't need repeating for an u
 | Sign-in loops back to the login page | `DJANGO_SECURE_COOKIES=False` missing from `.env` while the site is served over HTTP |
 | 400 Bad Request | The address used is not in `DJANGO_ALLOWED_HOSTS` |
 | nginx errors | `sudo nginx -t` and `sudo tail /var/log/nginx/error.log` |
+| « Dernier calcul » is not today | `systemctl list-timers syrh-alertes.timer`, then `sudo systemctl status syrh-worker` and `sudo journalctl -u syrh-worker -n 50` |
+| « Dernier calcul … échoué » | The error on the « Alertes » page (as administrator) or `sudo journalctl -u syrh-worker`; fix, then `manage.py calculer_alertes` |

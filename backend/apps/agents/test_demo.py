@@ -341,7 +341,7 @@ class DemoCircuitTests(TestCase):
     def test_demo_children_already_dependants(self):
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
-        self.assertIn("4 enfants créés", out.getvalue())
+        self.assertIn("5 enfants créés", out.getvalue())
         pere = Agent.objects.get(matricule="ARPTC/0001/2008")
         self.assertEqual(
             [e.prenom for e in pere.enfants_a_charge(date.today())], ["Daniel", "Sarah"]
@@ -367,10 +367,23 @@ class DemoCircuitTests(TestCase):
             "valeur": 25, "date_ouverture": date(2000, 1, 1)})  # fmt: skip
         rows = echeances_enfants(date.today(), 90)
         self.assertEqual([(e.prenom, (jour - date.today()).days) for e, jour in rows],
-                         [("David", 45)])  # fmt: skip
+                         [("Esther", 20), ("David", 45)])  # fmt: skip
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 fins de qualité de dépendant créées", out.getvalue())
+
+    @override_settings(DEBUG=True)
+    def test_the_demo_computes_the_alerts_once(self):
+        from apps.alertes.models import Alerte
+
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("3 ouverte(s)", out.getvalue())
+        self.assertEqual(sorted((a.objet.prenom, a.delai_jours) for a in Alerte.objects.all()),
+                         [("David", 90), ("Esther", 30), ("Esther", 90)])  # fmt: skip
+        out = StringIO()
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 ouverte(s)", out.getvalue())
 
 
 class DemoPromotionsTests(TestCase):

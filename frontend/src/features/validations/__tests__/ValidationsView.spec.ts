@@ -52,6 +52,7 @@ function signIn(...permissions: string[]) {
     groups: ['Gestion de carrière'],
     permissions: ['accounts.access_agents', ...permissions],
     agent: { id: 9, matricule: 'AR/0009/20', nom: 'Chef' },
+    recoit_alertes: false,
   }
 }
 

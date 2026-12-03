@@ -34,6 +34,7 @@ the server.
 | Authentication | Django session cookie + CSRF | In place |
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
+| Background tasks | Django's Tasks framework, queued in PostgreSQL by `django-tasks-db` and run by its `db_worker` (systemd unit `syrh-worker`); a systemd timer queues the daily alert run (roadmap 4.1) | In place |
 | Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15; retirement forecast export, 3.7) | In place |
 | Version control | Git | In place |
 
@@ -77,6 +78,11 @@ backend/            Django project
                     period, roadmap 3.3); suspensions and reprises (`Suspension`,
                     `Reprise`, roadmap 3.4); the exit (`Sortie`, roadmap 3.6); agents
                     themselves read-only
+    alertes/        the alert engine (roadmap 4.1): the registry of deadline calculators
+                    (`registre.py`), stored alerts and the run journal (`Alerte`,
+                    `ExecutionAlertes`, written by the engine only, never deleted), the engine
+                    (`moteur.py`), its task (`tasks.py`) and commands (`planifier_alertes`
+                    queues it, `calculer_alertes` runs it now), and the alerts API
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
@@ -87,7 +93,7 @@ specs/              this constitution
 - **Django + DRF.** Django gives us the ORM, migrations, admin, auth and permissions that an HR
   back office needs. DRF exposes the JSON API consumed by the Vue app.
 - **One app per domain**, under `backend/apps/`: `accounts`, `core`, `audit`, `referentiels`,
-  `agents`, `validations`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
+  `agents`, `validations`, `alertes`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
   them.
   An app owns its tables; other apps reference them by foreign key and never duplicate them.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
@@ -200,6 +206,24 @@ specs/              this constitution
 - **The circuit reads interims**: in `circuit._titulaires()`, a validated interim in force holds
   its function's level in its unit for the day and the assignment holder at that level steps
   aside, for validations and approvals alike; the author's own level stays their assignment's.
+- **Alert engine** (roadmap 4.1): `referentiels.TypeAlerte` holds each kind of alert's lead
+  times (days, largest first), active flag and recipient groups; its rows come with the
+  migration of the phase that registers their calculator (`alertes.registre.enregistrer(code)`,
+  a function `Contexte -> Echeance(agent_id, objet, date)` plus a label function), and are only
+  corrected through `/api/referentiels/types-alerte/`, never created. `alertes.moteur.calculer(jour)`
+  runs in one transaction under a PostgreSQL advisory lock (a concurrent run records itself
+  `ignoree`): it opens one `Alerte` per deadline and lead time reached (unique among non-resolved
+  rows), marks past due those whose day has passed and resolves those whose deadline vanished,
+  moved or whose type is inactive; a second run the same day changes nothing, and the query count
+  depends on the number of types only. The journal row (`ExecutionAlertes`) is written outside the
+  transaction, so a failed run keeps its error. Alerts are derived data, not audited row by row.
+  The first kind is `ENFANT_LIMITE_AGE` (`apps/agents/alertes.py`, built on
+  `dependants.enfants_atteignant`, which includes the birthday itself). The worker runs the
+  `calculer_alertes` task queued every day at 06:00 by `syrh-alertes.timer`; tests run tasks at
+  once (`ImmediateBackend`). `/api/alertes/` serves a user the alerts of the types their groups
+  receive (`acces.types_recus`); `/api/auth/me/` says `recoit_alertes`, which the frontend reads as
+  the pseudo-permission `alertes.recevoir`; the last run is read by recipients and Référentiels
+  readers, its error by administrators only.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates
@@ -466,7 +490,6 @@ Decide these when the roadmap reaches them, then record the choice above.
 | --- | --- |
 | PDF generation for payslips and certificates | Payslip and document phases |
 | Excel export (bank transfer file, reports) | Pay and report phases; `openpyxl` is already in place |
-| Background jobs and scheduled alerts | Alerts phase |
 | Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |
 | Two-factor authentication for sensitive roles | `NF-01` |

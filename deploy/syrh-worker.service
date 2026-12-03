@@ -1,0 +1,22 @@
+# systemd unit for the SyRH background worker (django-tasks-db's db_worker), which runs
+# the tasks queued in PostgreSQL: the daily alert computation (roadmap 4.1), then the emails
+# (4.4). Installed by deploy/update.sh as /etc/systemd/system/syrh-worker.service.
+# See docs/deployment.md.
+[Unit]
+Description=SyRH background worker (db_worker)
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+User=armando
+Group=armando
+WorkingDirectory=/srv/syrh/backend
+ExecStart=/srv/syrh/backend/.venv/bin/python manage.py db_worker --no-reload --interval 5
+Restart=on-failure
+RestartSec=10
+# Lets a running task finish before a restart.
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

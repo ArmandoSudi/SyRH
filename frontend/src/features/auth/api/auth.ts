@@ -12,6 +12,8 @@ export interface User {
   permissions: string[]
   /** The agent this account stands for, which places it in the validation circuit. */
   agent: { id: number; matricule: string; nom: string } | null
+  /** In a recipient group of an alert type: the « Alertes » page opens (alert engine D18). */
+  recoit_alertes: boolean
 }
 
 export function login(username: string, password: string): Promise<User> {
