@@ -74,8 +74,9 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 ### The records
 
 - **D4 — A sanction.** `agents.Sanction`: agent, type, date of effect, reason (free text), for a
-  deduction `taux_retenue` (1 to 100 %) and `mois_retenue` (1 to 12), for dated types `date_debut`
-  and `date_fin` (inclusive, end on or after start), the decision, the operation; never deleted.
+  deduction `taux_retenue` (1 to 100 %) and `mois_retenue` (1 to 12), for dated types `date_fin`
+  (inclusive, on or after the date of effect, which is the first day), the decision, the
+  operation; never deleted.
 - **D5 — A distinction.** `agents.Distinction`: agent, type, date, reason, for a bonus `montant`
   (positive, in Congolese francs), the decision, the operation; never deleted.
 - **D6 — Fields follow the type.** The deduction fields are required when the type carries one
@@ -102,7 +103,7 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 
 ### Reading
 
-- **D14 — Sanctions are restricted.** **(asked)** A new permission `agents.view_sanctions`, held
+- **D14 — Sanctions are restricted.** **(asked)** The model's view permission `agents.view_sanction`, held
   by the profiles opening Carrière (Gestion de carrière, its chef, Direction RH, Auditeur), reads
   the sanctions: in their list, in the timeline and in the event pieces. Other agent readers see
   the distinctions only; the sanctions are absent, not hidden behind a count.
@@ -112,4 +113,8 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-03
 
 ## Findings
 
-To be filled in at wrap-up.
+- **One date for a mise à pied's start** (D4, 2026-12-03): the date of effect is the first day,
+  so a mise à pied adds only its end date.
+- **The view permission is Django's own** (D14): `agents.view_sanction`. The Auditeur gets it
+  through a new `READ_PERMISSIONS` list in `roles.py`, so its demo account does not become
+  Django-admin staff (`EXTRA_PERMISSIONS` gives that).
