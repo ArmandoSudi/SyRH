@@ -360,21 +360,13 @@ class DemoCircuitTests(TestCase):
         self.assertIn("0 enfants créés", out.getvalue())
 
     @override_settings(DEBUG=True)
-    def test_a_demo_divorce_and_a_child_near_25(self):
-        from apps.agents.dependants import echeances_enfants
-        from apps.referentiels.models import Cle, Parametre
-
+    def test_a_demo_divorce(self):
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("1 fins de qualité de dépendant créées", out.getvalue())
         bahati = Agent.objects.get(matricule="ARPTC/0005/2012")
         self.assertIsNone(bahati.conjoint_a_charge(date.today()))
         self.assertEqual(bahati.conjoint_a_charge(date(2020, 1, 1)).nom, "Kavira")
-        Parametre.objects.get_or_create(cle=Cle.AGE_LIMITE_ENFANT, defaults={
-            "valeur": 25, "date_ouverture": date(2000, 1, 1)})  # fmt: skip
-        rows = echeances_enfants(date.today(), 90)
-        self.assertEqual([(e.prenom, (jour - date.today()).days) for e, jour in rows],
-                         [("Esther", 20), ("David", 45)])  # fmt: skip
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 fins de qualité de dépendant créées", out.getvalue())

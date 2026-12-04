@@ -202,7 +202,7 @@ async function toutVu() {
   padding: var(--sy-space-3);
   background: var(--sy-surface);
   border: 1px solid var(--sy-border);
-  border-radius: var(--sy-radius, 0.75rem);
+  border-radius: var(--sy-radius-lg);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
 }
 

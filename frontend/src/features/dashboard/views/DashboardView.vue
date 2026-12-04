@@ -4,13 +4,14 @@ import DataTable from 'primevue/datatable'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 
-import EcheancesEnfantsCard from '@/features/agents/components/EcheancesEnfantsCard.vue'
+import MesAlertesCard from '@/features/alertes/components/MesAlertesCard.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 
 import DonutChart, { type DonutSegment } from '@/shared/ui/DonutChart.vue'
 import PillBars, { type PillBar } from '@/shared/ui/PillBars.vue'
 import ProgressPill from '@/shared/ui/ProgressPill.vue'
 import StatCard from '@/shared/ui/StatCard.vue'
+import { RECOIT_ALERTES } from '@/shared/utils/modules'
 
 const auth = useAuthStore()
 
@@ -101,7 +102,7 @@ const sparkline = [38, 52, 44, 70, 58, 86, 64]
     </Message>
 
     <!-- Real data (end of dependant status D14); the rest is demonstration data. -->
-    <EcheancesEnfantsCard v-if="auth.can('accounts.access_agents')" />
+    <MesAlertesCard v-if="auth.can(RECOIT_ALERTES)" />
 
     <p class="demo">
       <Tag severity="secondary" value="Données de démonstration" />

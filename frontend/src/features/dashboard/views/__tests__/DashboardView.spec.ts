@@ -3,16 +3,16 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 
-import * as agentsApi from '@/features/agents/api/agents'
+import * as alertesApi from '@/features/alertes/api/alertes'
 import * as authApi from '@/features/auth/api/auth'
 import { useAuthStore } from '@/features/auth/stores/auth'
 
 import DashboardView from '../DashboardView.vue'
 
 vi.mock('@/features/auth/api/auth')
-vi.mock('@/features/agents/api/agents')
+vi.mock('@/features/alertes/api/alertes')
 
-async function mountWithGroups(groups: string[], permissions: string[] = []) {
+async function mountWithGroups(groups: string[], permissions: string[] = [], recoit = false) {
   vi.mocked(authApi.login).mockResolvedValue({
     id: 1,
     username: 'u',
@@ -22,10 +22,10 @@ async function mountWithGroups(groups: string[], permissions: string[] = []) {
     groups,
     permissions,
     agent: null,
-    recoit_alertes: false,
+    recoit_alertes: recoit,
   })
   await useAuthStore().login('u', 'p')
-  return mount(DashboardView, { global: { plugins: [PrimeVue] } })
+  return mount(DashboardView, { global: { plugins: [PrimeVue], stubs: { RouterLink: true } } })
 }
 
 describe('DashboardView', () => {
@@ -46,11 +46,17 @@ describe('DashboardView', () => {
     expect(wrapper.find('[data-test="no-profile"]').exists()).toBe(false)
   })
 
-  it('shows the children reaching 25 to the Agents readers only', async () => {
-    vi.mocked(agentsApi.fetchEcheancesEnfants).mockResolvedValue([])
-    const other = await mountWithGroups(['Formation'])
+  it('shows « Mes alertes » to the users who receive alerts only', async () => {
+    vi.mocked(alertesApi.fetchAlertes).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    const other = await mountWithGroups(['Rémunération'], ['accounts.access_agents'])
+    expect(other.find('[data-test="mes-alertes"]').exists()).toBe(false)
     expect(other.find('[data-test="echeances-enfants"]').exists()).toBe(false)
-    const reader = await mountWithGroups(['Social'], ['accounts.access_agents'])
-    expect(reader.find('[data-test="echeances-enfants"]').exists()).toBe(true)
+    const recipient = await mountWithGroups(['Gestion de carrière'], [], true)
+    expect(recipient.find('[data-test="mes-alertes"]').exists()).toBe(true)
   })
 })
