@@ -102,7 +102,9 @@ in SyRH.
 - [x] **4.1 Alert engine** — scheduled job that computes upcoming deadlines.
 - [x] **4.2 Career alerts** — end of probation, end of contract, retirement at 12/6/3 months,
   end of suspension, end of interim.
-- [ ] **4.3 Dependant alerts** — child approaching 25.
+- [x] **4.3 Dependant alerts** — child approaching 25. Delivered with the alert engine (4.1): the
+  `ENFANT_LIMITE_AGE` type, 90 and 30 days ahead; no other dependant deadline in the cahier des
+  charges.
 - [ ] **4.4 Notifications** — in-app list, then email (`TRA-04`).
 
 ## Milestone 5 — Administration du personnel
