@@ -25,6 +25,13 @@ class User(AbstractUser):
             "hiérarchique dans le circuit de validation."
         ),
     )
+    # Notifications D10: the daily email digest of the new alerts, on unless the user turns
+    # it off on « Mes préférences ».
+    resume_quotidien = models.BooleanField(
+        "recevoir le résumé quotidien par courriel",
+        default=True,
+        help_text="Un courriel chaque matin avec les nouvelles alertes, s'il y en a.",
+    )
 
 
 class ModuleAccess(models.Model):

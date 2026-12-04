@@ -48,13 +48,3 @@ def enfants_atteignant(jour: date, fin: date, limite: int) -> list[tuple[Enfant,
     )
     result = [(row, date_limite(row.date_naissance, limite)) for row in rows]
     return [(row, jour_limite) for row, jour_limite in result if jour <= jour_limite <= fin]
-
-
-def echeances_enfants(jour: date, jours: int) -> list[tuple[Enfant, date]]:
-    """The children in force on `jour` who reach the limit within `jours` days, soonest
-    first, each with that day (D14)."""
-    limite = limite_au(jour)
-    if limite is None:
-        return []
-    fin = jour + timedelta(days=jours)
-    return [(row, d) for row, d in enfants_atteignant(jour, fin, limite) if jour < d]

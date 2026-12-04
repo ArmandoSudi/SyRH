@@ -25,6 +25,7 @@ async function mountMenu() {
     permissions: [],
     agent: null,
     recoit_alertes: false,
+    resume_quotidien: true,
   })
   await useAuthStore().login('mkabila', 'secret')
 
@@ -35,6 +36,7 @@ async function mountMenu() {
       { path: '/', component: page },
       { path: '/connexion', component: page },
       { path: '/compte/mot-de-passe', name: 'password', component: page },
+      { path: '/compte/preferences', name: 'preferences', component: page },
     ],
   })
   await router.push('/')
@@ -92,5 +94,14 @@ describe('UserMenu', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.name).toBe('password')
+  })
+
+  it('opens the preferences screen', async () => {
+    const { router, run } = await mountMenu()
+
+    run('Mes préférences')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('preferences')
   })
 })

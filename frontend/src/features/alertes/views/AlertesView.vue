@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
 import Message from 'primevue/message'
@@ -18,12 +19,14 @@ import {
   type TypeRecu,
 } from '@/features/alertes/api/alertes'
 import DernierCalcul from '@/features/alertes/components/DernierCalcul.vue'
+import { useAlertesStore } from '@/features/alertes/stores/alertes'
 import { formatDate } from '@/shared/utils/dates'
 
 /**
  * « Alertes » (alert engine D17, D18): the deadlines the engine found for the alert types
- * the user receives, open ones soonest first, and the state of the last daily run. Read
- * only: notifications and « vue » come in phase 4.4.
+ * the user receives, open ones soonest first, and the state of the last daily run. Alerts
+ * the user has not seen yet are tagged « Nouvelle » and marked seen one by one or all at once
+ * (notifications D6); the bell follows through the shared store.
  */
 const TAILLE = 50
 
@@ -33,6 +36,8 @@ const total = ref(0)
 const types = ref<TypeRecu[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
+const store = useAlertesStore()
+const marquage = ref<string | null>(null)
 
 let latest = 0
 async function charger() {
@@ -63,6 +68,22 @@ onMounted(async () => {
   }
 })
 watch(filtres, () => void charger(), { deep: true })
+// A mark from the bell, or from this page, reloads the rows so their tags follow.
+watch(
+  () => store.version,
+  () => void charger(),
+)
+
+const nouvellesIci = computed(() => alertes.value.some((a) => a.nouvelle))
+
+async function marquer(action: () => Promise<void>) {
+  marquage.value = null
+  try {
+    await action()
+  } catch (e) {
+    marquage.value = e instanceof Error ? e.message : String(e)
+  }
+}
 
 function appliquer(changes: Partial<FiltresAlertes>) {
   filtres.value = { ...filtres.value, page: 1, ...changes }
@@ -106,12 +127,25 @@ function vide(): string {
         data-test="alertes-type"
         @update:model-value="(v: number | null) => appliquer({ type: v ?? null })"
       />
+      <Button
+        v-if="store.nouvelles > 0 || nouvellesIci"
+        label="Tout marquer comme vu"
+        icon="pi pi-check-square"
+        severity="secondary"
+        outlined
+        class="tout-vu"
+        data-test="alertes-tout-vu"
+        @click="marquer(store.toutVu)"
+      />
     </div>
 
     <DernierCalcul />
 
     <Message v-if="error" severity="error" :closable="false" data-test="alertes-error">
       Les alertes n'ont pas pu être chargées : {{ error }}
+    </Message>
+    <Message v-if="marquage" severity="error" :closable="false" data-test="alertes-marquage-error">
+      L'alerte n'a pas pu être marquée comme vue : {{ marquage }}
     </Message>
 
     <DataTable
@@ -135,6 +169,12 @@ function vide(): string {
         <template #body="{ data }">
           <div class="echeance">
             <span class="sy-num">{{ formatDate(data.echeance) }}</span>
+            <Tag
+              v-if="data.nouvelle"
+              value="Nouvelle"
+              severity="info"
+              data-test="alertes-nouvelle"
+            />
             <Tag
               v-if="ouvertes"
               :value="echeanceEnMots(data.jours_restants)"
@@ -168,6 +208,19 @@ function vide(): string {
           <span class="sy-muted fermee">le {{ formatDate(data.fermee_le) }}</span>
         </template>
       </Column>
+      <Column header="" class="actions">
+        <template #body="{ data }">
+          <Button
+            v-if="data.nouvelle"
+            label="Marquer comme vue"
+            icon="pi pi-check"
+            size="small"
+            text
+            data-test="alertes-marquer-vue"
+            @click="marquer(() => store.vue(data))"
+          />
+        </template>
+      </Column>
     </DataTable>
   </div>
 </template>
@@ -183,6 +236,10 @@ function vide(): string {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sy-space-3);
+}
+
+.tout-vu {
+  margin-left: auto;
 }
 
 .filtre {

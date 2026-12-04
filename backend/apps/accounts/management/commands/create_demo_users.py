@@ -77,6 +77,9 @@ class Command(BaseCommand):
                 user, created = User.objects.get_or_create(username=f"demo.{slug}")
                 user.first_name = "Démo"
                 user.last_name = label
+                # The reserved .example domain: the daily digest shows in the worker's console
+                # output and could never reach a real mailbox (notifications plan 7.1).
+                user.email = f"{slug}@syrh.example"
                 user.is_active = True
                 # Profiles that work in Django admin (roles D9, organisation D17).
                 user.is_staff = name in EXTRA_PERMISSIONS

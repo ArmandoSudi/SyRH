@@ -1,7 +1,7 @@
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils import timezone
-from rest_framework import serializers, status, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -9,7 +9,6 @@ from apps.accounts.permissions import HasModuleAccess
 from apps.core.mixins import request_author
 from apps.referentiels.models import ParametreManquant
 
-from .dependants import echeances_enfants
 from .engagement import (
     AnneeSerializer,
     DoublonsSerializer,
@@ -33,10 +32,6 @@ from .models import (
 from .recherche import AgentPagination, RechercheSerializer, rechercher
 from .retraites import RetraitesSerializer, classeur, prevision
 from .serializers import AgentDetailSerializer, AgentSerializer, ComptesBancairesSerializer
-
-
-class EcheancesSerializer(serializers.Serializer):
-    jours = serializers.IntegerField(min_value=1, max_value=366, default=90)
 
 
 class AgentViewSet(viewsets.ReadOnlyModelViewSet):
@@ -83,24 +78,6 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(
             AgentSerializer(rows, many=True, context=self.get_serializer_context()).data
         )
-
-    @action(detail=False, methods=["get"], url_path="echeances-enfants")
-    def echeances_enfants(self, request):
-        """GET /api/agents/echeances-enfants/?jours=90: the children who reach the age
-        limit soon (end of dependant status D14)."""
-        params = EcheancesSerializer(data=request.query_params)
-        params.is_valid(raise_exception=True)
-        today = timezone.localdate()
-        rows = echeances_enfants(today, params.validated_data["jours"])
-        return Response([
-            {"id": e.pk, "nom": e.nom, "postnom": e.postnom, "prenom": e.prenom,
-             "sexe": e.sexe, "date_naissance": e.date_naissance, "date_limite": jour,
-             "jours_restants": (jour - today).days,
-             "agent": {"id": e.agent_id, "matricule": e.agent.matricule,
-                       "nom": " ".join(p for p in (e.agent.nom, e.agent.postnom,
-                                                   e.agent.prenom) if p)}}
-            for e, jour in rows
-        ])  # fmt: skip
 
     def _prevision(self, request):
         params = RetraitesSerializer(data=request.query_params)

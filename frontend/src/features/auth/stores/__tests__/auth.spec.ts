@@ -19,6 +19,7 @@ const marie: authApi.User = {
   permissions: [],
   agent: null,
   recoit_alertes: false,
+  resume_quotidien: true,
 }
 
 describe('auth store', () => {
@@ -108,6 +109,7 @@ describe('auth store', () => {
       permissions: ['accounts.access_agents', 'accounts.access_paie'],
       agent: null,
       recoit_alertes: false,
+      resume_quotidien: true,
     })
     const auth = useAuthStore()
 

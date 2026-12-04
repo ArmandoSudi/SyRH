@@ -59,12 +59,13 @@ it, whatever their profile.
 
 ![The dashboard, with the side menu on the left and the top bar](./screenshots/03-dashboard.png)
 
-At the top, for every profile that opens Agents, **Enfants atteignant 25 ans** lists the
-children who reach 25 completed years within the next 90 days, soonest first, with their parent
-(a link to the agent's file) and the day. These are real data: a child stops being a dependant
-that day, without any entry (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
+At the top, for every profile that receives alerts, **Mes alertes** shows how many of your
+open alerts are new (not seen yet) and the five soonest, each with its type, the agent (a link
+to their file), what it is about, the due date and how far off it is. **Voir toutes les
+alertes** opens the [Alertes](#9-alerts-alertes) page. These are real data; a child reaching 25
+is one of these alerts.
 
-![Children reaching 25 within 90 days](./screenshots/58-echeances-enfants.png)
+![The « Mes alertes » card for Gestion de carrière](./screenshots/93-mes-alertes.png)
 
 Below it, the **Données de démonstration** label means the figures are examples: they are not calculated
 from real data yet. The cards preview what the dashboard will show once the business modules are
@@ -143,7 +144,8 @@ From left to right, the top bar shows:
 - **Rechercher un agent…**, the agent search field. It is not active yet: it will work once the
   Agents module is built;
 - the **theme** switch (see below);
-- the **notifications** bell, not active yet;
+- the **notifications** bell, for the profiles that receive alerts, with the number of new
+  alerts (see [What is new](#what-is-new-the-bell-and-vue));
 - your **name and profile**, which opens your account menu (see
   [section 4](#4-your-account-password-and-signing-out)).
 
@@ -162,8 +164,8 @@ page.
 
 ## 4. Your account: password and signing out
 
-Click your name at the top right to open the account menu. It has two entries:
-**Changer le mot de passe** and **Se déconnecter**.
+Click your name at the top right to open the account menu. It has three entries:
+**Mes préférences**, **Changer le mot de passe** and **Se déconnecter**.
 
 ![The account menu, open](./screenshots/04-user-menu.png)
 
@@ -189,6 +191,17 @@ The new password must:
 
 If it does not meet these rules, or the two new passwords differ, a message under the field says
 why.
+
+### Your preferences (Mes préférences)
+
+Click your name, then **Mes préférences**. One setting for now:
+**Recevoir le résumé quotidien par courriel**, on by default. Turn it off to stop the morning
+email listing your new alerts (see [The daily email](#the-daily-email)); it is saved at once.
+
+![The Mes préférences page](./screenshots/95-preferences.png)
+
+The page shows the address the email goes to. Without one, ask the system administrator to add
+it to your account.
 
 ### Sign out
 
@@ -1325,13 +1338,40 @@ deadline found 20 days ahead has two rows, one for 90 days and one for 30.
   with the day they closed.
 - **Type d'alerte** keeps one kind of alert.
 
-Nothing is entered on this page: an alert closes by itself on the next morning's run once its
+Apart from marking alerts seen (see below), nothing is entered on this page: an alert closes by itself on the next morning's run once its
 deadline has passed or gone away.
 
 **Dernier calcul.** The line above the list says when the last run took place and what it
 opened, marked past due and resolved. It turns **orange** when no run has taken place today yet
 and **red** when the last run failed: tell the system administrator, who reads the error in
 Référentiels.
+
+### What is new: the bell and « vue »
+
+Each user keeps track of the alerts they have seen; seeing one does not change it for the other
+profiles who receive it. An alert you have not seen yet is **new**:
+
+- the **bell** in the top bar shows how many of your open alerts are new (« 9+ » past nine); it
+  shows no number when there are none, and no bell at all for a profile that receives no alert.
+  It updates on every page change and every five minutes;
+- a click on the bell opens the ten latest open alerts, new ones first with a red dot. Click one
+  to mark it seen and open the Alertes page; **Tout marquer comme vu** marks them all;
+  **Voir toutes les alertes** opens the page;
+- on the Alertes page, a new alert has the **Nouvelle** tag and a **Marquer comme vue** button;
+  **Tout marquer comme vu**, above the list, marks every alert you receive, open or closed.
+
+![The bell's panel, with the new alerts first](./screenshots/94-cloche.png)
+
+Opening the page marks nothing: an alert stays new until you click it or mark it. A past due or
+resolved alert no longer counts in the bell, seen or not.
+
+### The daily email
+
+After the morning run, each user who receives alerts gets one email listing the alerts that run
+opened for them, grouped by type, with the due date, the agent, what it is about and the lead
+time, and a link to the Alertes page. No email is sent on a morning without new alerts, nor to
+an account without an email address. Turn it off in
+[Mes préférences](#your-preferences-mes-préférences).
 
 ### Alert types (Référentiels → Alertes)
 

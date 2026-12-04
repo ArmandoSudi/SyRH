@@ -19,6 +19,8 @@ export interface Alerte {
   etat_libelle: string
   ouverte_le: string
   fermee_le: string | null
+  /** Not seen yet by the signed-in user (notifications D1). */
+  nouvelle: boolean
 }
 
 export interface PageAlertes {
@@ -62,6 +64,24 @@ export function fetchAlertes(filtres: FiltresAlertes): Promise<PageAlertes> {
   if (filtres.type) search.set('type', String(filtres.type))
   if (filtres.page && filtres.page > 1) search.set('page', String(filtres.page))
   return request<PageAlertes>(`${BASE}?${search.toString()}`)
+}
+
+/** The user's open alerts not seen yet (notifications D3). */
+export function fetchCompte(): Promise<{ nouvelles: number }> {
+  return request<{ nouvelles: number }>(`${BASE}compte/`)
+}
+
+/** The bell's panel: the ten latest open alerts, unseen first (D5). */
+export function fetchRecentes(): Promise<Alerte[]> {
+  return request<Alerte[]>(`${BASE}recentes/`)
+}
+
+export function marquerVue(id: number): Promise<void> {
+  return request(`${BASE}${id}/vue/`, { method: 'POST' })
+}
+
+export function toutMarquerVu(): Promise<void> {
+  return request(`${BASE}tout-vu/`, { method: 'POST' })
 }
 
 export function fetchTypesRecus(): Promise<TypeRecu[]> {

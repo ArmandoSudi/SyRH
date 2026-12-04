@@ -733,8 +733,7 @@ with sync_playwright() as p:
         page.locator("[data-test=validations-vide]").wait_for()
 
     # --- End of dependant status (creates one: take these against the scratch servers) --
-    FIN_SHOTS = {"58-echeances-enfants", "59-fin-qualite-ajouter", "60-fin-qualite-brouillon",
-                 "61-epouse-divorcee"}  # fmt: skip
+    FIN_SHOTS = {"59-fin-qualite-ajouter", "60-fin-qualite-brouillon", "61-epouse-divorcee"}
     if not only or only & FIN_SHOTS:
         def agent_id(matricule: str) -> int:
             rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
@@ -742,10 +741,6 @@ with sync_playwright() as p:
 
         logout(page)
         login(page, "demo.personnel")
-        page.goto(f"{BASE}/")
-        page.locator("[data-test=echeance-enfant]").first.wait_for()
-        page.wait_for_load_state("networkidle")
-        shot(page, "58-echeances-enfants")
 
         # A child marries: record the end, attach the certificate, submit.
         mukendi = agent_id("ARPTC/0001/2008")
@@ -1102,6 +1097,25 @@ with sync_playwright() as p:
         page.locator("[data-test=alertes] tbody tr").first.wait_for()
         page.wait_for_load_state("networkidle")
         shot(page, "92-alertes-carriere")
+
+    # Notifications (4.4): the dashboard card, the bell's panel and the preferences, as
+    # Gestion de carrière sees them before marking anything seen.
+    if not only or only & {"93-mes-alertes", "94-cloche", "95-preferences"}:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/")
+        page.locator("[data-test=mes-alertes-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "93-mes-alertes")
+        page.locator("[data-test=cloche]").click()
+        page.locator("[data-test=cloche-alerte]").first.wait_for()
+        page.wait_for_timeout(300)
+        shot(page, "94-cloche")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/compte/preferences")
+        page.locator("[data-test=resume-quotidien]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "95-preferences")
 
     if not only or only & {"90-referentiels-alertes", "91-type-alerte-modifier"}:
         logout(page)

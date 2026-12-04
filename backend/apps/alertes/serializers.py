@@ -25,12 +25,13 @@ class AlerteSerializer(serializers.ModelSerializer):
     agent = serializers.SerializerMethodField()
     objet_libelle = serializers.SerializerMethodField()
     jours_restants = serializers.SerializerMethodField()
+    nouvelle = serializers.SerializerMethodField()
 
     class Meta:
         model = Alerte
         fields = ["id", "type", "type_nom", "type_code", "agent", "objet_libelle", "echeance",
                   "jours_restants", "delai_jours", "etat", "etat_libelle", "ouverte_le",
-                  "fermee_le"]  # fmt: skip
+                  "fermee_le", "nouvelle"]  # fmt: skip
         read_only_fields = fields
 
     def get_agent(self, alerte) -> dict:
@@ -40,6 +41,10 @@ class AlerteSerializer(serializers.ModelSerializer):
 
     def get_objet_libelle(self, alerte) -> str:
         return registre.libelle(alerte.type.code, alerte.objet, alerte.echeance)
+
+    def get_nouvelle(self, alerte) -> bool:
+        """Not seen yet by the user (notifications D1), from the view's `vue` annotation."""
+        return not getattr(alerte, "vue", True)
 
     def get_jours_restants(self, alerte) -> int:
         return (alerte.echeance - timezone.localdate()).days

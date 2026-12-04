@@ -14,7 +14,6 @@ from apps.referentiels.models import MotifSortie, TypeAlerte, TypeDocument
 from apps.validations.models import StatutOperation
 
 from .alertes import ENFANT_LIMITE_AGE, SANS_LIMITE
-from .dependants import echeances_enfants
 from .models import Agent, Enfant, FinDependance, Sortie
 from .test_conjoint import agent
 from .test_enfant import enfant, limite_age
@@ -145,11 +144,6 @@ class KindTests(Base):
         run = moteur.calculer(J)
         self.assertFalse(Alerte.objects.exists())
         self.assertIn(SANS_LIMITE.format(jour="03/12/2026"), run.avertissements)
-
-    def test_the_dashboard_list_still_leaves_out_the_birthday(self):
-        today, soon = self.child(0), self.child(10, prenom="Paul")
-        self.assertEqual([row for row, _ in echeances_enfants(J, 30)], [soon])
-        self.assertNotIn(today, [row for row, _ in echeances_enfants(J, 30)])
 
 
 class QueryCountTests(Base):

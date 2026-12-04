@@ -1,18 +1,14 @@
 """The end of dependant status API and the children's deadlines. See
 specs/2026-11-27-end-of-dependant-status (D11, D12, D14)."""
 
-from datetime import timedelta
-
 from django.contrib.auth.models import Group
-from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.referentiels.models import Cle, Parametre
 from apps.validations import services
 from apps.validations.testing import D2015
 
-from .durees import ajoute_mois
-from .models import FIN_DEJA, FIN_MOTIF_ENFANT, Enfant, FinDependance
+from .models import FIN_DEJA, FIN_MOTIF_ENFANT, FinDependance
 from .test_access import member
 from .test_fin_dependance_validation import Base
 
@@ -101,45 +97,3 @@ class FinDependanceApiTests(Base):
         event = next(e for e in events if e["modele"] == "findependance")
         self.assertEqual((event["details"]["lien"], event["details"]["motif_libelle"]),
                          ("Fille", "Mariage de l'enfant"))  # fmt: skip
-
-
-class EcheancesTests(Base):
-    URL = "/api/agents/echeances-enfants/"
-
-    def api(self, user):
-        client = APIClient()
-        client.force_authenticate(user)
-        return client
-
-    def ne(self, prenom, jours):
-        """A child, validated, who reaches 25 in `jours` days."""
-        today = timezone.localdate()
-        naissance = ajoute_mois(today + timedelta(days=jours), -12 * 25)
-        return Enfant.objects.create(
-            agent=self.parent, nom="Kanku", prenom=prenom, sexe="M", date_naissance=naissance,
-            lieu_naissance="Kinshasa",
-        )  # fmt: skip
-
-    def test_children_reaching_the_limit_soonest_first(self):
-        self.ne("Passé", 0)  # 25 today: no longer a dependant
-        tard = self.ne("Tard", 80)
-        tot = self.ne("Tôt", 10)
-        self.ne("Loin", 120)
-        fini = self.ne("Fini", 20)
-        FinDependance.objects.create(agent=self.parent, enfant=fini, motif=M.DECES,
-                                     date_fin=timezone.localdate())  # fmt: skip
-        self.assertEqual(self.api(self.attache).get(self.URL).json(), [])  # no parameter
-        Parametre.objects.create(cle=Cle.AGE_LIMITE_ENFANT, valeur=25, date_ouverture=D2015)
-        rows = self.api(member("social", "Social")).get(self.URL).json()
-        self.assertEqual([r["prenom"] for r in rows], ["Tôt", "Tard"])
-        self.assertEqual(rows[0]["jours_restants"], 10)
-        self.assertEqual(rows[0]["agent"]["matricule"], self.parent.matricule)
-        self.assertEqual(rows[1]["date_limite"], str(ajoute_mois(tard.date_naissance, 300)))
-        self.assertEqual(len(self.api(self.attache).get(f"{self.URL}?jours=200").json()), 3)
-        self.assertEqual(self.api(self.attache).get(f"{self.URL}?jours=0").status_code, 400)
-        self.assertTrue(tot)
-
-    def test_refused_without_the_agents_module(self):
-        user = member("paie", "Rémunération")
-        user.groups.clear()
-        self.assertEqual(self.api(user).get(self.URL).status_code, 403)

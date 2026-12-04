@@ -184,6 +184,7 @@ function signIn(...permissions: string[]) {
     permissions: ['accounts.access_agents', ...permissions],
     agent: null,
     recoit_alertes: false,
+    resume_quotidien: true,
   }
 }
 
