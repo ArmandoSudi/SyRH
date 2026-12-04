@@ -4,6 +4,7 @@ Alerts are derived data the engine writes: they are not audited row by row (D14)
 journal is their trace. Nothing is deleted (principle 8).
 """
 
+from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
@@ -161,3 +162,30 @@ class Alerte(SansSuppression):
     def cle(self) -> tuple:
         """The deadline this row belongs to, whatever its lead time."""
         return (self.objet_type_id, self.objet_id, self.echeance)
+
+
+class Vue(SansSuppression):
+    """An alert seen by one user (notifications D1, D2): personal reading state, recorded once,
+    never deleted nor audited (D4)."""
+
+    alerte = models.ForeignKey(
+        Alerte, verbose_name="alerte", on_delete=models.PROTECT, related_name="vues"
+    )
+    utilisateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="utilisateur",
+        on_delete=models.PROTECT,
+        related_name="alertes_vues",
+    )
+    vue_le = models.DateTimeField("vue le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "alerte vue"
+        verbose_name_plural = "alertes vues"
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(fields=["alerte", "utilisateur"], name="vue_unique_par_alerte")
+        ]
+
+    def __str__(self):
+        return f"{self.alerte} — vue par {self.utilisateur}"
