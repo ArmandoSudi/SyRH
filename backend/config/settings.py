@@ -140,11 +140,29 @@ TASKS = {
     },
 }
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+
+def mailer(url: str) -> dict:
+    """A MAILERS entry from an EMAIL_URL (notifications D13): smtp+tls://user:password@host:587,
+    smtp+ssl://... for SSL; the console backend, which prints the emails in the worker's log,
+    without one."""
+    config = environ.Env.email_url_config(url)
+    entry = {"BACKEND": config["EMAIL_BACKEND"]}
+    if config["EMAIL_BACKEND"].endswith("smtp.EmailBackend"):
+        entry["OPTIONS"] = {
+            "host": config.get("EMAIL_HOST", ""),
+            "port": config.get("EMAIL_PORT") or 25,
+            "username": config.get("EMAIL_HOST_USER", ""),
+            "password": config.get("EMAIL_HOST_PASSWORD", ""),
+            "use_tls": bool(config.get("EMAIL_USE_TLS")),
+            "use_ssl": bool(config.get("EMAIL_USE_SSL")),
+            # A mail server that does not answer must not hold the worker.
+            "timeout": 30,
+        }
+    return entry
+
+
+MAILERS = {"default": mailer(env("EMAIL_URL", default="consolemail://"))}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="SyRH <syrh@localhost>")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

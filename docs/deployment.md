@@ -26,7 +26,7 @@ Push the branch to GitHub, then on the server:
 The script resets `/srv/syrh` to `origin/<branch>`, installs the backend dependencies, migrates,
 collects the static files, builds the frontend, reinstalls the systemd units (backend, worker,
 daily alerts timer) and the nginx site, and restarts them. It stops at the first error. Django's `check --deploy` only prints a note:
-it reports the missing HTTPS and the console email backend, both expected on this server for now. A branch other than `main` can be shown to the
+it reports the missing HTTPS, expected on this server for now, and the console email backend until `EMAIL_URL` is set (see « Email »). A branch other than `main` can be shown to the
 stakeholders the same way.
 
 ## What was installed once
@@ -118,6 +118,39 @@ uv run --no-sync python manage.py calculer_alertes --jour 2026-12-03
 The worker keeps the result of every task in the `django_tasks_db_dbtaskresult` table; prune
 the old ones from time to time with `manage.py prune_db_task_results`.
 
+## Email
+
+After a successful morning run, the worker sends each recipient of the new alerts one email (the
+daily digest, roadmap 4.4). A user gets it when their account is active, has an email address
+(set by the Administrateur système in Django admin) and « Recevoir le résumé quotidien par
+courriel » is on in « Mes préférences » (the default).
+
+Three settings in `backend/.env`, then `sudo systemctl restart syrh syrh-worker`:
+
+| Setting | What |
+| --- | --- |
+| `EMAIL_URL` | The mail server: `smtp+tls://user:password@host:587` (STARTTLS) or `smtp+ssl://user:password@host:465` (SSL). URL-encode the special characters of the user and password (`@` as `%40`). Without it, emails are printed in the worker's log instead of sent: the current state of the test server. |
+| `DEFAULT_FROM_EMAIL` | The sender, for example `SyRH <syrh@arptc.gouv.cd>`. The mail server must accept it. |
+| `SYRH_URL` | The address users open SyRH at, for the link in the email, for example `http://192.168.1.67:8080`. |
+
+To test a send, then to look at the digests of the last run:
+
+```bash
+cd /srv/syrh/backend
+uv run --no-sync python manage.py sendtestemail you@example.org
+sudo journalctl -u syrh-worker -n 100   # the digests, when EMAIL_URL is unset
+```
+
+Each run records who was sent its digest, so sending again never sends twice. When the mail
+server was down or refused an address, the run keeps the errors of the last try (Django admin,
+« Calculs des alertes », « Erreurs d'envoi du résumé »); fix the cause, then send the missing
+ones:
+
+```bash
+uv run --no-sync python manage.py envoyer_resume              # the last successful run
+uv run --no-sync python manage.py envoyer_resume --execution 12
+```
+
 ## Troubleshooting
 
 | Symptom | Look at |
@@ -128,4 +161,6 @@ the old ones from time to time with `manage.py prune_db_task_results`.
 | 400 Bad Request | The address used is not in `DJANGO_ALLOWED_HOSTS` |
 | nginx errors | `sudo nginx -t` and `sudo tail /var/log/nginx/error.log` |
 | « Dernier calcul » is not today | `systemctl list-timers syrh-alertes.timer`, then `sudo systemctl status syrh-worker` and `sudo journalctl -u syrh-worker -n 50` |
+| No daily email | The user's address, active account and « Mes préférences »; any new alert that morning? `EMAIL_URL` set? The errors on the run in Django admin; `manage.py sendtestemail`; then `manage.py envoyer_resume` |
+| Email sent but the link is wrong | `SYRH_URL` in `.env` |
 | « Dernier calcul … échoué » | The error on the « Alertes » page (as administrator) or `sudo journalctl -u syrh-worker`; fix, then `manage.py calculer_alertes` |
