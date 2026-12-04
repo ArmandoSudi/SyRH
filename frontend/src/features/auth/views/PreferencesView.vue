@@ -62,6 +62,7 @@ async function changer(value: boolean) {
       <ToggleSwitch
         v-model="resume"
         input-id="resume-quotidien"
+        class="interrupteur"
         :disabled="saving"
         data-test="resume-quotidien"
         @update:model-value="changer"
@@ -110,6 +111,11 @@ async function changer(value: boolean) {
   display: flex;
   align-items: flex-start;
   gap: var(--sy-space-3);
+}
+
+/* The long label beside it must not squash the switch. */
+.interrupteur {
+  flex: none;
 }
 
 label {

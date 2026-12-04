@@ -264,7 +264,7 @@ ul {
 .lien {
   border: none;
   background: none;
-  color: var(--p-primary-color);
+  color: var(--sy-text);
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
@@ -280,5 +280,17 @@ ul {
   margin-top: var(--sy-space-2);
   text-align: center;
   color: inherit;
+}
+
+/* Phone width: the bell is not at the screen's edge, so the panel spans the screen instead of
+   hanging from it. */
+@media (max-width: 600px) {
+  .panneau {
+    position: fixed;
+    top: 4.5rem;
+    left: var(--sy-space-3);
+    right: var(--sy-space-3);
+    width: auto;
+  }
 }
 </style>
