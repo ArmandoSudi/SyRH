@@ -5,6 +5,7 @@ import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as authApi from '@/features/auth/api/auth'
+import * as alertesApi from '@/features/alertes/api/alertes'
 import * as validationsApi from '@/features/validations/api/validations'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
@@ -13,10 +14,11 @@ import AppShell from '../AppShell.vue'
 
 vi.mock('@/features/auth/api/auth')
 vi.mock('@/features/validations/api/validations')
+vi.mock('@/features/alertes/api/alertes')
 
 const page = { template: '<div data-test="page">page</div>' }
 
-async function mountAs(permissions: string[], url = '/', compteur = 0) {
+async function mountAs(permissions: string[], url = '/', compteur = 0, recoit = false) {
   vi.mocked(authApi.login).mockResolvedValue({
     id: 1,
     username: 'u',
@@ -26,8 +28,9 @@ async function mountAs(permissions: string[], url = '/', compteur = 0) {
     groups: permissions.length ? ['Profil'] : [],
     permissions,
     agent: null,
-    recoit_alertes: false,
+    recoit_alertes: recoit,
   })
+  vi.mocked(alertesApi.fetchCompte).mockResolvedValue({ nouvelles: 4 })
   vi.mocked(validationsApi.fetchCompteur).mockResolvedValue({ a_valider: compteur })
   await useAuthStore().login('u', 'p')
 
@@ -164,5 +167,16 @@ describe('AppShell top-bar search', () => {
     setActivePinia(createPinia())
     await mountAs([MODULE_PERMISSIONS.paie!])
     expect(validationsApi.fetchCompteur).not.toHaveBeenCalled()
+  })
+
+  it('shows the bell with its count to the users who receive alerts', async () => {
+    const { wrapper } = await mountAs([], '/', 0, true)
+    expect(wrapper.find('[data-test="cloche-badge"]').text()).toBe('4')
+  })
+
+  it('shows no bell to the users who receive no alert', async () => {
+    const { wrapper } = await mountAs([])
+    expect(wrapper.find('[data-test="cloche"]').exists()).toBe(false)
+    expect(alertesApi.fetchCompte).not.toHaveBeenCalled()
   })
 })

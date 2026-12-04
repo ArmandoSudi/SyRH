@@ -33,6 +33,7 @@ function alerte(id: number, extra: Partial<Alerte> = {}): Alerte {
     etat_libelle: 'Ouverte',
     ouverte_le: '2026-12-03',
     fermee_le: null,
+    nouvelle: false,
     ...extra,
   }
 }
