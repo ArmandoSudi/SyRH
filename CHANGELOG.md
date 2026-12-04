@@ -3,6 +3,25 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-04
+
+- Notifications (roadmap 4.4, closing Milestone 4): alerts are now « vues » per user. The bell in
+  the top bar shows the unseen count (« 9+ » past nine) and opens the ten latest open alerts; a
+  click marks one seen and opens the Alertes page, « Tout marquer comme vu » marks them all.
+- The Alertes page tags unseen alerts « Nouvelle » with « Marquer comme vue »; the dashboard card
+  « Mes alertes » (unseen count, five soonest) replaces « Enfants atteignant 25 ans », whose
+  endpoint `/api/agents/echeances-enfants/` is removed.
+- Daily email digest: after a successful morning run, each recipient with an address gets one
+  French email listing the alerts that run opened for them, grouped by type; sent once per run,
+  failures kept on the run, `manage.py envoyer_resume` to retry. Opt-out on a new « Mes
+  préférences » page from the account menu (`PATCH /api/auth/preferences/`).
+- Settings: `EMAIL_URL` (SMTP), `DEFAULT_FROM_EMAIL` and `SYRH_URL` in `.env`; without
+  `EMAIL_URL` emails print in the worker's log. See `docs/deployment.md` « Email ». Migrations
+  `accounts.0005`, `alertes.0002` and `alertes.0003`: run `migrate`. Demo accounts get
+  `<name>@syrh.example` addresses; user guide sections with screenshots.
+- Roadmap 4.3 ticked: the child reaching 25 shipped with the alert engine (4.1).
+<!-- commits: 29fad7f c871ccb 6458538 e123830 0ee8cf9 8073c6b 16cad5c 2ad9fc2 edcf1f8 93f7cf0 a4ab0d9 -->
+
 ## 2026-12-03
 
 - Retirement forecast (roadmap 3.7): a new **Retraites** page, open to every agent reader, lists
