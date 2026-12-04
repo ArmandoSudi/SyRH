@@ -13,7 +13,12 @@ from apps.audit import service
 from apps.audit.models import COMPTES
 
 from .authentication import COMPTE_SORTI, SessionAuthentication, sortie_du_compte
-from .serializers import LoginSerializer, PasswordChangeSerializer, UserSerializer
+from .serializers import (
+    LoginSerializer,
+    PasswordChangeSerializer,
+    PreferencesSerializer,
+    UserSerializer,
+)
 
 # One message for every failure, so the API never reveals which accounts exist.
 LOGIN_ERROR = "Identifiant ou mot de passe incorrect."
@@ -64,6 +69,23 @@ def logout(request):
 @api_view(["GET"])
 def me(request):
     return Response(UserSerializer(request.user).data)
+
+
+@api_view(["PATCH"])
+def preferences(request):
+    """PATCH /api/auth/preferences/: the user's own settings (notifications D10), audited
+    like the other account changes. Answers the updated user, as `me` does."""
+    user = request.user
+    serializer = PreferencesSerializer(user, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    champs = list(serializer.validated_data)
+    with transaction.atomic():
+        before = service.snapshot(user, champs)
+        serializer.save()
+        changes = service.changes(user._meta.model, before, service.snapshot(user, champs))
+        if changes:
+            service.record(user, service.Action.MODIFICATION, changes, module=COMPTES, auteur=user)
+    return Response(UserSerializer(user).data)
 
 
 @api_view(["POST"])

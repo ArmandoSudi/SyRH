@@ -12,7 +12,7 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = get_user_model()
         fields = ["id", "username", "first_name", "last_name", "email", "groups", "permissions",
-                  "agent", "recoit_alertes"]  # fmt: skip
+                  "agent", "recoit_alertes", "resume_quotidien"]  # fmt: skip
         read_only_fields = fields
 
     def get_agent(self, user) -> dict | None:
@@ -37,6 +37,14 @@ class UserSerializer(serializers.ModelSerializer):
     def get_permissions(self, user) -> list[str]:
         # The frontend mirrors these to shape the menu; the API still checks.
         return sorted(user.get_all_permissions())
+
+
+class PreferencesSerializer(serializers.ModelSerializer):
+    """What a user changes for themself on « Mes préférences » (notifications D10)."""
+
+    class Meta:
+        model = get_user_model()
+        fields = ["resume_quotidien"]
 
 
 class LoginSerializer(serializers.Serializer):

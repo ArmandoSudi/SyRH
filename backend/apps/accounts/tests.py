@@ -89,6 +89,7 @@ class LoginTests(AuthTestCase):
                 "permissions": [],
                 "agent": None,
                 "recoit_alertes": False,
+                "resume_quotidien": True,
             },
         )
 
@@ -206,3 +207,50 @@ class PasswordChangeTests(AuthTestCase):
         )
 
         self.assertIn("Ce mot de passe est trop courant.", response.json()["new_password"])
+
+
+class PreferencesTests(AuthTestCase):
+    """Notifications D10: the daily digest, on by default, turned off by the user."""
+
+    def patch(self, client, data):
+        token = client.cookies["csrftoken"].value
+        return client.patch(
+            reverse("auth-preferences"), data, format="json", HTTP_X_CSRFTOKEN=token
+        )
+
+    def test_on_by_default(self):
+        self.assertTrue(get_user_model().objects.create_user("autre").resume_quotidien)
+
+    def test_turned_off_and_back_on_audited(self):
+        from apps.audit.models import COMPTES, EntreeAudit
+
+        self.login(self.client)
+        response = self.patch(self.client, {"resume_quotidien": False})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["resume_quotidien"])
+        self.assertFalse(self.client.get(reverse("auth-me")).json()["resume_quotidien"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.resume_quotidien)
+        entry = EntreeAudit.objects.filter(module=COMPTES, auteur=self.user).latest("pk")
+        self.assertIn("resume_quotidien", str(entry.changements))
+        self.patch(self.client, {"resume_quotidien": True})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.resume_quotidien)
+
+    def test_other_fields_are_not_changed(self):
+        self.login(self.client)
+        response = self.patch(self.client, {"email": "x@example.org", "is_staff": True})
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "mkabila@example.org")
+        self.assertFalse(self.user.is_staff)
+
+    def test_refused_without_a_session_or_the_csrf_token(self):
+        self.assertEqual(
+            APIClient().patch(reverse("auth-preferences"), {}, format="json").status_code, 401
+        )
+        self.login(self.client)
+        response = self.client.patch(
+            reverse("auth-preferences"), {"resume_quotidien": False}, format="json"
+        )
+        self.assertEqual(response.status_code, 403)

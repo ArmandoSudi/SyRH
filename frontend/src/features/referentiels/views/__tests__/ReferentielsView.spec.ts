@@ -1053,6 +1053,7 @@ describe('ReferentielsView', () => {
         permissions,
         agent: null,
         recoit_alertes: false,
+        resume_quotidien: true,
       }
     }
 

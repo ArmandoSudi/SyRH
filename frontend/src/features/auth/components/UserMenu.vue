@@ -23,6 +23,11 @@ async function signOut() {
 
 const items: MenuItem[] = [
   {
+    label: 'Mes préférences',
+    icon: 'pi pi-sliders-h',
+    command: () => void router.push({ name: 'preferences' }),
+  },
+  {
     label: 'Changer le mot de passe',
     icon: 'pi pi-lock',
     command: () => void router.push({ name: 'password' }),

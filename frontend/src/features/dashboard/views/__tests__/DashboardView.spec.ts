@@ -23,6 +23,7 @@ async function mountWithGroups(groups: string[], permissions: string[] = [], rec
     permissions,
     agent: null,
     recoit_alertes: recoit,
+    resume_quotidien: true,
   })
   await useAuthStore().login('u', 'p')
   return mount(DashboardView, { global: { plugins: [PrimeVue], stubs: { RouterLink: true } } })
