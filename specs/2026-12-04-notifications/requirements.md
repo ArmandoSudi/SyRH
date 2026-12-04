@@ -111,4 +111,35 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-04
 
 ## Findings
 
-To be recorded during implementation.
+Recorded during implementation (2026-12-04).
+
+- **The bell is for recipients only.** Non-recipients see no bell at all, rather than an empty
+  one: the badge has nothing to count for them and the « Alertes » page refuses them (D5).
+- **A superuser receives every type**, as `types_recus` already said: the digest includes them
+  when they have an address.
+- **An exited agent's account gets no digest**, like it cannot sign in (exit D11): the recipients
+  query leaves out users whose agent has a validated exit before today, on top of inactive
+  accounts (D9).
+- **Only alerts still open are listed.** A retry days later leaves out an alert of that run
+  resolved since, so the email never announces a deadline already gone.
+- **One deadline found inside two lead times gives two lines.** A deadline 12 days ahead opens
+  its 90-day and 30-day alerts the same morning; the digest lists both, as the page does. Kept:
+  both rows exist, and merging them would make the email and the page disagree.
+- **Never raises.** `envoyer` records any failure on the run (one bad address, or the server
+  unreachable) and returns: the run stays « Réussi » and the alerts are saved; the errors kept are
+  those of the last try, readable in Django admin.
+- **The child card's endpoint went with it.** `/api/agents/echeances-enfants/`,
+  `dependants.echeances_enfants`, its tests and screenshot 58 are removed (D7); the dashboard
+  card is « Mes alertes », shown on `RECOIT_ALERTES` instead of the Agents module.
+- **SSL scheme.** `django-environ` reads `smtps://` as STARTTLS; implicit SSL on 465 is
+  `smtp+ssl://`, as `.env.example` and `deployment.md` say.
+- **Walkthrough fixes.** At phone width the panel hung off the left of the screen (the bell is
+  not at the edge): it now spans the screen; the lime « Tout marquer comme vu » link was hard to
+  read on white; the preferences switch was squashed by its label. Fixed and checked.
+- **Existing: the demonstration dashboard overflows at 375 px.** Its sample sections are 330 px
+  wide inside a 278 px column, before and after this phase; left for the dashboard phase that
+  replaces them.
+- **Demo accounts have `<name>@syrh.example` addresses**, so the digest shows in the worker's
+  console; the walkthrough sent three digests for a contract moved 12 days ahead (Gestion de
+  carrière, its chef de service and chef de bureau), none to the opted-out Direction RH account,
+  and nothing on a second run.

@@ -35,6 +35,7 @@ the server.
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
 | Background tasks | Django's Tasks framework, queued in PostgreSQL by `django-tasks-db` and run by its `db_worker` (systemd unit `syrh-worker`); a systemd timer queues the daily alert run (roadmap 4.1) | In place |
+| Email | Django 6.1 `MAILERS`, from `EMAIL_URL` (SMTP, parsed by `django-environ`) and `DEFAULT_FROM_EMAIL`; the console backend without them (roadmap 4.4) | In place; ARPTC's SMTP server not configured yet |
 | Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15; retirement forecast export, 3.7) | In place |
 | Version control | Git | In place |
 
@@ -82,7 +83,9 @@ backend/            Django project
                     (`registre.py`), stored alerts and the run journal (`Alerte`,
                     `ExecutionAlertes`, written by the engine only, never deleted), the engine
                     (`moteur.py`), its task (`tasks.py`) and commands (`planifier_alertes`
-                    queues it, `calculer_alertes` runs it now), and the alerts API
+                    queues it, `calculer_alertes` runs it now), and the alerts API;
+                    notifications (4.4): `Vue` (seen per user), the daily digest
+                    (`resume.py`, `EnvoiResume`, command `envoyer_resume`)
 frontend/           Vue application, organised by feature (see "Frontend folder layout")
 docs/               stakeholder input (French)
 specs/              this constitution
@@ -229,6 +232,17 @@ specs/              this constitution
   receive (`acces.types_recus`); `/api/auth/me/` says `recoit_alertes`, which the frontend reads as
   the pseudo-permission `alertes.recevoir`; the last run is read by recipients and Référentiels
   readers, its error by administrators only.
+- **Notifications** (roadmap 4.4): a user's notifications are the alerts of the types they
+  receive, with `alertes.Vue(alerte, utilisateur)` recording what each one has seen (never
+  deleted, not audited); `/api/alertes/` says `nouvelle`, `compte/` gives the unseen open count,
+  `recentes/` the bell's ten, `{id}/vue/` and `tout-vu/` mark. The frontend's `useAlertesStore`
+  shares the count between the bell, the page and the dashboard card, refreshed on navigation
+  and every five minutes (no websocket). After a successful run the `calculer_alertes` task calls
+  `alertes.resume.envoyer`, outside the run's transaction: one email per active user with an
+  address and `User.resume_quotidien` on, the alerts that run opened for their types, French
+  text and HTML templates, built in a fixed number of queries; each send is recorded
+  (`EnvoiResume`, unique per run and user) so a retry never sends twice, and failures are kept on
+  the run (`erreurs_envoi`). `SYRH_URL` builds the link.
 - **Django admin** is a tool for administrators and for early data entry of reference tables. It
   is not the HR user interface. Admin classes of business models use
   `apps.core.admin.BaseModelAdmin`, which records the admin user as author and shows the dates
