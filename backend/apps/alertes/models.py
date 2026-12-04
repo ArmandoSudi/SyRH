@@ -54,6 +54,12 @@ class ExecutionAlertes(SansSuppression):
     )
     avertissements = models.JSONField("avertissements", default=list, blank=True)
     erreur = models.TextField("erreur", blank=True)
+    erreurs_envoi = models.JSONField(
+        "erreurs d'envoi du résumé",
+        default=list,
+        blank=True,
+        help_text="Les envois du résumé quotidien qui ont échoué lors du dernier essai.",
+    )
 
     class Meta:
         verbose_name = "calcul des alertes"
@@ -189,3 +195,34 @@ class Vue(SansSuppression):
 
     def __str__(self):
         return f"{self.alerte} — vue par {self.utilisateur}"
+
+
+class EnvoiResume(SansSuppression):
+    """A run's daily digest sent to one user (notifications D11): a retry skips them."""
+
+    execution = models.ForeignKey(
+        ExecutionAlertes,
+        verbose_name="calcul",
+        on_delete=models.PROTECT,
+        related_name="envois_resume",
+    )
+    utilisateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="utilisateur",
+        on_delete=models.PROTECT,
+        related_name="resumes_alertes",
+    )
+    envoye_le = models.DateTimeField("envoyé le", default=timezone.now)
+
+    class Meta:
+        verbose_name = "résumé envoyé"
+        verbose_name_plural = "résumés envoyés"
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["execution", "utilisateur"], name="envoi_resume_unique_par_calcul"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.execution} — résumé envoyé à {self.utilisateur}"

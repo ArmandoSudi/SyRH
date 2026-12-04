@@ -113,6 +113,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # start without a valid one. A test run gets a throwaway key and directory.
 TESTING = sys.argv[1:2] == ["test"]
 SYRH_DOCUMENT_KEYS = env.list("SYRH_DOCUMENT_KEYS", default=[])
+# The address users open SyRH at: links in the emails (notifications D12).
+SYRH_URL = env("SYRH_URL", default="http://localhost:5173")
 SYRH_DOCUMENT_ROOT = Path(env("SYRH_DOCUMENT_ROOT", default=str(BASE_DIR / "var" / "documents")))
 if TESTING:
     from cryptography.fernet import Fernet
