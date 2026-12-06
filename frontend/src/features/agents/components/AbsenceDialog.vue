@@ -1,0 +1,342 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import Button from 'primevue/button'
+import DatePicker from 'primevue/datepicker'
+import Dialog from 'primevue/dialog'
+import Message from 'primevue/message'
+import Select from 'primevue/select'
+import Textarea from 'primevue/textarea'
+
+import {
+  ajouterAbsence,
+  corrigerAbsence,
+  formatDuree,
+  type AbsenceFiche,
+  type AbsenceSaisie,
+} from '@/features/agents/api/absences'
+import { listDocuments, uploadDocument, type Document } from '@/features/agents/api/documents'
+import { attachDocument } from '@/features/agents/api/evenements'
+import { ouvertLe } from '@/features/agents/components/engagement'
+import { fetchTypesAbsence, type TypeAbsence } from '@/features/referentiels/api/referentiels'
+import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
+import { ApiError, messagesHorsChamps, type FieldErrors } from '@/shared/utils/http'
+
+/**
+ * Records an absence, or corrects one while it is a draft or rejected (absences D1 to D7,
+ * D15, D16): its type, first and last days, reason, and the piece its type asks for,
+ * chosen among the agent's documents or uploaded. A draft may wait for its piece; a type
+ * without validation needs it at once. The server checks every rule.
+ */
+const props = defineProps<{
+  agentId: number
+  /** The absence being corrected, or null. */
+  absence: AbsenceFiche | null
+}>()
+
+const visible = defineModel<boolean>('visible', { required: true })
+const emit = defineEmits<{ enregistre: [absence: AbsenceFiche] }>()
+
+const types = ref<TypeAbsence[]>([])
+const documents = ref<Document[]>([])
+const chargeErreur = ref<string | null>(null)
+
+const form = reactive({
+  type: null as number | null,
+  date_debut: null as Date | null,
+  date_fin: null as Date | null,
+  motif: '',
+  document: null as number | null,
+  fichier: null as File | null,
+})
+const errors = ref<FieldErrors>({})
+const general = ref<string | null>(null)
+const sending = ref(false)
+const fichierInput = ref<HTMLInputElement | null>(null)
+
+const titre = computed(() => (props.absence ? "Corriger l'absence" : 'Ajouter une absence'))
+const jour = computed(() => localDate(form.date_debut ?? new Date()))
+const typesOfferts = computed(() =>
+  types.value.filter((t) => ouvertLe(t, jour.value) || t.id === form.type),
+)
+const typeChoisi = computed(() => types.value.find((t) => t.id === form.type) ?? null)
+const pieceDuType = computed(() => typeChoisi.value?.type_document ?? null)
+const documentsDuType = computed(() =>
+  documents.value.filter((d) => d.type_document === pieceDuType.value && !d.retire),
+)
+const dejaJoints = computed(() => {
+  const ids = new Set<number>()
+  for (const piece of props.absence?.pieces ?? []) piece.documents.forEach((d) => ids.add(d.id))
+  return ids
+})
+const duree = computed(() => {
+  if (!form.date_debut || !form.date_fin) return null
+  const jours = Math.round((form.date_fin.getTime() - form.date_debut.getTime()) / 86400000) + 1
+  return jours > 0 ? jours : null
+})
+const regle = computed(() => {
+  const t = typeChoisi.value
+  if (!t) return ''
+  const parts = [t.effet_paie_libelle]
+  if (t.duree_max) parts.push(`${t.duree_max} ${t.unite_duree} au plus`)
+  if (!t.avec_validation) parts.push('validée dès sa saisie')
+  return parts.join(' · ')
+})
+
+watch(visible, async (open) => {
+  if (!open) return
+  const a = props.absence
+  form.type = a?.type ?? null
+  form.date_debut = parseDate(a?.date_debut)
+  form.date_fin = parseDate(a?.date_fin)
+  form.motif = a?.motif ?? ''
+  form.document = null
+  form.fichier = null
+  if (fichierInput.value) fichierInput.value.value = ''
+  errors.value = {}
+  general.value = null
+  chargeErreur.value = null
+  try {
+    const [rows, docs] = await Promise.all([
+      types.value.length ? Promise.resolve(types.value) : fetchTypesAbsence({ toutes: true }),
+      listDocuments(props.agentId),
+    ])
+    types.value = rows
+    documents.value = docs
+    form.document = documentsDuType.value.find((d) => dejaJoints.value.has(d.id))?.id ?? null
+  } catch (e) {
+    chargeErreur.value = e instanceof Error ? e.message : String(e)
+  }
+})
+
+watch(pieceDuType, () => {
+  if (!documentsDuType.value.some((d) => d.id === form.document)) form.document = null
+})
+
+function choisirFichier(event: Event) {
+  const input = event.target as HTMLInputElement
+  form.fichier = input.files?.[0] ?? null
+  if (form.fichier) form.document = null
+}
+
+function saisie(): AbsenceSaisie {
+  return {
+    type: form.type,
+    date_debut: form.date_debut ? localDate(form.date_debut) : null,
+    date_fin: form.date_fin ? localDate(form.date_fin) : null,
+    motif: form.motif.trim(),
+  }
+}
+
+/** The piece's document id: the chosen one, or the file uploaded first. */
+async function piece(): Promise<number | null> {
+  if (form.fichier && pieceDuType.value) {
+    const document = await uploadDocument(props.agentId, {
+      type_document: pieceDuType.value,
+      fichier: form.fichier,
+      date_document: form.date_debut ? localDate(form.date_debut) : null,
+    })
+    documents.value = [document, ...documents.value]
+    form.document = document.id
+    form.fichier = null
+    if (fichierInput.value) fichierInput.value.value = ''
+  }
+  return pieceDuType.value ? form.document : null
+}
+
+async function enregistrer() {
+  sending.value = true
+  errors.value = {}
+  general.value = null
+  try {
+    const documentId = await piece()
+    let row: AbsenceFiche
+    if (props.absence) {
+      row = await corrigerAbsence(props.agentId, props.absence.id, saisie())
+      if (documentId !== null && !dejaJoints.value.has(documentId)) {
+        await attachDocument(props.agentId, { modele: 'absence', id: row.id }, documentId)
+      }
+    } else {
+      row = await ajouterAbsence(props.agentId, {
+        ...saisie(),
+        documents: documentId !== null ? [documentId] : [],
+      })
+    }
+    visible.value = false
+    emit('enregistre', row)
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const { agent, __all__: tous, documents: pieces, fichier, ...champs } = e.fieldErrors
+      errors.value = { ...champs, documents: [...(pieces ?? []), ...(fichier ?? [])] }
+      const message = [...(agent ?? []), ...(tous ?? []), ...messagesHorsChamps(e)].join(' ')
+      general.value =
+        message || (Object.values(errors.value).some((m) => m.length) ? null : e.message)
+    } else {
+      general.value = e instanceof Error ? e.message : String(e)
+    }
+  } finally {
+    sending.value = false
+  }
+}
+
+const erreur = (champ: string) => errors.value[champ] ?? []
+const libelleDocument = (d: Document) =>
+  d.date_document ? `${d.nom_original} (${formatDate(d.date_document)})` : d.nom_original
+</script>
+
+<template>
+  <Dialog
+    v-model:visible="visible"
+    modal
+    :header="titre"
+    :style="{ width: '38rem' }"
+    :breakpoints="{ '640px': '95vw' }"
+    data-test="absence-dialog"
+  >
+    <form class="form" @submit.prevent="enregistrer">
+      <Message v-if="chargeErreur" severity="error" :closable="false">
+        Les types d'absence ou les pièces n'ont pas pu être chargés : {{ chargeErreur }}
+      </Message>
+      <div class="grille">
+        <label class="field large">
+          <span>Type</span>
+          <Select
+            v-model="form.type"
+            :options="typesOfferts"
+            option-value="id"
+            option-label="nom"
+            placeholder="Choisir un type"
+            :invalid="!!erreur('type').length"
+            data-test="ab-type"
+          />
+          <small v-if="regle" class="sy-muted" data-test="ab-regle">{{ regle }}</small>
+          <small v-for="m in erreur('type')" :key="m" class="error">{{ m }}</small>
+        </label>
+        <label class="field">
+          <span>Premier jour</span>
+          <DatePicker
+            v-model="form.date_debut"
+            date-format="dd/mm/yy"
+            show-icon
+            icon-display="input"
+            :invalid="!!erreur('date_debut').length"
+            data-test="ab-debut"
+          />
+          <small v-for="m in erreur('date_debut')" :key="m" class="error">{{ m }}</small>
+        </label>
+        <label class="field">
+          <span>Dernier jour</span>
+          <DatePicker
+            v-model="form.date_fin"
+            date-format="dd/mm/yy"
+            show-icon
+            icon-display="input"
+            :min-date="form.date_debut ?? undefined"
+            :invalid="!!erreur('date_fin').length"
+            data-test="ab-fin"
+          />
+          <small v-if="duree" class="sy-muted" data-test="ab-duree">{{ formatDuree(duree) }}</small>
+          <small v-for="m in erreur('date_fin')" :key="m" class="error">{{ m }}</small>
+        </label>
+        <label class="field large">
+          <span>Motif</span>
+          <Textarea
+            v-model="form.motif"
+            rows="2"
+            auto-resize
+            :invalid="!!erreur('motif').length"
+            data-test="ab-motif"
+          />
+          <small v-for="m in erreur('motif')" :key="m" class="error">{{ m }}</small>
+        </label>
+        <fieldset v-if="pieceDuType" class="field large piece" data-test="ab-piece">
+          <legend>Pièce : {{ typeChoisi?.type_document_libelle }}</legend>
+          <Select
+            v-model="form.document"
+            :options="documentsDuType"
+            option-value="id"
+            :option-label="libelleDocument"
+            placeholder="Choisir dans le dossier de l'agent"
+            show-clear
+            :disabled="!!form.fichier"
+            :invalid="!!erreur('documents').length"
+            data-test="ab-document"
+          />
+          <label class="fichier">
+            <span class="sy-muted">ou déposer le document :</span>
+            <input
+              ref="fichierInput"
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              data-test="ab-fichier"
+              @change="choisirFichier"
+            />
+          </label>
+          <small v-if="typeChoisi?.avec_validation" class="sy-muted">
+            Un brouillon peut attendre sa pièce ; elle est exigée pour le soumettre.
+          </small>
+          <small v-for="m in erreur('documents')" :key="m" class="error">{{ m }}</small>
+        </fieldset>
+      </div>
+      <Message v-if="general" severity="error" :closable="false" data-test="ab-erreur">
+        {{ general }}
+      </Message>
+    </form>
+
+    <template #footer>
+      <Button label="Annuler" severity="secondary" text @click="visible = false" />
+      <Button
+        label="Enregistrer"
+        icon="pi pi-check"
+        :loading="sending"
+        data-test="absence-enregistrer"
+        @click="enregistrer"
+      />
+    </template>
+  </Dialog>
+</template>
+
+<style scoped>
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sy-space-3);
+}
+
+.grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sy-space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sy-space-1);
+}
+
+.large {
+  grid-column: 1 / -1;
+}
+
+.piece {
+  border: 1px solid var(--sy-border);
+  border-radius: var(--sy-radius-md);
+  padding: var(--sy-space-2) var(--sy-space-3) var(--sy-space-3);
+  margin: 0;
+}
+
+.piece legend {
+  padding: 0 var(--sy-space-1);
+}
+
+.fichier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sy-space-2);
+}
+
+.error {
+  color: var(--sy-danger);
+}
+</style>
