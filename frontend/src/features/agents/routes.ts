@@ -34,6 +34,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Prévisions de retraite', permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'agents/absences',
+    name: 'agents-absences',
+    component: () => import('./views/AbsencesView.vue'),
+    meta: { title: 'Absences', permission: MODULE_PERMISSIONS.agents },
+  },
+  {
     path: 'agents/pieces',
     name: 'agents-pieces',
     component: () => import('./views/AgentDocumentsView.vue'),
