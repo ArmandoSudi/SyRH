@@ -7,12 +7,7 @@ import type { EffetPaie } from '@/features/referentiels/api/referentiels'
 import { request } from '@/shared/utils/http'
 
 export type StatutAbsence =
-  | 'brouillon'
-  | 'soumise'
-  | 'a_approuver'
-  | 'validee'
-  | 'rejetee'
-  | 'annulee'
+  'brouillon' | 'soumise' | 'a_approuver' | 'validee' | 'rejetee' | 'annulee'
 
 /** The statuses in the order the filters list them (absences D12). */
 export const STATUTS_ABSENCE: { value: StatutAbsence; label: string }[] = [

@@ -228,7 +228,11 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
             du {{ formatDate(a.date_debut) }} au {{ formatDate(a.fin_effective) }}
           </span>
           <span class="sy-muted sy-num" data-test="absence-duree">{{ formatDuree(a.duree) }}</span>
-          <Tag :value="a.statut_libelle" :severity="severity(a.statut)" data-test="absence-statut" />
+          <Tag
+            :value="a.statut_libelle"
+            :severity="severity(a.statut)"
+            data-test="absence-statut"
+          />
         </div>
         <div v-if="a.date_fin_reelle" class="sy-muted" data-test="absence-raccourcie">
           Retour anticipé : fin prévue le {{ formatDate(a.date_fin) }}.
