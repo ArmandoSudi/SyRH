@@ -17,7 +17,21 @@ the work is merged.
 - Référentiels has a new « Absences » tab: the list at a chosen date, with pay effect tags,
   search, and add, correct, replace and close for the editors. `create_demo_pieces` adds the
   ordre de mission and links the pieces. User guide section « Absences ».
-<!-- commits: 4cfd85b 94dd212 a3ee3ea 62f50e4 624fdbe -->
+- Absences (roadmap 5.2): Administration du personnel records an agent's absences on the fiche,
+  with the type's piece chosen among the agent's documents or uploaded from the form. Dates stay
+  within a contract, before any exit and outside a suspension, without overlap and within the
+  type's maximum. An absence goes through the validation circuit, or is validated at once for a
+  type « Sans validation »; once validated it can be shortened (« Retour anticipé ») or cancelled
+  with a reason, and stays in the timeline and the audit log. API at `/api/agents/<id>/absences/`
+  and `/api/agents/absences/`.
+- A new « Absences » page lists every absence, filtered by agent, type, service, period and
+  status, for every agent reader; a row opens the fiche at its absences.
+- Migrations `agents.0022`, `referentiels.0025`, `0026` and `validations.0018`, `0019`: run
+  `migrate`. Absences validate without Direction RH approval, and « Maladie » becomes « Retenue
+  sur salaire » when it is still unused. `create_demo_absences` loads one absence per status
+  (added to the demo loop in `docs/deployment.md`). In the demo, Administration du personnel now
+  reads the certificat médical. User guide sections on recording an absence and on the page.
+<!-- commits: 4cfd85b 94dd212 a3ee3ea 62f50e4 624fdbe 36f975a 651e44f fcbd147 f242a02 32a5b5a a446774 67010e6 4de3fcd d63b1f5 -->
 
 ## 2026-12-04
 
