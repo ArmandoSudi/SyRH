@@ -97,8 +97,9 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-06
 
 ### The seed
 
-- **D8 — The seven types of `ADM-02`.** **(asked)** Loaded by a data migration, open from
-  01/01/2000 (so imported history can use them), editable afterwards:
+- **D8 — The seven types of `ADM-02`.** **(asked)** Loaded by a data migration, open from the
+  day of the migration, editable afterwards (an editor corrects the opening date when imported
+  history needs an earlier one; see the findings):
 
   | Code | Nom | Effet sur la paie | Pièce exigée | Durée max | Compte sur le congé | Validation |
   | --- | --- | --- | --- | --- | --- | --- |
@@ -110,9 +111,10 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-06
   | `AUT` | Absence autorisée | Rémunérée | — | — | Non | Oui |
   | `INJ` | Absence injustifiée | Non rémunérée | — | — | Non | Oui |
 
-- **D9 — Document types for the seed.** The migration uses the document types `CMD`
-  « Certificat médical » and `ODM` « Ordre de mission » open on 01/01/2000, and creates them when
-  no such code is open then; `create_demo_pieces` then finds them and adds nothing.
+- **D9 — Document types for the seed.** The migration links `CMD` « Certificat médical » and
+  `ODM` « Ordre de mission » when document types with those codes are open that day, and creates
+  none; otherwise the reference editors set the piece on the « Absences » tab.
+  `create_demo_pieces` adds `ODM` and links both to the seeded types left without a piece.
   « Absence autorisée » is assumed paid, to be confirmed with ARPTC.
 
 ### Access and screen
@@ -121,9 +123,31 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-06
   types; the reference editors add, change and close them, as for the other reference tables.
   Every change is audited; nothing is deleted.
 - **D11 — A Référentiels tab « Absences ».** **(asked)** A list (code, name, pay effect, piece,
-  maximum duration, leave, validation, period) with the closed types on demand; a dialog to add
-  or edit, and closing by a date, like the other reference tabs. French labels and messages.
+  maximum duration, leave, validation, period) at a chosen date, so an earlier date shows the
+  types closed since; a dialog to add, correct, replace at a date or close, like the other
+  reference tabs. French labels and messages.
 
 ## Findings
 
-To be recorded during implementation.
+- **The seed opens on the migration day and creates no document type (D8, D9 changed).** The
+  first design created `CMD`/`ODM` open from 01/01/2000. Tests and the demo create `CMD` from
+  2015 with their own rows, and a second `CMD` from 2000 would have collided with the
+  one-per-period rule. Opening the types on the migration day keeps them inside any document
+  type's period. Imported absences from before the go-live need an earlier opening, which the
+  reference editors can correct before the import (phase 5.2 or the data import).
+- **A date picker, not « Voir les types fermés » (D11 changed).** The tab follows the other flat
+  reference tabs (Fonctions, Banques, Sanctions et distinctions): a « Types d'absence au » date.
+  A closed type shows at an earlier date. The walkthrough's step 4 was checked this way.
+- **New types start paid and validated in the dialog.** The add dialog opens with
+  « Rémunérée » and « Avec validation » set, as the database defaults are (D2, D6). Before the
+  fix found in the walkthrough, the switch started off.
+- **`unite_duree` may come as null.** The dialog sends `null` for an empty choice; the
+  serializer stores it as "" (no unit), as the model expects.
+- **`filterByCodeAndName` now accepts a null piece label.** A type without a piece has
+  `type_document_libelle: null`.
+- **The certificat médical is confidential in the demo.** Only Social, its Chef de service and
+  the Direction RH read `CMD` pieces (`create_demo_pieces`). Phase 5.2 must decide who reads the
+  certificat attached to a maladie or maternité absence, for instance the validator.
+- **« Absence autorisée » is assumed paid** (D9), to confirm with ARPTC alongside Q8.
+- **Two admin tests found an audit entry by id alone.** Run on their own, they could meet a
+  `typealerte` entry with the same id. They now filter on the table too.

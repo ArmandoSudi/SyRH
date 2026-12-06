@@ -21,7 +21,7 @@ distinctions ».
 2. Django admin entry, read through the usual `BaseModelAdmin`.
 3. Serializer and viewset `/api/referentiels/types-absence/` with the Référentiels permissions
    (D10), the closed types on `?fermes=1` as the other lists do.
-4. Data migration: the document types `CMD` and `ODM` if missing (D9), then the seven types (D8).
+4. Data migration: the seven types (D8), linked to `CMD` and `ODM` when open that day (D9).
 5. Tests (validation A1 to A4).
 
 ## 2. The Référentiels tab « Absences »

@@ -111,7 +111,7 @@ in SyRH.
 
 ## Milestone 5 — Administration du personnel
 
-- [ ] **5.1 Absence types** — reference data, with their effect on pay.
+- [x] **5.1 Absence types** — reference data, with their effect on pay.
 - [ ] **5.2 Absences** — entry with supporting document and validation (`ADM-02`, `ADM-03`).
 - [ ] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
 - [ ] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick

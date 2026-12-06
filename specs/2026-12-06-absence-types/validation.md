@@ -25,7 +25,7 @@ Each criterion is covered by at least one automated test, run against PostgreSQL
 
 | # | Criterion | Decision |
 | --- | --- | --- |
-| A1 | **The seven seeded types**: after `migrate`, the seven codes exist, open from 01/01/2000, with the pay effect, piece, maximum duration, leave and validation flags of the D8 table; the document types `CMD` and `ODM` exist, and an existing open one is reused, not duplicated. | D8, D9 |
+| A1 | **The seven seeded types**: after `migrate`, the seven codes exist, open from the migration day, with the pay effect, maximum duration, leave and validation flags of the D8 table; `CMD` and `ODM` are linked when open that day, no document type is created, and an existing code is not duplicated. | D8, D9 |
 | A2 | **Rule consistency**: a maximum duration is positive and comes with its unit (and the reverse); a type counting against leave is « Rémunérée »; a piece outside its document type's period is refused; each refusal answers `400` with a French message on the field. | D2, D4 to D6 |
 | A3 | **Permissions and audit**: every Référentiels reader lists the types; only the reference editors create, change and close them, others get `403`; anonymous `401`; every change writes an audit entry; no delete (`405`). | D10 |
 | A4 | **Dating**: a type closed on a date is not in the open list from that date; two types with the same code on overlapping periods are refused; a successor with the same code from the closing date is accepted. | D1 |
@@ -39,7 +39,7 @@ On the scratch database with the demo data, backend and frontend running:
 2. Change « Absence autorisée » to « Non rémunérée », then back; the audit log shows both.
 3. Try a type counting against leave that is « Non rémunérée »: the French error shows.
 4. Close « Congé de circonstance » today and open a successor with the same code from tomorrow;
-   « Voir les types fermés » shows the closed one.
+   the « Types d'absence au » date shows the closed one today and its successor tomorrow.
 5. As a reader without editing rights: no add, edit or close button.
 6. Dark theme and phone width.
 
