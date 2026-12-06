@@ -19,6 +19,7 @@ import { attachDocument } from '@/features/agents/api/evenements'
 import { ouvertLe } from '@/features/agents/components/engagement'
 import { fetchTypesAbsence, type TypeAbsence } from '@/features/referentiels/api/referentiels'
 import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
+import { messagesErreur } from '@/features/validations/components/statuts'
 import { ApiError, messagesHorsChamps, type FieldErrors } from '@/shared/utils/http'
 
 /**
@@ -130,11 +131,17 @@ function saisie(): AbsenceSaisie {
 /** The piece's document id: the chosen one, or the file uploaded first. */
 async function piece(): Promise<number | null> {
   if (form.fichier && pieceDuType.value) {
-    const document = await uploadDocument(props.agentId, {
-      type_document: pieceDuType.value,
-      fichier: form.fichier,
-      date_document: form.date_debut ? localDate(form.date_debut) : null,
-    })
+    let document: Document
+    try {
+      document = await uploadDocument(props.agentId, {
+        type_document: pieceDuType.value,
+        fichier: form.fichier,
+        date_document: form.date_debut ? localDate(form.date_debut) : null,
+      })
+    } catch (e) {
+      // The upload's refusals belong to the piece, whatever their field (type, file).
+      throw new PieceRefusee(messagesErreur(e))
+    }
     documents.value = [document, ...documents.value]
     form.document = document.id
     form.fichier = null
@@ -164,7 +171,9 @@ async function enregistrer() {
     visible.value = false
     emit('enregistre', row)
   } catch (e) {
-    if (e instanceof ApiError) {
+    if (e instanceof PieceRefusee) {
+      errors.value = { documents: e.messages }
+    } else if (e instanceof ApiError) {
       const { agent, __all__: tous, documents: pieces, fichier, ...champs } = e.fieldErrors
       errors.value = { ...champs, documents: [...(pieces ?? []), ...(fichier ?? [])] }
       const message = [...(agent ?? []), ...(tous ?? []), ...messagesHorsChamps(e)].join(' ')
@@ -179,6 +188,12 @@ async function enregistrer() {
 }
 
 const erreur = (champ: string) => errors.value[champ] ?? []
+
+class PieceRefusee extends Error {
+  constructor(readonly messages: string[]) {
+    super(messages.join(' '))
+  }
+}
 const libelleDocument = (d: Document) =>
   d.date_document ? `${d.nom_original} (${formatDate(d.date_document)})` : d.nom_original
 </script>

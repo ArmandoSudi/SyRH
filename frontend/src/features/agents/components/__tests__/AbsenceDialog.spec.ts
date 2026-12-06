@@ -133,4 +133,27 @@ describe('AbsenceDialog', () => {
     expect(document.body.textContent).toContain('déjà absent')
     expect(wrapper.emitted('enregistre')).toBeUndefined()
   })
+
+  it('shows a refused upload under the piece and records nothing', async () => {
+    vi.mocked(documents.uploadDocument).mockRejectedValue(
+      new ApiError(400, 'Requête invalide', {
+        type_document: ['Vous ne pouvez pas déposer de pièce de ce type.'],
+      }),
+    )
+    const wrapper = await open()
+    await wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    const pickers = wrapper.findAllComponents({ name: 'DatePicker' })
+    await pickers[0]!.vm.$emit('update:modelValue', new Date(2025, 2, 10))
+    await pickers[1]!.vm.$emit('update:modelValue', new Date(2025, 2, 14))
+    const input = el('ab-fichier') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File(['%PDF'], 'certificat.pdf')] })
+    input.dispatchEvent(new Event('change'))
+    await flushPromises()
+    el('absence-enregistrer').click()
+    await flushPromises()
+    expect(el('ab-piece').textContent).toContain('Vous ne pouvez pas déposer de pièce de ce type.')
+    expect(api.ajouterAbsence).not.toHaveBeenCalled()
+    expect(wrapper.emitted('enregistre')).toBeUndefined()
+  })
 })
