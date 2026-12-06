@@ -85,7 +85,7 @@ These steps were done by hand the first time; they don't need repeating for an u
    . ~/syrh-secrets.env
    export DJANGO_DEBUG=True
    uv run --no-sync python manage.py create_demo_users --password "$DEMO"
-   for c in organisation classification fonctions types_contrat pieces sorties banques parametres agents; do
+   for c in organisation classification fonctions types_contrat pieces sorties banques parametres agents absences; do
      uv run --no-sync python manage.py create_demo_$c
    done
    ```
