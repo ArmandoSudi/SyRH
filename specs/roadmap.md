@@ -112,7 +112,10 @@ in SyRH.
 ## Milestone 5 — Administration du personnel
 
 - [x] **5.1 Absence types** — reference data, with their effect on pay.
-- [ ] **5.2 Absences** — entry with supporting document and validation (`ADM-02`, `ADM-03`).
+- [x] **5.2 Absences** — entry with supporting document and validation (`ADM-02`, `ADM-03`).
+  Recorded on the agent's fiche with its piece, through the circuit unless the type is « Sans
+  validation »; early return and cancellation once validated; the « Absences » page for every
+  agent reader. « Maladie » becomes « Retenue sur salaire ».
 - [ ] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
 - [ ] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
   leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`).

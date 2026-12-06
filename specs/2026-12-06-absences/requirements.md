@@ -141,4 +141,28 @@ Branch: `feature/absences`. Plan: [`plan.md`](plan.md). Merge criteria:
 
 ## Findings
 
-To be recorded during implementation.
+- **The seeded types open on the migration day, so nothing can be recorded before it.** The
+  absence types phase (its D8) opens the seven seeded types on the day the migration runs. An
+  absence from before that day finds no open type: the demo command backdates the unused seeded
+  types to 01/01/2015, like its other reference data. In production, the reference editors must
+  correct the opening date before past absences are entered or imported, while the types are
+  still unused (afterwards their rules are frozen).
+- **Administration du personnel reads the certificat médical (D15 changed).** The walkthrough
+  showed that Administration du personnel, who enters the absence, could neither upload nor open
+  its certificat: in the demo, `CMD` opened for Social and the Direction RH only, and uploading a
+  confidential type needs the same groups. The demo now adds Administration du personnel and its
+  Chef de service to `CMD`. In production, the groups of each confidential piece an absence type
+  requires must include the people who record absences. To be confirmed by the ARPTC.
+- **A refused upload showed nowhere.** The add dialog sent the upload's field errors (on the
+  type or the file) to fields it does not have. They now show under the piece, and nothing is
+  recorded.
+- **The piece of an absence « Sans validation » is not frozen.** Pieces are frozen when an
+  operation is validated; an absence validated at once has no operation, so its piece can still
+  be detached from the agent's documents page. Left as it is: the absence and the detachment are
+  both in the audit log. To revisit if the ARPTC wants those absences locked too.
+- **Date pickers stay open after typing a date.** In the dialogs, a typed date leaves the
+  calendar open until a day is clicked or the dialog is clicked elsewhere, as in the other forms
+  (PrimeVue's behaviour). No change.
+- **The type filter takes the type's id and matches on its code.** The « Absences » page sends
+  the chosen type's id; the list matches every type with the same code, so a type closed and
+  reopened under the same code keeps all its absences in one filter.
