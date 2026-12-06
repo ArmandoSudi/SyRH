@@ -3,6 +3,22 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-06
+
+- Absence types (roadmap 5.1, opening Milestone 5): a dated reference table of the kinds of leave
+  and absence, each with its effect on pay (rémunérée, transport non versé, retenue sur salaire,
+  non rémunérée), an optional required piece, a maximum duration in days or months, whether it
+  counts against annual leave and whether it goes through validation. Its rules are fixed once a
+  type is used. API at `/api/referentiels/types-absence/`, edited by the reference editors.
+- Migrations `referentiels.0023` and `0024` load the seven `ADM-02` types (congé annuel, congé de
+  circonstance, maladie, maternité, mission, absence autorisée, absence injustifiée), open from
+  the day of the migration: run `migrate`. Maladie and maternité get the certificat médical and
+  mission the ordre de mission when those document types exist; otherwise set them on the tab.
+- Référentiels has a new « Absences » tab: the list at a chosen date, with pay effect tags,
+  search, and add, correct, replace and close for the editors. `create_demo_pieces` adds the
+  ordre de mission and links the pieces. User guide section « Absences ».
+<!-- commits: 4cfd85b 94dd212 a3ee3ea 62f50e4 624fdbe -->
+
 ## 2026-12-04
 
 - Notifications (roadmap 4.4, closing Milestone 4): alerts are now « vues » per user. The bell in
