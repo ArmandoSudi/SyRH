@@ -16,6 +16,7 @@ import type {
   MotifSortie,
   Parametre,
   PieceRequise,
+  TypeAbsence,
   TypeContrat,
   TypeDistinction,
   TypeDocument,
@@ -276,6 +277,51 @@ const DISTINCTIONS: TypeDistinction[] = [
   },
 ]
 
+const ABSENCES: TypeAbsence[] = [
+  {
+    id: 1,
+    code: 'CA',
+    nom: 'Congé annuel',
+    effet_paie: 'remuneree',
+    effet_paie_libelle: 'Rémunérée',
+    type_document: null,
+    type_document_libelle: null,
+    duree_max: null,
+    unite_duree: '',
+    compte_conge: true,
+    avec_validation: true,
+    ...PERIODE,
+  },
+  {
+    id: 2,
+    code: 'MAL',
+    nom: 'Congé de maladie',
+    effet_paie: 'transport_retenu',
+    effet_paie_libelle: 'Transport retenu',
+    type_document: 3,
+    type_document_libelle: 'CMD — Certificat médical',
+    duree_max: 6,
+    unite_duree: 'mois',
+    compte_conge: false,
+    avec_validation: true,
+    ...PERIODE,
+  },
+  {
+    id: 3,
+    code: 'INJ',
+    nom: 'Absence injustifiée',
+    effet_paie: 'non_remuneree',
+    effet_paie_libelle: 'Non rémunérée',
+    type_document: null,
+    type_document_libelle: null,
+    duree_max: 3,
+    unite_duree: 'jours',
+    compte_conge: false,
+    avec_validation: false,
+    ...PERIODE,
+  },
+]
+
 const BANQUES: Banque[] = [
   { id: 1, code: 'BCF', nom: 'Banque Commerciale du Fleuve', swift: 'BCFLCDKI', ...PERIODE },
   { id: 2, code: 'TRC', nom: 'Trésor Crédit', swift: '', ...PERIODE },
@@ -366,6 +412,7 @@ describe('ReferentielsView', () => {
     vi.mocked(api.fetchTypesSuspension).mockResolvedValue(SUSPENSIONS)
     vi.mocked(api.fetchTypesSanction).mockResolvedValue(SANCTIONS)
     vi.mocked(api.fetchTypesDistinction).mockResolvedValue(DISTINCTIONS)
+    vi.mocked(api.fetchTypesAbsence).mockResolvedValue(ABSENCES)
     vi.mocked(api.fetchBanques).mockResolvedValue(BANQUES)
     vi.mocked(api.fetchParametres).mockResolvedValue(PARAMETRES)
   })
@@ -919,6 +966,77 @@ describe('ReferentielsView', () => {
     })
   })
 
+  describe('absences tab', () => {
+    function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
+      return wrapper
+        .findAll('[data-test="absences"] tbody tr')
+        .map((tr) => tr.findAll('td').map((td) => td.text()))
+    }
+
+    beforeEach(() => {
+      useReferentielsStore().onglet = 'absences'
+    })
+
+    it('comes between the sanction and distinction tab and the banks', async () => {
+      const wrapper = await mountView()
+      const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
+      expect(tabs.slice(7, 10)).toEqual(['Sanctions et distinctions', 'Absences', 'Banques'])
+    })
+
+    it('lists the types of today with their pay effect, piece, maximum duration and rules', async () => {
+      const wrapper = await mountView()
+
+      expect(api.fetchTypesAbsence).toHaveBeenCalledWith({ date: localDate(new Date()) })
+      expect(table(wrapper)).toEqual([
+        ['CA', 'Congé annuel Compte sur le congé', 'Rémunérée', '—', '—', '01/01/2015', '—'],
+        [
+          'MAL',
+          'Congé de maladie',
+          'Transport retenu',
+          'CMD — Certificat médical',
+          '6 mois',
+          '01/01/2015',
+          '—',
+        ],
+        ['INJ', 'Absence injustifiée Sans validation', 'Non rémunérée', '—', '3 jours', '01/01/2015', '—'],
+      ])
+      const effets = wrapper.findAll('[data-test="absences-effet"]')
+      expect(effets[0]!.classes()).toContain('p-tag-success')
+      expect(effets[1]!.classes()).toContain('p-tag-warn')
+      expect(effets[2]!.classes()).toContain('p-tag-danger')
+    })
+
+    it('filters on code, name or piece', async () => {
+      const wrapper = await mountView()
+
+      await wrapper.get('[data-test="absences-search"]').setValue('certificat')
+      expect(table(wrapper).map((row) => row[0])).toEqual(['MAL'])
+      await wrapper.get('[data-test="absences-search"]').setValue('injustifiee')
+      expect(table(wrapper).map((row) => row[0])).toEqual(['INJ'])
+      await wrapper.get('[data-test="absences-search"]').setValue('mission')
+      expect(table(wrapper)).toEqual([['Aucun type ne correspond à cette recherche.']])
+    })
+
+    it('reloads at the chosen date, leaving the other dates alone', async () => {
+      await mountView()
+      const store = useReferentielsStore()
+
+      store.absences.date = new Date(2014, 11, 31)
+      await flushPromises()
+
+      expect(api.fetchTypesAbsence).toHaveBeenLastCalledWith({ date: '2014-12-31' })
+      expect(localDate(store.banques.date)).toBe(localDate(new Date()))
+    })
+
+    it('shows an error when the types cannot be loaded', async () => {
+      vi.mocked(api.fetchTypesAbsence).mockRejectedValue(new Error('HTTP 502'))
+      const wrapper = await mountView()
+
+      expect(wrapper.get('[data-test="absences-error"]').text()).toContain('HTTP 502')
+      expect(table(wrapper)).toEqual([["Aucun type d'absence à cette date."]])
+    })
+  })
+
   describe('banks tab', () => {
     function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
       return wrapper
@@ -930,10 +1048,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'banques'
     })
 
-    it('comes after the sanction and distinction tab', async () => {
+    it('comes after the absences tab', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(7, 9)).toEqual(['Sanctions et distinctions', 'Banques'])
+      expect(tabs.slice(8, 10)).toEqual(['Absences', 'Banques'])
     })
 
     it('lists the banks of today with their SWIFT/BIC, or a dash', async () => {
@@ -999,7 +1117,7 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(12)
+      expect(tabs).toHaveLength(13)
       expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
     })
 
@@ -1072,6 +1190,7 @@ describe('ReferentielsView', () => {
       'echelon',
       'typedocument',
       'piecerequise',
+      'typeabsence',
     ].flatMap((m) => [`referentiels.add_${m}`, `referentiels.change_${m}`])
     const REMUNERATION = ['referentiels.add_banque', 'referentiels.change_banque']
 
@@ -1086,6 +1205,7 @@ describe('ReferentielsView', () => {
         'pieces',
         'sorties',
         'sanctions',
+        'absences',
         'banques',
         'parametres',
       ]) {
@@ -1169,6 +1289,28 @@ describe('ReferentielsView', () => {
       expect(wrapper.findAll('[data-test="ligne-actions"]')).toHaveLength(
         SANCTIONS.length + DISTINCTIONS.length,
       )
+    })
+
+    it('adds an absence type with its pay effect, and no piece or duration', async () => {
+      signIn(...CARRIERE)
+      useReferentielsStore().onglet = 'absences'
+      vi.mocked(editionApi.creer).mockResolvedValue({ id: 99 })
+      const wrapper = await mountView()
+
+      expect(wrapper.findAll('[data-test="ligne-actions"]')).toHaveLength(ABSENCES.length)
+      await wrapper.get('[data-test="absences-ajouter"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).toContain("Ajouter un type d'absence")
+      await wrapper.get('[data-test="champ-code"]').setValue('FOR')
+      await wrapper.get('[data-test="champ-nom"]').setValue('Formation')
+      await wrapper.get('[data-test="edition-dialog"] form').trigger('submit')
+      await flushPromises()
+
+      expect(editionApi.creer).toHaveBeenCalledWith(
+        'types-absence',
+        expect.objectContaining({ code: 'FOR', nom: 'Formation' }),
+      )
+      expect(api.fetchTypesAbsence).toHaveBeenCalledTimes(2)
     })
 
     it('offers to add a value for a parameter with none at the date', async () => {

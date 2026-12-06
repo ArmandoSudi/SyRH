@@ -6,7 +6,7 @@ import { normalise } from '@/features/referentiels/components/tree'
  * case and accents.
  */
 export function filterByCodeAndName<
-  T extends { code: string; nom: string; type_document_libelle?: string; swift?: string },
+  T extends { code: string; nom: string; type_document_libelle?: string | null; swift?: string },
 >(rows: T[], texte: string): T[] {
   const wanted = normalise(texte.trim())
   if (!wanted) return rows

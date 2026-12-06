@@ -10,6 +10,7 @@ export type Onglet =
   | 'pieces'
   | 'sorties'
   | 'sanctions'
+  | 'absences'
   | 'banques'
   | 'parametres'
   | 'validations'
@@ -49,6 +50,8 @@ export const useReferentielsStore = defineStore('referentiels', () => {
   // One date and one filter for both lists: sanction and distinction types.
   const sanctions = ref({ date: new Date(), texte: '' })
 
+  const absences = ref({ date: new Date(), texte: '' })
+
   const banques = ref({ date: new Date(), texte: '' })
 
   // Four rows: a date, no text filter.
@@ -66,6 +69,7 @@ export const useReferentielsStore = defineStore('referentiels', () => {
     pieces,
     sorties,
     sanctions,
+    absences,
     banques,
     parametres,
   }

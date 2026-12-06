@@ -123,6 +123,12 @@ class RulesTests(Base):
         response = self.post(self.carriere, URL, self.data(effet_paie="autre"))
         self.assertIn("effet_paie", response.json())
 
+    def test_no_unit_may_come_as_null(self):
+        response = self.post(self.carriere, URL, self.data(unite_duree=None, duree_max=None,
+                                                           type_document=None))  # fmt: skip
+        self.assertEqual(response.status_code, 201, response.json())
+        self.assertEqual(response.json()["unite_duree"], "")
+
     def test_rules_change_while_unused(self):
         mal = TypeAbsence.objects.get(code="MAL")
         mal.effet_paie = EffetPaie.RETENUE_SALAIRE
