@@ -1078,6 +1078,16 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot(page, "88-referentiels-sanctions")
 
+    # --- Absence types (read only) ---
+    if not only or "96-referentiels-absences" in only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-absences]").click()
+        page.locator("[data-test=absences] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "96-referentiels-absences")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

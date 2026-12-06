@@ -170,6 +170,27 @@ export interface TypeDistinction extends Periode {
   montant: boolean
 }
 
+/** What an absence does to pay (absence types D2); Milestone 6 applies it. */
+export type EffetPaie = 'remuneree' | 'transport_retenu' | 'retenue_salaire' | 'non_remuneree'
+
+/** A kind of absence or leave (absence types D1 to D6). */
+export interface TypeAbsence extends Periode {
+  code: string
+  nom: string
+  effet_paie: EffetPaie
+  effet_paie_libelle: string
+  /** The piece an entry must carry; null when none. */
+  type_document: number | null
+  type_document_libelle: string | null
+  /** Longest absence, with its unit; both null/"" when there is no limit. */
+  duree_max: number | null
+  unite_duree: '' | 'jours' | 'mois'
+  /** The days come off the annual leave balance (phase 5.3). */
+  compte_conge: boolean
+  /** Entries go through the validation circuit (phase 5.2). */
+  avec_validation: boolean
+}
+
 /** A bank agents are paid through (banks D17); swift is "" when unknown. */
 export interface Banque extends Periode {
   code: string
@@ -274,6 +295,11 @@ export function fetchTypesSanction(options: PeriodeOptions = {}): Promise<TypeSa
 /** Distinction types open on a date, by name, or all with toutes. */
 export function fetchTypesDistinction(options: PeriodeOptions = {}): Promise<TypeDistinction[]> {
   return request<TypeDistinction[]>(`/api/referentiels/types-distinction/${periode(options)}`)
+}
+
+/** Absence types open on a date, by name, or all with toutes. */
+export function fetchTypesAbsence(options: PeriodeOptions = {}): Promise<TypeAbsence[]> {
+  return request<TypeAbsence[]>(`/api/referentiels/types-absence/${periode(options)}`)
 }
 
 /** Banks open on a date (the API defaults to today), by name, or all with toutes. */

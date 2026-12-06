@@ -52,6 +52,14 @@ export const NIVEAUX_HIERARCHIQUES: { value: number; label: string }[] = [
   { value: 1, label: 'Attaché de bureau' },
 ]
 
+/** The pay effects of an absence type, as the API words them (absence types D2). */
+export const EFFETS_PAIE: { value: string; label: string }[] = [
+  { value: 'remuneree', label: 'Rémunérée' },
+  { value: 'transport_retenu', label: 'Transport non versé' },
+  { value: 'retenue_salaire', label: 'Retenue sur salaire' },
+  { value: 'non_remuneree', label: 'Non rémunérée' },
+]
+
 const CODE: Champ = { nom: 'code', libelle: 'Code', genre: 'texte', requis: true }
 const NOM: Champ = { nom: 'nom', libelle: 'Nom', genre: 'texte', requis: true }
 const PIECE: Champ = {
@@ -221,6 +229,52 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         libelle: 'Avec montant',
         genre: 'oui-non',
         aide: "La distinction s'accompagne d'une somme versée une fois.",
+      },
+    ],
+  },
+  'types-absence': {
+    table: 'types-absence',
+    modele: 'typeabsence',
+    un: "un type d'absence",
+    confirmation: "Type d'absence enregistré.",
+    champs: [
+      CODE,
+      NOM,
+      {
+        nom: 'effet_paie',
+        libelle: 'Effet sur la paie',
+        genre: 'choix',
+        requis: true,
+        choix: EFFETS_PAIE,
+        aide: "Ce que les jours d'absence changent à la paie ; ne change plus une fois utilisé.",
+      },
+      { ...PIECE, requis: false, aide: "La pièce que l'absence doit porter, s'il y en a une." },
+      {
+        nom: 'duree_max',
+        libelle: 'Durée maximale',
+        genre: 'nombre',
+        aide: "Au-delà, l'absence est refusée. Vide s'il n'y a pas de limite.",
+      },
+      {
+        nom: 'unite_duree',
+        libelle: 'Unité de la durée',
+        genre: 'choix',
+        choix: [
+          { value: 'jours', label: 'jours' },
+          { value: 'mois', label: 'mois' },
+        ],
+      },
+      {
+        nom: 'compte_conge',
+        libelle: 'Compte sur le congé annuel',
+        genre: 'oui-non',
+        aide: 'Les jours pris sont retirés du solde de congé ; le type doit être « Rémunérée ».',
+      },
+      {
+        nom: 'avec_validation',
+        libelle: 'Avec validation',
+        genre: 'oui-non',
+        aide: 'Les absences de ce type passent par le circuit de validation.',
       },
     ],
   },

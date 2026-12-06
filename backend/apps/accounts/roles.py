@@ -117,6 +117,11 @@ SORTIE_EDIT_PERMISSIONS = tuple(
     for action in ("view", "add", "change")
 )
 
+# Editing the absence types, never deleted (absence types D10): the usual reference editors.
+TYPE_ABSENCE_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_typeabsence" for action in ("view", "add", "change")
+)
+
 # Editing the general parameters, never deleted (general parameters D12, D13).
 PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
@@ -136,6 +141,7 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + SORTIE_EDIT_PERMISSIONS
     + PARAMETRE_EDIT_PERMISSIONS
     + TYPE_ALERTE_EDIT_PERMISSIONS
+    + TYPE_ABSENCE_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them

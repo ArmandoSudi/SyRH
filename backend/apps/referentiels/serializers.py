@@ -16,12 +16,14 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
     TypeSanction,
     TypeSuspension,
+    UniteDuree,
     UniteOrganisationnelle,
 )
 
@@ -237,6 +239,41 @@ class MotifSortieSerializer(DocumentRowSerializer):
             "type_document_libelle",
             "retraite",
             "deces",
+            "date_ouverture",
+            "date_fermeture",
+            *BASE_FIELDS,
+        ]
+
+
+class TypeAbsenceSerializer(DocumentRowSerializer):
+    """An absence type with its pay effect and rules in words (absence types D2, D11)."""
+
+    effet_paie_libelle = serializers.CharField(source="get_effet_paie_display", read_only=True)
+    type_document_libelle = serializers.CharField(
+        source="type_document", read_only=True, default=None
+    )
+    # The screen sends null for « no unit »; the column stores "".
+    unite_duree = serializers.ChoiceField(
+        choices=UniteDuree.choices, allow_blank=True, allow_null=True, required=False
+    )
+
+    def validate_unite_duree(self, value):
+        return value or ""
+
+    class Meta:
+        model = TypeAbsence
+        fields = [
+            "id",
+            "code",
+            "nom",
+            "effet_paie",
+            "effet_paie_libelle",
+            "type_document",
+            "type_document_libelle",
+            "duree_max",
+            "unite_duree",
+            "compte_conge",
+            "avec_validation",
             "date_ouverture",
             "date_fermeture",
             *BASE_FIELDS,
