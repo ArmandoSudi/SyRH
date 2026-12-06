@@ -442,8 +442,8 @@ maladie, maternité, mission, absence autorisée and absence injustifiée. For e
 ![The Absences tab](./screenshots/96-referentiels-absences.png)
 
 Search by code, name or piece. Change the **Types d'absence au** date to see the list as it was on
-that day. Once absences of a type have been recorded (in a later version), its effect on pay and
-its rules can no longer change: close the type and open a new one instead.
+that day. Once [absences](#record-an-absence-ajouter-une-absence) of a type have been recorded,
+its effect on pay and its rules can no longer change: close the type and open a new one instead.
 
 ### Banques
 
@@ -957,6 +957,54 @@ RH** and the **Auditeur** see them, on the card and in the timeline. The other p
 an agent's file see the distinctions only: for them, the sanctions are simply absent.
 
 ![The same card, read by the Social profile: the distinctions only](./screenshots/87-fiche-sanctions-lecteur.png)
+
+### Record an absence (Ajouter une absence)
+
+For **Administration du personnel** and its head of service. The **Absences** card on the agent's
+summary lists their absences, newest first: the type, the first and last day, the length in
+days, the status, the reason and the piece. Every profile that opens Agents reads it.
+
+![The Absences card: a maladie cut short and a congé annuel](./screenshots/98-fiche-absences.png)
+
+Click **Ajouter une absence**, choose the type, enter the first and last day and the reason, and
+click **Enregistrer**. Under the type, SyRH recalls what it does to pay and its longest length
+(set in Référentiels → [Absences](#absences)); under the dates, the length in days.
+
+![Recording a maladie with its certificat médical](./screenshots/99-absence-ajouter.png)
+
+- **The piece.** When the type needs one (the certificat médical for a maladie, the ordre de
+  mission for a mission), choose it in the agent's documents or upload it from the form. A draft
+  may wait for its piece; it is required to submit.
+- **The dates** fall within a contract in force, before any exit and outside a suspension. Two
+  absences of the same agent cannot share a day, and an absence cannot be longer than its type
+  allows: SyRH says so under the field.
+- **The circuit.** The absence is saved as a **Brouillon**. Click **Soumettre**: your superior
+  validates it. After a rejection, **Corriger** reopens the form, then submit it again. A type
+  marked **Sans validation** skips the circuit: the absence is **Validée** as soon as it is saved,
+  so its piece is needed at once.
+- A validated absence can no longer be corrected. Two actions remain:
+  - **Retour anticipé**: the agent came back early. Enter the last day actually absent; the
+    planned dates stay on the card (« fin prévue le … ») and the length is counted to the new last
+    day.
+  - **Annuler l'absence**, with a reason: the absence stays on the card, in the timeline and in
+    the audit log, marked **Annulée**, but no longer counts.
+
+Only validated absences count. Their effect on pay is recorded for the Paie module, which will
+apply it once it arrives.
+
+**Confidential pieces.** A certificat médical is read only by the profiles its type allows
+(Social, Administration du personnel and the Direction RH in the demo). The others see the
+absence with **Pièce confidentielle** in place of the file.
+
+### The absences of every agent (Absences)
+
+**Absences** in the menu lists every absence, newest first, 25 a page, for every profile that
+opens Agents. Filter by **Matricule ou nom**, **Type**, **Service** (the agent's unit on the
+absence's first day, sub-units included), period (**Du**, **Au**: the absences that touch it) and
+**Statut**. A shortened absence shows its planned end under its dates. Click an agent to open
+their summary at the **Absences** card, where absences are recorded.
+
+![The Absences page](./screenshots/97-absences.png)
 
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
