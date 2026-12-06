@@ -17,6 +17,7 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeAlerte,
     TypeContrat,
     TypeDistinction,
@@ -36,6 +37,7 @@ from .serializers import (
     PeriodeSerializer,
     PieceRequiseSerializer,
     SiteSerializer,
+    TypeAbsenceSerializer,
     TypeAlerteSerializer,
     TypeContratSerializer,
     TypeDistinctionSerializer,
@@ -156,6 +158,13 @@ class TypeSuspensionViewSet(EditionMixin, ClassificationViewSet):
 
     serializer_class = TypeSuspensionSerializer
     queryset = TypeSuspension.objects.select_related("type_document")
+
+
+class TypeAbsenceViewSet(EditionMixin, ClassificationViewSet):
+    """Absence types by name, with their pay effect and rules (absence types D1 to D6)."""
+
+    serializer_class = TypeAbsenceSerializer
+    queryset = TypeAbsence.objects.select_related("type_document")
 
 
 class TypeSanctionViewSet(EditionMixin, ClassificationViewSet):

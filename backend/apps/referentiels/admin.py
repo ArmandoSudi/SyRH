@@ -15,6 +15,7 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeAlerte,
     TypeContrat,
     TypeDistinction,
@@ -242,6 +243,21 @@ class TypeSuspensionAdmin(BaseModelAdmin, admin.ModelAdmin):
     fields = ["code", "nom", "evenement", "type_document", "compte_anciennete",
               "duree_max_mois", "renouvellements_max", "date_ouverture",
               "date_fermeture"]  # fmt: skip
+
+
+@admin.register(TypeAbsence)
+class TypeAbsenceAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Absence types (absence types D1 to D6)."""
+
+    list_display = ["code", "nom", "effet_paie", "type_document", "duree_max", "unite_duree",
+                    "compte_conge", "avec_validation", "date_ouverture",
+                    "date_fermeture"]  # fmt: skip
+    list_filter = ["effet_paie", "compte_conge", "avec_validation", OuvertFilter]
+    search_fields = ["code", "nom"]
+    autocomplete_fields = ["type_document"]
+    list_select_related = ["type_document"]
+    fields = ["code", "nom", "effet_paie", "type_document", "duree_max", "unite_duree",
+              "compte_conge", "avec_validation", "date_ouverture", "date_fermeture"]  # fmt: skip
 
 
 @admin.register(TypeSanction)

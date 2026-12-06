@@ -24,6 +24,7 @@ from typing import NamedTuple
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import ArrayField, DateRangeField, RangeOperators
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Func, IntegerField, Q, Value, When
 
@@ -1217,7 +1218,9 @@ class RegleFixeMixin:
             return
         old = type(self)._base_manager.filter(pk=self.pk).values(*self.REGLES_FIXES).first()
         changed = [f for f in self.REGLES_FIXES if old and old[f] != getattr(self, f)]
-        if changed and getattr(self, self.RELATION).exists():
+        # The records may come in a later phase (absence types D7): no relation, nothing used.
+        records = getattr(self, self.RELATION, None)
+        if changed and records is not None and records.exists():
             raise ValidationError({
                 f: [REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])]
                 for f in changed
@@ -1343,6 +1346,147 @@ class TypeDistinction(RegleFixeMixin, DocumentRules, BaseModel):
                 ),
             ),
         ]
+
+
+class EffetPaie(models.TextChoices):
+    """What an absence does to pay (absence types D2); Milestone 6 applies it."""
+
+    REMUNEREE = "remuneree", "Rémunérée"
+    TRANSPORT_RETENU = "transport_retenu", "Transport non versé"
+    RETENUE_SALAIRE = "retenue_salaire", "Retenue sur salaire"
+    NON_REMUNEREE = "non_remuneree", "Non rémunérée"
+
+
+class UniteDuree(models.TextChoices):
+    JOURS = "jours", "jours"
+    MOIS = "mois", "mois"
+
+
+DUREE_SANS_UNITE = "Indiquez l'unité de la durée maximale : jours ou mois."
+UNITE_SANS_DUREE = "Indiquez la durée maximale, ou laissez l'unité vide."
+DUREE_MIN = "La durée maximale doit être d'au moins 1 ; laissez vide s'il n'y en a pas."
+CONGE_NON_REMUNERE = "Un type qui compte sur le congé annuel doit être « Rémunérée »."
+
+
+class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
+    """A kind of absence or leave, such as Maladie (absence types D1 to D7).
+
+    It says what the absence does to pay (`effet_paie`, applied by Milestone 6), the piece
+    an entry must carry, its longest duration, whether the days come off the annual leave
+    balance (phase 5.3) and whether entries are validated (phase 5.2). Once absences use
+    it, these rules no longer change: it is closed and a successor opened.
+    """
+
+    module = "referentiels"
+    SUBJECT = "Le type d'absence"
+    REGLES_FIXES = {
+        "effet_paie": "l'effet sur la paie",
+        "duree_max": "la durée maximale",
+        "unite_duree": "la durée maximale",
+        "compte_conge": "le décompte du congé",
+        "avec_validation": "la validation",
+    }
+    OBJETS = "absences"
+    RELATION = "absences"
+
+    code = models.CharField("code", max_length=20)
+    nom = models.CharField("nom", max_length=150)
+    effet_paie = models.CharField(
+        "effet sur la paie",
+        max_length=20,
+        choices=EffetPaie.choices,
+        default=EffetPaie.REMUNEREE,
+        help_text="Ce que les jours d'absence changent à la paie.",
+    )
+    type_document = models.ForeignKey(
+        TypeDocument,
+        verbose_name="pièce exigée",
+        on_delete=models.PROTECT,
+        related_name="types_absence",
+        null=True,
+        blank=True,
+        help_text="La pièce justificative qu'une absence de ce type doit porter, s'il y en a une.",
+    )
+    duree_max = models.PositiveSmallIntegerField(
+        "durée maximale",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1, DUREE_MIN)],
+        help_text="Au-delà, l'absence est refusée ; vide s'il n'y a pas de limite.",
+    )
+    unite_duree = models.CharField(
+        "unité de la durée", max_length=5, choices=UniteDuree.choices, blank=True
+    )
+    compte_conge = models.BooleanField(
+        "compte sur le congé annuel",
+        default=False,
+        help_text="Les jours pris sont retirés du solde de congé annuel.",
+    )
+    avec_validation = models.BooleanField(
+        "avec validation",
+        default=True,
+        help_text="Les absences de ce type passent par le circuit de validation.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le type n'existe plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "type d'absence"
+        verbose_name_plural = "types d'absence"
+        ordering = ["nom", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(effet_paie__in=EffetPaie.values),
+                name="typeabsence_effet_valide",
+                violation_error_message="Effet sur la paie inconnu.",
+            ),
+            models.CheckConstraint(
+                condition=Q(duree_max__isnull=True, unite_duree="")
+                | (Q(duree_max__gte=1) & Q(unite_duree__in=UniteDuree.values)),
+                name="typeabsence_duree_avec_unite",
+                violation_error_message=DUREE_SANS_UNITE,
+            ),
+            models.CheckConstraint(
+                condition=Q(compte_conge=False) | Q(effet_paie=EffetPaie.REMUNEREE),
+                name="typeabsence_conge_remunere",
+                violation_error_message=CONGE_NON_REMUNERE,
+            ),
+            closing_after_opening("typeabsence_fermeture_apres_ouverture"),
+            unique_per_period(
+                "typeabsence_code_unique_par_periode",
+                "code",
+                message=(
+                    "Un autre type d'absence porte déjà ce code sur une partie de cette période."
+                ),
+            ),
+        ]
+
+    def check_absence(self) -> None:
+        """The duration with its unit, a leave type paid (D5, D6), on their fields."""
+        errors: dict[str, list[str]] = {}
+        if self.duree_max is not None and not self.unite_duree:
+            errors["unite_duree"] = [DUREE_SANS_UNITE]
+        if self.duree_max is None and self.unite_duree:
+            errors["duree_max"] = [UNITE_SANS_DUREE]
+        if self.compte_conge and self.effet_paie != EffetPaie.REMUNEREE:
+            errors["compte_conge"] = [CONGE_NON_REMUNERE]
+        raise_if(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_absence()
+
+    def save(self, **kwargs):
+        self.check_absence()
+        super().save(**kwargs)
 
 
 SWIFT_PATTERN = r"^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$"
