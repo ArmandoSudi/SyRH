@@ -23,6 +23,7 @@ export const EVENEMENTS: { value: Evenement; label: string }[] = [
   { value: 'sanction', label: 'Sanction' },
   { value: 'distinction', label: 'Distinction' },
   { value: 'sortie', label: 'Sortie' },
+  { value: 'absence', label: 'Absence' },
   { value: 'mariage', label: 'Mariage' },
   { value: 'naissance', label: 'Naissance' },
   { value: 'fin_dependance', label: 'Fin de qualité de dépendant' },

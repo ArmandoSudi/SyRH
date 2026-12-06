@@ -32,6 +32,7 @@ class TypeOperation(models.TextChoices):
     SANCTION = "sanction", "Sanction"  # sanctions and distinctions D12
     DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"  # exit D13
+    ABSENCE = "absence", "Absence"  # absences D1, D9
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -51,6 +52,8 @@ SORTIES = (TypeOperation.SORTIE,)
 # Sanctions and distinctions D12.
 SANCTIONS = (TypeOperation.SANCTION,)
 DISTINCTIONS = (TypeOperation.DISTINCTION,)
+# Absences D9.
+ABSENCES = (TypeOperation.ABSENCE,)
 
 
 class StatutOperation(models.TextChoices):

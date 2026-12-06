@@ -582,3 +582,27 @@ class DemoRetraitesTests(TestCase):
         self.assertEqual(marques, {"ARPTC/0012/2024": "retard", "ARPTC/0003/2010": "3",
                                    "ARPTC/0006/2014": "12"})  # fmt: skip
         self.assertNotIn("ARPTC/0009/2018", marques)  # retired (Mavungu)
+
+
+class DemoAbsencesTests(TestCase):
+    """The demo absences (absences, group 5): one per status, with their pieces."""
+
+    @override_settings(DEBUG=True)
+    def test_one_absence_per_status_once(self):
+        from .models import Absence
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_absences", stdout=StringIO())
+        rows = Absence.objects.with_statut().select_related("type")
+        self.assertEqual(
+            sorted((row.type.code, row.statut) for row in rows),
+            [("AUT", "rejetee"), ("CA", "annulee"), ("CA", "validee"), ("CC", "brouillon"),
+             ("MAL", "validee"), ("MAL", "validee"), ("MIS", "soumise")],
+        )  # fmt: skip
+        raccourcie = rows.get(date_fin_reelle__isnull=False)
+        self.assertEqual(raccourcie.type.code, "MAL")
+        self.assertTrue(all(row.pieces_jointes.exists() for row in rows if row.piece_exigee))
+        out = StringIO()
+        call_command("create_demo_absences", stdout=out)
+        self.assertIn("0 créées", out.getvalue())
+        self.assertEqual(Absence.objects.count(), 7)

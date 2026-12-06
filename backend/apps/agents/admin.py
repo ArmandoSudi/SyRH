@@ -5,6 +5,7 @@ from apps.core.admin import BaseModelAdmin
 from apps.core.mixins import request_author
 
 from .models import (
+    Absence,
     Affectation,
     Agent,
     Classement,
@@ -554,6 +555,38 @@ class PieceJointeAdmin(BaseModelAdmin, admin.ModelAdmin):
     def get_queryset(self, request):
         lisibles = Document.objects.lisibles_par(request.user).values("pk")
         return super().get_queryset(request).filter(document__in=lisibles)
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Absence)
+class AbsenceAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Absences, read-only (absences D1): entered, submitted, cancelled and shortened in the
+    app, where every rule runs."""
+
+    list_display = ["agent", "type", "date_debut", "date_fin", "date_fin_reelle", "statut"]
+    list_filter = ["type"]
+    list_select_related = ["agent", "type", "operation"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    fields = ["agent", "type", "date_debut", "date_fin", "motif", "operation", "date_fin_reelle",
+              "date_annulation", "motif_annulation", "annule_par"]  # fmt: skip
+    ordering = ["-date_debut", "-pk"]
+
+    @admin.display(description="statut")
+    def statut(self, obj):
+        from .models import StatutAbsence
+
+        return StatutAbsence(obj.statut).label
 
     def get_readonly_fields(self, request, obj=None):
         return [*self.fields, *super().get_readonly_fields(request, obj)]

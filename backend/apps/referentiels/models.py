@@ -893,6 +893,7 @@ class Evenement(models.TextChoices):
     SANCTION = "sanction", "Sanction"
     DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"
+    ABSENCE = "absence", "Absence"  # absences D1
     MARIAGE = "mariage", "Mariage"
     NAISSANCE = "naissance", "Naissance"
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"
@@ -1222,7 +1223,9 @@ class RegleFixeMixin:
         records = getattr(self, self.RELATION, None)
         if changed and records is not None and records.exists():
             raise ValidationError({
-                f: [REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])]
+                f.removesuffix("_id"): [
+                    REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
+                ]
                 for f in changed
             })  # fmt: skip
 
@@ -1385,6 +1388,7 @@ class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
         "unite_duree": "la durée maximale",
         "compte_conge": "le décompte du congé",
         "avec_validation": "la validation",
+        "type_document_id": "la pièce exigée",  # absences D8
     }
     OBJETS = "absences"
     RELATION = "absences"

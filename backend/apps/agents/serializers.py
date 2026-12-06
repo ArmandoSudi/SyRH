@@ -9,6 +9,7 @@ from apps.validations.models import Decision, StatutOperation
 
 from .durees import age_au, anciennete_au, retraite_prevue
 from .models import (
+    Absence,
     Affectation,
     Agent,
     Classement,
@@ -623,6 +624,38 @@ class DistinctionSerializer(serializers.ModelSerializer):
                   "montant", "reference_decision", "date_decision"]  # fmt: skip
 
 
+class AbsenceSerializer(serializers.ModelSerializer):
+    """An absence: its type with its rules, dates, actual end and length in calendar days,
+    reason, status and cancellation (absences D1, D2, D12 to D14)."""
+
+    type_code = serializers.CharField(source="type.code", read_only=True)
+    type_nom = serializers.CharField(source="type.nom", read_only=True)
+    effet_paie = serializers.CharField(source="type.effet_paie", read_only=True)
+    avec_validation = serializers.BooleanField(source="type.avec_validation", read_only=True)
+    piece_exigee = serializers.CharField(read_only=True)
+    fin_effective = serializers.DateField(read_only=True)
+    duree = serializers.IntegerField(read_only=True)
+    statut = serializers.CharField(read_only=True)
+    statut_libelle = serializers.SerializerMethodField()
+    annule_par_nom = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Absence
+        fields = ["id", "type", "type_code", "type_nom", "effet_paie", "avec_validation",
+                  "piece_exigee", "date_debut", "date_fin", "date_fin_reelle", "fin_effective",
+                  "duree", "motif", "statut", "statut_libelle", "date_annulation",
+                  "motif_annulation", "annule_par_nom"]  # fmt: skip
+
+    def get_statut_libelle(self, row) -> str:
+        from .models import StatutAbsence
+
+        return StatutAbsence(row.statut).label
+
+    def get_annule_par_nom(self, row) -> str | None:
+        user = row.annule_par if row.annule_par_id else None
+        return (user.get_full_name() or user.username) if user else None
+
+
 DETAILS_EVENEMENT = {
     "contrat": ContratEvenementSerializer,
     "affectation": AffectationActuelleSerializer,
@@ -636,6 +669,7 @@ DETAILS_EVENEMENT = {
     "sortie": SortieSerializer,
     "sanction": SanctionSerializer,
     "distinction": DistinctionSerializer,
+    "absence": AbsenceSerializer,
 }
 
 

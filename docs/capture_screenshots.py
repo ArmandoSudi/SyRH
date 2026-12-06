@@ -1088,6 +1088,41 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot(page, "96-referentiels-absences")
 
+    # --- Absences (read only, the dialog is not saved) ---
+    if not only or "97-absences" in only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/absences")
+        page.locator("[data-test=absences] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "97-absences")
+
+    if not only or only & {"98-fiche-absences", "99-absence-ajouter"}:
+        logout(page)
+        login(page, "demo.personnel")
+        # Ilunga: a validated congé annuel and a maladie cut short by an early return.
+        rows = api("GET", "/api/agents/?q=ARPTC/0003/2010&statut=")["results"]
+        page.goto(f"{BASE}/agents/{one(rows, matricule='ARPTC/0003/2010')['id']}#absences")
+        page.locator("[data-test=absence]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        box = page.locator("[data-test=fiche-absences]").bounding_box()
+        page.mouse.wheel(0, box["y"] - 140)
+        page.wait_for_timeout(300)
+        shot(page, "98-fiche-absences")
+        aujourdhui = date.today()
+        page.locator("[data-test=absence-ajouter]").click()
+        page.locator("[data-test=absence-dialog]").wait_for()
+        page.locator("[data-test=ab-type]").click()
+        page.get_by_role("option", name="Maladie").click()
+        debut, fin = aujourdhui + timedelta(days=20), aujourdhui + timedelta(days=24)
+        page.locator("[data-test=ab-debut] input").fill(debut.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-motif]").fill("Intervention chirurgicale programmée")
+        page.wait_for_timeout(500)
+        shot(page, "99-absence-ajouter")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

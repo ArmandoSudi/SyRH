@@ -4,6 +4,7 @@ See specs/2026-11-22-document-storage (D12, D13)."""
 from datetime import date
 
 from django.contrib.auth.models import Group
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -108,7 +109,10 @@ class ConfidentielApiTests(EditionTestCase):
         self.assertEqual(response.status_code, 201, response.json())
         row = TypeDocument.objects.get(pk=response.json()["id"])
         self.assertEqual(list(row.groupes_autorises.all()), [self.social])
-        entry = EntreeAudit.objects.filter(objet_id=row.pk, action="modification").last()
+        table = ContentType.objects.get_for_model(TypeDocument)
+        entry = EntreeAudit.objects.filter(
+            table=table, objet_id=row.pk, action="modification"
+        ).last()
         self.assertEqual(entry.auteur, self.carriere)
 
     def test_correcting_the_name_keeps_the_groups(self):
@@ -150,7 +154,13 @@ class DemoTests(TestCase):
         self.assertTrue(cmd.confidentiel and cni.confidentiel)
         self.assertEqual(
             set(cmd.groupes_autorises.values_list("name", flat=True)),
-            {"Social", "Chef de service — Social", "Direction RH"},
+            {
+                "Social",
+                "Chef de service — Social",
+                "Administration du personnel",
+                "Chef de service — Administration du personnel",
+                "Direction RH",
+            },
         )
         self.assertFalse(TypeDocument.objects.get(code="CTR").confidentiel)
         count = EntreeAudit.objects.count()

@@ -120,6 +120,18 @@ export function detailEvenement(evenement: EvenementEtat): string {
         : ''
       return [d.type_nom, effet, d.motif].filter(Boolean).join(' · ') + decision
     }
+    case 'absence': {
+      // Absences D16: the type, the days and the reason.
+      const fin = d.date_fin_reelle ?? d.date_fin
+      const jours = d.duree === 1 ? '1 jour' : `${d.duree} jours`
+      const reel = d.date_fin_reelle ? ` (retour anticipé, ${formatDate(d.date_fin)} prévu)` : ''
+      return [
+        `${d.type_nom} du ${formatDate(d.date_debut)} au ${formatDate(fin)}${reel}, ${jours}`,
+        d.motif,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }
   }
 }
 
@@ -137,6 +149,7 @@ export const MODELE_LIBELLE: Record<EvenementEtat['modele'], string> = {
   sortie: 'Sortie',
   sanction: 'Sanction',
   distinction: 'Distinction',
+  absence: 'Absence',
 }
 
 /** One step of the timeline: the rows of one event on one day (D5). */

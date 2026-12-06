@@ -31,7 +31,8 @@ seed = importlib.import_module("apps.referentiels.migrations.0024_types_absence"
 
 
 class SeedTests(TestCase):
-    """A1: the seven types of ADM-02, as D8 says."""
+    """A1: the seven types of ADM-02, as D8 says; « Maladie » is « Retenue sur salaire »
+    since phase 5.2 (absences D18)."""
 
     def test_the_seven_types(self):
         rows = {
@@ -40,10 +41,11 @@ class SeedTests(TestCase):
             for t in TypeAbsence.objects.all()
         }  # fmt: skip
         R, T, N = EffetPaie.REMUNEREE, EffetPaie.TRANSPORT_RETENU, EffetPaie.NON_REMUNEREE
+        S = EffetPaie.RETENUE_SALAIRE
         self.assertEqual(rows, {
             "CA": ("Congé annuel", R, None, "", True, True, None),
             "CC": ("Congé de circonstance", R, None, "", False, True, None),
-            "MAL": ("Maladie", T, 6, "mois", False, True, None),
+            "MAL": ("Maladie", S, 6, "mois", False, True, None),
             "MAT": ("Maternité", T, 3, "mois", False, True, None),
             "MIS": ("Mission", R, None, "", False, True, None),
             "AUT": ("Absence autorisée", R, None, "", False, True, None),
@@ -131,7 +133,7 @@ class RulesTests(Base):
 
     def test_rules_change_while_unused(self):
         mal = TypeAbsence.objects.get(code="MAL")
-        mal.effet_paie = EffetPaie.RETENUE_SALAIRE
+        mal.effet_paie = EffetPaie.TRANSPORT_RETENU
         mal.full_clean()
         mal.save()
 
@@ -146,7 +148,7 @@ class AccessTests(Base):
                 self.assertEqual(response.status_code, 200)
         row = next(r for r in response.json() if r["code"] == "MAL")
         self.assertEqual((row["effet_paie_libelle"], row["duree_max"], row["unite_duree"]),
-                         ("Transport non versé", 6, "mois"))  # fmt: skip
+                         ("Retenue sur salaire", 6, "mois"))  # fmt: skip
         self.assertEqual(self.client_for(None).get(URL).status_code, 401)
 
     def test_editors_create_and_correct_audited(self):

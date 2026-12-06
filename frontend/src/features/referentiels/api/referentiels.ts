@@ -107,6 +107,7 @@ export type Evenement =
   | 'sanction'
   | 'distinction'
   | 'sortie'
+  | 'absence'
   | 'mariage'
   | 'naissance'
   | 'fin_dependance'

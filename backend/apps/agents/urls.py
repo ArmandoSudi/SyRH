@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .absence_views import AbsenceListeViewSet, AbsenceViewSet
 from .carriere_views import (
     AffectationViewSet,
     ClassementViewSet,
@@ -49,6 +50,11 @@ sanctions = SanctionViewSet.as_view({"get": "list", "post": "create"})
 sanction_detail = SanctionViewSet.as_view({"patch": "partial_update"})
 distinctions = DistinctionViewSet.as_view({"get": "list", "post": "create"})
 distinction_detail = DistinctionViewSet.as_view({"patch": "partial_update"})
+absences = AbsenceViewSet.as_view({"get": "list", "post": "create"})
+absence_detail = AbsenceViewSet.as_view({"patch": "partial_update"})
+absence_annulation = AbsenceViewSet.as_view({"post": "annulation"})
+absence_raccourci = AbsenceViewSet.as_view({"post": "raccourci"})
+absences_liste = AbsenceListeViewSet.as_view({"get": "list"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -57,6 +63,7 @@ urlpatterns = [
     path("import/modele/", ModeleView.as_view(), name="agents-import-modele"),
     path("import/verifier/", VerifierView.as_view(), name="agents-import-verifier"),
     path("import/historique/", HistoriqueView.as_view(), name="agents-import-historique"),
+    path("absences/", absences_liste, name="agents-absences-liste"),
     path("<int:agent_pk>/documents/", documents, name="agents-documents"),
     path("<int:agent_pk>/documents/<int:pk>/fichier/", fichier, name="agents-document-fichier"),
     path("<int:agent_pk>/documents/<int:pk>/retrait/", retrait, name="agents-document-retrait"),
@@ -97,6 +104,18 @@ urlpatterns = [
         "<int:agent_pk>/distinctions/<int:pk>/",
         distinction_detail,
         name="agents-distinction-detail",
+    ),
+    path("<int:agent_pk>/absences/", absences, name="agents-absences"),
+    path("<int:agent_pk>/absences/<int:pk>/", absence_detail, name="agents-absence-detail"),
+    path(
+        "<int:agent_pk>/absences/<int:pk>/annulation/",
+        absence_annulation,
+        name="agents-absence-annulation",
+    ),
+    path(
+        "<int:agent_pk>/absences/<int:pk>/raccourci/",
+        absence_raccourci,
+        name="agents-absence-raccourci",
     ),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),

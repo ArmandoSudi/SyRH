@@ -31,7 +31,15 @@ TYPES = [
 # Confidential types and the groups that read them (document storage D13, Q37).
 CHEFS = "Chef de service — "
 CONFIDENTIELS = {
-    "CMD": ("Social", f"{CHEFS}Social", "Direction RH"),
+    # Administration du personnel attaches the certificat to the absence it records
+    # (absences, findings).
+    "CMD": (
+        "Social",
+        f"{CHEFS}Social",
+        "Administration du personnel",
+        f"{CHEFS}Administration du personnel",
+        "Direction RH",
+    ),
     "CNI": (
         "Gestion de carrière",
         f"{CHEFS}Gestion de carrière",
