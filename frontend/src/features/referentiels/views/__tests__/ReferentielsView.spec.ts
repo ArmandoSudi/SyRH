@@ -998,7 +998,15 @@ describe('ReferentielsView', () => {
           '01/01/2015',
           '—',
         ],
-        ['INJ', 'Absence injustifiée Sans validation', 'Non rémunérée', '—', '3 jours', '01/01/2015', '—'],
+        [
+          'INJ',
+          'Absence injustifiée Sans validation',
+          'Non rémunérée',
+          '—',
+          '3 jours',
+          '01/01/2015',
+          '—',
+        ],
       ])
       const effets = wrapper.findAll('[data-test="absences-effet"]')
       expect(effets[0]!.classes()).toContain('p-tag-success')
