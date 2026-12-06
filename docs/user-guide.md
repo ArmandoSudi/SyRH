@@ -212,16 +212,18 @@ you leave a shared computer.
 
 **Référentiels** holds the reference data the other modules rely on: the organisation chart, the
 sites, the job classification, the job functions, the contract types, the supporting documents
-each event requires, the reasons a career stops or is suspended, the banks agents are paid
-through, and the general parameters (age limits, career length). Every profile can open it.
+each event requires, the reasons a career stops or is suspended, the sanction, distinction and
+absence types, the banks agents are paid through, and the general parameters (age limits, career
+length). Every profile can open it.
 
 Most people only read this screen. The editors of a list (see
 [Who changes the reference data](#who-changes-the-reference-data)) also change it here, on every
 tab (see [Change the reference data](#change-the-reference-data)).
 
-The screen has nine tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
-**Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Banques** and
-**Paramètres**. On a narrow window, use the arrows at either end of the tab bar to reach the last
+The screen has thirteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
+**Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Sanctions et
+distinctions**, **Absences**, **Banques**, **Paramètres**, **Circuits de validation** and
+**Alertes**. On a narrow window, use the arrows at either end of the tab bar to reach the last
 ones.
 
 ### Organisation
@@ -417,6 +419,31 @@ Once a type has been used for an agent, these tags can no longer change: close t
 a new one instead. One search box and one **Au** date serve both lists.
 
 ![The Sanctions et distinctions tab](./screenshots/88-referentiels-sanctions.png)
+
+### Absences
+
+The **Absences** tab lists the **types d'absence**: the kinds of leave and absence an agent can
+take, and what each one does to pay. SyRH starts with seven: congé annuel, congé de circonstance,
+maladie, maternité, mission, absence autorisée and absence injustifiée. For each type:
+
+- **Effet sur la paie**: **Rémunérée** (paid in full), **Transport non versé** (the transport
+  allowance is withheld for the days of absence), **Retenue sur salaire** (part of the salary is
+  withheld) or **Non rémunérée** (the days are not paid). The payroll applies it in a later
+  version;
+- **Pièce exigée**: the document an absence of this type must carry, such as the certificat
+  médical for maladie and maternité, or the ordre de mission for a mission. A dash means none;
+- **Durée maximale**: the longest absence of this type, in days or months (6 months for maladie,
+  3 for maternité). A dash means no limit;
+- the tag **Compte sur le congé**: the days come off the agent's annual leave balance (the congé
+  annuel only);
+- the tag **Sans validation**: absences of this type are recorded without going through the
+  validation circuit. By default, every type is validated.
+
+![The Absences tab](./screenshots/96-referentiels-absences.png)
+
+Search by code, name or piece. Change the **Types d'absence au** date to see the list as it was on
+that day. Once absences of a type have been recorded (in a later version), its effect on pay and
+its rules can no longer change: close the type and open a new one instead.
 
 ### Banques
 

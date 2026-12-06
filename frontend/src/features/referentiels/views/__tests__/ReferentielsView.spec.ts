@@ -297,7 +297,7 @@ const ABSENCES: TypeAbsence[] = [
     code: 'MAL',
     nom: 'Congé de maladie',
     effet_paie: 'transport_retenu',
-    effet_paie_libelle: 'Transport retenu',
+    effet_paie_libelle: 'Transport non versé',
     type_document: 3,
     type_document_libelle: 'CMD — Certificat médical',
     duree_max: 6,
@@ -992,7 +992,7 @@ describe('ReferentielsView', () => {
         [
           'MAL',
           'Congé de maladie',
-          'Transport retenu',
+          'Transport non versé',
           'CMD — Certificat médical',
           '6 mois',
           '01/01/2015',
@@ -1308,7 +1308,13 @@ describe('ReferentielsView', () => {
 
       expect(editionApi.creer).toHaveBeenCalledWith(
         'types-absence',
-        expect.objectContaining({ code: 'FOR', nom: 'Formation' }),
+        expect.objectContaining({
+          code: 'FOR',
+          nom: 'Formation',
+          effet_paie: 'remuneree',
+          avec_validation: true,
+          compte_conge: false,
+        }),
       )
       expect(api.fetchTypesAbsence).toHaveBeenCalledTimes(2)
     })

@@ -66,6 +66,9 @@ const SEVERITES: Record<EffetPaie, string> = {
   non_remuneree: 'danger',
 }
 
+// What the database defaults to (D2, D6): a new type is paid and validated until said otherwise.
+const NOUVEAU = { effet_paie: 'remuneree', avec_validation: true }
+
 function duree(row: TypeAbsence): string {
   return row.duree_max === null ? '—' : `${row.duree_max} ${row.unite_duree}`
 }
@@ -111,7 +114,7 @@ const {
       icon="pi pi-plus"
       class="ajouter"
       data-test="absences-ajouter"
-      @click="ouvrir('ajouter')"
+      @click="ouvrir('ajouter', null, NOUVEAU)"
     />
   </div>
 

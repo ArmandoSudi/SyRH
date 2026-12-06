@@ -34,6 +34,7 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeContrat,
     TypeDocument,
     TypeSuspension,
@@ -293,7 +294,9 @@ class AdminTests(TestCase):
             url, {"code": "DRH-NEW", "nom": "Service renommé", "date_ouverture": "2020-01-01"}
         )
         self.assertEqual(response.status_code, 302)
-        entry = EntreeAudit.objects.filter(objet_id=unit.pk, action="modification").get()
+        entry = EntreeAudit.objects.filter(
+            table__model="uniteorganisationnelle", objet_id=unit.pk, action="modification"
+        ).get()
         self.assertEqual(entry.auteur, self.carriere)
 
     def test_rule_errors_show_next_to_the_field(self):
@@ -388,7 +391,9 @@ class ClassificationAdminTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.a1.refresh_from_db()
         self.assertEqual((self.a1.nom, self.a1.categorie), ("Attaché corrigé", self.cd))
-        entry = EntreeAudit.objects.get(objet_id=self.a1.pk, action="modification")
+        entry = EntreeAudit.objects.get(
+            table__model="grade", objet_id=self.a1.pk, action="modification"
+        )
         self.assertEqual(entry.auteur, self.carriere)
 
     def test_echelon_grade_is_read_only_on_change(self):
@@ -1867,7 +1872,7 @@ class DemoPiecesTests(TestCase):
     def test_creates_valid_rows_once(self):
         output = self.run_command()
 
-        self.assertIn("32 créées", output)  # 13 types, 19 requirements
+        self.assertIn("33 créées", output)  # 14 types, 19 requirements
         for model in (TypeDocument, PieceRequise):
             for obj in model.objects.all():
                 obj.full_clean()  # every rule holds
@@ -1891,6 +1896,16 @@ class DemoPiecesTests(TestCase):
             EntreeAudit.objects.filter(table__model__in=["typedocument", "piecerequise"])
             .exclude(auteur=None)
             .exists()
+        )
+
+        # The seeded absence types get their piece (absence types D9).
+        self.assertEqual(
+            dict(
+                TypeAbsence.objects.exclude(type_document=None).values_list(
+                    "code", "type_document__code"
+                )
+            ),
+            {"MAL": "CMD", "MAT": "CMD", "MIS": "ODM"},
         )
 
         before = (PieceRequise.objects.count(), EntreeAudit.objects.count())

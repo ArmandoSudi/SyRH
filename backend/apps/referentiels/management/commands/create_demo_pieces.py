@@ -5,7 +5,7 @@ from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.referentiels.models import Evenement, PieceRequise, TypeDocument
+from apps.referentiels.models import Evenement, PieceRequise, TypeAbsence, TypeDocument
 
 OUVERTURE = date(2015, 1, 1)
 FIN_CASIER = date(2024, 1, 1)
@@ -23,6 +23,7 @@ TYPES = [
     ("JDV", "Jugement de divorce"),
     ("CRF", "Certificat de formation"),
     ("CMD", "Certificat médical"),  # for absence types, phase 5.1
+    ("ODM", "Ordre de mission"),  # for absence types, phase 5.1
     ("DRT", "Décision de retraite"),  # for exit reasons, create_demo_sorties
     ("LDM", "Lettre de démission"),
 ]
@@ -66,6 +67,11 @@ PIECES = [
 ]
 
 
+# The piece each seeded absence type requires (absence types D8, D9). The migration links them
+# only when the document types already exist that day, which they do not on a fresh database.
+PIECES_ABSENCE = {"MAL": "CMD", "MAT": "CMD", "MIS": "ODM"}
+
+
 class Command(BaseCommand):
     help = (
         "Charge des types de pièce et les pièces exigées par événement, pour la démonstration. "
@@ -101,8 +107,20 @@ class Command(BaseCommand):
                 )
                 created += self.report(piece, new)
 
+            self.link_absences(types)
+
         done = f"Pièces de démonstration prêtes : {created} créées."
         self.stdout.write(self.style.SUCCESS(done))
+
+    def link_absences(self, types: dict[str, TypeDocument]) -> None:
+        """Give the open seeded absence types without a piece the one they require."""
+        for code, piece in PIECES_ABSENCE.items():
+            for type_absence in TypeAbsence.objects.filter(
+                code=code, type_document__isnull=True, date_fermeture__isnull=True
+            ):
+                type_absence.type_document = types[piece]
+                type_absence.save()
+                self.stdout.write(f"pièce exigée  {type_absence} : {types[piece]}")
 
     def make_confidential(self, type_document: TypeDocument, noms: tuple[str, ...]) -> None:
         """Flag the type and set its groups, writing nothing when already so."""
