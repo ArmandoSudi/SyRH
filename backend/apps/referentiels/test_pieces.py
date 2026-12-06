@@ -216,7 +216,7 @@ class PieceRequiseConstraintTests(TestCase):
             raw(PieceRequise, **values)
 
     def test_event_is_one_of_the_list(self):
-        self.assert_refused(evenement="absence")
+        self.assert_refused(evenement="conge")
 
     def test_closing_after_opening(self):
         self.assert_refused(evenement=E.MUTATION, date_fermeture=D2015)

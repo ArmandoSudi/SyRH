@@ -216,6 +216,9 @@ DEPENDANT_EDIT_PERMISSIONS = tuple(
     for action in ("view", "add", "change")
 )
 
+# Absences, entered by Administration du personnel, never deleted (absences D9, ADM-01).
+ABSENCE_EDIT_PERMISSIONS = tuple(f"agents.{action}_absence" for action in ("view", "add", "change"))
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -253,9 +256,11 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Gestion de carrière": (
         REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS
     ),
-    "Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS,
+    "Administration du personnel": (
+        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS + ABSENCE_EDIT_PERMISSIONS
+    ),
     "Chef de service — Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS
+        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS + ABSENCE_EDIT_PERMISSIONS
     ),
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,

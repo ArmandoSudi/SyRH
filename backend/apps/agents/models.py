@@ -2307,6 +2307,323 @@ class Distinction(DecisionAgent):
             errors.setdefault("montant", []).append(MONTANT_NUL)
 
 
+# Absences (absences D1 to D7, D12 to D14).
+ABSENCE_AGENT_FIXED = "Une absence ne peut pas passer à un autre agent."
+ABSENCE_NEVER_DELETED = "Une absence n'est jamais supprimée : annulez-la."
+ABSENCE_FIN_AVANT_DEBUT = "Le dernier jour ne peut pas précéder le premier."
+ABSENCE_TROP_LONGUE = "Le type « {nom} » permet {n} {unite} au plus : l'absence en compte {duree}."
+ABSENCE_CHEVAUCHE = (
+    "L'agent est déjà absent sur une partie de ces jours : {type} du {debut} au {fin}."
+)
+ABSENCE_HORS_CONTRAT = "L'agent n'est pas sous contrat sur toute la période."
+ABSENCE_SUSPENDU = "L'agent est en disponibilité ou détaché sur une partie de la période."
+ABSENCE_VALIDEE = (
+    "Cette absence est validée : elle ne se corrige plus ; annulez-la ou raccourcissez-la."
+)
+ABSENCE_ANNULEE = "Cette absence est annulée : elle ne change plus."
+ABSENCE_ANNULATION_INCOMPLETE = "Une annulation porte sa date et son motif."
+ABSENCE_FIN_REELLE_HORS = (
+    "Le retour anticipé se place entre le premier jour et la veille du dernier jour prévu."
+)
+# The fields cancelling and shortening write; they skip the entry rules (D13, D14).
+CHAMPS_SUITE = {"date_annulation", "motif_annulation", "annule_par", "date_fin_reelle",
+                "modifie_par", "date_modification"}  # fmt: skip
+
+
+class StatutAbsence(models.TextChoices):
+    """An absence's status (D12): the operation's, or its own once cancelled."""
+
+    BROUILLON = "brouillon", "Brouillon"
+    SOUMISE = "soumise", "Soumise"
+    A_APPROUVER = "a_approuver", "À approuver"
+    VALIDEE = "validee", "Validée"
+    REJETEE = "rejetee", "Rejetée"
+    ANNULEE = "annulee", "Annulée"
+
+
+class AbsenceQuerySet(BaseQuerySet):
+    def with_statut(self) -> "AbsenceQuerySet":
+        """Annotate `statut` (D12) in SQL, so the list filters on it."""
+        return self.annotate(
+            statut=Case(
+                When(date_annulation__isnull=False, then=Value(StatutAbsence.ANNULEE)),
+                When(operation__isnull=True, then=Value(StatutAbsence.VALIDEE)),
+                default=F("operation__statut"),
+                output_field=models.CharField(),
+            )
+        )
+
+    def comptees(self) -> "AbsenceQuerySet":
+        """The absences that hold their days: not rejected, not cancelled (D6)."""
+        return self.exclude(operation__statut=StatutOperation.REJETEE).filter(
+            date_annulation__isnull=True
+        )
+
+    def with_fin_effective(self) -> "AbsenceQuerySet":
+        """Annotate `fin_absence`, the actual last day: a shortened absence's early return
+        (D14), else its planned last day."""
+        from django.db.models.functions import Coalesce
+
+        return self.annotate(fin_absence=Coalesce("date_fin_reelle", "date_fin"))
+
+
+def couvert_par_contrats(agent_id: int, debut: date, fin: date) -> bool:
+    """Whether the agent's contracts, not rejected, cover every day from debut to fin."""
+    contrats = (
+        Contrat.objects.filter(agent_id=agent_id, date_debut__lte=fin)
+        .exclude(operation__statut=StatutOperation.REJETEE)
+        .order_by("date_debut")
+    )
+    jour = debut
+    for contrat in contrats:
+        if contrat.date_debut > jour:
+            break
+        if contrat.date_fin is None or contrat.date_fin >= fin:
+            return True
+        jour = max(jour, contrat.date_fin + timedelta(days=1))
+    return False
+
+
+class Absence(BaseModel):
+    """An agent's absence of a type, from a first to a last day, both included (absences
+    D1 to D7, ADM-02): its reason, the pieces its type asks for, its operation in the
+    circuit. A type without validation is stored validated, with no operation (D11). A
+    validated absence is cancelled or shortened, never deleted (D13, D14)."""
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="absences"
+    )
+    type = models.ForeignKey(
+        "referentiels.TypeAbsence",
+        verbose_name="type d'absence",
+        on_delete=models.PROTECT,
+        related_name="absences",
+    )
+    date_debut = models.DateField("premier jour")
+    date_fin = models.DateField("dernier jour", help_text="Inclus.")
+    motif = models.TextField("motif", blank=True)
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="absences",
+        help_text="Vide pour un type sans validation : l'absence est validée dès sa saisie.",
+    )
+    date_fin_reelle = models.DateField(
+        "dernier jour effectif",
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="Retour anticipé : le dernier jour d'absence réel, inclus.",
+    )
+    date_annulation = models.DateTimeField(
+        "date de l'annulation", null=True, blank=True, editable=False
+    )
+    motif_annulation = models.TextField("motif de l'annulation", blank=True, editable=False)
+    annule_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="annulée par",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+    )
+    pieces_jointes = GenericRelation(
+        "agents.PieceJointe", content_type_field="content_type", object_id_field="objet_id"
+    )
+
+    objects = AbsenceQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "absence"
+        verbose_name_plural = "absences"
+        ordering = ["-date_debut", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(date_fin__gte=F("date_debut")),
+                name="absence_fin_apres_debut",
+                violation_error_message=ABSENCE_FIN_AVANT_DEBUT,
+            ),
+            models.CheckConstraint(
+                condition=Q(date_fin_reelle__isnull=True)
+                | Q(date_fin_reelle__gte=F("date_debut"), date_fin_reelle__lt=F("date_fin")),
+                name="absence_fin_reelle_dans_absence",
+                violation_error_message=ABSENCE_FIN_REELLE_HORS,
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    date_annulation__isnull=True, motif_annulation="", annule_par__isnull=True
+                )
+                | (Q(date_annulation__isnull=False) & ~Q(motif_annulation="")),
+                name="absence_annulation_complete",
+                violation_error_message=ABSENCE_ANNULATION_INCOMPLETE,
+            ),  # fmt: skip
+        ]
+
+    def __str__(self):
+        nom = self.type.nom if self.type_id else "Absence"
+        debut = fr(self.date_debut) if self.date_debut else "?"
+        fin = fr(self.date_fin) if self.date_fin else "?"
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{nom} du {debut} au {fin} — {matricule}"
+
+    @property
+    def evenement(self) -> str:
+        from apps.referentiels.models import Evenement
+
+        return Evenement.ABSENCE
+
+    @property
+    def date_evenement(self) -> date:
+        return self.date_debut
+
+    @property
+    def piece_exigee(self) -> str:
+        """The type's document is the required piece (D4)."""
+        if self.type_id and self.type.type_document_id:
+            return self.type.type_document.code
+        return ""
+
+    @property
+    def fin_effective(self) -> date | None:
+        """The actual last day: the early return, else the planned one (D14)."""
+        return self.date_fin_reelle or self.date_fin
+
+    @property
+    def duree(self) -> int | None:
+        """The length in calendar days, both ends included, to the actual end (D2)."""
+        fin = self.fin_effective
+        return (fin - self.date_debut).days + 1 if fin and self.date_debut else None
+
+    @property
+    def statut(self) -> str:
+        """D12: cancelled, else validated without an operation, else the operation's; the
+        value with_statut() annotated when there is one."""
+        if "_statut" in self.__dict__:
+            return self.__dict__["_statut"]
+        if self.date_annulation is not None:
+            return StatutAbsence.ANNULEE
+        if self.operation_id is None:
+            return StatutAbsence.VALIDEE
+        return self.operation.statut
+
+    @statut.setter
+    def statut(self, value: str) -> None:
+        self.__dict__["_statut"] = value
+
+    def est_validee(self) -> bool:
+        return self.date_annulation is None and validee(self)
+
+    def check_duree(self, errors: dict[str, list[str]]) -> None:
+        """D5: no longer than the type's maximum, in days or in months."""
+        type_absence = self.type
+        if not type_absence.duree_max:
+            return
+        n = type_absence.duree_max
+        if type_absence.unite_duree == "mois":
+            from .durees import ajoute_mois
+
+            trop = self.date_fin > ajoute_mois(self.date_debut, n) - timedelta(days=1)
+            unite = "mois"
+        else:
+            trop = (self.date_fin - self.date_debut).days + 1 > n
+            unite = "jour" if n == 1 else "jours"
+        if trop:
+            duree = (self.date_fin - self.date_debut).days + 1
+            errors.setdefault("date_fin", []).append(ABSENCE_TROP_LONGUE.format(
+                nom=type_absence.nom, n=n, unite=unite,
+                duree=f"{duree} jour" if duree == 1 else f"{duree} jours",
+            ))  # fmt: skip
+
+    def check_chevauchement(self, errors: dict[str, list[str]]) -> None:
+        """D6: no day shared with another absence of the agent that holds its days."""
+        autres = (
+            Absence.objects.filter(agent_id=self.agent_id)
+            .comptees()
+            .with_fin_effective()
+            .filter(date_debut__lte=self.date_fin, fin_absence__gte=self.date_debut)
+            .select_related("type")
+        )
+        if self.pk:
+            autres = autres.exclude(pk=self.pk)
+        autre = autres.order_by("date_debut").first()
+        if autre is not None:
+            errors.setdefault("date_debut", []).append(ABSENCE_CHEVAUCHE.format(
+                type=autre.type.nom, debut=fr(autre.date_debut), fin=fr(autre.fin_absence)
+            ))  # fmt: skip
+
+    def check_service(self, errors: dict[str, list[str]]) -> None:
+        """D7: under contract, not exited and not suspended on every day."""
+        if not couvert_par_contrats(self.agent_id, self.date_debut, self.date_fin):
+            errors.setdefault("date_debut", []).append(ABSENCE_HORS_CONTRAT)
+        check_apres_sortie(self, self.date_fin, "date_fin", errors)
+        if (
+            self.agent.suspension_au(self.date_debut) is not None
+            or Suspension.objects.filter(
+                VALIDEE,
+                agent_id=self.agent_id,
+                date_debut__gt=self.date_debut,
+                date_debut__lte=self.date_fin,
+            ).exists()
+        ):
+            errors.setdefault("date_debut", []).append(ABSENCE_SUSPENDU)
+
+    def check_figee(self, errors: dict[str, list[str]]) -> None:
+        """A validated or cancelled absence no longer changes but by D13, D14."""
+        if self.pk is None:
+            return
+        old = Absence._base_manager.filter(pk=self.pk).select_related("operation").first()
+        if old is None:
+            return
+        if old.date_annulation is not None:
+            errors.setdefault("__all__", []).append(ABSENCE_ANNULEE)
+        elif validee(old):
+            errors.setdefault("__all__", []).append(ABSENCE_VALIDEE)
+
+    def check_rules(self, update_fields=None) -> None:
+        errors: dict[str, list[str]] = {}
+        champs = set(update_fields or ())
+        if champs and champs <= {"operation", "modifie_par", "date_modification"}:
+            return  # attached to its operation (validation D13)
+        if champs and champs <= CHAMPS_SUITE:
+            return  # cancelled or shortened: annuler() and raccourcir() check (D13, D14)
+        if agent_change(self):
+            errors["agent"] = [ABSENCE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        self.check_figee(errors)
+        if self.date_debut and self.date_fin and self.date_fin < self.date_debut:
+            errors.setdefault("date_fin", []).append(ABSENCE_FIN_AVANT_DEBUT)
+        elif self.date_debut and self.date_fin and self.agent_id and not errors:
+            if self.type_id:
+                if ferme_le(self.type, self.date_debut):
+                    errors.setdefault("type", []).append(
+                        TYPE_FERME.format(ref=self.type.code, jour=fr(self.date_debut))
+                    )
+                self.check_duree(errors)
+            self.check_chevauchement(errors)
+            self.check_service(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules(kwargs.get("update_fields"))
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(ABSENCE_NEVER_DELETED)
+
+
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
 CLASSEMENT_AGENT_FIXED = "Un classement ne peut pas passer à un autre agent."
 CLASSEMENT_NEVER_DELETED = "Un classement n'est jamais supprimé : corrigez-le."
@@ -3242,7 +3559,7 @@ class Document(BaseModel):
 # The event models wired so far; later phases add theirs (D7).
 MODELES_EVENEMENT = ("contrat", "affectation", "classement", "conjoint", "enfant",
                      "findependance", "interim", "suspension", "reprise", "sortie",
-                     "sanction", "distinction")  # fmt: skip
+                     "sanction", "distinction", "absence")  # fmt: skip
 LIEN_DOUBLON = "Cette pièce est déjà jointe à cet événement."
 LIEN_AUTRE_AGENT = "Cette pièce appartient au dossier d'un autre agent."
 LIEN_PIECE_RETIREE = "Une pièce retirée ne peut pas être jointe."
