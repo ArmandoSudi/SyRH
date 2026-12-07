@@ -127,6 +127,11 @@ JOUR_FERIE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_jourferie" for action in ("view", "add", "change")
 )
 
+# Editing the overtime rates, never deleted (overtime D3): the usual reference editors.
+MAJORATION_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_majorationheures" for action in ("view", "add", "change")
+)
+
 # Editing the general parameters, never deleted (general parameters D12, D13).
 PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
@@ -148,6 +153,7 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + TYPE_ALERTE_EDIT_PERMISSIONS
     + TYPE_ABSENCE_EDIT_PERMISSIONS
     + JOUR_FERIE_EDIT_PERMISSIONS
+    + MAJORATION_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them

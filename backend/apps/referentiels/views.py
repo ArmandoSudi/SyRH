@@ -14,6 +14,7 @@ from .models import (
     Fonction,
     Grade,
     JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     PieceRequise,
@@ -34,6 +35,7 @@ from .serializers import (
     FonctionSerializer,
     GradeSerializer,
     JourFerieSerializer,
+    MajorationHeuresSerializer,
     MotifSortieSerializer,
     ParametreSerializer,
     PeriodeSerializer,
@@ -195,6 +197,13 @@ class JourFerieViewSet(EditionMixin, ClassificationViewSet):
 
     serializer_class = JourFerieSerializer
     queryset = JourFerie.objects.all()
+
+
+class MajorationHeuresViewSet(EditionMixin, ClassificationViewSet):
+    """Overtime rates in band order (overtime D3), edited by the reference editors."""
+
+    serializer_class = MajorationHeuresSerializer
+    queryset = MajorationHeures.objects.all()
 
 
 class ParametreViewSet(EditionMixin, ClassificationViewSet):

@@ -12,6 +12,7 @@ from .models import (
     Fonction,
     Grade,
     JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     PieceRequise,
@@ -296,6 +297,15 @@ class JourFerieAdmin(BaseModelAdmin, admin.ModelAdmin):
     list_filter = [OuvertFilter]
     search_fields = ["nom"]
     fields = ["nom", "jour", "mois", "annee", "date_ouverture", "date_fermeture"]
+
+
+@admin.register(MajorationHeures)
+class MajorationHeuresAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Overtime rates (overtime D3), edited by the reference editors."""
+
+    list_display = ["tranche", "taux", "date_ouverture", "date_fermeture"]
+    list_filter = [OuvertFilter, "tranche"]
+    fields = ["tranche", "taux", "date_ouverture", "date_fermeture"]
 
 
 @admin.register(Banque)

@@ -40,7 +40,9 @@ class ConfidentielModelTests(TestCase):
     def test_set_groupes_is_audited(self):
         auteur = member("chef", "Gestion de carrière")
         self.cmd.set_groupes([self.social], auteur=auteur)
-        entry = EntreeAudit.objects.filter(objet_id=self.cmd.pk, action="modification").last()
+        entry = EntreeAudit.objects.filter(
+            table__model="typedocument", objet_id=self.cmd.pk, action="modification"
+        ).last()
         self.assertEqual(entry.auteur, auteur)
         self.assertEqual(entry.changements[0]["champ"], "groupes_autorises")
         self.assertEqual(entry.changements[0]["ajoutes"], ["Social"])

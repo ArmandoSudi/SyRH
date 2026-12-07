@@ -1714,6 +1714,87 @@ class JourFerie(BaseModel):
         super().save(**kwargs)
 
 
+class TrancheHeures(models.TextChoices):
+    """The overtime bands, in display order (overtime D1). The frontend mirrors this list."""
+
+    JOUR = "jour", "Jour ouvrable"
+    NUIT = "nuit", "Nuit"
+    REPOS = "repos", "Repos hebdomadaire"
+    FERIE = "ferie", "Jour férié"
+
+
+MAJORATION_EN_DOUBLE = "Un taux est déjà ouvert pour cette tranche sur cette période."
+MAJORATION_MAX = 300
+
+
+class MajorationHeures(BaseModel):
+    """The dated percentage added to an hour of one overtime band (overtime D3).
+
+    One rate per band at a time. Nothing reads it yet: pay applies it in Milestone 6, and
+    a band without a rate still collects its hours.
+    """
+
+    module = "referentiels"
+
+    Tranche = TrancheHeures
+
+    tranche = models.CharField("tranche", max_length=10, choices=TrancheHeures.choices)
+    taux = models.PositiveSmallIntegerField(
+        "majoration (%)",
+        validators=[MaxValueValidator(MAJORATION_MAX)],
+        help_text=f"De 0 à {MAJORATION_MAX} %, en plus du taux horaire.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le taux ne s'applique plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "majoration des heures supplémentaires"
+        verbose_name_plural = "majorations des heures supplémentaires"
+        # The bands in the order of D1, then the opening date.
+        ordering = [
+            Case(
+                *(When(tranche=v, then=Value(i)) for i, v in enumerate(TrancheHeures.values)),
+                output_field=models.IntegerField(),
+            ),
+            "date_ouverture",
+        ]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("majorationheures_fermeture_apres_ouverture"),
+            unique_per_period(
+                "majorationheures_unique_par_periode", "tranche", message=MAJORATION_EN_DOUBLE
+            ),
+            models.CheckConstraint(
+                condition=Q(tranche__in=TrancheHeures.values),
+                name="majorationheures_tranche_valide",
+                violation_error_message="Tranche inconnue.",
+            ),
+            models.CheckConstraint(
+                condition=Q(taux__gte=0, taux__lte=MAJORATION_MAX),
+                name="majorationheures_taux_valide",
+                violation_error_message=f"La majoration va de 0 à {MAJORATION_MAX} %.",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tranche_display()} : {self.taux} %"
+
+    def clean(self):
+        super().clean()
+        check_closing_after_opening(self)
+
+    def save(self, **kwargs):
+        check_closing_after_opening(self)
+        super().save(**kwargs)
+
+
 class Cle(models.TextChoices):
     """The general parameters later phases read, in display order (general parameters D2).
     The frontend mirrors this list."""
@@ -1727,6 +1808,9 @@ class Cle(models.TextChoices):
     ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
     MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
     JOURS_BASE_PAIE = "jours_base_paie", "Jours de paie d'un mois complet"
+    NUIT_DEBUT = "nuit_debut", "Début de la nuit, pour les heures supplémentaires"
+    NUIT_FIN = "nuit_fin", "Fin de la nuit, pour les heures supplémentaires"
+    PLAFOND_HEURES_SUP = "plafond_heures_sup", "Plafond mensuel d'heures supplémentaires"
 
 
 class Definition(NamedTuple):
@@ -1746,6 +1830,10 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
     Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
     Cle.JOURS_BASE_PAIE: Definition("jours", 20, 31),  # days of absence for pay D6
+    # Overtime D4: these bounds keep the night across midnight.
+    Cle.NUIT_DEBUT: Definition("h", 17, 23),
+    Cle.NUIT_FIN: Definition("h", 3, 8),
+    Cle.PLAFOND_HEURES_SUP: Definition("h", 1, 200),  # overtime D5; no value, no ceiling
 }
 
 

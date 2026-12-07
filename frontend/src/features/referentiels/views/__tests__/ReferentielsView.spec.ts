@@ -435,6 +435,9 @@ describe('ReferentielsView', () => {
     vi.mocked(api.fetchTypesDistinction).mockResolvedValue(DISTINCTIONS)
     vi.mocked(api.fetchTypesAbsence).mockResolvedValue(ABSENCES)
     vi.mocked(api.fetchJoursFeries).mockResolvedValue(FERIES)
+    vi.mocked(api.fetchMajorationsHeures).mockResolvedValue([
+      { id: 1, tranche: 'repos', tranche_libelle: 'Repos hebdomadaire', taux: 60, ...PERIODE },
+    ])
     vi.mocked(api.fetchBanques).mockResolvedValue(BANQUES)
     vi.mocked(api.fetchParametres).mockResolvedValue(PARAMETRES)
   })
@@ -1099,6 +1102,23 @@ describe('ReferentielsView', () => {
     })
   })
 
+  describe('overtime tab', () => {
+    it('lists the four bands in order, with "Non renseigné" without a rate', async () => {
+      useReferentielsStore().onglet = 'majorations'
+      const wrapper = await mountView()
+
+      const rows = wrapper
+        .findAll('[data-test="majorations"] tbody tr')
+        .map((tr) => tr.findAll('td').map((td) => td.text()))
+      expect(rows.map((row) => [row[0], row[2]])).toEqual([
+        ['Jour ouvrable', 'Non renseigné'],
+        ['Nuit', 'Non renseigné'],
+        ['Repos hebdomadaire', '60 %'],
+        ['Jour férié', 'Non renseigné'],
+      ])
+    })
+  })
+
   describe('banks tab', () => {
     function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
       return wrapper
@@ -1110,10 +1130,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'banques'
     })
 
-    it('comes after the holidays tab', async () => {
+    it('comes after the overtime tab', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(9, 11)).toEqual(['Jours fériés', 'Banques'])
+      expect(tabs.slice(9, 12)).toEqual(['Jours fériés', 'Heures supplémentaires', 'Banques'])
     })
 
     it('lists the banks of today with their SWIFT/BIC, or a dash', async () => {
@@ -1179,7 +1199,7 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(14)
+      expect(tabs).toHaveLength(15)
       expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
     })
 
@@ -1197,6 +1217,9 @@ describe('ReferentielsView', () => {
         ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
         ['Congés de maladie en 12 mois avant une alerte', 'Non renseigné', '', ''],
         ["Jours de paie d'un mois complet", 'Non renseigné', '', ''],
+        ['Début de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
+        ['Fin de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
+        ["Plafond mensuel d'heures supplémentaires", 'Non renseigné', '', ''],
       ])
     })
 
