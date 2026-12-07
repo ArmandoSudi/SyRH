@@ -96,7 +96,7 @@ class ConfidentielApiTests(EditionTestCase):
 
     def test_list_exposes_the_new_fields(self):
         self.create(confidentiel=True, groupes_autorises=[self.social.pk])
-        row = self.api.get(TYPES).json()[0]
+        row = next(r for r in self.api.get(TYPES).json() if r["code"] == "CMD")
         self.assertTrue(row["confidentiel"])
         self.assertEqual(row["groupes_autorises"], [self.social.pk])
         self.assertEqual(row["groupes_autorises_noms"], ["Social"])

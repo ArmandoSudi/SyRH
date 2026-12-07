@@ -35,6 +35,7 @@ class TypeOperation(models.TextChoices):
     ABSENCE = "absence", "Absence"  # absences D1, D9
     SOLDE_CONGE = "solde_conge", "Solde initial de congé"  # annual leave D10
     RELEVE_ABSENCES = "releve_absences", "Relevé des absences"  # days of absence for pay D8
+    HEURES_SUP = "heures_sup", "Heures supplémentaires"  # overtime D10
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6

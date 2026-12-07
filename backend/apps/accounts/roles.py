@@ -231,6 +231,11 @@ DEPENDANT_EDIT_PERMISSIONS = tuple(
 # Absences, entered by Administration du personnel, never deleted (absences D9, ADM-01).
 ABSENCE_EDIT_PERMISSIONS = tuple(f"agents.{action}_absence" for action in ("view", "add", "change"))
 
+# Overtime, by the same people, never deleted (overtime D18, ADM-09).
+HEURES_SUP_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_heuressup" for action in ("view", "add", "change")
+)
+
 # Opening leave balances, by the same people, never deleted (annual leave D10, D13).
 SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_soldeconge" for action in ("view", "add", "change")
@@ -286,6 +291,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
+        + HEURES_SUP_EDIT_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
@@ -294,6 +300,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
+        + HEURES_SUP_EDIT_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS

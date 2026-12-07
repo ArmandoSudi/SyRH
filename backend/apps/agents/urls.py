@@ -16,6 +16,7 @@ from .conge_views import ApercuCongeView, CongesView, PlanningCongesView, SoldeC
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
+from .heures_sup_views import ApercuHeuresView, HeuresSupListeViewSet, HeuresSupViewSet
 from .import_views import HistoriqueView, ImporterView, ModeleView, VerifierView
 from .maladie_views import ApercuMaladieView, ApercuMaterniteView, MaladiesView
 from .releve_views import AbsencesPaieView, SoumettreReleveView
@@ -60,6 +61,10 @@ absence_annulation = AbsenceViewSet.as_view({"post": "annulation"})
 absence_raccourci = AbsenceViewSet.as_view({"post": "raccourci"})
 absence_naissance = AbsenceViewSet.as_view({"post": "naissance"})
 absences_liste = AbsenceListeViewSet.as_view({"get": "list"})
+heures_liste = HeuresSupListeViewSet.as_view({"get": "list", "post": "create"})
+heures = HeuresSupViewSet.as_view({"get": "list"})
+heures_detail = HeuresSupViewSet.as_view({"patch": "partial_update"})
+heures_annulation = HeuresSupViewSet.as_view({"post": "annulation"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -69,6 +74,15 @@ urlpatterns = [
     path("import/verifier/", VerifierView.as_view(), name="agents-import-verifier"),
     path("import/historique/", HistoriqueView.as_view(), name="agents-import-historique"),
     path("absences/", absences_liste, name="agents-absences-liste"),
+    path("heures-sup/", heures_liste, name="agents-heures-sup-liste"),
+    path("heures-sup/apercu/", ApercuHeuresView.as_view(), name="agents-heures-sup-apercu"),
+    path("<int:agent_pk>/heures-sup/", heures, name="agents-heures-sup"),
+    path("<int:agent_pk>/heures-sup/<int:pk>/", heures_detail, name="agents-heures-sup-detail"),
+    path(
+        "<int:agent_pk>/heures-sup/<int:pk>/annulation/",
+        heures_annulation,
+        name="agents-heures-sup-annulation",
+    ),
     path("absences/saisie/", SaisieMoisView.as_view(), name="agents-absences-saisie"),
     path("absences/paie/", AbsencesPaieView.as_view(), name="agents-absences-paie"),
     path("absences/paie/soumettre/", SoumettreReleveView.as_view(), name="agents-releve-soumettre"),

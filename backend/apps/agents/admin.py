@@ -17,6 +17,7 @@ from .models import (
     Document,
     Enfant,
     FinDependance,
+    HeuresSup,
     ImportDossiers,
     Interim,
     PieceJointe,
@@ -567,6 +568,27 @@ class PieceJointeAdmin(BaseModelAdmin, admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(HeuresSup)
+class HeuresSupAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Overtime, read-only: entered, corrected and cancelled in the app (overtime D10)."""
+
+    list_display = ["agent", "date", "heure_debut", "heure_fin", "autorise_par"]
+    list_select_related = ["agent"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    fields = ["agent", "date", "heure_debut", "heure_fin", "travail", "date_autorisation",
+              "autorise_par", "document", "operation", "date_annulation", "motif_annulation",
+              "annule_par"]  # fmt: skip
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
 
