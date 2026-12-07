@@ -498,7 +498,9 @@ The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
 - **Années d'ancienneté pour un jour de congé en plus**: one more day of leave a year for
   each such number of years of seniority (5 by default);
 - **Congés de maladie en 12 mois avant une alerte**: the number of separate sick leaves in 12
-  months that opens the « Congés de maladie répétés » alert (3 by default).
+  months that opens the « Congés de maladie répétés » alert (3 by default);
+- **Jours de paie d'un mois complet**: the days counted for an agent absent a whole month (26 by
+  default, as on the payslip).
 
 These values will be used by the dependants, retirement and payroll features of later versions.
 A parameter shown as **Non renseigné** has no value at that date.
@@ -1109,14 +1111,68 @@ Once the leave is validated, **Date de naissance** on the card records or correc
 date, and **Retour anticipé** an early return. Only Administration du personnel, Social, their
 heads of service and the Direction RH see the birth dates.
 
-**The month for pay.** **Maladie et maternité** in the menu lists the validated sick and
-maternity leave of a month, for Administration du personnel, Rémunération, their heads of service
-and the Direction RH: the agent, the leave, its days in that month and its effect on pay. Choose a
-**Service** (sub-units included) and move from month to month with the arrows. A leave over two
-months shows in both, each with its own days. The list is live: a leave shortened or cancelled
-later changes a past month too. Click an agent to open their summary at the **Absences** card.
+Their days for pay are on the **Absences pour la paie** page, below.
 
-![The Maladie et maternité page](./screenshots/107-maladie-maternite.png)
+### The days of absence for pay (Absences pour la paie)
+
+**Absences pour la paie** in the menu shows, for a month, the days of absence that change each
+agent's pay. Administration du personnel, Rémunération, their heads of service and the Direction
+RH read it. Nothing is typed there: the days come from the validated absences.
+
+![The Absences pour la paie page](./screenshots/107-absences-paie.png)
+
+How the days are counted:
+
+- only absences that change pay count: **Non rémunérée**, **Retenue sur salaire** and **Transport
+  non versé**. Paid absences are left out;
+- Monday to Saturday, without Sundays and public holidays. The calendar days are shown next to
+  them. An absence recorded Monday to Friday counts 5 days; run it to Saturday to count 6;
+- an agent absent the whole month counts 26 days, whatever the month's length. An agent who worked
+  at least one day never counts more than 25. The 26 is the parameter **Jours de paie d'un mois
+  complet**.
+
+Choose a **Service** (sub-units included) and move from month to month with the arrows.
+
+**Submit the statement.** Once the month is complete, Administration du personnel or its head of
+service clicks **Soumettre le relevé**. The statement covers the whole ARPTC, whatever service is
+shown. If some absences are not validated yet, SyRH lists them: they are not counted, but do not
+block the statement.
+
+![Submitting the statement, with two absences not validated yet](./screenshots/108-releve-soumettre.png)
+
+The figures are then fixed. The author's superior validates or rejects the statement on the
+**Validations** page, where the month's name opens the figures.
+
+- **Validated**: the figures are those Rémunération uses.
+- **Rejected**: the reason shows on the page. Correct the absences, then click **Soumettre le
+  relevé** again; any colleague of the service can do it.
+
+The first statement can be for this month or any earlier one: choose it with care, since the
+months before it can no longer be submitted. Then one statement follows another, without a gap.
+
+**Corrections.** When an absence of a month already validated is recorded late, shortened or
+cancelled, the fixed figures do not change. The difference appears under **Corrections des mois
+précédents** in the next statement, as plus or minus days, once only.
+
+### Record a month's absences for a service (Saisie du mois)
+
+For Administration du personnel and its head of service. On **Absences pour la paie**, click
+**Saisie du mois**, choose a service, then the type of absence. Click the days each agent was
+absent, then **Enregistrer et soumettre**.
+
+![The Saisie du mois grid, with four days chosen for two agents](./screenshots/109-saisie-mois.png)
+
+- Days that follow each other become one absence. A Sunday or a holiday between two days does not
+  separate them; a Saturday left out does.
+- Absences already recorded are in violet, hatched until validated. They cannot be clicked, nor can
+  Sundays and holidays.
+- All the absences are saved and submitted together. If one is refused, nothing is saved and SyRH
+  says which agent and why.
+- The grid offers the types that need no piece: **Absence autorisée** and **Absence injustifiée** by
+  default. Sick, maternity and annual leave are recorded on the agent's summary.
+- The service and the month are locked while days are chosen: save, or click **Tout effacer**.
+
+Your superior then validates each absence on the **Validations** page.
 
 ### The absences of every agent (Absences)
 

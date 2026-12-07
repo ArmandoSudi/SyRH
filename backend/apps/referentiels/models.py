@@ -1726,6 +1726,7 @@ class Cle(models.TextChoices):
     JOURS_CONGE_MOIS = "jours_conge_mois", "Jours de congé acquis par mois de service"
     ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
     MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
+    JOURS_BASE_PAIE = "jours_base_paie", "Jours de paie d'un mois complet"
 
 
 class Definition(NamedTuple):
@@ -1744,6 +1745,7 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.JOURS_CONGE_MOIS: Definition("jours", 1, 3),  # annual leave D5
     Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
     Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
+    Cle.JOURS_BASE_PAIE: Definition("jours", 20, 31),  # days of absence for pay D6
 }
 
 

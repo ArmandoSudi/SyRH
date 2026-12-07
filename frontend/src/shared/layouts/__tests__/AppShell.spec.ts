@@ -92,7 +92,7 @@ describe('AppShell', () => {
 
   it('shows the sick and maternity leave of the month to its readers only', async () => {
     const { wrapper } = await mountAs([MODULE_PERMISSIONS.agents, 'agents.view_absences_paie'])
-    expect(menu(wrapper)).toContain('/agents/maladie-maternite')
+    expect(menu(wrapper)).toContain('/agents/absences-paie')
   })
 
   it('shows the technical pages to the system administrator', async () => {

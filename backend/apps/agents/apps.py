@@ -11,10 +11,13 @@ class AgentsConfig(AppConfig):
         from . import alertes  # noqa: F401  registers the agents' alert kinds
         from .conges import approbation_conge
         from .maladies import approbation_maladie
+        from .releves import verifier_releve
         from .validation import verifier_pieces
 
         if verifier_pieces not in services.verifications:
             services.verifications.append(verifier_pieces)
+        if verifier_releve not in services.verifications:
+            services.verifications.append(verifier_releve)
         if approbation_conge not in services.approbations:
             services.approbations.append(approbation_conge)
         if approbation_maladie not in services.approbations:

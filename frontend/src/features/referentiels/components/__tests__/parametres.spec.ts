@@ -32,14 +32,15 @@ describe('buildParametres', () => {
       'Non renseigné',
       'Non renseigné',
       'Non renseigné',
+      'Non renseigné',
     ])
   })
 
   it('keeps a row whose key the client does not know yet, at the end', () => {
     const lignes = buildParametres([row(9, 'age_pivot', 'Âge pivot', 62)])
-    expect(lignes).toHaveLength(9)
-    expect(lignes[8]).toMatchObject({ cle: 'age_pivot', libelle: 'Âge pivot' })
-    expect(valeurLibelle(lignes[8]!)).toBe('62 ans')
+    expect(lignes).toHaveLength(10)
+    expect(lignes[9]).toMatchObject({ cle: 'age_pivot', libelle: 'Âge pivot' })
+    expect(valeurLibelle(lignes[9]!)).toBe('62 ans')
   })
 
   it('shows the unit of each key', () => {

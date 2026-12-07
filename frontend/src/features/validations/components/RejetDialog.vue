@@ -6,6 +6,7 @@ import Message from 'primevue/message'
 import Textarea from 'primevue/textarea'
 
 import { rejeter, type Operation } from '@/features/validations/api/validations'
+import { objetOperation } from '@/features/validations/components/objet'
 import { ApiError, type FieldErrors } from '@/shared/utils/http'
 
 /** "Rejeter" (validation workflow D7, D20): the reason is mandatory and goes to the author. */
@@ -63,9 +64,9 @@ async function envoyer() {
   >
     <div class="form">
       <p v-if="operation" class="sy-muted">
-        {{ operation.type_libelle }} de {{ operation.agent.nom }} ({{ operation.agent.matricule }})
-        retourne à son auteur, {{ operation.auteur?.nom ?? '—' }}, avec votre motif. Il pourra la
-        corriger et la soumettre à nouveau.
+        {{ operation.type_libelle }} : {{ objetOperation(operation) }}. La saisie retourne à son
+        auteur, {{ operation.auteur?.nom ?? '—' }}, avec votre motif. Il pourra la corriger et la
+        soumettre à nouveau.
       </p>
       <label class="field">
         <span>Motif du rejet</span>

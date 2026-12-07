@@ -121,8 +121,10 @@ in SyRH.
   leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`). SyRH
   sets the last day of a maternity leave; sick leave adds up over 12 months and goes on to the
   Direction RH past six; the « Maladie et maternité » page for pay; three alerts.
-- [ ] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock
-  interface (`ADM-01`, `Q14`).
+- [x] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock
+  interface (`ADM-01`, `ADM-07`, `Q14`). Days counted Monday to Saturday from the validated
+  absences, 26 for a full month; a monthly statement, validated and frozen, with later changes
+  corrected in the next one; the « Saisie du mois » grid.
 - [ ] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
   `ADM-10`).
 - [ ] **5.7 Monthly attendance report** (`ADM-08`).

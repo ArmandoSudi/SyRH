@@ -27,6 +27,7 @@ function operation(overrides: Partial<api.Operation> = {}): api.Operation {
     statut: 'soumise',
     statut_libelle: 'Soumise',
     agent: { id: 7, matricule: 'AR/0007/26', nom: 'Mukendi Patrick' },
+    mois: null,
     auteur: { id: 2, nom: 'Kabongo Élodie' },
     etape: 'validation',
     unite: { id: 3, code: 'BCAR', nom: 'Bureau carrières' },
@@ -65,6 +66,7 @@ async function mountView(component: object = ValidationsView) {
       { path: '/', component: { template: '<div />' } },
       { path: '/agents/:id', name: 'agents-fiche', component: { template: '<div />' } },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
+      { path: '/paie', name: 'agents-absences-paie', component: { template: '<div />' } },
     ],
   })
   await router.push('/')
@@ -129,6 +131,19 @@ describe('ValidationsView', () => {
     await flushPromises()
     const dialog = document.querySelector('[data-test="validation-dialog-motif"]')
     expect(dialog?.textContent).toContain(motif)
+  })
+
+  it('names the month of an absence statement, which has no agent', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_libelle: 'Relevé des absences', agent: null, mois: '2026-11' }),
+    ])
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').text()).toBe('novembre 2026')
+    expect(wrapper.text()).not.toContain('Voir les pièces')
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test="validation-dialog"]')
+    expect(dialog?.textContent).toContain('novembre 2026')
   })
 
   it('hides Suivi outside the Direction RH', async () => {

@@ -31,7 +31,14 @@ the work is merged.
   Direction RH: each month's validated leave with its days and effect on pay.
 - Three alerts: sick leave limit near, return from maternity leave, repeated sick leave (a new
   parameter, 3 in 12 months). `create_demo_maladies` joins the demo loop in `docs/deployment.md`.
-<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 4d04493 2186b94 0e6c17c e558d53 25ff990 c96b135 69bf628 -->
+- Days of absence for pay (roadmap 5.5): the days that change each agent's pay, counted Monday to
+  Saturday from the validated absences, holidays left out, 26 for a full month (a new parameter,
+  « Jours de paie d'un mois complet »). Run `migrate`.
+- A monthly absence statement: submitted by Administration du personnel, validated by the superior,
+  then frozen; later changes come as plus or minus days in the next statement.
+- « Absences pour la paie » replaces « Maladie et maternité » in the menu. Its « Saisie du mois »
+  grid records the absences of a whole service in clicks. `create_demo_releves` joins the demo loop.
+<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 4d04493 2186b94 0e6c17c e558d53 25ff990 c96b135 69bf628 7742f27 1155a8b f0cbb77 4e1c1eb 00338e2 -->
 
 ## 2026-12-06
 

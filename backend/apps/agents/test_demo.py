@@ -673,3 +673,26 @@ class DemoMaladiesTests(TestCase):
         out = StringIO()
         call_command("create_demo_maladies", stdout=out)
         self.assertIn("0 créés", out.getvalue())
+
+
+class DemoRelevesTests(TestCase):
+    """The demo absence statement (days of absence for pay, group 5): last month validated, this
+    month with a correction up, a correction down and a pending absence."""
+
+    @override_settings(DEBUG=True)
+    def test_statement_and_corrections_once(self):
+        from . import releves
+        from .models import ReleveAbsences
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        # The demo exits and suspensions need the reference data of create_demo_sorties.
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_maladies", stdout=StringIO())
+        call_command("create_demo_releves", stdout=StringIO())
+        self.assertEqual(ReleveAbsences.objects.get().operation.statut, "validee")
+        ce_mois = timezone.localdate().replace(day=1)
+        self.assertEqual(releves.blocage(ce_mois), "")
+        self.assertEqual(len(releves.corrections(ce_mois)), 2)
+        out = StringIO()
+        call_command("create_demo_releves", stdout=out)
+        self.assertIn("0 créé", out.getvalue())

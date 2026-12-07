@@ -1,0 +1,159 @@
+"""The monthly statement of absences for pay (days of absence for pay D7 to D13, ADM-07).
+
+A submission stores the month's days and the corrections of the months already validated, then
+goes through the validation circuit. What the stored lines give for a month, corrections
+included, is what pay has received: a difference with today's count is sent once, in the next
+statement.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+
+from django.core.exceptions import ValidationError
+from django.db import connection, transaction
+from django.db.models import Sum
+from django.utils import timezone
+
+from apps.validations import services
+from apps.validations.models import EN_COURS, Operation, StatutOperation, TypeOperation
+
+from .jours_paie import EFFETS, Compte, decompte, fin_du_mois, mois_suivant, unites_au
+from .models import LigneReleve, ReleveAbsences
+
+S = StatutOperation
+VERROU = 0x53795248_0505  # pg_advisory_xact_lock key: "SyRH" + 5.5
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+        "octobre", "novembre", "décembre")  # fmt: skip
+
+MOIS_FUTUR = "Ce mois n'a pas encore commencé : son relevé ne peut pas être soumis."
+EN_ATTENTE = "Le relevé {mois} attend sa validation."
+DEJA_VALIDE = "Le relevé de ce mois est déjà transmis à la paie."
+AVANT_PREMIER = "Ce mois précède le premier relevé transmis à la paie."
+HORS_ORDRE = "Le prochain relevé à soumettre est celui {mois}."
+REJETE = "Ce relevé rejeté est conservé : soumettez le mois depuis « Absences pour la paie »."
+
+
+def du_mois(mois: date) -> str:
+    """« de mai 2025 », « d'avril 2025 »."""
+    nom = MOIS[mois.month - 1]
+    return f"{"d'" if nom[0] in 'ao' else 'de '}{nom} {mois.year}"
+
+
+@dataclass
+class Ligne:
+    """An agent's days of one effect, computed or read from a statement."""
+
+    agent_id: int
+    mois: date
+    effet_paie: str
+    jours: int
+    calendaires: int
+    unite_id: int | None = None
+    absences: list[dict] = field(default_factory=list)
+
+
+def releve_de(mois: date) -> ReleveAbsences | None:
+    """The month's current statement, rejected or not."""
+    return (
+        ReleveAbsences.objects.filter(mois=mois, remplace=False)
+        .select_related("operation__auteur__agent")
+        .first()
+    )
+
+
+def valides():
+    return ReleveAbsences.objects.filter(operation__statut=S.VALIDEE)
+
+
+def blocage(mois: date) -> str:
+    """Why the month cannot be submitted now; empty when it can (D10)."""
+    if mois > timezone.localdate():
+        return MOIS_FUTUR
+    attente = ReleveAbsences.objects.filter(operation__statut__in=EN_COURS).first()
+    if attente is not None:
+        return EN_ATTENTE.format(mois=du_mois(attente.mois))
+    transmis = sorted(valides().values_list("mois", flat=True))
+    if not transmis or mois == mois_suivant(transmis[-1]):
+        return ""
+    if mois in transmis:
+        return DEJA_VALIDE
+    if mois < transmis[0]:
+        return AVANT_PREMIER
+    return HORS_ORDRE.format(mois=du_mois(mois_suivant(transmis[-1])))
+
+
+def _lignes(mois: date, agents: dict[int, dict[str, Compte]]) -> list[Ligne]:
+    unites = unites_au(agents, fin_du_mois(mois))
+    return [
+        Ligne(agent_id, mois, effet, compte.jours, compte.calendaires, unites.get(agent_id),
+              compte.absences)
+        for agent_id, comptes in agents.items()
+        for effet, compte in comptes.items()
+    ]  # fmt: skip
+
+
+def lignes_du_mois(mois: date) -> list[Ligne]:
+    return _lignes(mois, decompte(mois, mois)[mois])
+
+
+def corrections(mois: date) -> list[Ligne]:
+    """D12: what today's count of the validated months before `mois` adds to or takes from
+    what their statements gave."""
+    transmis = sorted(valides().filter(mois__lt=mois).values_list("mois", flat=True))
+    if not transmis:
+        return []
+    donne: dict[date, dict[tuple[int, str], tuple[int, int]]] = defaultdict(dict)
+    sommes = (
+        LigneReleve.objects.filter(releve__operation__statut=S.VALIDEE)
+        .order_by()
+        .values("mois", "agent_id", "effet_paie")
+        .annotate(j=Sum("jours"), c=Sum("calendaires"))
+    )
+    for s in sommes:
+        donne[s["mois"]][s["agent_id"], s["effet_paie"]] = (s["j"], s["c"])
+    actuel = decompte(transmis[0], transmis[-1])
+    resultat = []
+    for m in transmis:
+        ecarts: dict[int, dict[str, Compte]] = {}
+        cles = set(donne[m]) | {(a, e) for a, comptes in actuel[m].items() for e in comptes}
+        for agent_id, effet in sorted(cles, key=lambda c: (c[0], EFFETS.index(c[1]))):
+            compte = actuel[m].get(agent_id, {}).get(effet, Compte())
+            jours, calendaires = donne[m].get((agent_id, effet), (0, 0))
+            ecart = (compte.jours - jours, compte.calendaires - calendaires)
+            if ecart != (0, 0):
+                ecarts.setdefault(agent_id, {})[effet] = Compte(*ecart, compte.absences)
+        resultat += _lignes(m, ecarts)
+    return resultat
+
+
+@transaction.atomic
+def soumettre(mois: date, auteur) -> ReleveAbsences:
+    """D7 to D10: freeze the month's days and the corrections, and send them to the author's
+    superior. Submissions run one at a time."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU])
+    motif = blocage(mois)
+    if motif:
+        raise ValidationError(motif)
+    rejete = releve_de(mois)
+    if rejete is not None:
+        rejete.remplace = True
+        rejete.modifie_par = auteur
+        rejete.save(update_fields=["remplace"])
+    qui = {"cree_par": auteur, "modifie_par": auteur}
+    operation = Operation.objects.create(
+        type_operation=TypeOperation.RELEVE_ABSENCES, auteur=auteur, **qui
+    )
+    releve = ReleveAbsences.objects.create(mois=mois, operation=operation, **qui)
+    for ligne in (*lignes_du_mois(mois), *corrections(mois)):
+        LigneReleve.objects.create(releve=releve, **vars(ligne), **qui)
+    releve.operation = services.soumettre(operation, auteur)
+    return releve
+
+
+def verifier_releve(operation: Operation) -> list[str]:
+    """A rejected statement is never resubmitted itself (D9)."""
+    if operation.type_operation != TypeOperation.RELEVE_ABSENCES:
+        return []
+    return [REJETE] if operation.statut == S.REJETEE else []

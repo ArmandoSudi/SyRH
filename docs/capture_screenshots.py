@@ -1219,14 +1219,28 @@ with sync_playwright() as p:
         page.locator("[data-test=ab-duree]").wait_for()
         shot(page, "106-absence-maternite")
 
-    if not only or "107-maladie-maternite" in only:
+    # --- Absences for pay (the statement and the grid are not submitted) ---
+    if not only or only & {"107-absences-paie", "108-releve-soumettre", "109-saisie-mois"}:
         logout(page)
-        login(page, "demo.remuneration")
-        page.goto(f"{BASE}/agents/maladie-maternite")
-        page.locator("[data-test=paie-jours]").first.wait_for()
-        page.locator("[data-test=paie-precedent]").click()
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/absences-paie")
+        page.locator("[data-test=paie-corrections]").wait_for()
         page.wait_for_load_state("networkidle")
-        shot(page, "107-maladie-maternite")
+        tall(page, "107-absences-paie")
+        page.locator("[data-test=paie-soumettre]").click()
+        page.locator("[data-test=releve-avertissement]").wait_for()
+        shot(page, "108-releve-soumettre")
+        page.goto(f"{BASE}/agents/absences-paie/saisie")
+        page.locator("[data-test=saisie-unite]").click()
+        page.locator(".p-tree-node-label", has_text="ressources humaines").first.click()
+        page.locator("[data-test=saisie-grille]").wait_for()
+        page.locator("[data-test=saisie-type]").click()
+        page.get_by_role("option", name="Absence injustifiée").click()
+        for ligne, rangs in ((1, (3, 4, 5)), (3, (8,))):
+            cases = page.locator("[data-test=saisie-grille] tbody tr").nth(ligne).locator("button")
+            for rang in rangs:
+                cases.nth(rang).click()
+        shot(page, "109-saisie-mois")
 
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---

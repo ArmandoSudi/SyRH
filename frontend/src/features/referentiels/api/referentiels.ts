@@ -223,6 +223,7 @@ export type CleParametre =
   | 'jours_conge_mois'
   | 'anciennete_conge'
   | 'maladies_repetees'
+  | 'jours_base_paie'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {
