@@ -6,6 +6,9 @@ GET   /api/agents/<agent>/conges/?annee=YYYY   one year of the agent's leave (de
 GET   /api/agents/<agent>/conges/apercu/?debut=&fin=[&absence=]
                                                a leave's working days against the balance
                                                on its first day (D11, D12, D15)
+GET   /api/agents/conges/planning/?mois=YYYY-MM[&unite=]
+                                               the month's annual leave of the agents in
+                                               service in a unit and those below it (D16)
 POST  /api/agents/<agent>/solde-conge/         record the opening balance, as a draft
 PATCH /api/agents/<agent>/solde-conge/         correct it while a draft or rejected
 
@@ -14,8 +17,12 @@ service record the opening balance. It is submitted, validated and rejected thro
 /api/validations/.
 """
 
+import calendar
+from datetime import date
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -26,10 +33,12 @@ from rest_framework.views import APIView
 from apps.accounts.roles import module_permission
 from apps.core.mixins import request_author
 from apps.referentiels.edition import as_drf_errors
-from apps.validations.models import MODIFIABLES, Operation, TypeOperation
+from apps.referentiels.models import JourFerie, UniteOrganisationnelle
+from apps.validations.models import MODIFIABLES, Operation, StatutOperation, TypeOperation
 
 from . import conges
-from .models import Agent, SoldeConge
+from .models import VALIDEE, Absence, Affectation, Agent, Contrat, SoldeConge
+from .recherche import sous_unites
 from .serializers import operation_json
 from .validation import _rattacher
 
@@ -41,6 +50,7 @@ SOLDE_EN_VALIDATION = (
 )
 PAS_DE_SOLDE = "Cet agent n'a pas de solde initial."
 PERIODE_INVERSEE = "Le dernier jour ne peut pas précéder le premier."
+MOIS_INVALIDE = "Un mois au format AAAA-MM, de 2000 à 2100."
 
 
 class CongePermission(BasePermission):
@@ -177,3 +187,90 @@ class SoldeCongeView(APIView):
         self.enregistrer(row, data.validated_data, request_author(request))
         row = SoldeConge.objects.select_related("operation").get(pk=row.pk)
         return Response(solde_json(row))
+
+
+class PlanningSerializer(serializers.Serializer):
+    mois = serializers.CharField(required=False)
+    unite = serializers.PrimaryKeyRelatedField(
+        queryset=UniteOrganisationnelle.objects.all(), required=False
+    )
+
+    def validate_mois(self, value: str) -> date:
+        try:
+            annee, mois = (int(part) for part in value.split("-"))
+            premier = date(annee, mois, 1)
+        except ValueError:
+            raise serializers.ValidationError(MOIS_INVALIDE) from None
+        if not 2000 <= annee <= 2100:
+            raise serializers.ValidationError(MOIS_INVALIDE)
+        return premier
+
+
+def planning(debut: date, unite: UniteOrganisationnelle | None = None) -> dict:
+    """D16: the agents in service during the month starting on `debut` (a validated contract
+    begun by its end, not out of service before it), in `unite` and the units below it by
+    their assignment at the month's end, with their annual leave of the month, validated or
+    awaiting validation, and the month's holidays."""
+    fin = debut.replace(day=calendar.monthrange(debut.year, debut.month)[1])
+    contrats = Contrat.objects.filter(VALIDEE, agent=OuterRef("pk"), date_debut__lte=fin)
+    contrats = contrats.filter(Q(date_fin__isnull=True) | Q(date_fin__gte=debut))
+    conges = (
+        Absence.objects.filter(type__compte_conge=True, date_debut__lte=fin)
+        .comptees()
+        .exclude(operation__statut=StatutOperation.BROUILLON)
+        .with_statut()
+        .with_fin_effective()
+        .filter(fin_absence__gte=debut)
+        .select_related("type")
+        .order_by("date_debut")
+    )
+    affectations = Affectation.objects.select_related("unite", "operation")
+    agents = (
+        Agent.objects.filter(Exists(contrats))
+        .exclude(pk__in=Agent.objects.sortis(debut).values("pk"))
+        .prefetch_related(
+            Prefetch("affectations", queryset=affectations),
+            Prefetch("absences", queryset=conges, to_attr="conges_du_mois"),
+        )
+        .order_by("nom", "postnom", "prenom", "pk")
+    )
+    unites = sous_unites(unite.pk) if unite else None
+    lignes = []
+    for agent in agents:
+        affectation = agent.affectation_au(fin)
+        if unites is not None and (affectation is None or affectation.unite_id not in unites):
+            continue
+        lignes.append({
+            "id": agent.pk,
+            "matricule": agent.matricule,
+            "nom": " ".join(p for p in (agent.nom, agent.postnom, agent.prenom) if p),
+            "unite": affectation.unite.nom if affectation else None,
+            "conges": [{
+                "id": c.pk,
+                "type_nom": c.type.nom,
+                "date_debut": c.date_debut.isoformat(),
+                "fin_effective": c.fin_absence.isoformat(),
+                "statut": c.statut,
+            } for c in agent.conges_du_mois],
+        })  # fmt: skip
+    feries = JourFerie.objects.noms(debut, fin)
+    return {
+        "mois": debut.strftime("%Y-%m"),
+        "debut": debut.isoformat(),
+        "fin": fin.isoformat(),
+        "jours_feries": [{"date": d.isoformat(), "nom": feries[d]} for d in sorted(feries)],
+        "agents": lignes,
+    }
+
+
+class PlanningCongesView(APIView):
+    """D16: the « Planning des congés » page, read by every reader of agent files."""
+
+    permission_classes = [CongePermission]
+
+    def get(self, request):
+        data = PlanningSerializer(data=request.query_params)
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        debut = values.get("mois") or timezone.localdate().replace(day=1)
+        return Response(planning(debut, values.get("unite")))

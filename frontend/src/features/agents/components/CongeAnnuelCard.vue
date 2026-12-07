@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
@@ -37,6 +38,7 @@ const props = defineProps<{ agentId: number }>()
 
 const auth = useAuthStore()
 const toast = useToast()
+const route = useRoute()
 const validations = useValidationsStore()
 
 const donnees = ref<Conges | null>(null)
@@ -57,6 +59,11 @@ async function charger() {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
     loading.value = false
+  }
+  // The « Planning des congés » page links here (D16).
+  if (route.hash === '#conge-annuel') {
+    await nextTick()
+    document.getElementById('conge-annuel')?.scrollIntoView({ block: 'start' })
   }
 }
 
@@ -86,6 +93,8 @@ function choisirAnnee(value: number) {
 
 const conge = computed(() => donnees.value?.conge ?? null)
 const enCours = computed(() => donnees.value?.annee === cetteAnnee.value)
+/** A past year: its carried days not taken are lost; this year's are only at risk (D8). */
+const cloturee = computed(() => (donnees.value?.annee ?? 0) < cetteAnnee.value)
 const libelleStatut: Record<string, string> = {
   validee: 'Validé',
   soumise: 'En attente',
@@ -217,10 +226,12 @@ const erreur = (champ: string) => errors.value[champ] ?? []
           <dt>En attente</dt>
           <dd class="sy-num" data-test="conge-attente">{{ formatJours(conge.en_attente) }}</dd>
           <template v-if="conge.perdus > 0">
-            <dt>Perdus</dt>
+            <dt>{{ cloturee ? 'Perdus' : 'À perdre' }}</dt>
             <dd class="sy-num perdus" data-test="conge-perdus">
               {{ formatJours(conge.perdus) }}
-              <span class="sy-muted">de report non pris au 31/12/{{ conge.annee }}</span>
+              <span class="sy-muted">
+                de report non pris {{ cloturee ? 'au' : "d'ici le" }} 31/12/{{ conge.annee }}
+              </span>
             </dd>
           </template>
           <dt>Solde</dt>

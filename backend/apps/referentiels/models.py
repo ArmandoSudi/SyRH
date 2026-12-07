@@ -1570,7 +1570,11 @@ class JourFerieQuerySet(ClassificationQuerySet):
     def dates(self, debut: date, fin: date) -> set[date]:
         """The holiday dates from debut to fin included, each holiday counted on the days it
         is open (annual leave D1, D3)."""
-        jours: set[date] = set()
+        return set(self.noms(debut, fin))
+
+    def noms(self, debut: date, fin: date) -> dict[date, str]:
+        """The holidays from debut to fin included, by date, with their name (D16)."""
+        jours: dict[date, str] = {}
         rows = self.filter(date_ouverture__lte=fin).filter(
             Q(date_fermeture__isnull=True) | Q(date_fermeture__gt=debut)
         )
@@ -1583,7 +1587,7 @@ class JourFerieQuerySet(ClassificationQuerySet):
                 except ValueError:  # 29 February in a common year
                     continue
                 if debut <= jour <= fin and row.ouvert_le(jour):
-                    jours.add(jour)
+                    jours[jour] = row.nom
         return jours
 
 

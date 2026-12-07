@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as api from '@/features/agents/api/conges'
 import type { Conges } from '@/features/agents/api/conges'
@@ -56,9 +57,14 @@ function initial(statut: StatutOperation, auteur = 1) {
 }
 
 async function mountCard() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: { template: '<div />' } }],
+  })
+  await router.push('/')
   const wrapper = mount(CongeAnnuelCard, {
     props: { agentId: 7 },
-    global: { plugins: [PrimeVue, ToastService] },
+    global: { plugins: [PrimeVue, ToastService, router] },
     attachTo: document.body,
   })
   await flushPromises()
@@ -113,12 +119,20 @@ describe('CongeAnnuelCard', () => {
     )
     const wrapper = await mountCard()
     expect(wrapper.get('[data-test="conge-perdus"]').text()).toContain('1,5 jours')
+    expect(wrapper.get('[data-test="conge-termes"]').text()).toContain('Perdus')
     expect(wrapper.get('[data-test="conge-solde"]').classes()).toContain('negatif')
     expect(wrapper.get('[data-test="conge-au-dela"]').text()).toContain(
       'Au-delà du solde : 2 jours',
     )
     // A past year shows the year's entitlement only.
     expect(wrapper.get('[data-test="conge-acquis"]').text()).not.toContain('à ce jour')
+  })
+
+  it('says this year’s carried days are at risk, not yet lost', async () => {
+    vi.mocked(api.fetchConges).mockResolvedValue(conges({}, { perdus: 4 }))
+    const wrapper = await mountCard()
+    expect(wrapper.get('[data-test="conge-termes"]').text()).toContain('À perdre')
+    expect(wrapper.get('[data-test="conge-perdus"]').text()).toContain("d'ici le 31/12/2026")
   })
 
   it('changes year with the picker', async () => {

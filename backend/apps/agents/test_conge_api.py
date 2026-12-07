@@ -9,6 +9,7 @@ from apps.validations.models import Operation, TypeOperation
 
 from . import conges
 from .models import SoldeConge
+from .recherche import sous_unites
 from .test_absence_api import READERS
 from .test_absence_api import Base as AbsenceApiBase
 from .test_access import member
@@ -159,3 +160,57 @@ class AuDelaTests(Base):
         self.assertEqual(data["au_dela"], 0)
         response = self.api(self.personnel).get(url, {"debut": "2025-03-14", "fin": "2025-03-10"})
         self.assertEqual(response.status_code, 400)
+
+
+class PlanningTests(Base):
+    """D16: the month's annual leave by service."""
+
+    def planning(self, user=None, **params):
+        return self.api(user or self.personnel).get("/api/agents/conges/planning/", params)
+
+    def poser(self, debut, fin, soumettre=True, valider=False):
+        response = self.creer(type=self.conge.pk, date_debut=debut, date_fin=fin)
+        operation = Operation.objects.get(pk=response.json()["operation"]["id"])
+        if soumettre:
+            operation = services.soumettre(operation, self.personnel)
+        if valider:
+            services.valider(operation, self.chef_bureau)
+        return response.json()["id"]
+
+    def ligne(self, data):
+        return next(a for a in data["agents"] if a["id"] == self.sujet.pk)
+
+    def test_the_month_with_its_leave_holidays_and_agents(self):
+        validee = self.poser("2025-06-02", "2025-06-06", valider=True)
+        attente = self.poser("2025-06-23", "2025-07-04")
+        self.poser("2025-06-16", "2025-06-17", soumettre=False)  # a draft stays out
+        self.creer(type=self.circ.pk, date_debut="2025-06-10", date_fin="2025-06-11")
+        response = self.planning(mois="2025-06")
+        self.assertEqual(response.status_code, 200, response.json())
+        data = response.json()
+        self.assertEqual((data["debut"], data["fin"]), ("2025-06-01", "2025-06-30"))
+        self.assertIn({"date": "2025-06-30", "nom": "Indépendance"}, data["jours_feries"])
+        ligne = self.ligne(data)
+        self.assertEqual([(c["id"], c["statut"]) for c in ligne["conges"]],
+                         [(validee, "validee"), (attente, "soumise")])  # fmt: skip
+        self.assertEqual(ligne["conges"][1]["fin_effective"], "2025-07-04")
+        self.assertEqual(len(self.ligne(self.planning(mois="2025-07").json())["conges"]), 1)
+
+    def test_by_service_units_below_included(self):
+        jour = date(2025, 6, 30)
+        unite = self.sujet.affectation_au(jour).unite
+        data = self.planning(mois="2025-06", unite=unite.parent_id or unite.pk).json()
+        self.assertIn(self.sujet.pk, [a["id"] for a in data["agents"]])
+        autre = next(u for u in type(unite).objects.all() if unite.pk not in sous_unites(u.pk))
+        data = self.planning(mois="2025-06", unite=autre.pk).json()
+        self.assertNotIn(self.sujet.pk, [a["id"] for a in data["agents"]])
+
+    def test_a_wrong_month_is_refused_and_readers_read(self):
+        response = self.planning(mois="juin")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("AAAA-MM", response.json()["mois"][0])
+        self.assertEqual(self.planning(mois="2025-13").status_code, 400)
+        for groupe in READERS:
+            with self.subTest(groupe):
+                self.assertEqual(self.planning(member(f"p-{groupe}", groupe)).status_code, 200)
+        self.assertEqual(self.planning(member("personne")).status_code, 403)

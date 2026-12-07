@@ -112,3 +112,39 @@ export function formatJours(jours: number): string {
   const texte = jours.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
   return Math.abs(jours) <= 1 ? `${texte} jour` : `${texte} jours`
 }
+
+/** A leave on the planning: validated, or awaiting validation (D16). */
+export interface CongePlanning {
+  id: number
+  type_nom: string
+  date_debut: string
+  fin_effective: string
+  statut: 'validee' | 'soumise' | 'a_approuver'
+}
+
+export interface LignePlanning {
+  id: number
+  matricule: string
+  nom: string
+  unite: string | null
+  conges: CongePlanning[]
+}
+
+/** A month of annual leave by service (D16). */
+export interface Planning {
+  /** YYYY-MM, and the month's first and last days. */
+  mois: string
+  debut: string
+  fin: string
+  jours_feries: { date: string; nom: string }[]
+  agents: LignePlanning[]
+}
+
+/** The month's leave of the agents in service in a unit and those below it; this month by default. */
+export function fetchPlanning(mois?: string | null, unite?: number | null): Promise<Planning> {
+  const params = new URLSearchParams()
+  if (mois) params.set('mois', mois)
+  if (unite) params.set('unite', String(unite))
+  const query = params.toString()
+  return request<Planning>(`/api/agents/conges/planning/${query ? `?${query}` : ''}`)
+}
