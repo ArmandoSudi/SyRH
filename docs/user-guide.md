@@ -445,6 +445,23 @@ Search by code, name or piece. Change the **Types d'absence au** date to see the
 that day. Once [absences](#record-an-absence-ajouter-une-absence) of a type have been recorded,
 its effect on pay and its rules can no longer change: close the type and open a new one instead.
 
+### Jours fériés
+
+The **Jours fériés** tab lists the public holidays, in calendar order. They are not counted in
+[annual leave](#annual-leave-congé-annuel): a congé annuel counts working days, Monday to Friday,
+holidays left out. SyRH starts with the eleven holidays of the Democratic Republic of the Congo,
+from 1 January (Nouvel an) to 25 December (Noël).
+
+- A holiday without a **year** comes back every year on the same day and month;
+- a holiday with a year falls on that date only: a moveable holiday, or one declared for a single
+  occasion.
+
+![The Jours fériés tab](./screenshots/100-referentiels-feries.png)
+
+A holiday created by law is added with the day it starts; one that is abolished is closed, so
+the leave already counted keeps its days. Change the **Jours fériés au** date to see the list as
+it was. In the demonstration data, 6 April and 2 August are holidays from 2023.
+
 ### Banques
 
 The **Banques** tab lists the banks agents can be paid through, in alphabetical order, with their
@@ -472,7 +489,11 @@ The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
   allowances;
 - **Âge de la retraite**: the age at which an agent retires;
 - **Durée de carrière avant la retraite**: the years of career, from the hiring date, after which
-  an agent retires (whichever of the two comes first).
+  an agent retires (whichever of the two comes first);
+- **Jours de congé acquis par mois de service**: the days of annual leave an agent earns for
+  each month of service (1 by default);
+- **Années d'ancienneté pour un jour de congé en plus**: one more day of leave a year for
+  each such number of years of seniority (5 by default).
 
 These values will be used by the dependants, retirement and payroll features of later versions.
 A parameter shown as **Non renseigné** has no value at that date.
@@ -992,9 +1013,66 @@ click **Enregistrer**. Under the type, SyRH recalls what it does to pay and its 
 Only validated absences count. Their effect on pay is recorded for the Paie module, which will
 apply it once it arrives.
 
+**For a congé annuel**, under the dates the form also counts the working days of the leave and
+the balance left after it: « 5 jours ouvrés · solde après : 3 jours ». When the leave goes beyond
+the balance, it says so in orange: the leave can still be recorded and submitted, but it will
+need the Direction RH's approval (see [Annual leave](#annual-leave-congé-annuel)).
+
+![A congé annuel beyond the balance](./screenshots/102-absence-solde.png)
+
 **Confidential pieces.** A certificat médical is read only by the profiles its type allows
 (Social, Administration du personnel and the Direction RH in the demo). The others see the
 absence with **Pièce confidentielle** in place of the file.
+
+### Annual leave (Congé annuel)
+
+The **Congé annuel** card on the agent's summary shows the agent's leave for a year, the current
+one by default; choose another year in the list at the top right. Every profile that opens Agents
+reads it.
+
+![The Congé annuel card](./screenshots/101-fiche-conge.png)
+
+- **Report**: the days carried in from the previous year (**Solde initial** in the year of the
+  opening balance). They must be taken by 31 December: what is left of them shows as **À
+  perdre** during the year, and as **Perdus** once the year is over;
+- **Acquis**: the days earned so far this year, and for the whole year. An agent earns 1 day per
+  month of service, plus 1 day a year for every 5 years of seniority (« dont 2 jours
+  d'ancienneté »). Both numbers are set in Référentiels → [Paramètres](#paramètres). A month of
+  suspension earns nothing;
+- **Pris**: the working days of validated congés annuels; **En attente**: those submitted and
+  not yet validated, which already count;
+- **Solde**: report + acquis − pris − en attente. A negative balance carries into the next year
+  and comes off its days.
+
+Below, the year's congés annuels with their working days, Monday to Friday, holidays left out (see
+[Jours fériés](#jours-fériés)).
+
+**Beyond the balance.** When a congé annuel is submitted for more working days than the balance
+on its first day, it goes on to the **Direction RH** after your superior, whatever the circuit of
+absences says. The **Validations** page shows why: « Au-delà du solde : 3 jours. » Nothing is
+refused for the balance.
+
+![A leave beyond the balance on the Validations page](./screenshots/103-validations-au-dela.png)
+
+**Solde initial.** When SyRH starts, **Administration du personnel** and its head of service
+record each agent's balance from the paper register: click **Solde initial**, enter the year, the
+days left on 1 January of that year (half days and negative balances allowed) and the reason, and
+click **Enregistrer**. Then **Soumettre**: your superior validates it. Once validated, it replaces
+the carry of that year and SyRH computes nothing before it. Without one, SyRH counts from the
+agent's first contract. An agent has one opening balance; it can be corrected while it is a draft
+or rejected, never deleted.
+
+### The leave planning (Planning des congés)
+
+**Planning des congés** in the menu shows a month of congés annuels for every profile that opens
+Agents: one row per agent in service, one column per day. Weekends and holidays are shaded;
+validated leave is filled, leave awaiting validation hatched (point at a day to read the leave's
+dates). Choose a **Service** (sub-units included) and move from month to month with the arrows.
+Click an agent to open their summary at the **Congé annuel** card.
+
+![The Planning des congés page](./screenshots/104-planning-conges.png)
+
+On a phone, the grid scrolls sideways; the agents' names stay in place.
 
 ### The absences of every agent (Absences)
 

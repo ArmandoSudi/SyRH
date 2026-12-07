@@ -116,7 +116,7 @@ in SyRH.
   Recorded on the agent's fiche with its piece, through the circuit unless the type is « Sans
   validation »; early return and cancellation once validated; the « Absences » page for every
   agent reader. « Maladie » becomes « Retenue sur salaire ».
-- [ ] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
+- [x] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
 - [ ] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
   leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`).
 - [ ] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock

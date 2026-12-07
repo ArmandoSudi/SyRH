@@ -146,4 +146,23 @@ Branch: `feature/annual-leave`. Plan: [`plan.md`](plan.md). Merge criteria:
 
 ## Findings
 
-To be recorded during implementation.
+- **Where the history starts.** Without a validated opening balance, SyRH counts from the later
+  of the year of the agent's first contract and the year the leave parameter opens (2015 in the
+  seed). Before that year the card shows nothing. Leave from earlier years is therefore not
+  counted: an agent hired before go-live needs an opening balance for a true figure.
+- **Months follow seniority, so a suspension shifts them by days.** Months of service are read
+  from seniority (which leaves suspensions out). Across a suspension the count of whole months in
+  a year could dip by one from one day to the next; it is held at zero or above, never negative.
+- **6 April and 2 August are seeded as holidays from 2023.** The seed opens them on 1 January
+  2023, when the law that made them holidays took effect. The ARPTC must check that date and the
+  list as a whole before go-live; they are edited on the « Jours fériés » tab.
+- **The two leave parameters are seeded, unlike the others.** The other parameters start empty
+  for the reference editors to fill in. These two start at 1 day a month and 5 years from 2015,
+  the labour code's values, so balances work from the first day. They stay editable.
+- **The reason for the Direction RH is kept on the operation.** The Validations page does not
+  show each entry's content, so a leave beyond the balance carries « Au-delà du solde : N
+  jours. » on its operation, set at submission (D11) and shown in the list and the dialog.
+- **The card warns on a negative balance, not on each draft.** Drafts do not count against the
+  balance (D9), so the card lists only leave submitted or validated, and warns when the balance is
+  already below zero. The warning before a particular leave is submitted (D12) is in the absence
+  dialog, under its dates.
