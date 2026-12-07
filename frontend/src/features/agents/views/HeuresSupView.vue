@@ -253,7 +253,7 @@ function severity(statut: StatutAbsence): string {
       <Column header="Travail effectué" field="travail" />
       <Column header="Statut">
         <template #body="{ data }">
-          <Tag :value="data.statut_libelle" :severity="severity(data.statut)" />
+          <Tag :value="data.statut_libelle" :severity="severity(data.statut)" class="statut" />
         </template>
       </Column>
     </DataTable>
@@ -267,6 +267,10 @@ function severity(statut: StatutAbsence): string {
 </template>
 
 <style scoped>
+.statut {
+  white-space: nowrap;
+}
+
 .page {
   display: flex;
   flex-direction: column;

@@ -131,7 +131,12 @@ afterEach(() => {
 
 describe('formats', () => {
   it('writes minutes as hours, signed', () => {
-    expect([0, 60, 75, -75].map(api.formatMinutes)).toEqual(['0 h', '1 h', '1 h 15', '−1 h 15'])
+    expect([0, 60, 75, -75].map(api.formatMinutes)).toEqual([
+      '0\u00a0h',
+      '1\u00a0h',
+      '1\u00a0h\u00a015',
+      '−1\u00a0h\u00a015',
+    ])
   })
 })
 
@@ -149,7 +154,7 @@ describe('HeuresSupView', () => {
     const wrapper = await monter(HeuresSupView)
     const text = wrapper.get('[data-test="heures"]').text()
     expect(text).toContain('18:00 → 02:00 (lendemain)')
-    expect(text).toContain('Jour ouvrable 1 h · Nuit 5 h · Repos hebdomadaire 2 h')
+    expect(text).toContain('Jour ouvrable 1\u00a0h · Nuit 5\u00a0h · Repos hebdomadaire 2\u00a0h')
     expect(wrapper.get('[data-test="heures-agent"]').attributes('href')).toBe(
       '/agents/12#heures-sup',
     )
@@ -196,7 +201,7 @@ describe('HeuresSupDialog', () => {
       agents: [12],
       heures: null,
     })
-    expect(el('heures-apercu').textContent).toContain('Nuit 5 h')
+    expect(el('heures-apercu').textContent).toContain('Nuit 5\u00a0h')
     expect(el('heures-au-dela').textContent).toContain('8 h sur 5 h')
 
     vi.mocked(api.saisirHeures).mockRejectedValueOnce(
@@ -246,7 +251,7 @@ describe('HeuresSupCard', () => {
   it("shows the month's total and the entries, read only for readers", async () => {
     const wrapper = await monter(HeuresSupCard, { agent: AGENT })
     expect(wrapper.get('[data-test="heures-total"]').text()).toContain(
-      '8 h validées · 1 h 30 en attente · plafond 40 h',
+      '8\u00a0h validées · 1\u00a0h\u00a030 en attente · plafond 40\u00a0h',
     )
     expect(wrapper.get('[data-test="heures-rejet"]').text()).toContain('Heures à revoir')
     expect(wrapper.findAll('button')).toHaveLength(0)

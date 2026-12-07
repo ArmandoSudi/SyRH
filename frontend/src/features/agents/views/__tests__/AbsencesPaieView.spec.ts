@@ -140,12 +140,14 @@ describe('AbsencesPaieView', () => {
     )
     const wrapper = await monter(AbsencesPaieView)
     const mois = wrapper.get('[data-test="paie-heures"]')
-    expect(mois.get('[data-test="paie-heures-nuit"]').text()).toBe('1 h 15')
-    expect(mois.text()).toContain('3 h 15')
+    expect(mois.get('[data-test="paie-heures-nuit"]').text()).toBe('1\u00a0h\u00a015')
+    expect(mois.text()).toContain('3\u00a0h\u00a015')
     const corrections = wrapper.get('[data-test="paie-corrections"]')
-    expect(corrections.get('[data-test="paie-heures-jour"]').text()).toBe('+1 h')
-    expect(corrections.get('[data-test="paie-heures-nuit"]').text()).toBe('−1 h')
-    expect(wrapper.get('[data-test="paie-attente"]').text()).toContain('1 h 30 supplémentaires')
+    expect(corrections.get('[data-test="paie-heures-jour"]').text()).toBe('+1\u00a0h')
+    expect(corrections.get('[data-test="paie-heures-nuit"]').text()).toBe('−1\u00a0h')
+    expect(wrapper.get('[data-test="paie-attente"]').text()).toContain(
+      '1\u00a0h\u00a030 supplémentaires',
+    )
   })
 
   it('submits after a warning about every service', async () => {

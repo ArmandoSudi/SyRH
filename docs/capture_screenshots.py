@@ -1242,6 +1242,41 @@ with sync_playwright() as p:
                 cases.nth(rang).click()
         shot(page, "109-saisie-mois")
 
+    # --- Overtime (the dialog is not saved) ---
+    if not only or only & {"110-referentiels-heures", "111-heures-sup", "112-heures-dialog",
+                           "113-fiche-heures"}:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-majorations]").click()
+        page.locator("[data-test=majorations] tbody tr").first.wait_for()
+        shot(page, "110-referentiels-heures")
+        page.goto(f"{BASE}/agents/heures-sup")
+        page.locator("[data-test=heures-agent]").first.wait_for()
+        shot(page, "111-heures-sup")
+        page.locator("[data-test=heures-ajouter]").click()
+        for matricule in ("0014", "0011"):
+            page.locator("#heures-agents").press_sequentially(matricule)
+            page.locator(".p-autocomplete-option", has_text=matricule).click()
+        # A Saturday night last month, when the first agent is already near the ceiling.
+        fin = date.today().replace(day=1) - timedelta(days=1)
+        samedi = fin - timedelta(days=(fin.weekday() - 5) % 7)
+        page.locator("[data-test=heures-date] input").fill(samedi.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        for champ, heure in (("heures-debut", "18:00"), ("heures-fin", "02:00")):
+            page.locator(f"[data-test={champ}]").click()
+            page.get_by_role("option", name=heure).last.click()
+            page.wait_for_timeout(300)  # the list closes before the next opens
+        page.locator("[data-test=heures-travail]").fill("Mise à jour des serveurs")
+        page.locator("[data-test=heures-au-dela]").wait_for()
+        shot(page, "112-heures-dialog")
+        page.goto(f"{BASE}/agents/heures-sup")
+        page.locator("[data-test=heures-agent]", has_text="0014").first.click()
+        page.locator("[data-test=heures-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-heures]").scroll_into_view_if_needed()
+        shot(page, "113-fiche-heures")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

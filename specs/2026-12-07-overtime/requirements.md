@@ -129,3 +129,22 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-07
   agent.
 - **The ceiling** (`Q21`), per agent, and whether one per service is needed.
 - **The normal working day**: without it, SyRH cannot refuse hours inside normal working time.
+
+## Findings
+
+- **The authorisation is a direct link on the entry (D9)**, not a piece of the event framework: one
+  document often covers several days. The same file sent again for an agent is not stored twice;
+  the document already in their file is used.
+- **The screens leave no draft (D10).** The page and the fiche save and submit together. Drafts
+  remain possible in the model; what is corrected on the fiche is in practice a rejected entry.
+- **Submitting again checks again.** A rejected absence or overtime entry is checked against what
+  was entered meanwhile, so the two cannot end up on the same day (D8).
+- **The month filter (D12)** reads the day the work starts. The statement splits the last night of
+  a month between the two (D15).
+- **Hours before the first statement never reach pay.** Corrections cover the months already
+  validated (5.5 D12); overtime entered for a month before the first statement stays on the fiche
+  only, as absences do. The first statement must be chosen early enough.
+- **Closing the night period without a successor** stops overtime entry with a message naming the
+  missing parameter.
+- **A refusal shows at the top of the dialog**, scrolled into sight: at the bottom it was hidden on
+  a phone.

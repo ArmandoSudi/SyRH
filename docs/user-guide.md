@@ -220,10 +220,10 @@ Most people only read this screen. The editors of a list (see
 [Who changes the reference data](#who-changes-the-reference-data)) also change it here, on every
 tab (see [Change the reference data](#change-the-reference-data)).
 
-The screen has thirteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
+The screen has fifteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
 **Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Sanctions et
-distinctions**, **Absences**, **Banques**, **Paramètres**, **Circuits de validation** and
-**Alertes**. On a narrow window, use the arrows at either end of the tab bar to reach the last
+distinctions**, **Absences**, **Jours fériés**, **Heures supplémentaires**, **Banques**,
+**Paramètres**, **Circuits de validation** and **Alertes**. On a narrow window, use the arrows at either end of the tab bar to reach the last
 ones.
 
 ### Organisation
@@ -465,6 +465,27 @@ A holiday created by law is added with the day it starts; one that is abolished 
 the leave already counted keeps its days. Change the **Jours fériés au** date to see the list as
 it was. In the demonstration data, 6 April and 2 August are holidays from 2023.
 
+### Heures supplémentaires
+
+The **Heures supplémentaires** tab holds the **majoration** of each overtime band (tranche): the
+percentage added to the hourly rate.
+
+| Tranche | Hours |
+| --- | --- |
+| **Jour ouvrable** | Monday to Saturday, outside the night |
+| **Nuit** | The night, Monday to Saturday |
+| **Repos hebdomadaire** | Sunday, day and night |
+| **Jour férié** | A public holiday, day and night, even on a Sunday |
+
+![The Heures supplémentaires tab](./screenshots/110-referentiels-heures.png)
+
+SyRH starts without any rate: enter those of the ARPTC. The hours are sorted by band even before
+that. The payroll will apply the rates in a later version. Those in the demonstration data are
+invented.
+
+When a rate changes, use **Remplacer à une date**. The hours of the night and the monthly ceiling
+are on the **Paramètres** tab.
+
 ### Banques
 
 The **Banques** tab lists the banks agents can be paid through, in alphabetical order, with their
@@ -500,7 +521,11 @@ The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
 - **Congés de maladie en 12 mois avant une alerte**: the number of separate sick leaves in 12
   months that opens the « Congés de maladie répétés » alert (3 by default);
 - **Jours de paie d'un mois complet**: the days counted for an agent absent a whole month (26 by
-  default, as on the payslip).
+  default, as on the payslip);
+- **Début de la nuit** and **Fin de la nuit, pour les heures supplémentaires**: the hours counted
+  as night work (19 h to 5 h by default);
+- **Plafond mensuel d'heures supplémentaires**, per agent: past it, overtime needs the Direction
+  RH's approval. Without a value, there is no ceiling.
 
 These values will be used by the dependants, retirement and payroll features of later versions.
 A parameter shown as **Non renseigné** has no value at that date.
@@ -1111,17 +1136,64 @@ Once the leave is validated, **Date de naissance** on the card records or correc
 date, and **Retour anticipé** an early return. Only Administration du personnel, Social, their
 heads of service and the Direction RH see the birth dates.
 
-Their days for pay are on the **Absences pour la paie** page, below.
+Their days for pay are on the **Relevé pour la paie** page, below.
 
-### The days of absence for pay (Absences pour la paie)
+### Overtime (Heures supplémentaires)
 
-**Absences pour la paie** in the menu shows, for a month, the days of absence that change each
-agent's pay. Administration du personnel, Rémunération, their heads of service and the Direction
-RH read it. Nothing is typed there: the days come from the validated absences.
+**Heures supplémentaires** in the menu lists every overtime entry, newest first, for every profile
+that opens Agents. Filter by **Matricule ou nom**, **Mois** (the month the work starts in),
+**Service** (sub-units included) and **Statut**. Click an agent to open their summary at the
+**Heures supplémentaires** card.
 
-![The Absences pour la paie page](./screenshots/107-absences-paie.png)
+![The Heures supplémentaires page](./screenshots/111-heures-sup.png)
 
-How the days are counted:
+**Enter overtime.** For Administration du personnel and its head of service, once the work is done
+and with the authorisation signed beforehand. Click **Ajouter des heures**:
+
+1. choose one or more **Agents** who did the same work at the same time;
+2. enter the **Date**, the start (**De**) and the end (**À**), by quarters of an hour. An end at or
+   before the start is on the next day;
+3. describe the work (**Travail effectué**);
+4. under **Autorisation préalable**, enter its date, who signed it, and attach the signed document.
+   A copy goes into each agent's file;
+5. click **Enregistrer et soumettre**.
+
+![Two agents, with the bands and the ceiling warning](./screenshots/112-heures-dialog.png)
+
+SyRH shows how the hours split between the
+[bands](#heures-supplémentaires) before you save: here a Saturday from 18 h to 2 h gives 1 hour of
+working day, 5 of night and 2 of weekly rest.
+
+SyRH refuses:
+
+- work that has not ended yet, or longer than 12 hours;
+- an authorisation dated after the day of the work;
+- an agent out of contract, suspended or absent that day, or with other overtime at the same time.
+
+If one agent is refused, nothing is saved: SyRH names each one and says why. Remove them, or
+correct the entry, and save again. In the same way, an absence cannot be recorded over a day of
+overtime until the overtime is cancelled.
+
+**Who validates.** Your superior, on the **Validations** page. When the agent's hours of the month,
+validated or waiting, pass the ceiling, the dialog warns you and the entry then goes on to the
+Direction RH, with « Au-delà du plafond mensuel : 11 h sur 10 h. ».
+
+**On the agent's summary**, the card gives the month's total and every entry. Correct a rejected
+entry there, then submit it again. A validated entry does not change: click **Annuler les heures**,
+give the reason, and enter it again if needed.
+
+![The Heures supplémentaires card](./screenshots/113-fiche-heures.png)
+
+### The monthly statement for pay (Relevé pour la paie)
+
+**Relevé pour la paie** in the menu (formerly « Absences pour la paie ») shows, for a month, the
+days of absence that change each agent's pay, and the overtime. Administration du personnel,
+Rémunération, their heads of service and the Direction RH read it. Nothing is typed there: the
+figures come from the validated absences and overtime.
+
+![The Relevé pour la paie page](./screenshots/107-absences-paie.png)
+
+How the days of absence are counted:
 
 - only absences that change pay count: **Non rémunérée**, **Retenue sur salaire** and **Transport
   non versé**. Paid absences are left out;
@@ -1131,32 +1203,35 @@ How the days are counted:
   at least one day never counts more than 25. The 26 is the parameter **Jours de paie d'un mois
   complet**.
 
+**Heures supplémentaires du mois** gives each agent's overtime by band. Work that passes midnight
+on the last day of a month is split between the two months.
+
 Choose a **Service** (sub-units included) and move from month to month with the arrows.
 
 **Submit the statement.** Once the month is complete, Administration du personnel or its head of
 service clicks **Soumettre le relevé**. The statement covers the whole ARPTC, whatever service is
-shown. If some absences are not validated yet, SyRH lists them: they are not counted, but do not
-block the statement.
+shown. If some absences or overtime are not validated yet, SyRH lists them: they are not counted,
+but do not block the statement.
 
-![Submitting the statement, with two absences not validated yet](./screenshots/108-releve-soumettre.png)
+![Submitting the statement, with entries not validated yet](./screenshots/108-releve-soumettre.png)
 
 The figures are then fixed. The author's superior validates or rejects the statement on the
 **Validations** page, where the month's name opens the figures.
 
 - **Validated**: the figures are those Rémunération uses.
-- **Rejected**: the reason shows on the page. Correct the absences, then click **Soumettre le
+- **Rejected**: the reason shows on the page. Correct the entries, then click **Soumettre le
   relevé** again; any colleague of the service can do it.
 
 The first statement can be for this month or any earlier one: choose it with care, since the
 months before it can no longer be submitted. Then one statement follows another, without a gap.
 
-**Corrections.** When an absence of a month already validated is recorded late, shortened or
-cancelled, the fixed figures do not change. The difference appears under **Corrections des mois
-précédents** in the next statement, as plus or minus days, once only.
+**Corrections.** When an absence or overtime of a month already validated is recorded late, changed
+or cancelled, the fixed figures do not change. The difference appears under **Corrections des mois
+précédents** in the next statement, as plus or minus days or hours, once only.
 
 ### Record a month's absences for a service (Saisie du mois)
 
-For Administration du personnel and its head of service. On **Absences pour la paie**, click
+For Administration du personnel and its head of service. On **Relevé pour la paie**, click
 **Saisie du mois**, choose a service, then the type of absence. Click the days each agent was
 absent, then **Enregistrer et soumettre**.
 

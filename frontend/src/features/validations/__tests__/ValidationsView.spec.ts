@@ -19,6 +19,13 @@ import ReglesApprobation from '../components/ReglesApprobation.vue'
 
 vi.mock('@/features/validations/api/validations')
 
+// PrimeVue's tabs ask for it on a timer, which may fire after a test has removed its stubs.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 function operation(overrides: Partial<api.Operation> = {}): api.Operation {
   return {
     id: 1,

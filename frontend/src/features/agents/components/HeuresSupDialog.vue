@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
@@ -64,6 +64,7 @@ const errors = ref<FieldErrors>({})
 const general = ref<string | null>(null)
 const refus = ref<RefusSaisie[]>([])
 const sending = ref(false)
+const formulaire = ref<HTMLFormElement | null>(null)
 const fichierInput = ref<HTMLInputElement | null>(null)
 
 const titre = computed(() => (props.heures ? 'Corriger les heures' : 'Ajouter des heures'))
@@ -154,9 +155,16 @@ function saisie(): HeuresSaisie {
   }
 }
 
+/** The form scrolls inside the dialog: bring the refusal, at its top, into sight. */
+async function montrerErreur() {
+  await nextTick()
+  formulaire.value?.querySelector('.error, .refus')?.scrollIntoView?.({ block: 'nearest' })
+}
+
 async function enregistrer() {
   if (!props.heures && !form.agents.length) {
     errors.value = { agents: ['Choisissez au moins un agent.'] }
+    void montrerErreur()
     return
   }
   sending.value = true
@@ -189,6 +197,7 @@ async function enregistrer() {
     } else {
       general.value = e instanceof Error ? e.message : String(e)
     }
+    void montrerErreur()
   } finally {
     sending.value = false
   }
@@ -206,7 +215,28 @@ const erreur = (champ: string) => errors.value[champ] ?? []
     :breakpoints="{ '640px': '95vw' }"
     data-test="heures-dialog"
   >
-    <form class="form" @submit.prevent="enregistrer">
+    <form ref="formulaire" class="form" @submit.prevent="enregistrer">
+      <Message
+        v-if="refus.length"
+        severity="error"
+        :closable="false"
+        class="refus"
+        data-test="heures-refus"
+      >
+        Rien n'a été enregistré.
+        <span v-for="r in refus" :key="r.agent" class="bloc">
+          <strong>{{ r.nom }}</strong> : {{ r.erreurs.join(' ') }}
+        </span>
+      </Message>
+      <Message
+        v-if="general"
+        severity="error"
+        :closable="false"
+        class="refus"
+        data-test="heures-erreur"
+      >
+        {{ general }}
+      </Message>
       <div class="grille">
         <div v-if="!heures" class="field large">
           <label for="heures-agents">Agents</label>
@@ -368,15 +398,6 @@ const erreur = (champ: string) => errors.value[champ] ?? []
           </div>
         </fieldset>
       </div>
-      <Message v-if="refus.length" severity="error" :closable="false" data-test="heures-refus">
-        Rien n'a été enregistré.
-        <span v-for="r in refus" :key="r.agent" class="bloc">
-          <strong>{{ r.nom }}</strong> : {{ r.erreurs.join(' ') }}
-        </span>
-      </Message>
-      <Message v-if="general" severity="error" :closable="false" data-test="heures-erreur">
-        {{ general }}
-      </Message>
     </form>
 
     <template #footer>

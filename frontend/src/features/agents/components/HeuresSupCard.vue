@@ -77,7 +77,7 @@ const total = computed(() => {
   if (!f || !(f.validees || f.en_attente)) return null
   const parts = [`${formatMinutes(f.validees)} validées`]
   if (f.en_attente) parts.push(`${formatMinutes(f.en_attente)} en attente`)
-  if (f.plafond !== null) parts.push(`plafond ${f.plafond} h`)
+  if (f.plafond !== null) parts.push(`plafond ${f.plafond}\u00a0h`)
   return parts.join(' · ')
 })
 

@@ -152,7 +152,7 @@ export function fetchApercuHeures(data: {
 export function formatMinutes(minutes: number): string {
   const total = Math.abs(minutes)
   const reste = total % 60
-  const texte = `${Math.floor(total / 60)} h${reste ? ` ${String(reste).padStart(2, '0')}` : ''}`
+  const texte = `${Math.floor(total / 60)}\u00a0h${reste ? `\u00a0${String(reste).padStart(2, '0')}` : ''}`
   return minutes < 0 ? `−${texte}` : texte
 }
 

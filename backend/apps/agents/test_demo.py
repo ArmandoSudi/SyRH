@@ -696,3 +696,23 @@ class DemoRelevesTests(TestCase):
         out = StringIO()
         call_command("create_demo_releves", stdout=out)
         self.assertIn("0 créé", out.getvalue())
+
+    @override_settings(DEBUG=True)
+    def test_overtime_once(self):
+        from . import releves
+        from .models import HeuresSup
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_maladies", stdout=StringIO())
+        call_command("create_demo_heures_sup", stdout=StringIO())
+        rows = HeuresSup.objects.select_related("operation")
+        self.assertEqual(
+            sorted(row.statut for row in rows), ["a_approuver", "soumise", *["validee"] * 5]
+        )
+        motif = rows.get(operation__statut="a_approuver").operation.motif_approbation
+        self.assertEqual(motif, "Au-delà du plafond mensuel : 11 h sur 10 h.")
+        ce_mois = timezone.localdate().replace(day=1)
+        self.assertTrue(releves.corrections_heures(ce_mois))
+        call_command("create_demo_heures_sup", stdout=StringIO())
+        self.assertEqual(rows.count(), 7)
