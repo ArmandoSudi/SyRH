@@ -24,7 +24,7 @@ from typing import NamedTuple
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import ArrayField, DateRangeField, RangeOperators
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Func, IntegerField, Q, Value, When
 
@@ -1557,6 +1557,124 @@ class Banque(FlatListRules, BaseModel):
             raise ValidationError({"swift": [SWIFT_INVALIDE]})
 
 
+MOIS = [
+    (1, "janvier"), (2, "février"), (3, "mars"), (4, "avril"), (5, "mai"), (6, "juin"),
+    (7, "juillet"), (8, "août"), (9, "septembre"), (10, "octobre"), (11, "novembre"),
+    (12, "décembre"),
+]  # fmt: skip
+FERIE_DATE_INVALIDE = "Ce jour n'existe pas dans ce mois."
+FERIE_EN_DOUBLE = "Un autre jour férié tombe déjà ce jour-là sur une partie de cette période."
+
+
+class JourFerieQuerySet(ClassificationQuerySet):
+    def dates(self, debut: date, fin: date) -> set[date]:
+        """The holiday dates from debut to fin included, each holiday counted on the days it
+        is open (annual leave D1, D3)."""
+        jours: set[date] = set()
+        rows = self.filter(date_ouverture__lte=fin).filter(
+            Q(date_fermeture__isnull=True) | Q(date_fermeture__gt=debut)
+        )
+        for row in rows:
+            for annee in range(debut.year, fin.year + 1):
+                if row.annee and row.annee != annee:
+                    continue
+                try:
+                    jour = date(annee, row.mois, row.jour)
+                except ValueError:  # 29 February in a common year
+                    continue
+                if debut <= jour <= fin and row.ouvert_le(jour):
+                    jours.add(jour)
+        return jours
+
+
+class JourFerie(BaseModel):
+    """A public holiday, such as 30 June (annual leave D1, D2).
+
+    Without a year it comes back every year; with one it falls on that date only (a
+    moveable or one-off holiday). Dated like the other reference data: a holiday created
+    or abolished by law keeps the past right. Leave days skip it (D3).
+    """
+
+    module = "referentiels"
+
+    nom = models.CharField("nom", max_length=150)
+    jour = models.PositiveSmallIntegerField(
+        "jour", validators=[MinValueValidator(1), MaxValueValidator(31)]
+    )
+    mois = models.PositiveSmallIntegerField("mois", choices=MOIS)
+    annee = models.PositiveSmallIntegerField(
+        "année",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(2000), MaxValueValidator(2100)],
+        help_text="Vide : le jour revient chaque année. Renseignée : cette année seulement.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le jour férié n'existe plus.",
+    )
+
+    objects = JourFerieQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "jour férié"
+        verbose_name_plural = "jours fériés"
+        ordering = ["mois", "jour", "annee", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("jourferie_fermeture_apres_ouverture"),
+            models.CheckConstraint(
+                condition=Q(jour__gte=1, jour__lte=31) & Q(mois__gte=1, mois__lte=12),
+                name="jourferie_jour_mois_valides",
+                violation_error_message=FERIE_DATE_INVALIDE,
+            ),
+        ]
+
+    def __str__(self):
+        libelle = dict(MOIS).get(self.mois, "?")
+        quand = f"{self.jour} {libelle}" + (f" {self.annee}" if self.annee else "")
+        return f"{self.nom} ({quand})"
+
+    def ouvert_le(self, jour: date) -> bool:
+        return self.date_ouverture <= jour and (
+            self.date_fermeture is None or jour < self.date_fermeture
+        )
+
+    def check_rules(self) -> None:
+        check_closing_after_opening(self)
+        errors: dict[str, list[str]] = {}
+        if self.jour and self.mois:
+            try:
+                date(self.annee or 2000, self.mois, self.jour)  # 2000 has a 29 February
+            except ValueError:
+                errors["jour"] = [FERIE_DATE_INVALIDE]
+        if not errors and self.jour and self.mois and self.date_ouverture:
+            autres = JourFerie.objects.filter(jour=self.jour, mois=self.mois).exclude(pk=self.pk)
+            if self.annee:
+                autres = autres.filter(Q(annee__isnull=True) | Q(annee=self.annee))
+            fin = self.date_fermeture
+            autres = autres.filter(Q(date_fermeture__isnull=True)
+                                   | Q(date_fermeture__gt=self.date_ouverture))  # fmt: skip
+            if fin is not None:
+                autres = autres.filter(date_ouverture__lt=fin)
+            if autres.exists():
+                errors["jour"] = [FERIE_EN_DOUBLE]
+        raise_if(errors)
+
+    def clean(self):
+        super().clean()
+        self.nom = (self.nom or "").strip()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.nom = (self.nom or "").strip()
+        self.check_rules()
+        super().save(**kwargs)
+
+
 class Cle(models.TextChoices):
     """The general parameters later phases read, in display order (general parameters D2).
     The frontend mirrors this list."""
@@ -1566,6 +1684,8 @@ class Cle(models.TextChoices):
     AGE_RETRAITE = "age_retraite", "Âge de la retraite"
     DUREE_CARRIERE = "duree_carriere", "Durée de carrière avant la retraite"
     TAILLE_MAX_PIECE = "taille_max_piece", "Taille maximale d'une pièce justificative"
+    JOURS_CONGE_MOIS = "jours_conge_mois", "Jours de congé acquis par mois de service"
+    ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
 
 
 class Definition(NamedTuple):
@@ -1581,6 +1701,8 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.AGE_RETRAITE: Definition("ans", 55, 75),
     Cle.DUREE_CARRIERE: Definition("ans", 20, 45),
     Cle.TAILLE_MAX_PIECE: Definition("Mo", 1, 50),  # document storage D12
+    Cle.JOURS_CONGE_MOIS: Definition("jours", 1, 3),  # annual leave D5
+    Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
 }
 
 

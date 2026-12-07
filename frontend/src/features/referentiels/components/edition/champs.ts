@@ -52,6 +52,22 @@ export const NIVEAUX_HIERARCHIQUES: { value: number; label: string }[] = [
   { value: 1, label: 'Attaché de bureau' },
 ]
 
+/** The months, for a holiday's date (annual leave D1). */
+export const MOIS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+]
+
 /** The pay effects of an absence type, as the API words them (absence types D2). */
 export const EFFETS_PAIE: { value: string; label: string }[] = [
   { value: 'remuneree', label: 'Rémunérée' },
@@ -150,6 +166,30 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         libelle: "Période d'essai",
         genre: 'oui-non',
         aide: 'Un contrat de ce type peut comporter une période d’essai.',
+      },
+    ],
+  },
+  'jours-feries': {
+    table: 'jours-feries',
+    modele: 'jourferie',
+    un: 'un jour férié',
+    confirmation: 'Jour férié enregistré.',
+    champs: [
+      NOM,
+      { nom: 'jour', libelle: 'Jour', genre: 'nombre', requis: true, garde: true },
+      {
+        nom: 'mois',
+        libelle: 'Mois',
+        genre: 'choix',
+        requis: true,
+        garde: true,
+        choix: MOIS.map((label, i) => ({ value: i + 1, label })),
+      },
+      {
+        nom: 'annee',
+        libelle: 'Année',
+        genre: 'nombre',
+        aide: 'Vide : le jour revient chaque année. Renseignée : cette année seulement.',
       },
     ],
   },

@@ -6,6 +6,7 @@ from .views import (
     EchelonViewSet,
     FonctionViewSet,
     GradeViewSet,
+    JourFerieViewSet,
     MotifSortieViewSet,
     ParametreViewSet,
     PieceRequiseViewSet,
@@ -38,6 +39,7 @@ router.register(
     "types-distinction", TypeDistinctionViewSet, basename="referentiels-typedistinction"
 )
 router.register("banques", BanqueViewSet, basename="referentiels-banque")
+router.register("jours-feries", JourFerieViewSet, basename="referentiels-jourferie")
 router.register("types-alerte", TypeAlerteViewSet, basename="referentiels-typealerte")
 router.register("parametres", ParametreViewSet, basename="referentiels-parametre")
 

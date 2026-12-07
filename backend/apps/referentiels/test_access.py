@@ -40,6 +40,7 @@ from .models import (
     TypeSuspension,
     UniteOrganisationnelle,
 )
+from .test_parametres import SEMES
 
 T = UniteOrganisationnelle.Type
 Unite = UniteOrganisationnelle
@@ -1636,7 +1637,8 @@ class ParametresApiTests(TestCase):
         return client.get(PARAMETRES, params)
 
     def ids(self, **params):
-        return [row["id"] for row in self.get(**params).json()]
+        """The ids of the rows this test created: the leave parameters are seeded."""
+        return [row["id"] for row in self.get(**params).json() if row["cle"] not in SEMES]
 
     def test_access(self):
         self.assertEqual(self.get(None).status_code, 401)
@@ -2017,7 +2019,7 @@ class DemoParametresTests(TestCase):
     def test_refuses_without_debug(self):
         with self.assertRaises(CommandError):
             self.run_command()
-        self.assertFalse(Parametre.objects.exists())
+        self.assertFalse(Parametre.objects.exclude(cle__in=SEMES).exists())
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):

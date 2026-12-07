@@ -12,6 +12,7 @@ from .models import (
     Echelon,
     Fonction,
     Grade,
+    JourFerie,
     MotifSortie,
     Parametre,
     PieceRequise,
@@ -341,6 +342,17 @@ class BanqueSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
     class Meta:
         model = Banque
         fields = ["id", "code", "nom", "swift", "date_ouverture", "date_fermeture", *BASE_FIELDS]
+
+
+class JourFerieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """A public holiday (annual leave D1); annee is null when it comes back every year."""
+
+    mois_libelle = serializers.CharField(source="get_mois_display", read_only=True)
+
+    class Meta:
+        model = JourFerie
+        fields = ["id", "nom", "jour", "mois", "mois_libelle", "annee", "date_ouverture",
+                  "date_fermeture", *BASE_FIELDS]  # fmt: skip
 
 
 class ParametreSerializer(ModelRulesSerializerMixin, BaseModelSerializer):

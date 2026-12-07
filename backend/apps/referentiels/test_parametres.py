@@ -18,6 +18,12 @@ C = Parametre.Cle
 D2015 = date(2015, 1, 1)
 D2020 = date(2020, 1, 1)
 D2025 = date(2025, 7, 1)
+# The annual leave migration opens these two from 2015 (annual leave D5, D6).
+SEMES = [C.JOURS_CONGE_MOIS, C.ANCIENNETE_CONGE]
+
+
+def crees():
+    return Parametre.objects.exclude(cle__in=SEMES)
 
 
 def parametre(cle, valeur, *, debut=D2015, fin=None):
@@ -59,7 +65,8 @@ class ParametreTests(TestCase):
     def test_bounds_themselves_are_accepted(self):
         for cle, d in DEFINITIONS.items():
             for valeur in (d.minimum, d.maximum):
-                Parametre(cle=cle, valeur=valeur, date_ouverture=D2015).full_clean()
+                Parametre(cle=cle, valeur=valeur, date_ouverture=date(2010, 1, 1),
+                          date_fermeture=D2015).full_clean()  # fmt: skip
 
     def test_ordered_by_key_then_opening_date(self):
         parametre(C.DUREE_CARRIERE, 30)
@@ -67,7 +74,7 @@ class ParametreTests(TestCase):
         parametre(C.ENFANTS_MAX, 4, fin=D2020)
         parametre(C.AGE_LIMITE_ENFANT, 25)
         self.assertEqual(
-            list(Parametre.objects.values_list("cle", "valeur")),
+            list(crees().values_list("cle", "valeur")),
             [(C.AGE_LIMITE_ENFANT, 25), (C.ENFANTS_MAX, 4), (C.ENFANTS_MAX, 6),
              (C.DUREE_CARRIERE, 30)],
         )  # fmt: skip
@@ -129,7 +136,7 @@ class ParametreHistoryTests(TestCase):
 
     def test_open_from_opening_day_to_closing_day_excluded(self):
         def values_on(day):
-            return set(Parametre.objects.ouvertes(day).values_list("cle", "valeur"))
+            return set(crees().ouvertes(day).values_list("cle", "valeur"))
 
         self.assertEqual(values_on(date(2014, 12, 31)), set())
         self.assertEqual(values_on(date(2019, 12, 31)), {(C.ENFANTS_MAX, 4)})

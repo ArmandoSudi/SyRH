@@ -15,11 +15,11 @@ describe('edit rights', () => {
     expect(peutAjouter(both, EDITIONS.fonctions)).toBe(false)
   })
 
-  it('describes the sixteen tables, each with what identifies a row', () => {
-    expect(Object.keys(EDITIONS)).toHaveLength(16)
+  it('describes the seventeen tables, each with what identifies a row', () => {
+    expect(Object.keys(EDITIONS)).toHaveLength(17)
     for (const edition of Object.values(EDITIONS)) {
       const names = edition.champs.map((c) => c.nom)
-      expect(['code', 'cle', 'numero', 'evenement'].some((n) => names.includes(n))).toBe(true)
+      expect(['code', 'cle', 'numero', 'evenement', 'jour'].some((n) => names.includes(n))).toBe(true)
       expect(edition.confirmation).toMatch(/enregistrée?\.$/)
     }
   })

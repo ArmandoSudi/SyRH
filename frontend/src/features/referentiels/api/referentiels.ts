@@ -192,6 +192,15 @@ export interface TypeAbsence extends Periode {
   avec_validation: boolean
 }
 
+/** A public holiday (annual leave D1): every year when annee is null, else that year only. */
+export interface JourFerie extends Periode {
+  nom: string
+  jour: number
+  mois: number
+  mois_libelle: string
+  annee: number | null
+}
+
 /** A bank agents are paid through (banks D17); swift is "" when unknown. */
 export interface Banque extends Periode {
   code: string
@@ -201,7 +210,13 @@ export interface Banque extends Periode {
 
 /** The general parameters later phases read (general parameters D2). */
 export type CleParametre =
-  'age_limite_enfant' | 'enfants_max' | 'age_retraite' | 'duree_carriere' | 'taille_max_piece'
+  | 'age_limite_enfant'
+  | 'enfants_max'
+  | 'age_retraite'
+  | 'duree_carriere'
+  | 'taille_max_piece'
+  | 'jours_conge_mois'
+  | 'anciennete_conge'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {
@@ -301,6 +316,11 @@ export function fetchTypesDistinction(options: PeriodeOptions = {}): Promise<Typ
 /** Absence types open on a date, by name, or all with toutes. */
 export function fetchTypesAbsence(options: PeriodeOptions = {}): Promise<TypeAbsence[]> {
   return request<TypeAbsence[]>(`/api/referentiels/types-absence/${periode(options)}`)
+}
+
+/** Public holidays open on a date (the API defaults to today), in calendar order, or all. */
+export function fetchJoursFeries(options: PeriodeOptions = {}): Promise<JourFerie[]> {
+  return request<JourFerie[]>(`/api/referentiels/jours-feries/${periode(options)}`)
 }
 
 /** Banks open on a date (the API defaults to today), by name, or all with toutes. */

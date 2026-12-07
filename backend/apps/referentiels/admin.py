@@ -11,6 +11,7 @@ from .models import (
     Echelon,
     Fonction,
     Grade,
+    JourFerie,
     MotifSortie,
     Parametre,
     PieceRequise,
@@ -285,6 +286,16 @@ class TypeDistinctionAdmin(BaseModelAdmin, admin.ModelAdmin):
     autocomplete_fields = ["type_document"]
     list_select_related = ["type_document"]
     fields = ["code", "nom", "type_document", "montant", "date_ouverture", "date_fermeture"]
+
+
+@admin.register(JourFerie)
+class JourFerieAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Public holidays (annual leave D1), edited by the reference editors."""
+
+    list_display = ["nom", "jour", "mois", "annee", "date_ouverture", "date_fermeture"]
+    list_filter = [OuvertFilter]
+    search_fields = ["nom"]
+    fields = ["nom", "jour", "mois", "annee", "date_ouverture", "date_fermeture"]
 
 
 @admin.register(Banque)
