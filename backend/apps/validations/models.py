@@ -34,7 +34,8 @@ class TypeOperation(models.TextChoices):
     SORTIE = "sortie", "Sortie"  # exit D13
     ABSENCE = "absence", "Absence"  # absences D1, D9
     SOLDE_CONGE = "solde_conge", "Solde initial de congé"  # annual leave D10
-    RELEVE_ABSENCES = "releve_absences", "Relevé des absences"  # days of absence for pay D8
+    RELEVE_ABSENCES = "releve_absences", "Relevé du mois"  # days of absence for pay D8
+    HEURES_SUP = "heures_sup", "Heures supplémentaires"  # overtime D10
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -89,7 +90,7 @@ class Operation(BaseModel):
         null=True,
         blank=True,
         related_name="operations",
-        help_text="Vide pour une opération qui porte sur un mois, comme le relevé des absences.",
+        help_text="Vide pour une opération qui porte sur un mois, comme le relevé du mois.",
     )
     statut = models.CharField(
         "statut", max_length=20, choices=StatutOperation.choices, default=StatutOperation.BROUILLON

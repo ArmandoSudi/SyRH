@@ -7,6 +7,7 @@ export type TableEditable =
   | 'types-contrat'
   | 'banques'
   | 'jours-feries'
+  | 'majorations-heures'
   | 'motifs-sortie'
   | 'types-suspension'
   | 'types-sanction'

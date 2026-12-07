@@ -13,6 +13,7 @@ from .models import (
     Fonction,
     Grade,
     JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     PieceRequise,
@@ -355,6 +356,17 @@ class JourFerieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
     class Meta:
         model = JourFerie
         fields = ["id", "nom", "jour", "mois", "mois_libelle", "annee", "date_ouverture",
+                  "date_fermeture", *BASE_FIELDS]  # fmt: skip
+
+
+class MajorationHeuresSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """A dated overtime rate, with its band's label (overtime D3)."""
+
+    tranche_libelle = serializers.CharField(source="get_tranche_display", read_only=True)
+
+    class Meta:
+        model = MajorationHeures
+        fields = ["id", "tranche", "tranche_libelle", "taux", "date_ouverture",
                   "date_fermeture", *BASE_FIELDS]  # fmt: skip
 
 

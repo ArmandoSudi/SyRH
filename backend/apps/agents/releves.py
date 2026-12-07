@@ -1,9 +1,10 @@
-"""The monthly statement of absences for pay (days of absence for pay D7 to D13, ADM-07).
+"""The monthly statement for pay: the absences (days of absence for pay D7 to D13, ADM-07) and
+the overtime (overtime D15, D16, ADM-10).
 
-A submission stores the month's days and the corrections of the months already validated, then
-goes through the validation circuit. What the stored lines give for a month, corrections
-included, is what pay has received: a difference with today's count is sent once, in the next
-statement.
+A submission stores the month's days and minutes and the corrections of the months already
+validated, then goes through the validation circuit. What the stored lines give for a month,
+corrections included, is what pay has received: a difference with today's count is sent once, in
+the next statement.
 """
 
 from collections import defaultdict
@@ -18,8 +19,9 @@ from django.utils import timezone
 from apps.validations import services
 from apps.validations.models import EN_COURS, Operation, StatutOperation, TypeOperation
 
+from . import heures_sup
 from .jours_paie import EFFETS, Compte, decompte, fin_du_mois, mois_suivant, unites_au
-from .models import LigneReleve, ReleveAbsences
+from .models import LigneHeures, LigneReleve, ReleveAbsences
 
 S = StatutOperation
 VERROU = 0x53795248_0505  # pg_advisory_xact_lock key: "SyRH" + 5.5
@@ -31,7 +33,7 @@ EN_ATTENTE = "Le relevé {mois} attend sa validation."
 DEJA_VALIDE = "Le relevé de ce mois est déjà transmis à la paie."
 AVANT_PREMIER = "Ce mois précède le premier relevé transmis à la paie."
 HORS_ORDRE = "Le prochain relevé à soumettre est celui {mois}."
-REJETE = "Ce relevé rejeté est conservé : soumettez le mois depuis « Absences pour la paie »."
+REJETE = "Ce relevé rejeté est conservé : soumettez le mois depuis « Relevé pour la paie »."
 
 
 def du_mois(mois: date) -> str:
@@ -51,6 +53,17 @@ class Ligne:
     calendaires: int
     unite_id: int | None = None
     absences: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class Heures:
+    """An agent's minutes of one overtime band, computed or read from a statement."""
+
+    agent_id: int
+    mois: date
+    tranche: str
+    minutes: int
+    unite_id: int | None = None
 
 
 def releve_de(mois: date) -> ReleveAbsences | None:
@@ -127,9 +140,40 @@ def corrections(mois: date) -> list[Ligne]:
     return resultat
 
 
+def _heures(mois: date, minutes: dict[tuple[int, str], int]) -> list[Heures]:
+    unites = unites_au((agent_id for agent_id, _ in minutes), fin_du_mois(mois))
+    return [
+        Heures(agent_id, mois, tranche, n, unites.get(agent_id))
+        for (agent_id, tranche), n in sorted(minutes.items())
+        if n
+    ]
+
+
+def heures_du_mois(mois: date) -> list[Heures]:
+    return _heures(mois, heures_sup.decompte(mois, mois)[mois])
+
+
+def corrections_heures(mois: date) -> list[Heures]:
+    """Overtime D16: as corrections(), in minutes. A month validated before phase 5.6 gave no
+    overtime, so its hours come in full."""
+    transmis = sorted(valides().filter(mois__lt=mois).values_list("mois", flat=True))
+    if not transmis:
+        return []
+    ecarts = heures_sup.decompte(transmis[0], transmis[-1])
+    sommes = (
+        LigneHeures.objects.filter(releve__operation__statut=S.VALIDEE)
+        .order_by()
+        .values_list("mois", "agent_id", "tranche")
+        .annotate(Sum("minutes"))
+    )
+    for m, agent_id, tranche, donne in sommes:
+        ecarts[m][agent_id, tranche] -= donne
+    return [ligne for m in transmis for ligne in _heures(m, ecarts[m])]
+
+
 @transaction.atomic
 def soumettre(mois: date, auteur) -> ReleveAbsences:
-    """D7 to D10: freeze the month's days and the corrections, and send them to the author's
+    """D7 to D10: freeze the month's days, overtime and corrections, and send them to the author's
     superior. Submissions run one at a time."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU])
@@ -148,6 +192,8 @@ def soumettre(mois: date, auteur) -> ReleveAbsences:
     releve = ReleveAbsences.objects.create(mois=mois, operation=operation, **qui)
     for ligne in (*lignes_du_mois(mois), *corrections(mois)):
         LigneReleve.objects.create(releve=releve, **vars(ligne), **qui)
+    for heures in (*heures_du_mois(mois), *corrections_heures(mois)):
+        LigneHeures.objects.create(releve=releve, **vars(heures), **qui)
     releve.operation = services.soumettre(operation, auteur)
     return releve
 

@@ -7,6 +7,7 @@ from .views import (
     FonctionViewSet,
     GradeViewSet,
     JourFerieViewSet,
+    MajorationHeuresViewSet,
     MotifSortieViewSet,
     ParametreViewSet,
     PieceRequiseViewSet,
@@ -40,6 +41,9 @@ router.register(
 )
 router.register("banques", BanqueViewSet, basename="referentiels-banque")
 router.register("jours-feries", JourFerieViewSet, basename="referentiels-jourferie")
+router.register(
+    "majorations-heures", MajorationHeuresViewSet, basename="referentiels-majorationheures"
+)
 router.register("types-alerte", TypeAlerteViewSet, basename="referentiels-typealerte")
 router.register("parametres", ParametreViewSet, basename="referentiels-parametre")
 

@@ -220,7 +220,7 @@ class AccesTests(Base):
         self.assertEqual(LigneReleve.objects.count(), 1)
         a_valider = self.api(self.chef_bureau).get("/api/validations/").json()
         self.assertEqual([(o["type_libelle"], o["mois"], o["agent"]) for o in a_valider],
-                         [("Relevé des absences", "2025-03", None)])  # fmt: skip
+                         [("Relevé du mois", "2025-03", None)])  # fmt: skip
         self.assertEqual(self.page(MARS, unite=self.baut.pk)["lignes"], [])
 
     def test_no_reason_birth_date_or_piece(self):

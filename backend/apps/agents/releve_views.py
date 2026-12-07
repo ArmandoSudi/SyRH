@@ -1,4 +1,5 @@
-"""The month's absences for pay (days of absence for pay D7 to D13, D19 to D22).
+"""The month's statement for pay: absences (days of absence for pay D7 to D13, D19 to D22) and
+overtime (overtime D15 to D18).
 
 GET  /api/agents/absences/paie/?mois=YYYY-MM[&unite=]
                                         the days per agent and effect: those of the statement
@@ -9,7 +10,8 @@ POST /api/agents/absences/paie/soumettre/
                                         {mois}: submit the month, for the whole ARPTC
 
 Reading needs view_absences_paie, submitting soumettre_releve_absences. The statement is then
-validated or rejected through /api/validations/. No reason, birth date or piece here (D22).
+validated or rejected through /api/validations/. No reason, birth date
+or piece here (D22), nor the work done in overtime.
 """
 
 from collections.abc import Iterable
@@ -29,20 +31,21 @@ from apps.referentiels.models import (
     EffetPaie,
     Parametre,
     ParametreManquant,
+    TrancheHeures,
     UniteOrganisationnelle,
 )
 from apps.validations.models import Decision, StatutOperation
 from apps.validations.serializers import nom_agent, nom_utilisateur
 
-from . import releves
+from . import heures_sup, releves
 from .absence_views import AbsencePermission
 from .conge_views import PlanningSerializer
 from .jours_paie import EFFETS, fin_du_mois, unites_au
 from .models import Absence, Agent, ReleveAbsences
 from .recherche import sous_unites
 
-REFUS_PAIE = "Vous ne pouvez pas consulter les absences pour la paie."
-REFUS_SOUMETTRE = "Vous ne pouvez pas soumettre le relevé des absences."
+REFUS_PAIE = "Vous ne pouvez pas consulter le relevé pour la paie."
+REFUS_SOUMETTRE = "Vous ne pouvez pas soumettre le relevé du mois."
 S = StatutOperation
 
 
@@ -59,8 +62,9 @@ class AbsencesPaiePermission(AbsencePermission):
         return request.method == "GET" or user.has_perm("agents.soumettre_releve_absences")
 
 
-def grouper(lignes: Iterable, unites: set[int] | None) -> list[dict]:
-    """One row per agent and month, with the days of each effect, sorted by name."""
+def grouper(lignes: Iterable, unites: set[int] | None, vide, ajouter) -> list[dict]:
+    """One row per agent and month, sorted by name: `vide()` gives a new row's figures,
+    `ajouter(row, line)` adds a line to them."""
     lignes = [li for li in lignes if unites is None or li.unite_id in unites]
     agents = Agent.objects.in_bulk({li.agent_id for li in lignes})
     noms = dict(
@@ -77,18 +81,67 @@ def grouper(lignes: Iterable, unites: set[int] | None) -> list[dict]:
             "agent_nom": nom_agent(agent),
             "unite_nom": noms.get(li.unite_id),
             "mois": li.mois.strftime("%Y-%m"),
-            "jours": dict.fromkeys(EFFETS, 0),
-            "calendaires": 0,
-            "absences": [],
+            **vide(),
         })  # fmt: skip
+        ajouter(rangee, li)
+    return sorted(rangees.values(), key=lambda r: (r["mois"], r["agent_nom"], r["agent"]))
+
+
+def grouper_absences(lignes: Iterable, unites: set[int] | None) -> list[dict]:
+    """The days of each effect."""
+
+    def ajouter(rangee, li):
         rangee["jours"][li.effet_paie] += li.jours
         rangee["calendaires"] += li.calendaires
-        rangee["absences"] += [
-            {**a, "effet_paie_libelle": EffetPaie(li.effet_paie).label} for a in li.absences
-        ]
-    for rangee in rangees.values():
+        libelle = EffetPaie(li.effet_paie).label
+        rangee["absences"] += [{**a, "effet_paie_libelle": libelle} for a in li.absences]
         rangee["absences"].sort(key=lambda a: a["du"])
-    return sorted(rangees.values(), key=lambda r: (r["mois"], r["agent_nom"], r["agent"]))
+
+    return grouper(
+        lignes,
+        unites,
+        lambda: {"jours": dict.fromkeys(EFFETS, 0), "calendaires": 0, "absences": []},
+        ajouter,
+    )
+
+
+def grouper_heures(lignes: Iterable, unites: set[int] | None) -> list[dict]:
+    """The minutes of each overtime band (overtime D15)."""
+
+    def ajouter(rangee, li):
+        rangee["tranches"][li.tranche] += li.minutes
+        rangee["minutes"] += li.minutes
+
+    return grouper(
+        lignes,
+        unites,
+        lambda: {"tranches": dict.fromkeys(TrancheHeures.values, 0), "minutes": 0},
+        ajouter,
+    )
+
+
+def heures_en_attente(debut: date, unites: set[int] | None) -> list[dict]:
+    """Overtime D17: the entries with time in the month that are not validated yet."""
+    rows = [
+        row
+        for row in heures_sup.rows_du_mois(debut)
+        .filter(operation__statut__in=(S.BROUILLON, S.SOUMISE, S.A_APPROUVER))
+        .select_related("agent", "operation")
+        .order_by("agent__nom", "agent__postnom", "agent__prenom", "date", "heure_debut")
+        if heures_sup.minutes_dans_mois(row, debut)
+    ]
+    if unites is not None:
+        postes = unites_au((r.agent_id for r in rows), fin_du_mois(debut))
+        rows = [r for r in rows if postes.get(r.agent_id) in unites]
+    return [{
+        "id": r.pk,
+        "agent": r.agent_id,
+        "agent_nom": nom_agent(r.agent),
+        "date": r.date,
+        "minutes": heures_sup.minutes_dans_mois(r, debut),
+        "statut": r.statut,
+        "statut_libelle": S(r.statut).label,
+    } for r in rows]  # fmt: skip
 
 
 def en_attente(debut: date, unites: set[int] | None) -> list[dict]:
@@ -146,9 +199,13 @@ def absences_paie(debut: date, unite: UniteOrganisationnelle | None, user) -> di
         lignes = list(releve.lignes.all())
         du_mois = [li for li in lignes if li.mois == debut]
         corrections = [li for li in lignes if li.mois != debut]
+        heures = [li for li in releve.heures.all() if li.mois == debut]
+        corrections_heures = [li for li in releve.heures.all() if li.mois != debut]
     else:
         du_mois = releves.lignes_du_mois(debut)
         corrections = [] if blocage else releves.corrections(debut)
+        heures = releves.heures_du_mois(debut)
+        corrections_heures = [] if blocage else releves.corrections_heures(debut)
     return {
         "mois": debut.strftime("%Y-%m"),
         "debut": debut,
@@ -158,14 +215,17 @@ def absences_paie(debut: date, unite: UniteOrganisationnelle | None, user) -> di
         "releve": releve_json(releve),
         "peut_soumettre": not blocage and user.has_perm("agents.soumettre_releve_absences"),
         "blocage": blocage,
-        "lignes": grouper(du_mois, unites),
-        "corrections": grouper(corrections, unites),
+        "lignes": grouper_absences(du_mois, unites),
+        "corrections": grouper_absences(corrections, unites),
         "en_attente": en_attente(debut, unites),
+        "heures": grouper_heures(heures, unites),
+        "corrections_heures": grouper_heures(corrections_heures, unites),
+        "heures_en_attente": heures_en_attente(debut, unites),
     }
 
 
 class AbsencesPaieView(APIView):
-    """D19: the « Absences pour la paie » page."""
+    """D19: the « Relevé pour la paie » page."""
 
     permission_classes = [AbsencesPaiePermission]
 

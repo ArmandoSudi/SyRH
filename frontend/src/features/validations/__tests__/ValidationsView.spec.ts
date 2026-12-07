@@ -19,6 +19,13 @@ import ReglesApprobation from '../components/ReglesApprobation.vue'
 
 vi.mock('@/features/validations/api/validations')
 
+// PrimeVue's tabs ask for it on a timer, which may fire after a test has removed its stubs.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 function operation(overrides: Partial<api.Operation> = {}): api.Operation {
   return {
     id: 1,
@@ -135,7 +142,7 @@ describe('ValidationsView', () => {
 
   it('names the month of an absence statement, which has no agent', async () => {
     vi.mocked(api.listOperations).mockResolvedValue([
-      operation({ type_libelle: 'Relevé des absences', agent: null, mois: '2026-11' }),
+      operation({ type_libelle: 'Relevé du mois', agent: null, mois: '2026-11' }),
     ])
     const wrapper = await mountView()
     expect(wrapper.get('[data-test="validation-mois"]').text()).toBe('novembre 2026')

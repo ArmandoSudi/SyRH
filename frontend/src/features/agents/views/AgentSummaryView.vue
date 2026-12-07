@@ -33,6 +33,7 @@ import CarriereCard from '@/features/agents/components/CarriereCard.vue'
 import CongeAnnuelCard from '@/features/agents/components/CongeAnnuelCard.vue'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
+import HeuresSupCard from '@/features/agents/components/HeuresSupCard.vue'
 import FinDependanceDialog, {
   type DependantCible,
 } from '@/features/agents/components/FinDependanceDialog.vue'
@@ -498,6 +499,7 @@ const coordonnees = computed<[string, string][]>(() => {
           @change="charger(agent.id)"
         />
         <CongeAnnuelCard :agent-id="agent.id" />
+        <HeuresSupCard :agent="agent" />
         <section class="sy-card" data-test="fiche-dependants">
           <h2 class="sy-card-title titre-carte">
             <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>

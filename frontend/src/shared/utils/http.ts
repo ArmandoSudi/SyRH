@@ -140,11 +140,12 @@ export async function upload<T>(
   path: string,
   form: FormData,
   onProgress?: (fraction: number) => void,
+  method: 'POST' | 'PATCH' = 'POST',
 ): Promise<T> {
   const token = await csrfToken()
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', path)
+    xhr.open(method, path)
     xhr.withCredentials = true
     xhr.setRequestHeader('Accept', 'application/json')
     xhr.setRequestHeader('X-CSRFToken', token)

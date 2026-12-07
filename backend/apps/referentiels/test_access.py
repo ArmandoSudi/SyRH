@@ -1354,13 +1354,14 @@ class PiecesApiTests(TestCase):
                     self.assertEqual(self.get(url, name).status_code, 200, name)
 
     def test_open_today_by_default_at_a_date_or_all_in_order(self):
-        self.assertEqual(self.ids(TYPES_DOCUMENT), [self.ctr.pk, self.dec.pk])
+        # The type seeded for overtime comes first.
+        self.assertEqual(self.ids(TYPES_DOCUMENT)[1:], [self.ctr.pk, self.dec.pk])
         self.assertEqual(self.ids(PIECES), [self.contrat.pk, self.promotion.pk, self.formation.pk])
         self.assertEqual(
             self.ids(PIECES, date="2019-12-31"),
             [self.contrat.pk, self.casier.pk, self.promotion.pk, self.formation.pk],
         )
-        self.assertEqual(len(self.ids(TYPES_DOCUMENT, toutes="1")), 3)
+        self.assertEqual(len(self.ids(TYPES_DOCUMENT, toutes="1")), 4)
         self.assertEqual(len(self.ids(PIECES, toutes="1")), 4)
 
     def test_fields(self):
@@ -1868,7 +1869,7 @@ class DemoPiecesTests(TestCase):
     def test_refuses_without_debug(self):
         with self.assertRaises(CommandError):
             self.run_command()
-        self.assertFalse(TypeDocument.objects.exists())
+        self.assertFalse(TypeDocument.objects.exclude(code="AHS").exists())
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):
@@ -1927,7 +1928,7 @@ class DemoSortiesTests(TestCase):
     def test_refuses_without_debug(self):
         with self.assertRaises(CommandError):
             self.run_command()
-        self.assertFalse(TypeDocument.objects.exists())
+        self.assertFalse(TypeDocument.objects.exclude(code="AHS").exists())
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):

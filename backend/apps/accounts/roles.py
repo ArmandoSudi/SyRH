@@ -127,6 +127,11 @@ JOUR_FERIE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_jourferie" for action in ("view", "add", "change")
 )
 
+# Editing the overtime rates, never deleted (overtime D3): the usual reference editors.
+MAJORATION_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_majorationheures" for action in ("view", "add", "change")
+)
+
 # Editing the general parameters, never deleted (general parameters D12, D13).
 PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
@@ -148,6 +153,7 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + TYPE_ALERTE_EDIT_PERMISSIONS
     + TYPE_ABSENCE_EDIT_PERMISSIONS
     + JOUR_FERIE_EDIT_PERMISSIONS
+    + MAJORATION_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them
@@ -225,6 +231,11 @@ DEPENDANT_EDIT_PERMISSIONS = tuple(
 # Absences, entered by Administration du personnel, never deleted (absences D9, ADM-01).
 ABSENCE_EDIT_PERMISSIONS = tuple(f"agents.{action}_absence" for action in ("view", "add", "change"))
 
+# Overtime, by the same people, never deleted (overtime D18, ADM-09).
+HEURES_SUP_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_heuressup" for action in ("view", "add", "change")
+)
+
 # Opening leave balances, by the same people, never deleted (annual leave D10, D13).
 SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_soldeconge" for action in ("view", "add", "change")
@@ -280,6 +291,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
+        + HEURES_SUP_EDIT_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
@@ -288,6 +300,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
+        + HEURES_SUP_EDIT_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS

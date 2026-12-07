@@ -1,6 +1,7 @@
 import type { TableEditable, Valeurs } from '@/features/referentiels/api/edition'
 import { EVENEMENTS } from '@/features/referentiels/components/pieces'
 import { PARAMETRES } from '@/features/referentiels/components/parametres'
+import { TRANCHES } from '@/features/referentiels/components/tranches'
 
 /** What kind of input a field needs in the edit dialog (reference data screens D12). */
 export type Genre = 'texte' | 'oui-non' | 'choix' | 'nombre' | 'date' | 'parent'
@@ -173,6 +174,30 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         libelle: "Période d'essai",
         genre: 'oui-non',
         aide: 'Un contrat de ce type peut comporter une période d’essai.',
+      },
+    ],
+  },
+  'majorations-heures': {
+    table: 'majorations-heures',
+    modele: 'majorationheures',
+    un: 'une majoration',
+    confirmation: 'Majoration enregistrée.',
+    champs: [
+      {
+        nom: 'tranche',
+        libelle: 'Tranche',
+        genre: 'choix',
+        requis: true,
+        fixe: true,
+        garde: true,
+        choix: TRANCHES.map(({ tranche, libelle }) => ({ value: tranche, label: libelle })),
+      },
+      {
+        nom: 'taux',
+        libelle: 'Majoration (%)',
+        genre: 'nombre',
+        requis: true,
+        aide: 'De 0 à 300 %, en plus du taux horaire.',
       },
     ],
   },

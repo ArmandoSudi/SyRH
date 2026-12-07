@@ -206,6 +206,16 @@ export interface JourFerie extends Periode {
   annee: number | null
 }
 
+/** An overtime band (overtime D1). */
+export type TrancheHeures = 'jour' | 'nuit' | 'repos' | 'ferie'
+
+/** The dated percentage added to the hours of one band (overtime D3). */
+export interface MajorationHeures extends Periode {
+  tranche: TrancheHeures
+  tranche_libelle: string
+  taux: number
+}
+
 /** A bank agents are paid through (banks D17); swift is "" when unknown. */
 export interface Banque extends Periode {
   code: string
@@ -224,6 +234,9 @@ export type CleParametre =
   | 'anciennete_conge'
   | 'maladies_repetees'
   | 'jours_base_paie'
+  | 'nuit_debut'
+  | 'nuit_fin'
+  | 'plafond_heures_sup'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {
@@ -326,6 +339,10 @@ export function fetchTypesAbsence(options: PeriodeOptions = {}): Promise<TypeAbs
 }
 
 /** Public holidays open on a date (the API defaults to today), in calendar order, or all. */
+export function fetchMajorationsHeures(options: PeriodeOptions = {}): Promise<MajorationHeures[]> {
+  return request<MajorationHeures[]>(`/api/referentiels/majorations-heures/${periode(options)}`)
+}
+
 export function fetchJoursFeries(options: PeriodeOptions = {}): Promise<JourFerie[]> {
   return request<JourFerie[]>(`/api/referentiels/jours-feries/${periode(options)}`)
 }

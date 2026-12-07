@@ -37,6 +37,12 @@ const mainNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.agents,
   },
   {
+    to: '/agents/heures-sup',
+    label: 'Heures supplémentaires',
+    icon: 'pi pi-clock',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
     to: '/agents/conges',
     label: 'Planning des congés',
     icon: 'pi pi-sun',
@@ -44,7 +50,7 @@ const mainNav: NavItem[] = [
   },
   {
     to: '/agents/absences-paie',
-    label: 'Absences pour la paie',
+    label: 'Relevé pour la paie',
     icon: 'pi pi-file-check',
     permission: 'agents.view_absences_paie',
   },

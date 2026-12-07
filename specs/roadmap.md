@@ -125,8 +125,9 @@ in SyRH.
   interface (`ADM-01`, `ADM-07`, `Q14`). Days counted Monday to Saturday from the validated
   absences, 26 for a full month; a monthly statement, validated and frozen, with later changes
   corrected in the next one; the « Saisie du mois » grid.
-- [ ] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
-  `ADM-10`).
+- [x] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
+  `ADM-10`). Four bands with dated rates, several agents at once, the Direction RH beyond a
+  monthly ceiling (`Q21`, empty at first), and the hours in the monthly statement for pay.
 - [ ] **5.7 Monthly attendance report** (`ADM-08`).
 - [ ] **5.8 Interns** — separate register, end-of-internship alert, certificate (`ADM-19`,
   `ADM-20`).

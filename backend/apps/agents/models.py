@@ -16,7 +16,7 @@ The matricule is fixed and an agent is never deleted: two PostgreSQL triggers
 
 import re
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
@@ -2317,6 +2317,9 @@ ABSENCE_CHEVAUCHE = (
 )
 ABSENCE_HORS_CONTRAT = "L'agent n'est pas sous contrat sur toute la période."
 ABSENCE_SUSPENDU = "L'agent est en disponibilité ou détaché sur une partie de la période."
+ABSENCE_HEURES_SUP = (
+    "L'agent a des heures supplémentaires le {jour} : faites-les annuler ou rejeter d'abord."
+)
 ABSENCE_VALIDEE = (
     "Cette absence est validée : elle ne se corrige plus ; annulez-la ou raccourcissez-la."
 )
@@ -2654,6 +2657,21 @@ class Absence(BaseModel):
         ):
             errors.setdefault("date_debut", []).append(ABSENCE_SUSPENDU)
 
+    def check_heures_sup(self, errors: dict[str, list[str]]) -> None:
+        """Overtime D8: no absence on the day an overtime entry starts."""
+        heures = (
+            HeuresSup.objects.filter(
+                agent_id=self.agent_id, date__gte=self.date_debut, date__lte=self.fin_effective
+            )
+            .comptees()
+            .order_by("date")
+            .first()
+        )
+        if heures is not None:
+            errors.setdefault("date_debut", []).append(
+                ABSENCE_HEURES_SUP.format(jour=fr(heures.date))
+            )
+
     def check_figee(self, errors: dict[str, list[str]]) -> None:
         """A validated or cancelled absence no longer changes but by D13, D14."""
         if self.pk is None:
@@ -2688,6 +2706,7 @@ class Absence(BaseModel):
                     )
                 self.check_duree(errors)
             self.check_chevauchement(errors)
+            self.check_heures_sup(errors)
             self.check_service(errors)
         if errors:
             raise ValidationError(errors)
@@ -2708,6 +2727,214 @@ class Absence(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(ABSENCE_NEVER_DELETED)
+
+
+HEURES_MAX = 12  # hours in one entry (overtime D7)
+HEURES_PAS = 15  # minutes
+HEURES_AGENT_FIXED = "Des heures supplémentaires ne peuvent pas passer à un autre agent."
+HEURES_NEVER_DELETED = "Des heures supplémentaires ne sont jamais supprimées : annulez-les."
+HEURES_PAR_QUART = "Indiquez une heure par quart d'heure : 18:00, 18:15, 18:30…"
+HEURES_TROP_LONGUES = f"{HEURES_MAX} heures au plus par saisie."
+HEURES_FUTURES = "Ce travail n'est pas terminé : il s'enregistre une fois fait."
+HEURES_CHEVAUCHENT = (
+    "L'agent a déjà des heures supplémentaires à ce moment : le {jour} de {debut} à {fin}."
+)
+HEURES_HORS_CONTRAT = "L'agent n'est pas sous contrat ce jour-là."
+HEURES_SUSPENDU = "L'agent est en disponibilité ou détaché ce jour-là."
+HEURES_ABSENT = "L'agent est absent ce jour-là : {type} du {debut} au {fin}."
+HEURES_AUTORISATION_TARDIVE = "L'autorisation ne peut pas être postérieure au travail."
+HEURES_PIECE_AUTRE_AGENT = "Cette pièce n'est pas dans le dossier de l'agent."
+HEURES_VALIDEES = "Ces heures sont validées : elles ne se corrigent plus ; annulez-les."
+HEURES_ANNULEES = "Ces heures sont annulées : elles ne changent plus."
+HEURES_ANNULATION = {"date_annulation", "motif_annulation", "annule_par", "modifie_par",
+                     "date_modification"}  # fmt: skip
+
+
+class HeuresSupQuerySet(AbsenceQuerySet):
+    """with_statut() and comptees() read as for absences (overtime D7, D10)."""
+
+
+class HeuresSup(BaseModel):
+    """An agent's overtime on one occasion (overtime D6 to D10, ADM-09): a day, a start and an
+    end, the work done, and the authorisation given before it. An end at or before the start is
+    on the next day. The bands are computed from the times, never stored (heures_sup.py). A
+    validated entry is cancelled, never deleted."""
+
+    module = "agents"
+
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="heures_sup"
+    )
+    date = models.DateField("date", help_text="Le jour où le travail commence.")
+    heure_debut = models.TimeField("heure de début")
+    heure_fin = models.TimeField(
+        "heure de fin", help_text="Le lendemain si elle ne suit pas l'heure de début."
+    )
+    travail = models.TextField("travail effectué")
+    date_autorisation = models.DateField("date de l'autorisation", null=True, blank=True)
+    autorise_par = models.CharField("autorisé par", max_length=150, blank=True)
+    document = models.ForeignKey(
+        "agents.Document",
+        verbose_name="autorisation signée",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="heures_sup",
+    )
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        editable=False,
+        related_name="heures_sup",
+    )
+    date_annulation = models.DateTimeField(
+        "date de l'annulation", null=True, blank=True, editable=False
+    )
+    motif_annulation = models.TextField("motif de l'annulation", blank=True, editable=False)
+    annule_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="annulées par",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+    )
+
+    objects = HeuresSupQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "heures supplémentaires"
+        verbose_name_plural = "heures supplémentaires"
+        ordering = ["-date", "-heure_debut", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    date_annulation__isnull=True, motif_annulation="", annule_par__isnull=True
+                )
+                | (Q(date_annulation__isnull=False) & ~Q(motif_annulation="")),
+                name="heuressup_annulation_complete",
+                violation_error_message=ABSENCE_ANNULATION_INCOMPLETE,
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        if not (self.date and self.heure_debut and self.heure_fin):
+            return f"Heures supplémentaires — {matricule}"
+        return (
+            f"Heures supplémentaires du {fr(self.date)}, {self.heure_debut:%H:%M} à "
+            f"{self.heure_fin:%H:%M} — {matricule}"
+        )
+
+    @property
+    def debut(self) -> datetime:
+        """The start, in local time without a zone: Kinshasa has no daylight saving."""
+        return datetime.combine(self.date, self.heure_debut)
+
+    @property
+    def fin(self) -> datetime:
+        jours = 1 if self.heure_fin <= self.heure_debut else 0
+        return datetime.combine(self.date + timedelta(days=jours), self.heure_fin)
+
+    @property
+    def minutes(self) -> int:
+        return int((self.fin - self.debut).total_seconds() // 60)
+
+    @property
+    def statut(self) -> str:
+        """As for an absence: cancelled, else the operation's."""
+        if "_statut" in self.__dict__:
+            return self.__dict__["_statut"]
+        if self.date_annulation is not None:
+            return StatutAbsence.ANNULEE
+        return self.operation.statut
+
+    @statut.setter
+    def statut(self, value: str) -> None:
+        self.__dict__["_statut"] = value
+
+    def check_saisie(self, errors: dict[str, list[str]]) -> None:
+        """D7, D9: what does not depend on the agent."""
+        if not (self.date and self.heure_debut and self.heure_fin):
+            return
+        for champ in ("heure_debut", "heure_fin"):
+            heure = getattr(self, champ)
+            if heure.minute % HEURES_PAS or heure.second or heure.microsecond:
+                errors.setdefault(champ, []).append(HEURES_PAR_QUART)
+        if self.minutes > HEURES_MAX * 60:
+            errors.setdefault("heure_fin", []).append(HEURES_TROP_LONGUES)
+        if self.fin > timezone.localtime().replace(tzinfo=None):
+            errors.setdefault("date", []).append(HEURES_FUTURES)
+        if self.date_autorisation and self.date_autorisation > self.date:
+            errors.setdefault("date_autorisation", []).append(HEURES_AUTORISATION_TARDIVE)
+
+    def check_agent(self, errors: dict[str, list[str]]) -> None:
+        """D7, D8: no overlap, in service and not absent on the day the work starts."""
+        un_jour = timedelta(days=1)
+        autres = HeuresSup.objects.filter(
+            agent_id=self.agent_id, date__gte=self.date - un_jour, date__lte=self.date + un_jour
+        ).comptees()
+        for autre in autres.exclude(pk=self.pk):
+            if autre.debut < self.fin and self.debut < autre.fin:
+                errors.setdefault("heure_debut", []).append(HEURES_CHEVAUCHENT.format(
+                    jour=fr(autre.date), debut=f"{autre.heure_debut:%H:%M}",
+                    fin=f"{autre.heure_fin:%H:%M}"))  # fmt: skip
+                break
+        if not couvert_par_contrats(self.agent_id, self.date, self.date):
+            errors.setdefault("date", []).append(HEURES_HORS_CONTRAT)
+        check_apres_sortie(self, self.date, "date", errors)
+        if self.agent.suspension_au(self.date) is not None:
+            errors.setdefault("date", []).append(HEURES_SUSPENDU)
+        absence = (
+            Absence.objects.filter(agent_id=self.agent_id, date_debut__lte=self.date)
+            .comptees()
+            .with_fin_effective()
+            .filter(fin_absence__gte=self.date)
+            .select_related("type")
+            .first()
+        )
+        if absence is not None:
+            errors.setdefault("date", []).append(HEURES_ABSENT.format(
+                type=absence.type.nom, debut=fr(absence.date_debut),
+                fin=fr(absence.fin_absence)))  # fmt: skip
+
+    def check_rules(self, update_fields=None) -> None:
+        champs = set(update_fields or ())
+        if champs and champs <= HEURES_ANNULATION:
+            return  # heures_sup.annuler() checks
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [HEURES_AGENT_FIXED]
+        if self.document_id and self.agent_id and self.document.agent_id != self.agent_id:
+            errors["document"] = [HEURES_PIECE_AUTRE_AGENT]
+        if self.pk is not None:
+            check_operation_libre(self, errors)
+            old = HeuresSup._base_manager.filter(pk=self.pk).select_related("operation").first()
+            if old is not None and old.date_annulation is not None:
+                errors.setdefault("__all__", []).append(HEURES_ANNULEES)
+            elif old is not None and validee(old):
+                errors.setdefault("__all__", []).append(HEURES_VALIDEES)
+        self.check_saisie(errors)
+        if not errors and self.agent_id and self.date and self.heure_debut and self.heure_fin:
+            self.check_agent(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.travail = (self.travail or "").strip()
+        self.autorise_par = (self.autorise_par or "").strip()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules(kwargs.get("update_fields"))
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(HEURES_NEVER_DELETED)
 
 
 SOLDE_ANNEE_HORS = "Une année de 2000 à {max}."
@@ -2816,12 +3043,13 @@ class SoldeConge(BaseModel):
 
 
 RELEVE_PREMIER_JOUR = "Un relevé porte sur un mois : indiquez son premier jour."
-RELEVE_EN_DOUBLE = "Ce mois a déjà un relevé des absences."
-RELEVE_FIGE = "Un relevé des absences ne se modifie pas et n'est jamais supprimé."
+RELEVE_EN_DOUBLE = "Ce mois a déjà un relevé."
+RELEVE_FIGE = "Un relevé du mois ne se modifie pas et n'est jamais supprimé."
 
 
 class ReleveAbsences(BaseModel):
-    """One submission of a month's days of absence to pay (days of absence for pay D7 to D10).
+    """One submission of a month's days of absence to pay (days of absence for pay D7 to D10),
+    with its overtime since phase 5.6 (overtime D15).
     Its lines are frozen. A rejected statement is kept and marked `remplace` when its month is
     submitted again: one statement per month is not replaced."""
 
@@ -2837,8 +3065,8 @@ class ReleveAbsences(BaseModel):
     remplace = models.BooleanField("remplacé", default=False, editable=False)
 
     class Meta:
-        verbose_name = "relevé des absences"
-        verbose_name_plural = "relevés des absences"
+        verbose_name = "relevé du mois"
+        verbose_name_plural = "relevés du mois"
         ordering = ["-mois", "-pk"]
         default_permissions = ("view",)
         permissions = [("soumettre_releve_absences", "Peut soumettre le relevé des absences")]
@@ -2857,7 +3085,7 @@ class ReleveAbsences(BaseModel):
         ]
 
     def __str__(self):
-        return f"Relevé des absences {self.mois:%m/%Y}"
+        return f"Relevé du mois {self.mois:%m/%Y}"
 
     def save(self, **kwargs):
         if not self._state.adding and set(kwargs.get("update_fields") or ()) != {"remplace"}:
@@ -2894,8 +3122,8 @@ class LigneReleve(BaseModel):
     absences = models.JSONField("absences", default=list, help_text="Type, premier et dernier jour")
 
     class Meta:
-        verbose_name = "ligne de relevé des absences"
-        verbose_name_plural = "lignes de relevé des absences"
+        verbose_name = "absences d'un relevé"
+        verbose_name_plural = "absences des relevés"
         ordering = ["mois", "pk"]
         default_permissions = ("view",)
         constraints = [
@@ -2907,6 +3135,53 @@ class LigneReleve(BaseModel):
     def __str__(self):
         matricule = self.agent.matricule if self.agent_id else "?"
         return f"{matricule} {self.mois:%m/%Y} : {self.jours} jours"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(RELEVE_FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(RELEVE_FIGE)
+
+
+class LigneHeures(BaseModel):
+    """An agent's overtime of one band for one month, in minutes, as submitted (overtime D15);
+    signed when it corrects an earlier month (D16). Neither the work nor its document (D18)."""
+
+    module = "agents"
+
+    releve = models.ForeignKey(
+        ReleveAbsences, verbose_name="relevé", on_delete=models.PROTECT, related_name="heures"
+    )
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="lignes_heures"
+    )
+    mois = models.DateField("mois concerné")
+    tranche = models.CharField("tranche", max_length=10)
+    minutes = models.IntegerField("minutes")
+    unite = models.ForeignKey(
+        "referentiels.UniteOrganisationnelle",
+        verbose_name="unité",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "heures supplémentaires d'un relevé"
+        verbose_name_plural = "heures supplémentaires des relevés"
+        ordering = ["mois", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["releve", "agent", "mois", "tranche"], name="ligneheures_unique"
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{matricule} {self.mois:%m/%Y} : {self.minutes} minutes"
 
     def save(self, **kwargs):
         if not self._state.adding:

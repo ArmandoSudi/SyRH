@@ -177,7 +177,7 @@ async function enregistrer() {
 <template>
   <div class="page">
     <RouterLink :to="{ name: 'agents-absences-paie', query: { mois } }" class="retour">
-      <i class="pi pi-arrow-left" aria-hidden="true" /> Absences pour la paie
+      <i class="pi pi-arrow-left" aria-hidden="true" /> Relevé pour la paie
     </RouterLink>
     <div class="toolbar">
       <TreeSelect
