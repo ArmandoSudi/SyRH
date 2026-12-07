@@ -3043,12 +3043,13 @@ class SoldeConge(BaseModel):
 
 
 RELEVE_PREMIER_JOUR = "Un relevé porte sur un mois : indiquez son premier jour."
-RELEVE_EN_DOUBLE = "Ce mois a déjà un relevé des absences."
-RELEVE_FIGE = "Un relevé des absences ne se modifie pas et n'est jamais supprimé."
+RELEVE_EN_DOUBLE = "Ce mois a déjà un relevé."
+RELEVE_FIGE = "Un relevé du mois ne se modifie pas et n'est jamais supprimé."
 
 
 class ReleveAbsences(BaseModel):
-    """One submission of a month's days of absence to pay (days of absence for pay D7 to D10).
+    """One submission of a month's days of absence to pay (days of absence for pay D7 to D10),
+    with its overtime since phase 5.6 (overtime D15).
     Its lines are frozen. A rejected statement is kept and marked `remplace` when its month is
     submitted again: one statement per month is not replaced."""
 
@@ -3064,8 +3065,8 @@ class ReleveAbsences(BaseModel):
     remplace = models.BooleanField("remplacé", default=False, editable=False)
 
     class Meta:
-        verbose_name = "relevé des absences"
-        verbose_name_plural = "relevés des absences"
+        verbose_name = "relevé du mois"
+        verbose_name_plural = "relevés du mois"
         ordering = ["-mois", "-pk"]
         default_permissions = ("view",)
         permissions = [("soumettre_releve_absences", "Peut soumettre le relevé des absences")]
@@ -3084,7 +3085,7 @@ class ReleveAbsences(BaseModel):
         ]
 
     def __str__(self):
-        return f"Relevé des absences {self.mois:%m/%Y}"
+        return f"Relevé du mois {self.mois:%m/%Y}"
 
     def save(self, **kwargs):
         if not self._state.adding and set(kwargs.get("update_fields") or ()) != {"remplace"}:
@@ -3121,8 +3122,8 @@ class LigneReleve(BaseModel):
     absences = models.JSONField("absences", default=list, help_text="Type, premier et dernier jour")
 
     class Meta:
-        verbose_name = "ligne de relevé des absences"
-        verbose_name_plural = "lignes de relevé des absences"
+        verbose_name = "absences d'un relevé"
+        verbose_name_plural = "absences des relevés"
         ordering = ["mois", "pk"]
         default_permissions = ("view",)
         constraints = [
@@ -3134,6 +3135,53 @@ class LigneReleve(BaseModel):
     def __str__(self):
         matricule = self.agent.matricule if self.agent_id else "?"
         return f"{matricule} {self.mois:%m/%Y} : {self.jours} jours"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(RELEVE_FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(RELEVE_FIGE)
+
+
+class LigneHeures(BaseModel):
+    """An agent's overtime of one band for one month, in minutes, as submitted (overtime D15);
+    signed when it corrects an earlier month (D16). Neither the work nor its document (D18)."""
+
+    module = "agents"
+
+    releve = models.ForeignKey(
+        ReleveAbsences, verbose_name="relevé", on_delete=models.PROTECT, related_name="heures"
+    )
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="lignes_heures"
+    )
+    mois = models.DateField("mois concerné")
+    tranche = models.CharField("tranche", max_length=10)
+    minutes = models.IntegerField("minutes")
+    unite = models.ForeignKey(
+        "referentiels.UniteOrganisationnelle",
+        verbose_name="unité",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "heures supplémentaires d'un relevé"
+        verbose_name_plural = "heures supplémentaires des relevés"
+        ordering = ["mois", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["releve", "agent", "mois", "tranche"], name="ligneheures_unique"
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{matricule} {self.mois:%m/%Y} : {self.minutes} minutes"
 
     def save(self, **kwargs):
         if not self._state.adding:

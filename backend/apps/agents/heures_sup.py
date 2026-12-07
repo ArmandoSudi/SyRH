@@ -116,6 +116,26 @@ class Calendrier:
         return totaux
 
 
+def decompte(premier: date, dernier: date) -> dict[date, dict[tuple[int, str], int]]:
+    """D15: the validated minutes per month, agent and band, from `premier` to `dernier`, two
+    first days of a month. The night of a month's last day is split with the next."""
+    rows = list(
+        HeuresSup.objects.filter(
+            date__gte=premier - timedelta(days=1),
+            date__lte=fin_du_mois(dernier),
+            operation__statut=StatutOperation.VALIDEE,
+            date_annulation__isnull=True,
+        )
+    )
+    resultat: dict[date, dict[tuple[int, str], int]] = defaultdict(lambda: defaultdict(int))
+    calendrier = Calendrier.pour(rows)
+    for row in rows:
+        for (mois, tranche), minutes in calendrier.repartir(row.debut, row.fin).items():
+            if premier <= mois <= dernier:
+                resultat[mois][row.agent_id, tranche] += minutes
+    return resultat
+
+
 def minutes_dans_mois(row: HeuresSup, mois: date) -> int:
     """The minutes of an entry that fall in a month; it may end in the next one."""
     debut = max(row.debut, datetime.combine(mois, time()))

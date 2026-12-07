@@ -34,7 +34,7 @@ def jour(mois: date, semaine: int, rang: int) -> int:
 
 class Command(AbsencesCommand):
     help = (
-        "Charge un relevé des absences fictif pour la démonstration : le mois dernier validé, "
+        "Charge un relevé du mois fictif pour la démonstration : le mois dernier validé, "
         "ce mois-ci avec des corrections. Exécute d'abord create_demo_absences ; les comptes "
         "demo.personnel et demo.chef-personnel doivent exister (create_demo_users). "
         "Développement uniquement : refuse de s'exécuter quand DEBUG est désactivé."
@@ -43,7 +43,7 @@ class Command(AbsencesCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError(
-                "Relevé des absences de démonstration refusé : DEBUG est désactivé. "
+                "Relevé du mois de démonstration refusé : DEBUG est désactivé. "
                 "Cette commande est réservée au développement."
             )
         call_command("create_demo_absences", stdout=self.stdout)
@@ -56,7 +56,7 @@ class Command(AbsencesCommand):
                 self.charger(auteur, valideur)
             created = 1
         self.stdout.write(
-            self.style.SUCCESS(f"Relevé des absences de démonstration prêt : {created} créé.")
+            self.style.SUCCESS(f"Relevé du mois de démonstration prêt : {created} créé.")
         )
 
     def charger(self, auteur, valideur) -> None:

@@ -49,6 +49,9 @@ const page = (extra: Partial<api.MoisPaie> = {}): api.MoisPaie => ({
   lignes: [LIGNE],
   corrections: [],
   en_attente: [],
+  heures: [],
+  corrections_heures: [],
+  heures_en_attente: [],
   ...extra,
 })
 const RELEVE: api.Releve = {
@@ -116,6 +119,33 @@ describe('AbsencesPaieView', () => {
     expect(section.get('[data-test="paie-non_remuneree"]').text()).toBe('−2')
     expect(section.get('[data-test="paie-retenue_salaire"]').text()).toBe('+3')
     expect(wrapper.get('[data-test="paie-rejet"]').text()).toContain('Il manque une absence.')
+  })
+
+  it('shows the overtime per band, its corrections and the pending entries', async () => {
+    const heures: api.LigneHeures = {
+      agent: 7, matricule: 'AR/0007/20', agent_nom: 'Mukendi Aline', unite_nom: null,
+      mois: '2025-03', tranches: { jour: 120, nuit: 75, repos: 0, ferie: 0 }, minutes: 195,
+    } // prettier-ignore
+    vi.mocked(api.fetchAbsencesPaie).mockResolvedValue(
+      page({
+        heures: [heures],
+        corrections_heures: [
+          { ...heures, mois: '2025-02', tranches: { jour: 60, nuit: -60, repos: 0, ferie: 0 }, minutes: 0 }, // prettier-ignore
+        ],
+        heures_en_attente: [
+          { id: 4, agent: 8, agent_nom: 'Ilunga Paul', date: '2025-03-20', minutes: 90,
+            statut: 'soumise', statut_libelle: 'Soumise' }, // prettier-ignore
+        ],
+      }),
+    )
+    const wrapper = await monter(AbsencesPaieView)
+    const mois = wrapper.get('[data-test="paie-heures"]')
+    expect(mois.get('[data-test="paie-heures-nuit"]').text()).toBe('1 h 15')
+    expect(mois.text()).toContain('3 h 15')
+    const corrections = wrapper.get('[data-test="paie-corrections"]')
+    expect(corrections.get('[data-test="paie-heures-jour"]').text()).toBe('+1 h')
+    expect(corrections.get('[data-test="paie-heures-nuit"]').text()).toBe('−1 h')
+    expect(wrapper.get('[data-test="paie-attente"]').text()).toContain('1 h 30 supplémentaires')
   })
 
   it('submits after a warning about every service', async () => {

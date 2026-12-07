@@ -135,7 +135,7 @@ describe('ValidationsView', () => {
 
   it('names the month of an absence statement, which has no agent', async () => {
     vi.mocked(api.listOperations).mockResolvedValue([
-      operation({ type_libelle: 'Relevé des absences', agent: null, mois: '2026-11' }),
+      operation({ type_libelle: 'Relevé du mois', agent: null, mois: '2026-11' }),
     ])
     const wrapper = await mountView()
     expect(wrapper.get('[data-test="validation-mois"]').text()).toBe('novembre 2026')

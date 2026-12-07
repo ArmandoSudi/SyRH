@@ -13,6 +13,8 @@ import {
   soumettreReleve,
   type MoisPaie,
 } from '@/features/agents/api/absencesPaie'
+import { formatMinutes } from '@/features/agents/api/heuresSup'
+import LignesHeuresTable from '@/features/agents/components/LignesHeuresTable.vue'
 import LignesPaieTable from '@/features/agents/components/LignesPaieTable.vue'
 import { arbreUnites, type NoeudUnite } from '@/features/agents/components/unites'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -22,9 +24,10 @@ import { useValidationsStore } from '@/features/validations/stores/validations'
 import { decalerMois, formatDate, formatPeriode, nomMois } from '@/shared/utils/dates'
 
 /**
- * The « Absences pour la paie » page (days of absence for pay D7 to D13, D19, D20): the days of
- * absence that change each agent's pay in a month, the corrections of earlier months, the
- * absences not validated yet, and the month's statement, submitted here. Live until then.
+ * The « Relevé pour la paie » page (days of absence for pay D7 to D13, D19, D20, overtime D15 to
+ * D17): the days of absence that change each agent's pay in a month and their overtime, the
+ * corrections of earlier months, what is not validated yet, and the month's statement, submitted
+ * here. Live until then.
  */
 const auth = useAuthStore()
 const route = useRoute()
@@ -228,13 +231,39 @@ async function soumettre() {
         />
       </section>
 
-      <section v-if="donnees.corrections.length" class="sy-card" data-test="paie-corrections">
-        <h2 class="sy-card-title">Corrections des mois précédents</h2>
-        <LignesPaieTable :lignes="donnees.corrections" vide="" correction />
+      <section class="sy-card" :class="{ chargement: loading }">
+        <h2 class="sy-card-title">Heures supplémentaires du mois</h2>
+        <LignesHeuresTable
+          :lignes="donnees.heures"
+          vide="Aucune heure supplémentaire validée ce mois-ci."
+          data-test="paie-heures"
+        />
       </section>
 
-      <section v-if="donnees.en_attente.length" class="sy-card" data-test="paie-attente">
-        <h2 class="sy-card-title">Absences pas encore validées</h2>
+      <section
+        v-if="donnees.corrections.length || donnees.corrections_heures.length"
+        class="sy-card"
+        data-test="paie-corrections"
+      >
+        <h2 class="sy-card-title">Corrections des mois précédents</h2>
+        <LignesPaieTable
+          v-if="donnees.corrections.length"
+          :lignes="donnees.corrections"
+          vide=""
+          correction
+        />
+        <template v-if="donnees.corrections_heures.length">
+          <h3 class="sous-titre">Heures supplémentaires</h3>
+          <LignesHeuresTable :lignes="donnees.corrections_heures" vide="" correction />
+        </template>
+      </section>
+
+      <section
+        v-if="donnees.en_attente.length || donnees.heures_en_attente.length"
+        class="sy-card"
+        data-test="paie-attente"
+      >
+        <h2 class="sy-card-title">Pas encore validées</h2>
         <p class="sy-muted note">
           Elles ne sont pas comptées. Validées après l'envoi du relevé, elles arrivent en correction
           dans le suivant.
@@ -247,6 +276,17 @@ async function soumettre() {
             <span> {{ a.type_nom }} {{ formatPeriode(a.date_debut, a.fin_effective) }} </span>
             <Tag :value="a.statut_libelle" severity="warn" />
           </li>
+          <li v-for="h in donnees.heures_en_attente" :key="`h${h.id}`">
+            <RouterLink
+              :to="{ name: 'agents-fiche', params: { id: h.agent }, hash: '#heures-sup' }"
+            >
+              {{ h.agent_nom }}
+            </RouterLink>
+            <span>
+              {{ formatMinutes(h.minutes) }} supplémentaires, travail du {{ formatDate(h.date) }}
+            </span>
+            <Tag :value="h.statut_libelle" severity="warn" />
+          </li>
         </ul>
       </section>
     </template>
@@ -255,7 +295,7 @@ async function soumettre() {
     <Dialog
       v-model:visible="dialog"
       modal
-      header="Soumettre le relevé des absences"
+      header="Soumettre le relevé du mois"
       :style="{ width: '34rem' }"
       data-test="releve-dialog"
     >
@@ -265,20 +305,25 @@ async function soumettre() {
           >, pour toute l'ARPTC. Une fois soumis, les chiffres ne changent plus.
         </p>
         <p>
-          Agents absents : <strong>{{ entier.lignes.length }}</strong> · Corrections :
-          <strong>{{ entier.corrections.length }}</strong>
+          Agents absents : <strong>{{ entier.lignes.length }}</strong> · Agents avec des heures
+          supplémentaires : <strong>{{ entier.heures.length }}</strong> · Corrections :
+          <strong>{{ entier.corrections.length + entier.corrections_heures.length }}</strong>
         </p>
         <Message
-          v-if="entier.en_attente.length"
+          v-if="entier.en_attente.length || entier.heures_en_attente.length"
           severity="warn"
           :closable="false"
           data-test="releve-avertissement"
         >
-          Absences pas encore validées, donc pas comptées :
+          Pas encore validées, donc pas comptées :
           <ul class="liste-attente">
             <li v-for="a in entier.en_attente" :key="a.id">
               {{ a.agent_nom }} : {{ a.type_nom }}
               {{ formatPeriode(a.date_debut, a.fin_effective) }}
+            </li>
+            <li v-for="h in entier.heures_en_attente" :key="`h${h.id}`">
+              {{ h.agent_nom }} : {{ formatMinutes(h.minutes) }} supplémentaires, travail du
+              {{ formatDate(h.date) }}
             </li>
           </ul>
         </Message>
@@ -359,6 +404,11 @@ async function soumettre() {
 
 .note {
   margin: 0;
+}
+
+.sous-titre {
+  margin: var(--sy-space-4) 0 var(--sy-space-2);
+  font-size: 1rem;
 }
 
 .chargement {

@@ -1,4 +1,5 @@
 import type { StatutAbsence } from '@/features/agents/api/absences'
+import type { Tranches } from '@/features/agents/api/heuresSup'
 import type { EffetPaie } from '@/features/referentiels/api/referentiels'
 import type { StatutOperation } from '@/features/validations/api/validations'
 import { request } from '@/shared/utils/http'
@@ -35,6 +36,29 @@ export interface AbsenceEnAttente {
   statut_libelle: string
 }
 
+/** An agent's overtime in a month, in minutes (overtime D15); signed in a correction. */
+export interface LigneHeures {
+  agent: number
+  matricule: string
+  agent_nom: string
+  unite_nom: string | null
+  /** YYYY-MM, the month concerned. */
+  mois: string
+  tranches: Tranches
+  minutes: number
+}
+
+export interface HeuresEnAttente {
+  id: number
+  agent: number
+  agent_nom: string
+  date: string
+  /** The minutes that fall in the month. */
+  minutes: number
+  statut: StatutAbsence
+  statut_libelle: string
+}
+
 export interface Releve {
   id: number
   operation: number
@@ -61,6 +85,9 @@ export interface MoisPaie {
   lignes: LignePaie[]
   corrections: LignePaie[]
   en_attente: AbsenceEnAttente[]
+  heures: LigneHeures[]
+  corrections_heures: LigneHeures[]
+  heures_en_attente: HeuresEnAttente[]
 }
 
 /** The month's days of absence for pay, this month by default. */

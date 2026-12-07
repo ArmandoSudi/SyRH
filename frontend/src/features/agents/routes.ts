@@ -55,7 +55,7 @@ export const routes: RouteRecordRaw[] = [
     path: 'agents/absences-paie',
     name: 'agents-absences-paie',
     component: () => import('./views/AbsencesPaieView.vue'),
-    meta: { title: 'Absences pour la paie', permission: 'agents.view_absences_paie' },
+    meta: { title: 'Relevé pour la paie', permission: 'agents.view_absences_paie' },
   },
   // The page it replaced (days of absence for pay D19).
   { path: 'agents/maladie-maternite', redirect: { name: 'agents-absences-paie' } },
