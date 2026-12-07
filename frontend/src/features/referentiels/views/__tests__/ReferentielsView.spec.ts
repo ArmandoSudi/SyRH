@@ -1196,6 +1196,7 @@ describe('ReferentielsView', () => {
         ['Jours de congé acquis par mois de service', 'Non renseigné', '', ''],
         ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
         ['Congés de maladie en 12 mois avant une alerte', 'Non renseigné', '', ''],
+        ["Jours de paie d'un mois complet", 'Non renseigné', '', ''],
       ])
     })
 

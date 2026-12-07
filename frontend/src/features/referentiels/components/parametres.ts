@@ -14,6 +14,7 @@ export const PARAMETRES: { cle: CleParametre; libelle: string }[] = [
   { cle: 'jours_conge_mois', libelle: 'Jours de congé acquis par mois de service' },
   { cle: 'anciennete_conge', libelle: "Années d'ancienneté pour un jour de congé en plus" },
   { cle: 'maladies_repetees', libelle: 'Congés de maladie en 12 mois avant une alerte' },
+  { cle: 'jours_base_paie', libelle: "Jours de paie d'un mois complet" },
 ]
 
 /** One row of the tab: a key and its value at the date, or none. */
