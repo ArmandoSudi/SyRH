@@ -40,6 +40,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Absences', permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'agents/heures-sup',
+    name: 'agents-heures-sup',
+    component: () => import('./views/HeuresSupView.vue'),
+    meta: { title: 'Heures supplémentaires', permission: MODULE_PERMISSIONS.agents },
+  },
+  {
     path: 'agents/conges',
     name: 'agents-conges',
     component: () => import('./views/PlanningCongesView.vue'),
