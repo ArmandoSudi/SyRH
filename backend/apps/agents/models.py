@@ -2325,8 +2325,13 @@ ABSENCE_ANNULATION_INCOMPLETE = "Une annulation porte sa date et son motif."
 ABSENCE_FIN_REELLE_HORS = (
     "Le retour anticipé se place entre le premier jour et la veille du dernier jour prévu."
 )
-# The fields cancelling and shortening write; they skip the entry rules (D13, D14).
-CHAMPS_SUITE = {"date_annulation", "motif_annulation", "annule_par", "date_fin_reelle",
+MATERNITE_FEMME = "Le congé de maternité concerne les agents de sexe féminin."
+NAISSANCE_HORS_MATERNITE = "La date de naissance ne concerne que le congé de maternité."
+NAISSANCE_ELOIGNEE = "La date se place à trois mois au plus du premier jour du congé."
+NAISSANCE_FUTURE = "La date de naissance ne peut pas être dans le futur."
+# The fields cancelling, shortening and recording the birth write; they skip the entry rules
+# (D13, D14; maternity and sickness D5).
+CHAMPS_SUITE = {"date_annulation", "motif_annulation", "annule_par", "date_fin_reelle", "naissance",
                 "modifie_par", "date_modification"}  # fmt: skip
 
 
@@ -2384,6 +2389,29 @@ def couvert_par_contrats(agent_id: int, debut: date, fin: date) -> bool:
     return False
 
 
+def dernier_jour_service(agent_id: int, debut: date) -> date | None:
+    """The last day in service from debut on: the end of the contracts that follow each other
+    without a gap, or a validated exit; None without an end, or when debut has no contract."""
+    contrats = (
+        Contrat.objects.filter(agent_id=agent_id)
+        .exclude(operation__statut=StatutOperation.REJETEE)
+        .order_by("date_debut")
+    )
+    fin = None
+    for contrat in contrats:
+        if contrat.date_debut > (fin + timedelta(days=1) if fin else debut):
+            break
+        if contrat.date_fin is None:
+            fin = None
+            break
+        if contrat.date_fin >= debut:
+            fin = max(fin or contrat.date_fin, contrat.date_fin)
+    sortie = Sortie.objects.filter(VALIDEE, agent_id=agent_id, date_sortie__gte=debut).first()
+    if sortie is not None:
+        fin = min(fin or sortie.date_sortie, sortie.date_sortie)
+    return fin
+
+
 class Absence(BaseModel):
     """An agent's absence of a type, from a first to a last day, both included (absences
     D1 to D7, ADM-02): its reason, the pieces its type asks for, its operation in the
@@ -2404,6 +2432,12 @@ class Absence(BaseModel):
     date_debut = models.DateField("premier jour")
     date_fin = models.DateField("dernier jour", help_text="Inclus.")
     motif = models.TextField("motif", blank=True)
+    naissance_prevue = models.DateField(
+        "naissance prévue", null=True, blank=True, help_text="Congé de maternité seulement."
+    )
+    naissance = models.DateField(
+        "date de naissance", null=True, blank=True, help_text="Congé de maternité seulement."
+    )
     operation = models.ForeignKey(
         "validations.Operation",
         verbose_name="opération",
@@ -2445,6 +2479,10 @@ class Absence(BaseModel):
         verbose_name_plural = "absences"
         ordering = ["-date_debut", "-pk"]
         default_permissions = NO_DELETE
+        permissions = [
+            # maternity and sickness D6
+            ("view_naissance_absence", "Peut lire les dates de naissance des congés de maternité"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(date_fin__gte=F("date_debut")),
@@ -2520,6 +2558,47 @@ class Absence(BaseModel):
 
     def est_validee(self) -> bool:
         return self.date_annulation is None and validee(self)
+
+    @property
+    def maternite(self) -> bool:
+        from apps.referentiels.models import NatureAbsence
+
+        return bool(self.type_id) and self.type.nature == NatureAbsence.MATERNITE
+
+    def fixer_fin(self) -> None:
+        """Maternity and sickness D4: the last day of a maternity leave follows from its first
+        day and the type's duration, or is the last day in service when that comes sooner."""
+        if not (self.maternite and self.date_debut and self.agent_id and self.type.duree_max):
+            return
+        if self.pk and self.est_validee():
+            return
+        from .maladies import limite
+
+        fin = self.date_debut + timedelta(days=limite(self.type, self.date_debut) - 1)
+        service = dernier_jour_service(self.agent_id, self.date_debut)
+        self.date_fin = min(fin, service) if service else fin
+
+    def check_maternite(self, errors: dict[str, list[str]]) -> None:
+        """Maternity and sickness D3, D5."""
+        if self.maternite and self.agent_id and self.agent.sexe != Agent.Sexe.FEMININ:
+            errors.setdefault("type", []).append(MATERNITE_FEMME)
+        self.check_naissance(errors)
+
+    def check_naissance(self, errors: dict[str, list[str]]) -> None:
+        from .durees import ajoute_mois
+
+        for champ_ in ("naissance_prevue", "naissance"):
+            jour = getattr(self, champ_)
+            if jour is None:
+                continue
+            if not self.maternite:
+                errors.setdefault(champ_, []).append(NAISSANCE_HORS_MATERNITE)
+            elif self.date_debut and not (
+                ajoute_mois(self.date_debut, -3) <= jour <= ajoute_mois(self.date_debut, 3)
+            ):
+                errors.setdefault(champ_, []).append(NAISSANCE_ELOIGNEE)
+        if self.naissance and self.naissance > timezone.localdate():
+            errors.setdefault("naissance", []).append(NAISSANCE_FUTURE)
 
     def check_duree(self, errors: dict[str, list[str]]) -> None:
         """D5: no longer than the type's maximum, in days or in months."""
@@ -2598,6 +2677,7 @@ class Absence(BaseModel):
             errors["agent"] = [ABSENCE_AGENT_FIXED]
         check_operation_libre(self, errors)
         self.check_figee(errors)
+        self.check_maternite(errors)
         if self.date_debut and self.date_fin and self.date_fin < self.date_debut:
             errors.setdefault("date_fin", []).append(ABSENCE_FIN_AVANT_DEBUT)
         elif self.date_debut and self.date_fin and self.agent_id and not errors:
@@ -2612,11 +2692,17 @@ class Absence(BaseModel):
         if errors:
             raise ValidationError(errors)
 
+    def clean_fields(self, exclude=None):
+        self.fixer_fin()  # before date_fin is checked as required
+        super().clean_fields(exclude=exclude)
+
     def clean(self):
         super().clean()
         self.check_rules()
 
     def save(self, **kwargs):
+        if not kwargs.get("update_fields"):
+            self.fixer_fin()
         self.check_rules(kwargs.get("update_fields"))
         super().save(**kwargs)
 

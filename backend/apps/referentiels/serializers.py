@@ -250,6 +250,7 @@ class TypeAbsenceSerializer(DocumentRowSerializer):
     """An absence type with its pay effect and rules in words (absence types D2, D11)."""
 
     effet_paie_libelle = serializers.CharField(source="get_effet_paie_display", read_only=True)
+    nature_libelle = serializers.CharField(source="get_nature_display", read_only=True)
     type_document_libelle = serializers.CharField(
         source="type_document", read_only=True, default=None
     )
@@ -269,6 +270,8 @@ class TypeAbsenceSerializer(DocumentRowSerializer):
             "nom",
             "effet_paie",
             "effet_paie_libelle",
+            "nature",
+            "nature_libelle",
             "type_document",
             "type_document_libelle",
             "duree_max",

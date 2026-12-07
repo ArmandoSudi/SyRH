@@ -175,11 +175,16 @@ export interface TypeDistinction extends Periode {
 export type EffetPaie = 'remuneree' | 'transport_retenu' | 'retenue_salaire' | 'non_remuneree'
 
 /** A kind of absence or leave (absence types D1 to D6). */
+export type NatureAbsence = 'ordinaire' | 'maladie' | 'maternite'
+
 export interface TypeAbsence extends Periode {
   code: string
   nom: string
   effet_paie: EffetPaie
   effet_paie_libelle: string
+  /** Maternity and sick leave follow rules of their own (maternity and sickness D1). */
+  nature: NatureAbsence
+  nature_libelle: string
   /** The piece an entry must carry; null when none. */
   type_document: number | null
   type_document_libelle: string | null

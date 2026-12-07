@@ -55,6 +55,7 @@ absences = AbsenceViewSet.as_view({"get": "list", "post": "create"})
 absence_detail = AbsenceViewSet.as_view({"patch": "partial_update"})
 absence_annulation = AbsenceViewSet.as_view({"post": "annulation"})
 absence_raccourci = AbsenceViewSet.as_view({"post": "raccourci"})
+absence_naissance = AbsenceViewSet.as_view({"post": "naissance"})
 absences_liste = AbsenceListeViewSet.as_view({"get": "list"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
@@ -121,6 +122,11 @@ urlpatterns = [
         "<int:agent_pk>/absences/<int:pk>/raccourci/",
         absence_raccourci,
         name="agents-absence-raccourci",
+    ),
+    path(
+        "<int:agent_pk>/absences/<int:pk>/naissance/",
+        absence_naissance,
+        name="agents-absence-naissance",
     ),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),

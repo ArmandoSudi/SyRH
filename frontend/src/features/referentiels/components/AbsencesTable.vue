@@ -67,7 +67,7 @@ const SEVERITES: Record<EffetPaie, string> = {
 }
 
 // What the database defaults to (D2, D6): a new type is paid and validated until said otherwise.
-const NOUVEAU = { effet_paie: 'remuneree', avec_validation: true }
+const NOUVEAU = { nature: 'ordinaire', effet_paie: 'remuneree', avec_validation: true }
 
 function duree(row: TypeAbsence): string {
   return row.duree_max === null ? '—' : `${row.duree_max} ${row.unite_duree}`
@@ -147,6 +147,12 @@ const {
       <template #body="{ data }">
         <span class="nom">
           {{ data.nom }}
+          <Tag
+            v-if="data.nature !== 'ordinaire'"
+            :value="`Nature : ${data.nature_libelle.toLowerCase()}`"
+            severity="info"
+            data-test="absences-nature"
+          />
           <Tag v-if="data.compte_conge" value="Compte sur le congé" severity="info" />
           <Tag v-if="!data.avec_validation" value="Sans validation" severity="secondary" />
         </span>

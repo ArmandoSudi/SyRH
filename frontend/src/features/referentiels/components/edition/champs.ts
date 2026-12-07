@@ -69,7 +69,14 @@ export const MOIS = [
 ]
 
 /** The pay effects of an absence type, as the API words them (absence types D2). */
-export const EFFETS_PAIE: { value: string; label: string }[] = [
+export // The absences with rules of their own (maternity and sickness D1).
+const NATURES_ABSENCE = [
+  { value: 'ordinaire', label: 'Ordinaire' },
+  { value: 'maladie', label: 'Maladie' },
+  { value: 'maternite', label: 'Maternité' },
+]
+
+const EFFETS_PAIE: { value: string; label: string }[] = [
   { value: 'remuneree', label: 'Rémunérée' },
   { value: 'transport_retenu', label: 'Transport non versé' },
   { value: 'retenue_salaire', label: 'Retenue sur salaire' },
@@ -280,6 +287,14 @@ export const EDITIONS: Record<TableEditable, Edition> = {
     champs: [
       CODE,
       NOM,
+      {
+        nom: 'nature',
+        libelle: 'Nature',
+        genre: 'choix',
+        requis: true,
+        choix: NATURES_ABSENCE,
+        aide: 'Maladie : cumul suivi sur 12 mois. Maternité : SyRH fixe le dernier jour. Les deux demandent une durée maximale.',
+      },
       {
         nom: 'effet_paie',
         libelle: 'Effet sur la paie',

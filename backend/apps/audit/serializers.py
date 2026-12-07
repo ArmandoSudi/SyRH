@@ -8,6 +8,12 @@ from .models import COMPTES, COORDONNEES, EntreeAudit
 # Every scope an entry can carry, with its French label.
 SCOPES: dict[str, str] = {**MODULES, COMPTES: "Comptes", COORDONNEES: "Coordonnées"}
 
+# Fields shown only to readers with a permission: the birth dates of maternity leave
+# (maternity and sickness D6).
+CHAMPS_RESERVES: dict[tuple[str, str], tuple[set[str], str]] = {
+    ("agents", "absence"): ({"naissance", "naissance_prevue"}, "agents.view_naissance_absence"),
+}
+
 SYSTEM_AUTHOR = "Système"
 
 
@@ -57,9 +63,19 @@ class EntreeAuditSerializer(serializers.ModelSerializer):
 
 
 class EntreeAuditDetailSerializer(EntreeAuditSerializer):
+    changements = serializers.SerializerMethodField()
+
     class Meta(EntreeAuditSerializer.Meta):
         fields = [*EntreeAuditSerializer.Meta.fields, "changements"]
         read_only_fields = fields
+
+    def get_changements(self, entry) -> list[dict]:
+        champs, permission = CHAMPS_RESERVES.get(
+            (entry.table.app_label, entry.table.model), (set(), "")
+        )
+        if not champs or self.context["request"].user.has_perm(permission):
+            return entry.changements
+        return [c for c in entry.changements if c["champ"] not in champs]
 
 
 class FiltresSerializer(serializers.Serializer):
