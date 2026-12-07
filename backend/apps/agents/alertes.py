@@ -1,16 +1,20 @@
 """The agents' alert kinds, registered with the alert engine (alert engine D8, D16; career
 alerts D1 to D11)."""
 
+from collections import defaultdict
 from datetime import date, timedelta
 
 from django.db.models import DateField, Exists, ExpressionWrapper, OuterRef
 
 from apps.alertes.registre import Contexte, Echeance, enregistrer
-from apps.referentiels.models import ParametreManquant
+from apps.referentiels.models import Cle, JourFerie, NatureAbsence, Parametre, ParametreManquant
+from apps.validations.models import StatutOperation
 
+from .conges import jours_ouvres
 from .dependants import enfants_atteignant, limite_au
-from .durees import Motif, Seuils, retraite_prevue, veille_anniversaire
-from .models import VALIDEE, Agent, Contrat, Interim, Reprise, Sortie, Suspension
+from .durees import Motif, Seuils, ajoute_mois, retraite_prevue, veille_anniversaire
+from .maladies import cumul, limite
+from .models import VALIDEE, Absence, Agent, Contrat, Interim, Reprise, Sortie, Suspension
 
 CARRIERE = ("Gestion de carrière", "Chef de service — Gestion de carrière", "Direction RH")
 
@@ -223,4 +227,131 @@ def retraites(contexte: Contexte):
         if retraite.date_sortie is not None and retraite.date_sortie <= retraite.date:
             continue
         echeances.append(Echeance(agent.pk, agent, retraite.date))
+    return echeances
+
+
+# Sick and maternity leave (maternity and sickness D14 to D17).
+LIMITE_MALADIE = "LIMITE_MALADIE"
+RETOUR_MATERNITE = "RETOUR_MATERNITE"
+MALADIES_REPETEES = "MALADIES_REPETEES"
+PERSONNEL = ("Administration du personnel", "Chef de service — Administration du personnel")
+SANS_NOMBRE = "{erreur} Aucune alerte de congés de maladie répétés n'a été calculée."
+
+
+def absences():
+    return Absence.objects.select_related("type").with_fin_effective()
+
+
+def maladies_par_agent(jour: date) -> dict[int, list[Absence]]:
+    """Each agent's sick leave that counts (D7) and reaches into the last 13 months, oldest
+    first, with `statut` and `fin_absence`, in one query."""
+    rows = (
+        absences()
+        .filter(type__nature=NatureAbsence.MALADIE, date_debut__lte=jour)
+        .comptees()
+        .exclude(operation__statut=StatutOperation.BROUILLON)
+        .with_statut()
+        .filter(fin_absence__gte=ajoute_mois(jour, -13))
+        .order_by("date_debut")
+    )
+    result: dict[int, list[Absence]] = defaultdict(list)
+    for row in rows:
+        result[row.agent_id].append(row)
+    return result
+
+
+def libelle_absence(absence: Absence, echeance: date | None = None) -> str:
+    return f"{absence.type.nom} du {fr(absence.date_debut)} au {fr(absence.fin_effective)}"
+
+
+def libelle_repetees(absence: Absence, echeance: date | None = None) -> str:
+    return f"Congés de maladie répétés, le dernier depuis le {fr(absence.date_debut)}"
+
+
+def depassement(rows: list[Absence], en_cours: Absence, contexte: Contexte) -> date | None:
+    """The first day, from today to the horizon, when the cumul passes the limit if the leave
+    in progress goes on without a break; None when it does not, or already did."""
+    jour = contexte.jour
+    maximum = limite(en_cours.type, en_cours.date_debut)
+    passees = [(r.date_debut, min(r.fin_absence, jour)) for r in rows if r is not en_cours]
+
+    def total(au: date) -> int:
+        return cumul([*passees, (en_cours.date_debut, au)], au)
+
+    if total(jour - timedelta(days=1)) > maximum:
+        return None
+    for n in range(contexte.horizon + 1):
+        if total(jour + timedelta(days=n)) > maximum:
+            return jour + timedelta(days=n)
+    return None
+
+
+@enregistrer(LIMITE_MALADIE, libelle=libelle_absence, groupes=(*PERSONNEL, "Direction RH"),
+             objets=absences)  # fmt: skip
+def limites_maladie(contexte: Contexte):
+    """An agent on validated sick leave today whose cumul will pass the limit (D14)."""
+    sortie = sorties()
+    echeances = []
+    for agent_id, rows in maladies_par_agent(contexte.jour).items():
+        en_cours = rows[-1]
+        if not en_cours.est_validee() or en_cours.fin_absence < contexte.jour:
+            continue
+        jour = depassement(rows, en_cours, contexte)
+        if jour is not None and en_service(sortie, agent_id, jour):
+            echeances.append(Echeance(agent_id, en_cours, jour))
+    return echeances
+
+
+@enregistrer(RETOUR_MATERNITE, libelle=libelle_absence, groupes=PERSONNEL, objets=absences)
+def retours_maternite(contexte: Contexte):
+    """The day after a validated maternity leave (D15)."""
+    veille = timedelta(days=1)
+    rows = absences().filter(
+        VALIDEE,
+        type__nature=NatureAbsence.MATERNITE,
+        date_annulation__isnull=True,
+        fin_absence__range=(contexte.jour - veille, contexte.fin - veille),
+    )
+    sortie = sorties()
+    return [
+        Echeance(a.agent_id, a, a.fin_absence + veille)
+        for a in rows
+        if en_service(sortie, a.agent_id, a.fin_absence + veille)
+    ]
+
+
+def conges_distincts(rows: list[Absence], feries: set[date]) -> list[Absence]:
+    """The first absence of each separate sick leave: absences with no working day between
+    them are one (D16)."""
+    premiers: list[Absence] = []
+    fin: date | None = None
+    for row in rows:
+        lendemain, veille = timedelta(days=1), row.date_debut - timedelta(days=1)
+        if fin is None or jours_ouvres(fin + lendemain, veille, feries):
+            premiers.append(row)
+        fin = row.fin_absence
+    return premiers
+
+
+@enregistrer(MALADIES_REPETEES, libelle=libelle_repetees, groupes=("Direction RH",),
+             objets=absences)  # fmt: skip
+def maladies_repetees(contexte: Contexte):
+    """Several separate validated sick leaves started in the last 12 months (D16): the due
+    date is the day there are no longer enough of them."""
+    jour = contexte.jour
+    try:
+        nombre = Parametre.valeur_au(Cle.MALADIES_REPETEES, jour)
+    except ParametreManquant as erreur:
+        contexte.avertir(SANS_NOMBRE.format(erreur=erreur))
+        return []
+    sortie = sorties()
+    feries = JourFerie.objects.dates(ajoute_mois(jour, -20), jour)
+    echeances = []
+    for agent_id, rows in maladies_par_agent(jour).items():
+        validees = [r for r in rows if r.est_validee()]
+        recents = [r for r in conges_distincts(validees, feries)
+                   if ajoute_mois(r.date_debut, 12) > jour]  # fmt: skip
+        if len(recents) >= nombre and en_service(sortie, agent_id, jour):
+            jusqu_au = ajoute_mois(recents[-nombre].date_debut, 12)
+            echeances.append(Echeance(agent_id, recents[-1], jusqu_au))
     return echeances

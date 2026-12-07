@@ -1725,6 +1725,7 @@ class Cle(models.TextChoices):
     TAILLE_MAX_PIECE = "taille_max_piece", "Taille maximale d'une pièce justificative"
     JOURS_CONGE_MOIS = "jours_conge_mois", "Jours de congé acquis par mois de service"
     ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
+    MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
 
 
 class Definition(NamedTuple):
@@ -1742,6 +1743,7 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.TAILLE_MAX_PIECE: Definition("Mo", 1, 50),  # document storage D12
     Cle.JOURS_CONGE_MOIS: Definition("jours", 1, 3),  # annual leave D5
     Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
+    Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
 }
 
 

@@ -222,6 +222,7 @@ export type CleParametre =
   | 'taille_max_piece'
   | 'jours_conge_mois'
   | 'anciennete_conge'
+  | 'maladies_repetees'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {

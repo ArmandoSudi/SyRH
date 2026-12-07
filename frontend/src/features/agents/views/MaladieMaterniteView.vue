@@ -163,6 +163,7 @@ const titreMois = computed(() => {
           <template #body="{ data }">
             <Tag
               :value="data.effet_paie_libelle"
+              class="nowrap"
               :severity="data.effet_paie === 'remuneree' ? 'success' : 'warn'"
               data-test="paie-effet"
             />

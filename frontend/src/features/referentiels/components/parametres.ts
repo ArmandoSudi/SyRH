@@ -13,6 +13,7 @@ export const PARAMETRES: { cle: CleParametre; libelle: string }[] = [
   { cle: 'taille_max_piece', libelle: "Taille maximale d'une pièce justificative" },
   { cle: 'jours_conge_mois', libelle: 'Jours de congé acquis par mois de service' },
   { cle: 'anciennete_conge', libelle: "Années d'ancienneté pour un jour de congé en plus" },
+  { cle: 'maladies_repetees', libelle: 'Congés de maladie en 12 mois avant une alerte' },
 ]
 
 /** One row of the tab: a key and its value at the date, or none. */
