@@ -34,6 +34,7 @@ class TypeOperation(models.TextChoices):
     SORTIE = "sortie", "Sortie"  # exit D13
     ABSENCE = "absence", "Absence"  # absences D1, D9
     SOLDE_CONGE = "solde_conge", "Solde initial de congé"  # annual leave D10
+    RELEVE_ABSENCES = "releve_absences", "Relevé des absences"  # days of absence for pay D8
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -57,6 +58,8 @@ DISTINCTIONS = (TypeOperation.DISTINCTION,)
 ABSENCES = (TypeOperation.ABSENCE,)
 # Annual leave D10.
 SOLDES_CONGE = (TypeOperation.SOLDE_CONGE,)
+# Days of absence for pay D8: about a month, not an agent.
+SANS_AGENT = (TypeOperation.RELEVE_ABSENCES,)
 
 
 class StatutOperation(models.TextChoices):
@@ -72,7 +75,7 @@ MODIFIABLES = (StatutOperation.BROUILLON, StatutOperation.REJETEE)
 
 
 class Operation(BaseModel):
-    """One entry under the workflow, about one agent (D6)."""
+    """One entry under the workflow, about one agent (D6); a kind in SANS_AGENT has none."""
 
     module = "agents"
 
@@ -80,7 +83,13 @@ class Operation(BaseModel):
         "type d'opération", max_length=30, choices=TypeOperation.choices
     )
     agent = models.ForeignKey(
-        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="operations"
+        "agents.Agent",
+        verbose_name="agent",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="operations",
+        help_text="Vide pour une opération qui porte sur un mois, comme le relevé des absences.",
     )
     statut = models.CharField(
         "statut", max_length=20, choices=StatutOperation.choices, default=StatutOperation.BROUILLON
@@ -126,11 +135,17 @@ class Operation(BaseModel):
                 name="operation_type_valide",
                 violation_error_message="Type d'opération inconnu.",
             ),
+            models.CheckConstraint(
+                condition=Q(type_operation__in=SANS_AGENT, agent__isnull=True)
+                | (~Q(type_operation__in=SANS_AGENT) & Q(agent__isnull=False)),
+                name="operation_agent_selon_type",
+                violation_error_message="Cette opération doit porter sur un agent.",
+            ),
         ]
 
     def __str__(self):
-        matricule = self.agent.matricule if self.agent_id else "?"
-        return f"{self.get_type_operation_display()} — {matricule} ({self.get_statut_display()})"
+        objet = self.agent.matricule if self.agent_id else f"n° {self.pk or '?'}"
+        return f"{self.get_type_operation_display()} — {objet} ({self.get_statut_display()})"
 
     def delete(self, *args, **kwargs):
         raise PermissionError("Une opération n'est jamais supprimée.")

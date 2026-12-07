@@ -2483,7 +2483,7 @@ class Absence(BaseModel):
             # maternity and sickness D6
             ("view_naissance_absence", "Peut lire les dates de naissance des congés de maternité"),
             # maternity and sickness D13
-            ("view_absences_paie", "Peut lire les congés de maladie et de maternité pour la paie"),
+            ("view_absences_paie", "Peut lire les absences pour la paie"),
         ]
         constraints = [
             models.CheckConstraint(
@@ -2813,6 +2813,108 @@ class SoldeConge(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(SOLDE_NEVER_DELETED)
+
+
+RELEVE_PREMIER_JOUR = "Un relevé porte sur un mois : indiquez son premier jour."
+RELEVE_EN_DOUBLE = "Ce mois a déjà un relevé des absences."
+RELEVE_FIGE = "Un relevé des absences ne se modifie pas et n'est jamais supprimé."
+
+
+class ReleveAbsences(BaseModel):
+    """One submission of a month's days of absence to pay (days of absence for pay D7 to D10).
+    Its lines are frozen. A rejected statement is kept and marked `remplace` when its month is
+    submitted again: one statement per month is not replaced."""
+
+    module = "agents"
+
+    mois = models.DateField("mois", help_text="Premier jour du mois.")
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        related_name="releve_absences",
+    )
+    remplace = models.BooleanField("remplacé", default=False, editable=False)
+
+    class Meta:
+        verbose_name = "relevé des absences"
+        verbose_name_plural = "relevés des absences"
+        ordering = ["-mois", "-pk"]
+        default_permissions = ("view",)
+        permissions = [("soumettre_releve_absences", "Peut soumettre le relevé des absences")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(mois__day=1),
+                name="releveabsences_premier_jour",
+                violation_error_message=RELEVE_PREMIER_JOUR,
+            ),
+            models.UniqueConstraint(
+                fields=["mois"],
+                condition=Q(remplace=False),
+                name="releveabsences_un_par_mois",
+                violation_error_message=RELEVE_EN_DOUBLE,
+            ),
+        ]
+
+    def __str__(self):
+        return f"Relevé des absences {self.mois:%m/%Y}"
+
+    def save(self, **kwargs):
+        if not self._state.adding and set(kwargs.get("update_fields") or ()) != {"remplace"}:
+            raise PermissionError(RELEVE_FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(RELEVE_FIGE)
+
+
+class LigneReleve(BaseModel):
+    """An agent's days of one effect on pay for one month, as submitted (D7). A line whose month
+    comes before its statement's is a correction, plus or minus days (D12)."""
+
+    module = "agents"
+
+    releve = models.ForeignKey(
+        ReleveAbsences, verbose_name="relevé", on_delete=models.PROTECT, related_name="lignes"
+    )
+    agent = models.ForeignKey(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="lignes_releve"
+    )
+    mois = models.DateField("mois concerné")
+    effet_paie = models.CharField("effet sur la paie", max_length=20)
+    jours = models.SmallIntegerField("jours")
+    calendaires = models.SmallIntegerField("jours calendaires")
+    unite = models.ForeignKey(
+        "referentiels.UniteOrganisationnelle",
+        verbose_name="unité",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+    )
+    absences = models.JSONField("absences", default=list, help_text="Type, premier et dernier jour")
+
+    class Meta:
+        verbose_name = "ligne de relevé des absences"
+        verbose_name_plural = "lignes de relevé des absences"
+        ordering = ["mois", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["releve", "agent", "mois", "effet_paie"], name="lignereleve_unique"
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"{matricule} {self.mois:%m/%Y} : {self.jours} jours"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(RELEVE_FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(RELEVE_FIGE)
 
 
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."

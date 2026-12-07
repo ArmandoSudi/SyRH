@@ -234,8 +234,10 @@ SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
 # and the Direction RH.
 NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
 
-# The month's sick and maternity leave for pay (maternity and sickness D13).
+# The month's days of absence for pay (maternity and sickness D13, days of absence for pay D21):
+# read, and submitted by Administration du personnel and its chef.
 ABSENCE_PAIE_READ_PERMISSIONS = ("agents.view_absences_paie",)
+RELEVE_ABSENCES_PERMISSIONS = ABSENCE_PAIE_READ_PERMISSIONS + ("agents.soumettre_releve_absences",)
 
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
@@ -279,7 +281,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
-        + ABSENCE_PAIE_READ_PERMISSIONS
+        + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
@@ -287,7 +289,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
-        + ABSENCE_PAIE_READ_PERMISSIONS
+        + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
     ),
     "Rémunération": (
