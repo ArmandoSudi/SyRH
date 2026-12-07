@@ -14,6 +14,7 @@ import {
   type AbsenceFiche,
   type AbsenceSaisie,
 } from '@/features/agents/api/absences'
+import { fetchApercuConge, formatJours, type ApercuConge } from '@/features/agents/api/conges'
 import { listDocuments, uploadDocument, type Document } from '@/features/agents/api/documents'
 import { attachDocument } from '@/features/agents/api/evenements'
 import { ouvertLe } from '@/features/agents/components/engagement'
@@ -74,6 +75,32 @@ const duree = computed(() => {
   const jours = Math.round((form.date_fin.getTime() - form.date_debut.getTime()) / 86400000) + 1
   return jours > 0 ? jours : null
 })
+// The balance for a type counting against leave (annual leave D12, D15).
+const apercu = ref<ApercuConge | null>(null)
+let demande = 0
+
+watch(
+  () => [visible.value, typeChoisi.value?.compte_conge, form.date_debut, form.date_fin] as const,
+  async ([open, compte, debut, fin]) => {
+    const n = ++demande
+    if (!open || !compte || !debut || !fin || fin < debut) {
+      apercu.value = null
+      return
+    }
+    try {
+      const row = await fetchApercuConge(
+        props.agentId,
+        localDate(debut),
+        localDate(fin),
+        props.absence?.id,
+      )
+      if (n === demande) apercu.value = row
+    } catch {
+      if (n === demande) apercu.value = null
+    }
+  },
+)
+
 const regle = computed(() => {
   const t = typeChoisi.value
   if (!t) return ''
@@ -252,6 +279,22 @@ const libelleDocument = (d: Document) =>
           <small v-if="duree" class="sy-muted" data-test="ab-duree">{{ formatDuree(duree) }}</small>
           <small v-for="m in erreur('date_fin')" :key="m" class="error">{{ m }}</small>
         </label>
+        <div v-if="apercu" class="field large" data-test="ab-solde">
+          <small class="sy-muted sy-num">
+            {{ formatJours(apercu.jours) }} ouvrés<template v-if="apercu.solde_apres !== null">
+              · solde après : {{ formatJours(apercu.solde_apres) }}</template
+            >
+          </small>
+          <Message
+            v-if="apercu.au_dela > 0"
+            severity="warn"
+            :closable="false"
+            data-test="ab-au-dela"
+          >
+            Au-delà du solde ({{ formatJours(apercu.au_dela) }}) : approbation de la Direction RH
+            requise.
+          </Message>
+        </div>
         <label class="field large">
           <span>Motif</span>
           <Textarea
