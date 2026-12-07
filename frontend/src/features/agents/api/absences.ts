@@ -3,7 +3,7 @@ import type {
   PieceEvenement,
   PieceExigee,
 } from '@/features/agents/api/evenements'
-import type { EffetPaie } from '@/features/referentiels/api/referentiels'
+import type { EffetPaie, NatureAbsence } from '@/features/referentiels/api/referentiels'
 import { request } from '@/shared/utils/http'
 
 export type StatutAbsence =
@@ -26,6 +26,7 @@ export interface Absence {
   type_code: string
   type_nom: string
   effet_paie: EffetPaie
+  nature: NatureAbsence
   avec_validation: boolean
   /** The code of the document type the absence must carry, "" when none (D4). */
   piece_exigee: string
@@ -47,6 +48,10 @@ export interface Absence {
 
 /** An absence on the agent's fiche, with its pieces and operation. */
 export interface AbsenceFiche extends Absence {
+  /** YYYY-MM-DD, on a maternity leave; left out for those who may not read them (maternity
+   * and sickness D5, D6). */
+  naissance_prevue?: string | null
+  naissance?: string | null
   operation: OperationEvenement | null
   complet: boolean
   manquantes: string[]
@@ -69,6 +74,8 @@ export interface AbsenceSaisie {
   date_debut: string | null
   date_fin: string | null
   motif: string
+  naissance_prevue: string | null
+  naissance: string | null
   /** Ids of the agent's documents to attach (D15); on creation only. */
   documents?: number[]
 }
@@ -135,6 +142,19 @@ export function raccourcirAbsence(
   return request<AbsenceFiche>(`${base(agentId)}${id}/raccourci/`, {
     method: 'POST',
     body: { date_fin_reelle },
+  })
+}
+
+/** Records, corrects or empties the birth date of a validated maternity leave (maternity and
+ * sickness D5). */
+export function enregistrerNaissance(
+  agentId: number,
+  id: number,
+  naissance: string | null,
+): Promise<AbsenceFiche> {
+  return request<AbsenceFiche>(`${base(agentId)}${id}/naissance/`, {
+    method: 'POST',
+    body: { naissance },
   })
 }
 

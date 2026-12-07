@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 
 import * as api from '@/features/agents/api/absences'
 import * as conges from '@/features/agents/api/conges'
+import * as maladies from '@/features/agents/api/maladies'
 import * as documents from '@/features/agents/api/documents'
 import * as referentiels from '@/features/referentiels/api/referentiels'
 import { ApiError } from '@/shared/utils/http'
@@ -19,12 +20,15 @@ vi.mock('@/features/agents/api/conges', async (original) => ({
   ...(await original<typeof conges>()),
   fetchApercuConge: vi.fn<typeof conges.fetchApercuConge>(),
 }))
+vi.mock('@/features/agents/api/maladies')
 vi.mock('@/features/agents/api/documents')
 vi.mock('@/features/agents/api/evenements')
 vi.mock('@/features/referentiels/api/referentiels')
 
 const PERIODE = { date_ouverture: '2015-01-01', date_fermeture: null }
 const TYPE = {
+  nature: 'ordinaire' as const,
+  nature_libelle: 'Ordinaire',
   effet_paie_libelle: 'Rémunérée',
   type_document: null,
   type_document_libelle: null,
@@ -41,11 +45,23 @@ const TYPES: referentiels.TypeAbsence[] = [
     id: 3,
     code: 'MAL',
     nom: 'Maladie',
+    nature: 'maladie',
     effet_paie: 'retenue_salaire',
     effet_paie_libelle: 'Retenue sur salaire',
     type_document: 5,
     type_document_libelle: 'CMD — Certificat médical',
     duree_max: 6,
+    unite_duree: 'mois',
+  },
+  {
+    ...TYPE,
+    id: 4,
+    code: 'MAT',
+    nom: 'Maternité',
+    nature: 'maternite',
+    effet_paie: 'transport_retenu',
+    effet_paie_libelle: 'Transport non versé',
+    duree_max: 3,
     unite_duree: 'mois',
   },
   { ...TYPE, id: 9, code: 'OLD', nom: 'Ancien', effet_paie: 'remuneree',
@@ -61,9 +77,9 @@ const CERTIFICAT = {
   retire: false,
 } as documents.Document
 
-async function open() {
+async function open(feminin = false) {
   const wrapper = mount(AbsenceDialog, {
-    props: { agentId: 7, visible: false, absence: null },
+    props: { agentId: 7, feminin, visible: false, absence: null },
     global: { plugins: [PrimeVue] },
     attachTo: document.body,
   })
@@ -130,6 +146,55 @@ describe('AbsenceDialog', () => {
     expect(el('ab-solde')).toBeNull()
   })
 
+  it('shows the cumul of a sick leave and warns past the limit', async () => {
+    vi.mocked(maladies.fetchApercuMaladie).mockResolvedValue({
+      jours: 5, cumul: 186, limite: 184, limite_libelle: 'six mois', au_dela: 2,
+    }) // prettier-ignore
+    const wrapper = await open()
+    await wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 3)
+    const pickers = wrapper.findAllComponents({ name: 'DatePicker' })
+    await pickers[0]!.vm.$emit('update:modelValue', new Date(2026, 2, 9))
+    await pickers[1]!.vm.$emit('update:modelValue', new Date(2026, 2, 13))
+    await flushPromises()
+    expect(maladies.fetchApercuMaladie).toHaveBeenLastCalledWith(
+      7,
+      3,
+      '2026-03-09',
+      '2026-03-13',
+      undefined,
+    )
+    expect(el('ab-maladie').textContent).toContain('186 jours sur 184')
+    expect(el('ab-maladie-au-dela').textContent).toContain('Au-delà de six mois de maladie')
+  })
+
+  it('sets the last day of a maternity leave and sends its birth dates', async () => {
+    vi.mocked(maladies.fetchFinMaternite).mockResolvedValue('2026-06-08')
+    vi.mocked(api.ajouterAbsence).mockResolvedValue({} as api.AbsenceFiche)
+    const wrapper = await open(true)
+    await wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 4)
+    await flushPromises()
+    const pickers = wrapper.findAllComponents({ name: 'DatePicker' })
+    expect(pickers).toHaveLength(4)
+    expect(pickers[1]!.props('disabled')).toBe(true)
+    await pickers[0]!.vm.$emit('update:modelValue', new Date(2026, 2, 9))
+    await pickers[2]!.vm.$emit('update:modelValue', new Date(2026, 3, 1))
+    await flushPromises()
+    expect(maladies.fetchFinMaternite).toHaveBeenLastCalledWith(7, 4, '2026-03-09')
+    expect(el('ab-regle').textContent).toBe('Transport non versé · 3 mois')
+    el('absence-enregistrer').click()
+    await flushPromises()
+    expect(api.ajouterAbsence).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        type: 4,
+        date_debut: '2026-03-09',
+        date_fin: '2026-06-08',
+        naissance_prevue: '2026-04-01',
+        naissance: null,
+      }),
+    )
+  })
+
   it('sends the chosen piece with the entry and shows errors on their fields', async () => {
     vi.mocked(api.ajouterAbsence).mockRejectedValue(
       new ApiError(400, 'Requête invalide', {
@@ -154,6 +219,8 @@ describe('AbsenceDialog', () => {
       date_debut: '2025-03-10',
       date_fin: '2025-03-14',
       motif: '',
+      naissance_prevue: null,
+      naissance: null,
       documents: [40],
     })
     expect(document.body.textContent).toContain('déjà absent')

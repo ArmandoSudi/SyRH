@@ -15,6 +15,11 @@ import {
   type AbsenceSaisie,
 } from '@/features/agents/api/absences'
 import { fetchApercuConge, formatJours, type ApercuConge } from '@/features/agents/api/conges'
+import {
+  fetchApercuMaladie,
+  fetchFinMaternite,
+  type ApercuMaladie,
+} from '@/features/agents/api/maladies'
 import { listDocuments, uploadDocument, type Document } from '@/features/agents/api/documents'
 import { attachDocument } from '@/features/agents/api/evenements'
 import { ouvertLe } from '@/features/agents/components/engagement'
@@ -27,10 +32,14 @@ import { ApiError, messagesHorsChamps, type FieldErrors } from '@/shared/utils/h
  * Records an absence, or corrects one while it is a draft or rejected (absences D1 to D7,
  * D15, D16): its type, first and last days, reason, and the piece its type asks for,
  * chosen among the agent's documents or uploaded. A draft may wait for its piece; a type
- * without validation needs it at once. The server checks every rule.
+ * without validation needs it at once. A maternity leave takes its first day and the birth
+ * dates, its last day comes from the server; a sick leave shows its cumul over 12 months
+ * (maternity and sickness D4, D5, D10, D18). The server checks every rule.
  */
 const props = defineProps<{
   agentId: number
+  /** Maternity leave is offered for a woman only. */
+  feminin: boolean
   /** The absence being corrected, or null. */
   absence: AbsenceFiche | null
 }>()
@@ -47,6 +56,8 @@ const form = reactive({
   date_debut: null as Date | null,
   date_fin: null as Date | null,
   motif: '',
+  naissance_prevue: null as Date | null,
+  naissance: null as Date | null,
   document: null as number | null,
   fichier: null as File | null,
 })
@@ -58,9 +69,14 @@ const fichierInput = ref<HTMLInputElement | null>(null)
 const titre = computed(() => (props.absence ? "Corriger l'absence" : 'Ajouter une absence'))
 const jour = computed(() => localDate(form.date_debut ?? new Date()))
 const typesOfferts = computed(() =>
-  types.value.filter((t) => ouvertLe(t, jour.value) || t.id === form.type),
+  types.value.filter(
+    (t) =>
+      t.id === form.type ||
+      (ouvertLe(t, jour.value) && (props.feminin || t.nature !== 'maternite')),
+  ),
 )
 const typeChoisi = computed(() => types.value.find((t) => t.id === form.type) ?? null)
+const maternite = computed(() => typeChoisi.value?.nature === 'maternite')
 const pieceDuType = computed(() => typeChoisi.value?.type_document ?? null)
 const documentsDuType = computed(() =>
   documents.value.filter((d) => d.type_document === pieceDuType.value && !d.retire),
@@ -101,11 +117,64 @@ watch(
   },
 )
 
+// The cumul for a sick leave (maternity and sickness D10).
+const maladie = ref<ApercuMaladie | null>(null)
+let demandeMaladie = 0
+
+watch(
+  () => [visible.value, typeChoisi.value, form.date_debut, form.date_fin] as const,
+  async ([open, type, debut, fin]) => {
+    const n = ++demandeMaladie
+    if (!open || type?.nature !== 'maladie' || !debut || !fin || fin < debut) {
+      maladie.value = null
+      return
+    }
+    try {
+      const row = await fetchApercuMaladie(
+        props.agentId,
+        type.id,
+        localDate(debut),
+        localDate(fin),
+        props.absence?.id,
+      )
+      if (n === demandeMaladie) maladie.value = row
+    } catch {
+      if (n === demandeMaladie) maladie.value = null
+    }
+  },
+)
+
+// The last day of a maternity leave (maternity and sickness D4).
+let demandeFin = 0
+
+watch(
+  () => [visible.value, typeChoisi.value, form.date_debut] as const,
+  async ([open, type, debut], [, ancien]) => {
+    const n = ++demandeFin
+    if (!open) return
+    if (type?.nature !== 'maternite') {
+      if (ancien?.nature === 'maternite') form.date_fin = null // the last day was not chosen
+      return
+    }
+    form.date_fin = null
+    if (!debut) return
+    try {
+      const fin = await fetchFinMaternite(props.agentId, type.id, localDate(debut))
+      if (n === demandeFin) form.date_fin = parseDate(fin)
+    } catch {
+      // The server sets it when the leave is saved.
+    }
+  },
+)
+
 const regle = computed(() => {
   const t = typeChoisi.value
   if (!t) return ''
   const parts = [t.effet_paie_libelle]
-  if (t.duree_max) parts.push(`${t.duree_max} ${t.unite_duree} au plus`)
+  if (t.duree_max) {
+    const max = `${t.duree_max} ${t.unite_duree}`
+    parts.push(t.nature === 'maternite' ? max : `${max} au plus`)
+  }
   if (!t.avec_validation) parts.push('validée dès sa saisie')
   return parts.join(' · ')
 })
@@ -117,6 +186,8 @@ watch(visible, async (open) => {
   form.date_debut = parseDate(a?.date_debut)
   form.date_fin = parseDate(a?.date_fin)
   form.motif = a?.motif ?? ''
+  form.naissance_prevue = parseDate(a?.naissance_prevue)
+  form.naissance = parseDate(a?.naissance)
   form.document = null
   form.fichier = null
   if (fichierInput.value) fichierInput.value.value = ''
@@ -146,12 +217,17 @@ function choisirFichier(event: Event) {
   if (form.fichier) form.document = null
 }
 
+/** A birth date to send: none on another type than maternity (D5). */
+const naissance = (jour: Date | null) => (maternite.value && jour ? localDate(jour) : null)
+
 function saisie(): AbsenceSaisie {
   return {
     type: form.type,
     date_debut: form.date_debut ? localDate(form.date_debut) : null,
     date_fin: form.date_fin ? localDate(form.date_fin) : null,
     motif: form.motif.trim(),
+    naissance_prevue: naissance(form.naissance_prevue),
+    naissance: naissance(form.naissance),
   }
 }
 
@@ -273,10 +349,14 @@ const libelleDocument = (d: Document) =>
             show-icon
             icon-display="input"
             :min-date="form.date_debut ?? undefined"
+            :disabled="maternite"
             :invalid="!!erreur('date_fin').length"
             data-test="ab-fin"
           />
           <small v-if="duree" class="sy-muted" data-test="ab-duree">{{ formatDuree(duree) }}</small>
+          <small v-if="maternite" class="sy-muted" data-test="ab-fin-fixee">
+            Fixé par SyRH d'après le premier jour.
+          </small>
           <small v-for="m in erreur('date_fin')" :key="m" class="error">{{ m }}</small>
         </label>
         <div v-if="apercu" class="field large" data-test="ab-solde">
@@ -295,6 +375,49 @@ const libelleDocument = (d: Document) =>
             requise.
           </Message>
         </div>
+        <div v-if="maladie" class="field large" data-test="ab-maladie">
+          <small class="sy-muted sy-num">
+            Cumul de maladie sur 12 mois : {{ formatDuree(maladie.cumul) }} sur {{ maladie.limite }}
+          </small>
+          <Message
+            v-if="maladie.au_dela > 0"
+            severity="warn"
+            :closable="false"
+            data-test="ab-maladie-au-dela"
+          >
+            Au-delà de {{ maladie.limite_libelle }} de maladie ({{ formatDuree(maladie.au_dela) }})
+            : approbation de la Direction RH requise.
+          </Message>
+        </div>
+        <template v-if="maternite">
+          <label class="field">
+            <span>Naissance prévue (facultatif)</span>
+            <DatePicker
+              v-model="form.naissance_prevue"
+              date-format="dd/mm/yy"
+              show-icon
+              icon-display="input"
+              show-button-bar
+              :invalid="!!erreur('naissance_prevue').length"
+              data-test="ab-naissance-prevue"
+            />
+            <small v-for="m in erreur('naissance_prevue')" :key="m" class="error">{{ m }}</small>
+          </label>
+          <label class="field">
+            <span>Date de naissance (facultatif)</span>
+            <DatePicker
+              v-model="form.naissance"
+              date-format="dd/mm/yy"
+              show-icon
+              icon-display="input"
+              show-button-bar
+              :max-date="new Date()"
+              :invalid="!!erreur('naissance').length"
+              data-test="ab-naissance"
+            />
+            <small v-for="m in erreur('naissance')" :key="m" class="error">{{ m }}</small>
+          </label>
+        </template>
         <label class="field large">
           <span>Motif</span>
           <Textarea

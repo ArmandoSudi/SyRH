@@ -1013,7 +1013,7 @@ describe('ReferentielsView', () => {
         ['CA', 'Congé annuel Compte sur le congé', 'Rémunérée', '—', '—', '01/01/2015', '—'],
         [
           'MAL',
-          'Congé de maladie',
+          'Congé de maladie Nature : maladie',
           'Transport non versé',
           'CMD — Certificat médical',
           '6 mois',

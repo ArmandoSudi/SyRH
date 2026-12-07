@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import * as api from '@/features/agents/api/absences'
 import type { AbsenceFiche } from '@/features/agents/api/absences'
+import * as maladies from '@/features/agents/api/maladies'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as validations from '@/features/validations/api/validations'
@@ -19,9 +20,11 @@ vi.mock('@/features/agents/api/absences', async (original) => ({
   ...(await original<typeof api>()),
   listAbsences: vi.fn<typeof api.listAbsences>(),
   annulerAbsence: vi.fn<typeof api.annulerAbsence>(),
+  enregistrerNaissance: vi.fn<typeof api.enregistrerNaissance>(),
   raccourcirAbsence: vi.fn<typeof api.raccourcirAbsence>(),
 }))
 vi.mock('@/features/validations/api/validations')
+vi.mock('@/features/agents/api/maladies')
 vi.mock('@/features/agents/api/documents')
 vi.mock('@/features/referentiels/api/referentiels')
 
@@ -37,6 +40,7 @@ function absence(id: number, extra: Partial<AbsenceFiche> = {}): AbsenceFiche {
     type_code: 'MAL',
     type_nom: 'Maladie',
     effet_paie: 'retenue_salaire',
+    nature: 'maladie',
     avec_validation: true,
     piece_exigee: 'CMD',
     date_debut: '2025-03-10',
@@ -123,7 +127,7 @@ async function mountCard() {
   })
   await router.push('/')
   const wrapper = mount(AbsencesCard, {
-    props: { agentId: 7 },
+    props: { agentId: 7, feminin: true },
     global: { plugins: [PrimeVue, ToastService, router], stubs: { teleport: true } },
     attachTo: document.body,
   })
@@ -145,6 +149,7 @@ describe('AbsencesCard', () => {
       })),
     )
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }) // prettier-ignore
+    vi.mocked(maladies.fetchCumulMaladie).mockResolvedValue({ cumul: 0, depuis: '2024-03-15' })
     vi.mocked(api.listAbsences).mockResolvedValue([BROUILLON, VALIDEE, ANNULEE])
   })
   afterEach(() => {
@@ -183,6 +188,34 @@ describe('AbsencesCard', () => {
     expect(validee!.find('[data-test="absence-annuler"]').exists()).toBe(true)
     expect(validee!.find('[data-test="absence-raccourcir"]').exists()).toBe(true)
     expect(annulee!.find('[data-test="absence-annuler"]').exists()).toBe(false)
+  })
+
+  it('shows the sick leave cumul and records the birth date of a maternity leave', async () => {
+    signIn('agents.change_absence')
+    vi.mocked(maladies.fetchCumulMaladie).mockResolvedValue({ cumul: 42, depuis: '2024-03-15' })
+    const maternite = absence(5, {
+      nature: 'maternite',
+      type_nom: 'Maternité',
+      naissance_prevue: '2025-04-01',
+      naissance: null,
+    })
+    vi.mocked(api.listAbsences).mockResolvedValue([maternite, VALIDEE])
+    vi.mocked(api.enregistrerNaissance).mockResolvedValue(maternite)
+    const wrapper = await mountCard()
+    expect(wrapper.find('[data-test="absences-cumul"]').text()).toContain('42 jours')
+    expect(wrapper.find('[data-test="absence-naissance"]').text()).toBe(
+      'Naissance prévue le 01/04/2025.',
+    )
+    expect(wrapper.findAll('[data-test="absence-saisir-naissance"]')).toHaveLength(1)
+    await wrapper.find('[data-test="absence-saisir-naissance"]').trigger('click')
+    await flushPromises()
+    await wrapper
+      .findComponent({ name: 'DatePicker' })
+      .vm.$emit('update:modelValue', new Date(2025, 3, 2))
+    await wrapper.find('[data-test="absence-suite-confirmer"]').trigger('click')
+    await flushPromises()
+    expect(api.enregistrerNaissance).toHaveBeenCalledWith(7, 5, '2025-04-02')
+    expect(wrapper.emitted('change')).toHaveLength(1)
   })
 
   it('submits a draft and reloads', async () => {

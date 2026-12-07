@@ -69,18 +69,18 @@ export const MOIS = [
 ]
 
 /** The pay effects of an absence type, as the API words them (absence types D2). */
-export // The absences with rules of their own (maternity and sickness D1).
-const NATURES_ABSENCE = [
-  { value: 'ordinaire', label: 'Ordinaire' },
-  { value: 'maladie', label: 'Maladie' },
-  { value: 'maternite', label: 'Maternité' },
-]
-
-const EFFETS_PAIE: { value: string; label: string }[] = [
+export const EFFETS_PAIE: { value: string; label: string }[] = [
   { value: 'remuneree', label: 'Rémunérée' },
   { value: 'transport_retenu', label: 'Transport non versé' },
   { value: 'retenue_salaire', label: 'Retenue sur salaire' },
   { value: 'non_remuneree', label: 'Non rémunérée' },
+]
+
+// The absences with rules of their own (maternity and sickness D1).
+const NATURES_ABSENCE = [
+  { value: 'ordinaire', label: 'Ordinaire' },
+  { value: 'maladie', label: 'Maladie' },
+  { value: 'maternite', label: 'Maternité' },
 ]
 
 const CODE: Champ = { nom: 'code', libelle: 'Code', genre: 'texte', requis: true }

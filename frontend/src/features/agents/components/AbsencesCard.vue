@@ -11,12 +11,14 @@ import { useToast } from 'primevue/usetoast'
 
 import {
   annulerAbsence,
+  enregistrerNaissance,
   formatDuree,
   listAbsences,
   raccourcirAbsence,
   type AbsenceFiche,
   type StatutAbsence,
 } from '@/features/agents/api/absences'
+import { fetchCumulMaladie, type CumulMaladie } from '@/features/agents/api/maladies'
 import { documentUrl } from '@/features/agents/api/documents'
 import AbsenceDialog from '@/features/agents/components/AbsenceDialog.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -34,9 +36,11 @@ import { ApiError, type FieldErrors } from '@/shared/utils/http'
  * The « Absences » section of the agent's fiche (absences D16): the agent's absences,
  * newest first, with their type, days, length, status and piece. Administration du
  * personnel adds them, corrects a draft, submits it, cancels or shortens a validated one;
- * everyone who reads the file reads them.
+ * everyone who reads the file reads them. It also shows the sick leave cumul over 12 months
+ * and, to those who may read them, the birth dates of a maternity leave (maternity and
+ * sickness D19).
  */
-const props = defineProps<{ agentId: number }>()
+const props = defineProps<{ agentId: number; feminin: boolean }>()
 const emit = defineEmits<{ change: [] }>()
 
 const auth = useAuthStore()
@@ -45,6 +49,7 @@ const route = useRoute()
 const validations = useValidationsStore()
 
 const absences = ref<AbsenceFiche[]>([])
+const cumul = ref<CumulMaladie | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -55,7 +60,11 @@ async function charger() {
   loading.value = true
   error.value = null
   try {
-    absences.value = await listAbsences(props.agentId)
+    // The cumul is a plus: without it, the absences still show.
+    ;[absences.value, cumul.value] = await Promise.all([
+      listAbsences(props.agentId),
+      fetchCumulMaladie(props.agentId).catch(() => null),
+    ])
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -139,19 +148,27 @@ async function soumettreAbsence(a: AbsenceFiche) {
   }
 }
 
-// Cancelling (D13) and shortening (D14).
-const suite = ref<{ mode: 'annuler' | 'raccourcir'; absence: AbsenceFiche } | null>(null)
+// Cancelling (D13), shortening (D14) and the birth date (maternity and sickness D5).
+type Suite = 'annuler' | 'raccourcir' | 'naissance'
+const SUITES: Record<Suite, { titre: string; fait: string }> = {
+  annuler: { titre: 'Annuler l’absence', fait: 'Absence annulée.' },
+  raccourcir: { titre: 'Retour anticipé', fait: 'Retour anticipé enregistré.' },
+  naissance: { titre: 'Date de naissance', fait: 'Date de naissance enregistrée.' },
+}
+const suite = ref<{ mode: Suite; absence: AbsenceFiche } | null>(null)
 const suiteVisible = ref(false)
 const motifAnnulation = ref('')
 const finReelle = ref<Date | null>(null)
+const naissance = ref<Date | null>(null)
 const suiteErreurs = ref<FieldErrors>({})
 const suiteGeneral = ref<string | null>(null)
 const envoi = ref(false)
 
-function ouvrirSuite(mode: 'annuler' | 'raccourcir', a: AbsenceFiche) {
+function ouvrirSuite(mode: Suite, a: AbsenceFiche) {
   suite.value = { mode, absence: a }
   motifAnnulation.value = ''
   finReelle.value = null
+  naissance.value = parseDate(a.naissance)
   suiteErreurs.value = {}
   suiteGeneral.value = null
   suiteVisible.value = true
@@ -173,6 +190,12 @@ async function confirmerSuite() {
   try {
     if (mode === 'annuler') {
       await annulerAbsence(props.agentId, absence.id, motifAnnulation.value.trim())
+    } else if (mode === 'naissance') {
+      await enregistrerNaissance(
+        props.agentId,
+        absence.id,
+        naissance.value ? localDate(naissance.value) : null,
+      )
     } else {
       await raccourcirAbsence(
         props.agentId,
@@ -183,7 +206,7 @@ async function confirmerSuite() {
     suiteVisible.value = false
     toast.add({
       severity: 'success',
-      summary: mode === 'annuler' ? 'Absence annulée.' : 'Retour anticipé enregistré.',
+      summary: SUITES[mode].fait,
       life: 4000,
     })
     await charger()
@@ -211,6 +234,10 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
       <i class="pi pi-calendar-minus" aria-hidden="true" />
       Absences
     </h2>
+    <p v-if="cumul?.cumul" class="sy-num cumul" data-test="absences-cumul">
+      Maladie sur 12 mois : <strong>{{ formatDuree(cumul.cumul) }}</strong>
+      <span class="sy-muted"> depuis le {{ formatDate(cumul.depuis) }}</span>
+    </p>
     <Message v-if="error" severity="error" :closable="false">
       Les absences n'ont pas pu être chargées : {{ error }}
     </Message>
@@ -236,6 +263,14 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
         </div>
         <div v-if="a.date_fin_reelle" class="sy-muted" data-test="absence-raccourcie">
           Retour anticipé : fin prévue le {{ formatDate(a.date_fin) }}.
+        </div>
+        <div
+          v-if="a.naissance || a.naissance_prevue"
+          class="sy-muted sy-num"
+          data-test="absence-naissance"
+        >
+          <template v-if="a.naissance">Naissance le {{ formatDate(a.naissance) }}.</template>
+          <template v-else>Naissance prévue le {{ formatDate(a.naissance_prevue) }}.</template>
         </div>
         <div v-if="a.motif">{{ a.motif }}</div>
         <div v-if="piece(a)" class="piece" data-test="absence-piece">
@@ -298,6 +333,15 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
             @click="ouvrirSuite('raccourcir', a)"
           />
           <Button
+            v-if="peutSuite(a) && a.nature === 'maternite'"
+            label="Date de naissance"
+            icon="pi pi-calendar-plus"
+            size="small"
+            text
+            data-test="absence-saisir-naissance"
+            @click="ouvrirSuite('naissance', a)"
+          />
+          <Button
             v-if="peutSuite(a)"
             label="Annuler l'absence"
             icon="pi pi-times"
@@ -327,6 +371,7 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
       v-if="peutAjouter || peutChanger"
       v-model:visible="dialogue"
       :agent-id="agentId"
+      :feminin="feminin"
       :absence="choisie"
       @enregistre="enregistree"
     />
@@ -334,7 +379,7 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
     <Dialog
       v-model:visible="suiteVisible"
       modal
-      :header="suite?.mode === 'annuler' ? 'Annuler l’absence' : 'Retour anticipé'"
+      :header="suite ? SUITES[suite.mode].titre : ''"
       :style="{ width: '30rem' }"
       :breakpoints="{ '640px': '95vw' }"
       data-test="absence-suite-dialog"
@@ -345,6 +390,9 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
           {{ formatDate(suite.absence.fin_effective) }}.
           <template v-if="suite.mode === 'annuler'">
             L'absence reste dans l'historique et le journal, mais ne compte plus.
+          </template>
+          <template v-else-if="suite.mode === 'naissance'">
+            Les dates du congé ne changent pas.
           </template>
           <template v-else>Les dates prévues restent ; la fin effective avance.</template>
         </p>
@@ -360,6 +408,20 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
           <small v-for="m in suiteErreur('motif_annulation')" :key="m" class="erreur">
             {{ m }}
           </small>
+        </label>
+        <label v-else-if="suite.mode === 'naissance'" class="field">
+          <span>Date de naissance</span>
+          <DatePicker
+            v-model="naissance"
+            date-format="dd/mm/yy"
+            show-icon
+            icon-display="input"
+            show-button-bar
+            :max-date="new Date()"
+            :invalid="!!suiteErreur('naissance').length"
+            data-test="absence-naissance-saisie"
+          />
+          <small v-for="m in suiteErreur('naissance')" :key="m" class="erreur">{{ m }}</small>
         </label>
         <label v-else class="field">
           <span>Dernier jour d'absence effectif</span>
@@ -399,6 +461,10 @@ const suiteErreur = (champ: string) => suiteErreurs.value[champ] ?? []
 <style scoped>
 .titre-carte {
   margin: 0 0 var(--sy-space-4);
+}
+
+.cumul {
+  margin: 0 0 var(--sy-space-3);
 }
 
 .historique {
