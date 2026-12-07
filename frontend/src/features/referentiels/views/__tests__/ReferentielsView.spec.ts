@@ -285,6 +285,8 @@ const ABSENCES: TypeAbsence[] = [
     nom: 'Congé annuel',
     effet_paie: 'remuneree',
     effet_paie_libelle: 'Rémunérée',
+    nature: 'ordinaire',
+    nature_libelle: 'Ordinaire',
     type_document: null,
     type_document_libelle: null,
     duree_max: null,
@@ -299,6 +301,8 @@ const ABSENCES: TypeAbsence[] = [
     nom: 'Congé de maladie',
     effet_paie: 'transport_retenu',
     effet_paie_libelle: 'Transport non versé',
+    nature: 'maladie',
+    nature_libelle: 'Maladie',
     type_document: 3,
     type_document_libelle: 'CMD — Certificat médical',
     duree_max: 6,
@@ -313,6 +317,8 @@ const ABSENCES: TypeAbsence[] = [
     nom: 'Absence injustifiée',
     effet_paie: 'non_remuneree',
     effet_paie_libelle: 'Non rémunérée',
+    nature: 'ordinaire',
+    nature_libelle: 'Ordinaire',
     type_document: null,
     type_document_libelle: null,
     duree_max: 3,
@@ -1007,7 +1013,7 @@ describe('ReferentielsView', () => {
         ['CA', 'Congé annuel Compte sur le congé', 'Rémunérée', '—', '—', '01/01/2015', '—'],
         [
           'MAL',
-          'Congé de maladie',
+          'Congé de maladie Nature : maladie',
           'Transport non versé',
           'CMD — Certificat médical',
           '6 mois',
@@ -1189,6 +1195,7 @@ describe('ReferentielsView', () => {
         ["Taille maximale d'une pièce justificative", 'Non renseigné', '', ''],
         ['Jours de congé acquis par mois de service', 'Non renseigné', '', ''],
         ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
+        ['Congés de maladie en 12 mois avant une alerte', 'Non renseigné', '', ''],
       ])
     })
 
@@ -1369,6 +1376,7 @@ describe('ReferentielsView', () => {
         expect.objectContaining({
           code: 'FOR',
           nom: 'Formation',
+          nature: 'ordinaire',
           effet_paie: 'remuneree',
           avec_validation: true,
           compte_conge: false,

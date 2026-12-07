@@ -25,6 +25,7 @@ const LIGNE: AbsenceListe = {
   type_code: 'MAL',
   type_nom: 'Maladie',
   effet_paie: 'retenue_salaire',
+  nature: 'maladie',
   avec_validation: true,
   piece_exigee: 'CMD',
   date_debut: '2025-03-10',

@@ -631,6 +631,7 @@ class AbsenceSerializer(serializers.ModelSerializer):
     type_code = serializers.CharField(source="type.code", read_only=True)
     type_nom = serializers.CharField(source="type.nom", read_only=True)
     effet_paie = serializers.CharField(source="type.effet_paie", read_only=True)
+    nature = serializers.CharField(source="type.nature", read_only=True)
     avec_validation = serializers.BooleanField(source="type.avec_validation", read_only=True)
     piece_exigee = serializers.CharField(read_only=True)
     fin_effective = serializers.DateField(read_only=True)
@@ -641,9 +642,9 @@ class AbsenceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Absence
-        fields = ["id", "type", "type_code", "type_nom", "effet_paie", "avec_validation",
-                  "piece_exigee", "date_debut", "date_fin", "date_fin_reelle", "fin_effective",
-                  "duree", "motif", "statut", "statut_libelle", "date_annulation",
+        fields = ["id", "type", "type_code", "type_nom", "effet_paie", "nature",
+                  "avec_validation", "piece_exigee", "date_debut", "date_fin", "date_fin_reelle",
+                  "fin_effective", "duree", "motif", "statut", "statut_libelle", "date_annulation",
                   "motif_annulation", "annule_par_nom"]  # fmt: skip
 
     def get_statut_libelle(self, row) -> str:

@@ -638,3 +638,38 @@ class DemoCongesTests(TestCase):
         out = StringIO()
         call_command("create_demo_conges", stdout=out)
         self.assertIn("0 soldes initiaux et 0 congés", out.getvalue())
+
+
+class DemoMaladiesTests(TestCase):
+    """The demo sick and maternity leave (maternity and sickness, group 6) open the three kinds
+    of alert, and one leave past six months awaits the Direction RH."""
+
+    @override_settings(DEBUG=True)
+    def test_leave_and_alerts_once(self):
+        from apps.alertes import moteur
+        from apps.alertes.models import Alerte
+        from apps.validations.models import Operation
+
+        from .management.commands.create_demo_maladies import MALADIES_DEMO
+        from .models import Absence
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_maladies", stdout=StringIO())
+        rows = Absence.objects.filter(motif__in=[m[-1] for m in MALADIES_DEMO]).with_statut()
+        self.assertEqual(rows.count(), len(MALADIES_DEMO))
+        attente = rows.get(statut="a_approuver")
+        self.assertEqual(attente.agent.matricule, "ARPTC/0007/2015")
+        motif = Operation.objects.get(absences=attente).motif_approbation
+        self.assertTrue(motif.startswith("Au-delà de six mois de maladie"), motif)
+        self.assertIsNotNone(rows.get(type__nature="maternite").naissance)
+        moteur.calculer(timezone.localdate())
+        codes = ("LIMITE_MALADIE", "MALADIES_REPETEES", "RETOUR_MATERNITE")
+        alertes = Alerte.objects.filter(type__code__in=codes)
+        self.assertEqual(sorted(alertes.values_list("type__code", "agent__matricule")), [
+            ("LIMITE_MALADIE", "ARPTC/0005/2012"),
+            ("MALADIES_REPETEES", "ARPTC/0004/2011"),
+            ("RETOUR_MATERNITE", "ARPTC/0015/2017"),
+        ])  # fmt: skip
+        out = StringIO()
+        call_command("create_demo_maladies", stdout=out)
+        self.assertIn("0 créés", out.getvalue())

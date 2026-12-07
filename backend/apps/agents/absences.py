@@ -24,6 +24,9 @@ PIECE_AUTRE_AGENT = "Cette pièce n'existe pas dans le dossier de l'agent."
 PAS_VALIDEE_ANNULER = "Seule une absence validée s'annule."
 PAS_VALIDEE_RACCOURCIR = "Seule une absence validée se raccourcit."
 MOTIF_ANNULATION_REQUIS = "Indiquez le motif de l'annulation."
+PAS_VALIDEE_NAISSANCE = (
+    "La date de naissance s'ajoute ici une fois le congé validé ; avant, corrigez l'absence."
+)
 FIN_REELLE_REQUISE = "Indiquez le dernier jour d'absence effectif."
 FIN_REELLE_HORS = (
     "Le dernier jour effectif se place entre le {debut} et le {veille}, veille du dernier jour "
@@ -112,4 +115,21 @@ def raccourcir(row: Absence, jour: date | None, auteur) -> Absence:
     row.date_fin_reelle = jour
     row.modifie_par = auteur
     row.save(update_fields=["date_fin_reelle"])
+    return row
+
+
+@transaction.atomic
+def enregistrer_naissance(row: Absence, jour: date | None, auteur) -> Absence:
+    """Maternity and sickness D5: the actual birth date of a validated maternity leave,
+    recorded, corrected or emptied; the leave keeps its dates."""
+    row = _verrouiller(row)
+    if row.statut != StatutAbsence.VALIDEE:
+        raise ValidationError({"non_field_errors": [PAS_VALIDEE_NAISSANCE]})
+    row.naissance = jour
+    errors: dict[str, list[str]] = {}
+    row.check_naissance(errors)
+    if errors.get("naissance"):
+        raise ValidationError({"naissance": errors["naissance"]})
+    row.modifie_par = auteur
+    row.save(update_fields=["naissance"])
     return row

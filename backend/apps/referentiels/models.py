@@ -1365,10 +1365,20 @@ class UniteDuree(models.TextChoices):
     MOIS = "mois", "mois"
 
 
+class NatureAbsence(models.TextChoices):
+    """The absences with rules of their own (maternity and sickness D1)."""
+
+    ORDINAIRE = "ordinaire", "Ordinaire"
+    MALADIE = "maladie", "Maladie"
+    MATERNITE = "maternite", "Maternité"
+
+
 DUREE_SANS_UNITE = "Indiquez l'unité de la durée maximale : jours ou mois."
 UNITE_SANS_DUREE = "Indiquez la durée maximale, ou laissez l'unité vide."
 DUREE_MIN = "La durée maximale doit être d'au moins 1 ; laissez vide s'il n'y en a pas."
 CONGE_NON_REMUNERE = "Un type qui compte sur le congé annuel doit être « Rémunérée »."
+NATURE_SANS_DUREE = "Un type de nature « Maladie » ou « Maternité » porte une durée maximale."
+NATURE_CONGE = "Un type de nature « Maladie » ou « Maternité » ne compte pas sur le congé annuel."
 
 
 class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
@@ -1389,6 +1399,7 @@ class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
         "compte_conge": "le décompte du congé",
         "avec_validation": "la validation",
         "type_document_id": "la pièce exigée",  # absences D8
+        "nature": "la nature",  # maternity and sickness D1
     }
     OBJETS = "absences"
     RELATION = "absences"
@@ -1401,6 +1412,15 @@ class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
         choices=EffetPaie.choices,
         default=EffetPaie.REMUNEREE,
         help_text="Ce que les jours d'absence changent à la paie.",
+    )
+    nature = models.CharField(
+        "nature",
+        max_length=10,
+        choices=NatureAbsence.choices,
+        default=NatureAbsence.ORDINAIRE,
+        help_text=(
+            "Maladie : les jours s'ajoutent sur 12 mois. Maternité : SyRH fixe le dernier jour."
+        ),
     )
     type_document = models.ForeignKey(
         TypeDocument,
@@ -1463,6 +1483,16 @@ class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
                 name="typeabsence_conge_remunere",
                 violation_error_message=CONGE_NON_REMUNERE,
             ),
+            models.CheckConstraint(
+                condition=Q(nature=NatureAbsence.ORDINAIRE)
+                | Q(
+                    nature__in=[NatureAbsence.MALADIE, NatureAbsence.MATERNITE],
+                    duree_max__isnull=False,
+                    compte_conge=False,
+                ),
+                name="typeabsence_nature_avec_duree",
+                violation_error_message=NATURE_SANS_DUREE,
+            ),
             closing_after_opening("typeabsence_fermeture_apres_ouverture"),
             unique_per_period(
                 "typeabsence_code_unique_par_periode",
@@ -1482,6 +1512,11 @@ class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
             errors["duree_max"] = [UNITE_SANS_DUREE]
         if self.compte_conge and self.effet_paie != EffetPaie.REMUNEREE:
             errors["compte_conge"] = [CONGE_NON_REMUNERE]
+        if self.nature != NatureAbsence.ORDINAIRE:
+            if self.duree_max is None:
+                errors.setdefault("duree_max", []).append(NATURE_SANS_DUREE)
+            if self.compte_conge:
+                errors.setdefault("compte_conge", []).append(NATURE_CONGE)
         raise_if(errors)
 
     def clean(self):
@@ -1690,6 +1725,7 @@ class Cle(models.TextChoices):
     TAILLE_MAX_PIECE = "taille_max_piece", "Taille maximale d'une pièce justificative"
     JOURS_CONGE_MOIS = "jours_conge_mois", "Jours de congé acquis par mois de service"
     ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
+    MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
 
 
 class Definition(NamedTuple):
@@ -1707,6 +1743,7 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.TAILLE_MAX_PIECE: Definition("Mo", 1, 50),  # document storage D12
     Cle.JOURS_CONGE_MOIS: Definition("jours", 1, 3),  # annual leave D5
     Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
+    Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
 }
 
 

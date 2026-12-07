@@ -21,7 +21,17 @@ the work is merged.
 - « Planning des congés » in the menu: a month of annual leave by service, validated and pending
   leave, weekends and holidays shaded. `create_demo_conges` loads demo balances and leave (added
   to the demo loop in `docs/deployment.md`); user guide sections on all of it.
-<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 -->
+- Maternity leave (roadmap 5.4): for female agents, SyRH sets the last day three months after the
+  first; optional expected and actual birth dates, hidden from profiles that may not read them, in
+  the audit log too. Absence types carry a « nature » (ordinaire, maladie, maternité). Run
+  `migrate`.
+- Sick leave adds up over 12 rolling months, shown in the absence dialog and on the fiche; past
+  six months, the leave goes on to the Direction RH with its reason.
+- « Maladie et maternité » in the menu, for Administration du personnel, Rémunération and the
+  Direction RH: each month's validated leave with its days and effect on pay.
+- Three alerts: sick leave limit near, return from maternity leave, repeated sick leave (a new
+  parameter, 3 in 12 months). `create_demo_maladies` joins the demo loop in `docs/deployment.md`.
+<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 4d04493 2186b94 0e6c17c e558d53 25ff990 c96b135 69bf628 -->
 
 ## 2026-12-06
 

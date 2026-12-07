@@ -7,10 +7,13 @@ POST  /api/agents/<agent>/absences/                    record one, with `documen
 PATCH /api/agents/<agent>/absences/<id>/               correct it while a draft or rejected
 POST  /api/agents/<agent>/absences/<id>/annulation/    cancel a validated one, with a reason
 POST  /api/agents/<agent>/absences/<id>/raccourci/     shorten a validated one (early return)
+POST  /api/agents/<agent>/absences/<id>/naissance/     the birth date of a validated maternity
+                                                       leave (maternity and sickness D5)
 GET   /api/agents/absences/                            every absence, filtered and paginated
 
 Whoever reads agent files reads absences; Administration du personnel and its Chef de
-service write. Submitting, validating and rejecting go through /api/validations/.
+service write. The birth dates come only with view_naissance_absence (maternity and
+sickness D6). Submitting, validating and rejecting go through /api/validations/.
 """
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -36,7 +39,8 @@ from .serializers import AbsenceSerializer, derniers_motifs, etat_json, operatio
 REFUS = "Vous ne pouvez pas enregistrer d'absence."
 REFUS_LECTURE = "Vous ne pouvez pas consulter les absences."
 EN_VALIDATION = "Cette absence est en cours de validation ou validée : elle ne se corrige plus ici."
-WRITABLE = ["type", "date_debut", "date_fin", "motif"]
+NAISSANCES = ("naissance_prevue", "naissance")
+WRITABLE = ["type", "date_debut", "date_fin", "motif", *NAISSANCES]
 PERIODE_INVERSEE = "La fin de la période ne peut pas précéder son début."
 
 
@@ -63,7 +67,12 @@ class AbsenceWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Absence
         fields = [*WRITABLE, "documents"]
-        extra_kwargs = {name: {"validators": []} for name in WRITABLE}
+        extra_kwargs = {
+            **{name: {"validators": []} for name in WRITABLE},
+            # Left out for a maternity leave, whose last day SyRH sets (D4); the model asks
+            # for it otherwise.
+            "date_fin": {"validators": [], "required": False, "allow_null": True},
+        }
 
 
 def pieces_json(etat, motifs=None) -> dict:
@@ -92,8 +101,11 @@ class AbsenceViewSet(viewsets.ViewSet):
         )
 
     def json(self, row, etat, motifs=None) -> dict:
-        return {**AbsenceSerializer(row).data, "operation": operation_json(row, motifs),
-                **pieces_json(etat, motifs)}  # fmt: skip
+        naissances = {}
+        if self.request.user.has_perm("agents.view_naissance_absence"):
+            naissances = {name: getattr(row, name) for name in NAISSANCES}
+        return {**AbsenceSerializer(row).data, **naissances,
+                "operation": operation_json(row, motifs), **pieces_json(etat, motifs)}  # fmt: skip
 
     def one(self, row) -> dict:
         row = Absence.objects.select_related("operation", "type__type_document", "annule_par").get(
@@ -154,13 +166,24 @@ class AbsenceViewSet(viewsets.ViewSet):
             raise drf(error) from error
         return Response(self.one(row))
 
-    def raccourci(self, request, agent_pk=None, pk=None):
-        field = serializers.DateField(allow_null=True)
+    def jour(self, name: str):
+        """A date of the request, None when empty; an error under its name."""
+        value = self.request.data.get(name)
         try:
-            jour = field.to_internal_value(request.data["date_fin_reelle"]) if request.data.get(
-                "date_fin_reelle") else None  # fmt: skip
+            return serializers.DateField().to_internal_value(value) if value else None
         except serializers.ValidationError as error:
-            raise serializers.ValidationError({"date_fin_reelle": error.detail}) from error
+            raise serializers.ValidationError({name: error.detail}) from error
+
+    def naissance(self, request, agent_pk=None, pk=None):
+        jour = self.jour("naissance")
+        try:
+            row = absences.enregistrer_naissance(self.row(), jour, request_author(request))
+        except DjangoValidationError as error:
+            raise drf(error) from error
+        return Response(self.one(row))
+
+    def raccourci(self, request, agent_pk=None, pk=None):
+        jour = self.jour("date_fin_reelle")
         try:
             row = absences.raccourcir(self.row(), jour, request_author(request))
         except DjangoValidationError as error:

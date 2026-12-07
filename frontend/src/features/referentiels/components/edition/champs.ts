@@ -76,6 +76,13 @@ export const EFFETS_PAIE: { value: string; label: string }[] = [
   { value: 'non_remuneree', label: 'Non rémunérée' },
 ]
 
+// The absences with rules of their own (maternity and sickness D1).
+const NATURES_ABSENCE = [
+  { value: 'ordinaire', label: 'Ordinaire' },
+  { value: 'maladie', label: 'Maladie' },
+  { value: 'maternite', label: 'Maternité' },
+]
+
 const CODE: Champ = { nom: 'code', libelle: 'Code', genre: 'texte', requis: true }
 const NOM: Champ = { nom: 'nom', libelle: 'Nom', genre: 'texte', requis: true }
 const PIECE: Champ = {
@@ -280,6 +287,14 @@ export const EDITIONS: Record<TableEditable, Edition> = {
     champs: [
       CODE,
       NOM,
+      {
+        nom: 'nature',
+        libelle: 'Nature',
+        genre: 'choix',
+        requis: true,
+        choix: NATURES_ABSENCE,
+        aide: 'Maladie : cumul suivi sur 12 mois. Maternité : SyRH fixe le dernier jour. Les deux demandent une durée maximale.',
+      },
       {
         nom: 'effet_paie',
         libelle: 'Effet sur la paie',

@@ -492,7 +492,11 @@ const coordonnees = computed<[string, string][]>(() => {
           <p v-else class="sy-muted">Aucun compte en vigueur.</p>
         </section>
         <CarriereCard :agent-id="agent.id" @change="charger(agent.id)" />
-        <AbsencesCard :agent-id="agent.id" @change="charger(agent.id)" />
+        <AbsencesCard
+          :agent-id="agent.id"
+          :feminin="agent.sexe === 'F'"
+          @change="charger(agent.id)"
+        />
         <CongeAnnuelCard :agent-id="agent.id" />
         <section class="sy-card" data-test="fiche-dependants">
           <h2 class="sy-card-title titre-carte">

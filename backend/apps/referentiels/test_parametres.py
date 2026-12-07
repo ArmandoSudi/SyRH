@@ -18,8 +18,8 @@ C = Parametre.Cle
 D2015 = date(2015, 1, 1)
 D2020 = date(2020, 1, 1)
 D2025 = date(2025, 7, 1)
-# The annual leave migration opens these two from 2015 (annual leave D5, D6).
-SEMES = [C.JOURS_CONGE_MOIS, C.ANCIENNETE_CONGE]
+# Migrations open these from 2015 (annual leave D5, D6; maternity and sickness D16).
+SEMES = [C.JOURS_CONGE_MOIS, C.ANCIENNETE_CONGE, C.MALADIES_REPETEES]
 
 
 def crees():

@@ -117,8 +117,10 @@ in SyRH.
   validation »; early return and cancellation once validated; the « Absences » page for every
   agent reader. « Maladie » becomes « Retenue sur salaire ».
 - [x] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
-- [ ] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
-  leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`).
+- [x] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
+  leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`). SyRH
+  sets the last day of a maternity leave; sick leave adds up over 12 months and goes on to the
+  Direction RH past six; the « Maladie et maternité » page for pay; three alerts.
 - [ ] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock
   interface (`ADM-01`, `Q14`).
 - [ ] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,

@@ -43,6 +43,12 @@ const mainNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.agents,
   },
   {
+    to: '/agents/maladie-maternite',
+    label: 'Maladie et maternité',
+    icon: 'pi pi-file-check',
+    permission: 'agents.view_absences_paie',
+  },
+  {
     to: '/agents/retraites',
     label: 'Retraites',
     icon: 'pi pi-calendar-clock',

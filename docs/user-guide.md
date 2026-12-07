@@ -434,6 +434,9 @@ maladie, maternité, mission, absence autorisée and absence injustifiée. For e
   médical for maladie and maternité, or the ordre de mission for a mission. A dash means none;
 - **Durée maximale**: the longest absence of this type, in days or months (6 months for maladie,
   3 for maternité). A dash means no limit;
+- the tag **Nature : maladie** or **Nature : maternité**: absences of this type follow the rules
+  of [sick and maternity leave](#sick-and-maternity-leave-maladie-et-maternité). Such a type needs a
+  **Durée maximale** and never counts against annual leave;
 - the tag **Compte sur le congé**: the days come off the agent's annual leave balance (the congé
   annuel only);
 - the tag **Sans validation**: absences of this type are recorded without going through the
@@ -493,7 +496,9 @@ The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
 - **Jours de congé acquis par mois de service**: the days of annual leave an agent earns for
   each month of service (1 by default);
 - **Années d'ancienneté pour un jour de congé en plus**: one more day of leave a year for
-  each such number of years of seniority (5 by default).
+  each such number of years of seniority (5 by default);
+- **Congés de maladie en 12 mois avant une alerte**: the number of separate sick leaves in 12
+  months that opens the « Congés de maladie répétés » alert (3 by default).
 
 These values will be used by the dependants, retirement and payroll features of later versions.
 A parameter shown as **Non renseigné** has no value at that date.
@@ -1074,6 +1079,45 @@ Click an agent to open their summary at the **Congé annuel** card.
 
 On a phone, the grid scrolls sideways; the agents' names stay in place.
 
+### Sick and maternity leave (Maladie et maternité)
+
+Both are recorded with **Ajouter une absence** and their certificat médical, like any absence
+(see [Record an absence](#record-an-absence-ajouter-une-absence)), with a few rules of their own.
+
+**Maladie.** Under the dates, the form shows the agent's sick leave over the 12 months ending on
+the last day: « Cumul de maladie sur 12 mois : 60 jours sur 184 ». It adds up every certificate,
+in calendar days, validated or awaiting validation. Six months are counted from the first day of
+the leave, so 181 to 184 days.
+
+- A single absence longer than six months is refused.
+- When several certificates together pass six months, the form says so in orange. The leave can
+  still be submitted: after your superior, it goes on to the Direction RH, with « Au-delà de six
+  mois de maladie : N jours » on the **Validations** page.
+- The **Absences** card shows the cumul today (**Maladie sur 12 mois**).
+
+![A sick leave past six months of cumul](./screenshots/105-absence-maladie.png)
+
+The reason (**Motif**) is read by every profile that opens Agents: do not write a diagnosis there.
+
+**Maternité.** Offered for female agents only. Enter the first day: SyRH sets the last day three
+months later, or the last day of the contract when it ends sooner. The expected and actual birth
+dates are optional and do not move the leave.
+
+![A maternity leave: SyRH sets the last day](./screenshots/106-absence-maternite.png)
+
+Once the leave is validated, **Date de naissance** on the card records or corrects the actual
+date, and **Retour anticipé** an early return. Only Administration du personnel, Social, their
+heads of service and the Direction RH see the birth dates.
+
+**The month for pay.** **Maladie et maternité** in the menu lists the validated sick and
+maternity leave of a month, for Administration du personnel, Rémunération, their heads of service
+and the Direction RH: the agent, the leave, its days in that month and its effect on pay. Choose a
+**Service** (sub-units included) and move from month to month with the arrows. A leave over two
+months shows in both, each with its own days. The list is live: a leave shortened or cancelled
+later changes a past month too. Click an agent to open their summary at the **Absences** card.
+
+![The Maladie et maternité page](./screenshots/107-maladie-maternite.png)
+
 ### The absences of every agent (Absences)
 
 **Absences** in the menu lists every absence, newest first, 25 a page, for every profile that
@@ -1466,11 +1510,16 @@ a contract, suspension or interim waiting in the validation circuit opens nothin
 | Départ à la retraite | The last day in service of the retirement forecast (age or 30 years of career) | 365, 180, 90 days | The date moves (a suspension not counted, a corrected birth date) |
 | Fin de suspension | The planned end of the last period of a mise en disponibilité or a détachement | 30, 15 days | A renewal is validated (the alert moves to the new end), the reprise de service is validated |
 | Fin d'intérim | The last day of the interim | 30, 7 days | The date is corrected |
+| Limite de congé de maladie | For an agent on sick leave: the day their cumul passes six months if the leave goes on | 30 days | The agent comes back |
+| Retour de congé de maternité | The day after the leave's last day | 15 days | The leave is shortened (the alert moves) or cancelled |
+| Congés de maladie répétés | The day there are no longer 3 separate sick leaves within 12 months | Opens at once | The count falls below 3, or a further leave opens a new alert |
 
 For every type, an agent whose exit is validated on or before the due date gets no alert, and
 their open alerts are resolved. Child alerts go to Administration du personnel, its chef de
 service and the Direction RH; the five career alerts to Gestion de carrière, its chef de service
-and the Direction RH. The lead times and the profiles can be changed (see below).
+and the Direction RH; the sick leave limit to Administration du personnel, its chef de service and
+the Direction RH; the return from maternity leave to the first two; repeated sick leave to the
+Direction RH only. Certificates with no working day between them count as one leave. The lead times and the profiles can be changed (see below).
 
 The **Alertes** entry of the side menu shows only for the profiles that receive at least one
 kind of alert.

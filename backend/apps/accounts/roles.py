@@ -230,6 +230,13 @@ SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_soldeconge" for action in ("view", "add", "change")
 )
 
+# The birth dates of maternity leave (maternity and sickness D6): those who enter them, Social
+# and the Direction RH.
+NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
+
+# The month's sick and maternity leave for pay (maternity and sickness D13).
+ABSENCE_PAIE_READ_PERMISSIONS = ("agents.view_absences_paie",)
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -271,27 +278,41 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
+        + NAISSANCE_READ_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
         AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
+        + NAISSANCE_READ_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
     ),
-    "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
-    "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
+    "Rémunération": (
+        BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS + ABSENCE_PAIE_READ_PERMISSIONS
+    ),
+    "Chef de service — Rémunération": (
+        BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS + ABSENCE_PAIE_READ_PERMISSIONS
+    ),
     "Direction RH": (
         COORDONNEES_READ_PERMISSIONS
         + VALIDATION_DRH_PERMISSIONS
         + IMPORT_PERMISSIONS
         + SANCTION_READ_PERMISSIONS
+        + NAISSANCE_READ_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
     ),
 }
 
 # Group name -> read rights of profiles that do not work in Django admin (their demo
 # accounts get no "Statut équipe"): the Auditeur reads the sanctions (sanctions D14).
-READ_PERMISSIONS: dict[str, tuple[str, ...]] = {"Auditeur": SANCTION_READ_PERMISSIONS}
+READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
+    "Auditeur": SANCTION_READ_PERMISSIONS,
+    "Social": NAISSANCE_READ_PERMISSIONS,
+    "Chef de service — Social": NAISSANCE_READ_PERMISSIONS,
+}
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
 # so a right a profile has lost is listed here to be removed from existing databases.

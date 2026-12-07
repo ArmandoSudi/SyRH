@@ -178,6 +178,7 @@ class MePayloadTests(TestCase):
                 "accounts.access_formation",
                 "accounts.access_referentiels",
                 "accounts.access_social",
+                "agents.view_naissance_absence",  # maternity and sickness D6
             ],
         )
 
