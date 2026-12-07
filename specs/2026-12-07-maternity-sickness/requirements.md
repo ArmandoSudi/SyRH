@@ -149,3 +149,23 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-07
 - **The scope of the sick leave deduction** (`Q8`), needed for Milestone 6, not for this phase.
 - **The rolling 12 months and the approval past six months** are the product owner's choice; the
   cahier des charges only asks for the cumul to be followed.
+
+## Findings
+
+- **A validated exit also ends a maternity leave (D4 extended).** The last day is the earliest of
+  three months, the end of contracts that follow each other without a gap, and a validated exit.
+- **The audit log hid nothing by field.** The Auditeur opens the audit log but may not read the
+  birth dates (D6). The log's detail now leaves those two fields out for readers without
+  `view_naissance_absence`.
+- **The reason of an absence is read by every profile that opens Agents.** « Motif » is free text,
+  so a diagnosis written there is visible to all, while the certificate is confidential. The user
+  guide says not to write one; the ARPTC may want the reason of a sick leave restricted.
+- **A « maladie » type set « Sans validation » skips the Direction RH.** Without an operation there
+  is nothing to approve. « Maladie » is seeded with validation; the cumul still counts the leave.
+- **A leave entered late does not reopen later ones.** Each leave is checked against the 12 months
+  before its own last day, at its submission; leave already submitted keeps its decision (D9).
+- **A new certificate opens a new « limit near » alert.** The alert is about the leave in progress,
+  so a following certificate resolves it and opens its own (D14).
+- **Two of the previews have their own address.** The sick leave preview is
+  `/api/agents/<id>/maladies/apercu/`, and `/api/agents/<id>/maternite/apercu/` gives the dialog
+  the last day, which depends on the contracts.

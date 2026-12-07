@@ -1188,6 +1188,46 @@ with sync_playwright() as p:
         page.wait_for_timeout(300)
         shot(page, "104-planning-conges")
 
+    # --- Sick and maternity leave (read only, the dialogs are not saved) ---
+    if not only or only & {"105-absence-maladie", "106-absence-maternite"}:
+        logout(page)
+        login(page, "demo.personnel")
+
+        def nouvelle_absence(matricule: str, type_: str, debut: int, fin=None) -> None:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            page.goto(f"{BASE}/agents/{one(rows, matricule=matricule)['id']}#absences")
+            page.locator("[data-test=absences-liste], [data-test=absences-vide]").wait_for()
+            page.wait_for_load_state("networkidle")
+            page.locator("[data-test=absence-ajouter]").click()
+            page.locator("[data-test=absence-dialog]").wait_for()
+            page.locator("[data-test=ab-type]").click()
+            page.get_by_role("option", name=type_).click()
+            for champ, n in (("ab-debut", debut), ("ab-fin", fin)):
+                if n is not None:
+                    jour = date.today() + timedelta(days=n)
+                    page.locator(f"[data-test={champ}] input").fill(jour.strftime("%d/%m/%Y"))
+                    page.keyboard.press("Escape")
+
+        # Bahati: on sick leave, close to six months of cumul.
+        nouvelle_absence("ARPTC/0005/2012", "Maladie", 16, 45)
+        page.locator("[data-test=ab-maladie-au-dela]").wait_for()
+        shot(page, "105-absence-maladie")
+        nouvelle_absence("ARPTC/0002/2008", "Maternité", 60)
+        prevue = date.today() + timedelta(days=90)
+        page.locator("[data-test=ab-naissance-prevue] input").fill(prevue.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-duree]").wait_for()
+        shot(page, "106-absence-maternite")
+
+    if not only or "107-maladie-maternite" in only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/agents/maladie-maternite")
+        page.locator("[data-test=paie-jours]").first.wait_for()
+        page.locator("[data-test=paie-precedent]").click()
+        page.wait_for_load_state("networkidle")
+        shot(page, "107-maladie-maternite")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:
