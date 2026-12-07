@@ -19,7 +19,9 @@ describe('edit rights', () => {
     expect(Object.keys(EDITIONS)).toHaveLength(17)
     for (const edition of Object.values(EDITIONS)) {
       const names = edition.champs.map((c) => c.nom)
-      expect(['code', 'cle', 'numero', 'evenement', 'jour'].some((n) => names.includes(n))).toBe(true)
+      expect(['code', 'cle', 'numero', 'evenement', 'jour'].some((n) => names.includes(n))).toBe(
+        true,
+      )
       expect(edition.confirmation).toMatch(/enregistrée?\.$/)
     }
   })
