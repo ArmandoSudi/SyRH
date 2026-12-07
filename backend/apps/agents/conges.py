@@ -237,3 +237,53 @@ def solde(agent: Agent, jour: date, exclure: int | None = None) -> Decimal | Non
     """The balance on a day (D9), the absence `exclure` left out; None without history."""
     annees = historique(agent, jour, exclure)
     return annees[-1].solde if annees else None
+
+
+AU_DELA = "Au-delà du solde : {jours}."
+
+
+def jours_libelle(jours: Decimal | int) -> str:
+    """« 1 jour », « 2,5 jours »."""
+    valeur = Decimal(jours).normalize()
+    texte = f"{valeur:f}".replace(".", ",")
+    return f"{texte} jour" if abs(valeur) <= 1 else f"{texte} jours"
+
+
+@dataclass
+class Apercu:
+    """A leave against the balance on its first day (D11, D12, D15)."""
+
+    jours: int
+    solde: Decimal | None
+    solde_apres: Decimal | None
+    au_dela: Decimal
+
+    def as_dict(self) -> dict:
+        def num(v):
+            return None if v is None else float(v)
+
+        return {"jours": self.jours, "solde": num(self.solde), "solde_apres": num(self.solde_apres),
+                "au_dela": float(self.au_dela)}  # fmt: skip
+
+
+def apercu(agent: Agent, debut: date, fin: date, exclure: int | None = None) -> Apercu:
+    """The working days of a leave from debut to fin and the balance on its first day, the
+    agent's other leave counted and `exclure` (the leave itself, once saved) left out."""
+    jours = jours_ouvres(debut, fin)
+    reste = solde(agent, debut, exclure)
+    if reste is None:
+        return Apercu(jours, None, None, ZERO)
+    apres = reste - jours
+    return Apercu(jours, reste, apres, max(ZERO, -apres) if jours else ZERO)
+
+
+def approbation_conge(operation) -> str:
+    """D11: the reason a leave needs the Direction RH, or "": its working days exceed the
+    balance on its first day."""
+    raisons = []
+    for row in operation.absences.select_related("type").filter(type__compte_conge=True):
+        resultat = apercu(agent_pour_conges(row.agent_id), row.date_debut, row.fin_effective,
+                          exclure=row.pk)  # fmt: skip
+        if resultat.au_dela > 0:
+            raisons.append(AU_DELA.format(jours=jours_libelle(resultat.au_dela)))
+    return " ".join(raisons)

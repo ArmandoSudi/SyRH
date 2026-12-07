@@ -99,6 +99,13 @@ class Operation(BaseModel):
         default=False,
         help_text="Lue sur la règle de son type au moment de la soumission (D9).",
     )
+    motif_approbation = models.CharField(
+        "motif de l'approbation",
+        max_length=200,
+        blank=True,
+        help_text="Pourquoi la Direction RH approuve hors de la règle du type, par exemple un "
+        "congé au-delà du solde (congé annuel D11).",
+    )
     date_soumission = models.DateTimeField("date de soumission", null=True, blank=True)
 
     class Meta:

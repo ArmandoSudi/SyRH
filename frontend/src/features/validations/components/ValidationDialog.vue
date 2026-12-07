@@ -56,6 +56,14 @@ async function confirmer() {
       <p v-if="approbation" class="sy-muted">
         Vous approuvez pour la Direction RH : la saisie entre en vigueur.
       </p>
+      <p
+        v-else-if="operation.motif_approbation"
+        class="sy-muted"
+        data-test="validation-dialog-motif"
+      >
+        {{ operation.motif_approbation }} La saisie doit ensuite être approuvée par le directeur,
+        sauf si vous l'êtes.
+      </p>
       <p v-else-if="operation.approbation_requise" class="sy-muted">
         Ce type de saisie doit ensuite être approuvé par le directeur, sauf si vous l'êtes.
       </p>

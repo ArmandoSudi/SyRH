@@ -19,6 +19,8 @@ export interface Operation {
   /** The author's unit, where the operation was entered. */
   unite: { id: number; code: string; nom: string } | null
   approbation_requise: boolean
+  /** Why the Direction RH approves outside the type's rule, such as leave beyond the balance. */
+  motif_approbation: string
   date_creation: string
   date_soumission: string | null
   /** Days since the last step, while pending. */

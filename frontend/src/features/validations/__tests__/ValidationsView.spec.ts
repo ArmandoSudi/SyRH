@@ -31,6 +31,7 @@ function operation(overrides: Partial<api.Operation> = {}): api.Operation {
     etape: 'validation',
     unite: { id: 3, code: 'BCAR', nom: 'Bureau carrières' },
     approbation_requise: false,
+    motif_approbation: '',
     date_creation: '2026-11-20T09:00:00Z',
     date_soumission: '2026-11-25T09:00:00Z',
     jours_attente: 2,
@@ -111,6 +112,23 @@ describe('ValidationsView', () => {
     expect(wrapper.get('[data-test="attente"]').text()).toContain('2 jours')
     expect(wrapper.find('[data-test="action-valider"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="action-rejeter"]').exists()).toBe(true)
+  })
+
+  it('says why a leave goes on to the Direction RH, in the list and the dialog', async () => {
+    const motif = 'Au-delà du solde : 3 jours.'
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({
+        type_libelle: 'Absence',
+        approbation_requise: true,
+        motif_approbation: motif,
+      }),
+    ])
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-motif-approbation"]').text()).toBe(motif)
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test="validation-dialog-motif"]')
+    expect(dialog?.textContent).toContain(motif)
   })
 
   it('hides Suivi outside the Direction RH', async () => {

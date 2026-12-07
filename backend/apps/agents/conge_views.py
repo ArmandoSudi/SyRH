@@ -3,6 +3,9 @@
 GET   /api/agents/<agent>/conges/?annee=YYYY   one year of the agent's leave (default: this
                                                year): carry, earned, taken, pending, lost,
                                                balance, the year's leave, the opening balance
+GET   /api/agents/<agent>/conges/apercu/?debut=&fin=[&absence=]
+                                               a leave's working days against the balance
+                                               on its first day (D11, D12, D15)
 POST  /api/agents/<agent>/solde-conge/         record the opening balance, as a draft
 PATCH /api/agents/<agent>/solde-conge/         correct it while a draft or rejected
 
@@ -37,6 +40,7 @@ SOLDE_EN_VALIDATION = (
     "Ce solde initial est en cours de validation ou validé : il ne se corrige plus ici."
 )
 PAS_DE_SOLDE = "Cet agent n'a pas de solde initial."
+PERIODE_INVERSEE = "Le dernier jour ne peut pas précéder le premier."
 
 
 class CongePermission(BasePermission):
@@ -91,6 +95,32 @@ class CongesView(APIView):
             "premiere_annee": historique[0].annee if historique else None,
             "solde_initial": solde_json(initial),
         })  # fmt: skip
+
+
+class ApercuSerializer(serializers.Serializer):
+    debut = serializers.DateField(error_messages={"required": "Indiquez le premier jour."})
+    fin = serializers.DateField(error_messages={"required": "Indiquez le dernier jour."})
+    absence = serializers.IntegerField(required=False)
+
+    def validate(self, attrs):
+        if attrs["fin"] < attrs["debut"]:
+            raise serializers.ValidationError({"fin": [PERIODE_INVERSEE]})
+        return attrs
+
+
+class ApercuCongeView(APIView):
+    """D12, D15: what the absence dialog shows under the dates of a leave."""
+
+    permission_classes = [CongePermission]
+
+    def get(self, request, agent_pk=None):
+        get_object_or_404(Agent, pk=agent_pk)
+        data = ApercuSerializer(data=request.query_params)
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        agent = conges.agent_pour_conges(agent_pk)
+        resultat = conges.apercu(agent, values["debut"], values["fin"], values.get("absence"))
+        return Response(resultat.as_dict())
 
 
 class SoldeCongeSerializer(serializers.ModelSerializer):

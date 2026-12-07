@@ -1,10 +1,13 @@
 """Annual leave through the API. See specs/2026-12-07-annual-leave (D10, D13, D14;
 validation A5)."""
 
+from datetime import date
+
 from apps.audit.models import EntreeAudit
 from apps.validations import services
 from apps.validations.models import Operation, TypeOperation
 
+from . import conges
 from .models import SoldeConge
 from .test_absence_api import READERS
 from .test_absence_api import Base as AbsenceApiBase
@@ -94,3 +97,65 @@ class SoldeCongeApiTests(Base):
         self.solde()
         response = self.api(self.personnel).delete(f"/api/agents/{self.sujet.pk}/solde-conge/")
         self.assertEqual(response.status_code, 405)
+
+
+class AuDelaTests(Base):
+    """A4: a leave beyond the balance needs the Direction RH, whatever the rule."""
+
+    def poser(self, debut, fin):
+        response = self.creer(type=self.conge.pk, date_debut=debut, date_fin=fin)
+        self.assertEqual(response.status_code, 201, response.json())
+        return Operation.objects.get(pk=response.json()["operation"]["id"])
+
+    def soumettre(self, operation):
+        return services.soumettre(operation, self.personnel)
+
+    def test_within_the_balance_stops_at_the_superior(self):
+        operation = self.soumettre(self.poser("2025-03-10", "2025-03-14"))
+        self.assertEqual((operation.approbation_requise, operation.motif_approbation), (False, ""))
+        operation = services.valider(operation, self.chef_bureau)
+        self.assertEqual(operation.statut, "validee")
+
+    def test_beyond_the_balance_goes_on_to_the_direction_rh(self):
+        attendu = conges.apercu(conges.agent_pour_conges(self.sujet.pk), date(2025, 3, 3),
+                                date(2025, 5, 30))  # fmt: skip
+        self.assertGreater(attendu.au_dela, 0)
+        operation = self.soumettre(self.poser("2025-03-03", "2025-05-30"))
+        self.assertTrue(operation.approbation_requise)
+        self.assertEqual(operation.motif_approbation,
+                         f"Au-delà du solde : {int(attendu.au_dela)} jours.")  # fmt: skip
+        operation = services.valider(operation, self.chef_bureau)
+        self.assertEqual(operation.statut, "a_approuver")
+        services.valider(operation, self.directeur)
+        operation.refresh_from_db()
+        self.assertEqual(operation.statut, "validee")
+
+    def test_the_other_leave_counts_and_the_decision_is_kept(self):
+        services.valider(self.soumettre(self.poser("2025-03-03", "2025-03-14")), self.chef_bureau)
+        # On 2 June: 14 carried + 5 earned - 10 taken = 9 left, for 10 days.
+        operation = self.soumettre(self.poser("2025-06-02", "2025-06-13"))
+        self.assertEqual(operation.motif_approbation, "Au-delà du solde : 1 jour.")
+        SoldeConge.objects.create(agent=self.sujet, annee=2025, jours=30, motif="Registre")
+        operation.refresh_from_db()
+        self.assertTrue(operation.approbation_requise)
+
+    def test_the_opening_balance_changes_the_result(self):
+        SoldeConge.objects.create(agent=self.sujet, annee=2025, jours=80, motif="Registre")
+        operation = self.soumettre(self.poser("2025-03-03", "2025-05-30"))
+        self.assertFalse(operation.approbation_requise)
+
+    def test_other_types_never_ask(self):
+        response = self.creer(type=self.circ.pk, date_debut="2025-03-10", date_fin="2025-03-12")
+        operation = Operation.objects.get(pk=response.json()["operation"]["id"])
+        self.assertFalse(self.soumettre(operation).approbation_requise)
+
+    def test_the_preview_gives_days_and_balance_after(self):
+        url = f"/api/agents/{self.sujet.pk}/conges/apercu/"
+        data = (
+            self.api(self.personnel).get(url, {"debut": "2025-03-10", "fin": "2025-03-14"}).json()
+        )
+        self.assertEqual(data["jours"], 5)
+        self.assertEqual(data["solde_apres"], data["solde"] - 5)
+        self.assertEqual(data["au_dela"], 0)
+        response = self.api(self.personnel).get(url, {"debut": "2025-03-14", "fin": "2025-03-10"})
+        self.assertEqual(response.status_code, 400)
