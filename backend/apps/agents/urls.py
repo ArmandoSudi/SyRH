@@ -12,6 +12,7 @@ from .carriere_views import (
     SortieViewSet,
     SuspensionViewSet,
 )
+from .conge_views import CongesView, SoldeCongeView
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
@@ -106,6 +107,8 @@ urlpatterns = [
         name="agents-distinction-detail",
     ),
     path("<int:agent_pk>/absences/", absences, name="agents-absences"),
+    path("<int:agent_pk>/conges/", CongesView.as_view(), name="agents-conges"),
+    path("<int:agent_pk>/solde-conge/", SoldeCongeView.as_view(), name="agents-solde-conge"),
     path("<int:agent_pk>/absences/<int:pk>/", absence_detail, name="agents-absence-detail"),
     path(
         "<int:agent_pk>/absences/<int:pk>/annulation/",

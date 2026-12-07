@@ -2624,6 +2624,111 @@ class Absence(BaseModel):
         raise PermissionError(ABSENCE_NEVER_DELETED)
 
 
+SOLDE_ANNEE_HORS = "Une année de 2000 à {max}."
+SOLDE_JOURS_HORS = "De -99,5 à 999,5 jours, par demi-journée."
+SOLDE_MOTIF_REQUIS = "Indiquez d'où vient ce solde (reprise du registre, décision…)."
+SOLDE_VALIDE = "Ce solde initial est validé : il ne change plus."
+SOLDE_AGENT_FIXED = "Un solde initial ne peut pas passer à un autre agent."
+SOLDE_NEVER_DELETED = (
+    "Un solde initial n'est jamais supprimé : corrigez-le tant qu'il n'est pas validé."
+)
+SOLDE_UN_PAR_AGENT = "Cet agent a déjà un solde initial : corrigez-le."
+
+
+class SoldeConge(BaseModel):
+    """An agent's opening annual leave balance (annual leave D10): the days carried into a
+    year, which replace what SyRH would compute for it; nothing before that year is
+    computed. One per agent, through the validation circuit, never deleted."""
+
+    module = "agents"
+
+    agent = models.OneToOneField(
+        Agent,
+        verbose_name="agent",
+        on_delete=models.PROTECT,
+        related_name="solde_conge",
+        error_messages={"unique": SOLDE_UN_PAR_AGENT},
+    )
+    annee = models.PositiveSmallIntegerField(
+        "année", help_text="L'année dans laquelle ces jours sont reportés, au 1er janvier."
+    )
+    jours = models.DecimalField(
+        "jours",
+        max_digits=4,
+        decimal_places=1,
+        help_text="Jours restant au 1er janvier de l'année, par demi-journée ; négatif s'il "
+        "a été pris d'avance.",
+    )
+    motif = models.TextField("motif")
+    operation = models.ForeignKey(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="soldes_conge",
+    )
+
+    class Meta:
+        verbose_name = "solde initial de congé"
+        verbose_name_plural = "soldes initiaux de congé"
+        ordering = ["agent__matricule"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(jours__gte=-99.5, jours__lte=999.5),
+                name="soldeconge_jours_bornes",
+                violation_error_message=SOLDE_JOURS_HORS,
+            ),
+            models.CheckConstraint(
+                condition=Q(annee__gte=2000, annee__lte=2100),
+                name="soldeconge_annee_bornes",
+                violation_error_message=SOLDE_ANNEE_HORS.format(max=2100),
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        return f"Solde initial {self.annee} : {self.jours} jours — {matricule}"
+
+    def check_rules(self, update_fields=None) -> None:
+        champs = set(update_fields or ())
+        if champs and champs <= {"operation", "modifie_par", "date_modification"}:
+            return  # attached to its operation (validation D13)
+        errors: dict[str, list[str]] = {}
+        if agent_change(self):
+            errors["agent"] = [SOLDE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        if self.pk is not None:
+            old = SoldeConge._base_manager.filter(pk=self.pk).select_related("operation").first()
+            if old is not None and old.operation_id and validee(old):
+                errors.setdefault("__all__", []).append(SOLDE_VALIDE)
+        maximum = timezone.localdate().year + 1
+        if self.annee is not None and not (2000 <= self.annee <= maximum):
+            errors["annee"] = [SOLDE_ANNEE_HORS.format(max=maximum)]
+        if self.jours is not None and (
+            not (-99.5 <= self.jours <= 999.5) or (self.jours * 2) % 1 != 0
+        ):
+            errors["jours"] = [SOLDE_JOURS_HORS]
+        if not (self.motif or "").strip():
+            errors["motif"] = [SOLDE_MOTIF_REQUIS]
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.motif = (self.motif or "").strip()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.check_rules(kwargs.get("update_fields"))
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(SOLDE_NEVER_DELETED)
+
+
 CLASSEMENT_DATE_PRISE = "Cet agent a déjà un classement à cette date."
 CLASSEMENT_AGENT_FIXED = "Un classement ne peut pas passer à un autre agent."
 CLASSEMENT_NEVER_DELETED = "Un classement n'est jamais supprimé : corrigez-le."

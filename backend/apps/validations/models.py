@@ -33,6 +33,7 @@ class TypeOperation(models.TextChoices):
     DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"  # exit D13
     ABSENCE = "absence", "Absence"  # absences D1, D9
+    SOLDE_CONGE = "solde_conge", "Solde initial de congé"  # annual leave D10
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -54,6 +55,8 @@ SANCTIONS = (TypeOperation.SANCTION,)
 DISTINCTIONS = (TypeOperation.DISTINCTION,)
 # Absences D9.
 ABSENCES = (TypeOperation.ABSENCE,)
+# Annual leave D10.
+SOLDES_CONGE = (TypeOperation.SOLDE_CONGE,)
 
 
 class StatutOperation(models.TextChoices):
