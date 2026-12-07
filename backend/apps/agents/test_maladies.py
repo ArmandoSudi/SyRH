@@ -274,3 +274,58 @@ class CumulTests(Base):
         self.malade(TODAY, TODAY)
         self.assertEqual(client.get(base).json()["cumul"], self.cumul(TODAY))
         self.assertEqual(self.api(member("rien")).get(base).status_code, 403)
+
+
+class PaieTests(Base):
+    """A3, A4: the month's sick and maternity leave for pay."""
+
+    URL = "/api/agents/absences/paie/"
+
+    def mois(self, mois, **params):
+        response = self.api(self.personnel).get(self.URL, {"mois": mois, **params})
+        self.assertEqual(response.status_code, 200, response.json())
+        return [(r["agent"], r["du"], r["au"], r["jours"], r["effet_paie_libelle"])
+                for r in response.json()["absences"]]  # fmt: skip
+
+    def test_a_leave_over_two_months_is_split_with_its_effect(self):
+        lui, elle = self.lui.pk, self.elle.pk
+        self.absenter(self.maladie, date(2025, 1, 27), date(2025, 2, 5), agent=self.lui)
+        self.absenter(self.maternite, date(2025, 2, 10), None, agent=self.elle)
+        self.absenter(self.conge, date(2025, 2, 10), date(2025, 2, 14), agent=self.lui)
+        retenue, transport = "Retenue sur salaire", "Transport non versé"
+        self.assertEqual(self.mois("2025-01"), [(lui, "2025-01-27", "2025-01-31", 5, retenue)])
+        self.assertCountEqual(self.mois("2025-02"), [
+            (lui, "2025-02-01", "2025-02-05", 5, retenue),
+            (elle, "2025-02-10", "2025-02-28", 19, transport),
+        ])  # fmt: skip
+        self.assertEqual(self.mois("2025-03"), [(elle, "2025-03-01", "2025-03-31", 31, transport)])
+        self.assertEqual(self.mois("2025-06"), [])
+
+    def test_only_validated_leave_to_its_actual_end(self):
+        for jour, statut in ((3, S.BROUILLON), (4, S.SOUMISE), (5, S.A_APPROUVER), (6, S.REJETEE)):
+            self.absenter(self.maladie, date(2025, 3, jour), date(2025, 3, jour), agent=self.lui,
+                          statut=statut)  # fmt: skip
+        courte = self.absenter(self.maladie, date(2025, 3, 10), date(2025, 4, 4), agent=self.lui)
+        absences.raccourcir(courte, date(2025, 3, 12), self.personnel)
+        self.assertEqual([r[1:4] for r in self.mois("2025-03")], [("2025-03-10", "2025-03-12", 3)])
+        self.assertEqual(self.mois("2025-04"), [])
+        absences.annuler(courte, "Erreur de saisie", self.personnel)
+        self.assertEqual(self.mois("2025-03"), [])
+
+    def test_the_service_includes_its_sub_units(self):
+        self.absenter(self.maladie, agent=self.lui)  # BCAR, under SCAR
+        self.assertEqual(len(self.mois("2025-03", unite=self.scar.pk)), 1)
+        self.assertEqual(self.mois("2025-03", unite=self.baut.pk), [])
+
+    def test_readers(self):
+        self.absenter(self.maternite, date(2025, 3, 10), None, agent=self.elle)
+        lecteurs = ("Administration du personnel", "Chef de service — Administration du personnel",
+                    "Rémunération", "Chef de service — Rémunération", "Direction RH")  # fmt: skip
+        autres = ("Gestion de carrière", "Social", "Formation", "Auditeur")
+        for groupe in lecteurs + autres:
+            with self.subTest(groupe=groupe):
+                response = self.api(member(groupe, groupe)).get(self.URL, {"mois": "2025-03"})
+                self.assertEqual(response.status_code, 200 if groupe in lecteurs else 403)
+        self.assertEqual(self.api(self.personnel).get(self.URL, {"mois": "x"}).status_code, 400)
+        ligne = self.api(self.personnel).get(self.URL, {"mois": "2025-03"}).json()["absences"][0]
+        self.assertFalse({"naissance", "naissance_prevue", "pieces", "motif"} & set(ligne))

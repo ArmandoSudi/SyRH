@@ -17,7 +17,7 @@ from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSe
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
 from .import_views import HistoriqueView, ImporterView, ModeleView, VerifierView
-from .maladie_views import ApercuMaladieView, ApercuMaterniteView, MaladiesView
+from .maladie_views import AbsencesPaieView, ApercuMaladieView, ApercuMaterniteView, MaladiesView
 from .views import AgentViewSet
 
 router = SimpleRouter()
@@ -67,6 +67,7 @@ urlpatterns = [
     path("import/verifier/", VerifierView.as_view(), name="agents-import-verifier"),
     path("import/historique/", HistoriqueView.as_view(), name="agents-import-historique"),
     path("absences/", absences_liste, name="agents-absences-liste"),
+    path("absences/paie/", AbsencesPaieView.as_view(), name="agents-absences-paie"),
     path("conges/planning/", PlanningCongesView.as_view(), name="agents-conges-planning"),
     path("<int:agent_pk>/documents/", documents, name="agents-documents"),
     path("<int:agent_pk>/documents/<int:pk>/fichier/", fichier, name="agents-document-fichier"),

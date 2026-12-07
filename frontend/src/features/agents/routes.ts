@@ -46,6 +46,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Planning des congés', permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'agents/maladie-maternite',
+    name: 'agents-maladie-maternite',
+    component: () => import('./views/MaladieMaterniteView.vue'),
+    meta: { title: 'Maladie et maternité', permission: 'agents.view_absences_paie' },
+  },
+  {
     path: 'agents/pieces',
     name: 'agents-pieces',
     component: () => import('./views/AgentDocumentsView.vue'),

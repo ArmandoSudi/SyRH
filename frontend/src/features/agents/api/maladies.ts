@@ -1,3 +1,4 @@
+import type { EffetPaie, NatureAbsence } from '@/features/referentiels/api/referentiels'
 import { request } from '@/shared/utils/http'
 
 /** The agent's sick leave over the 12 months ending today (maternity and sickness D7, D19). */
@@ -45,4 +46,41 @@ export async function fetchFinMaternite(
     `/api/agents/${agentId}/maternite/apercu/?${params}`,
   )
   return fin
+}
+
+/** A sick or maternity leave in a month, for pay (D11). */
+export interface AbsencePaie {
+  id: number
+  agent: number
+  matricule: string
+  agent_nom: string
+  unite_nom: string | null
+  type_nom: string
+  nature: NatureAbsence
+  effet_paie: EffetPaie
+  effet_paie_libelle: string
+  /** YYYY-MM-DD, the whole leave. */
+  date_debut: string
+  fin_effective: string
+  /** YYYY-MM-DD, its first and last days in the month, and their number. */
+  du: string
+  au: string
+  jours: number
+}
+
+export interface MoisPaie {
+  /** YYYY-MM. */
+  mois: string
+  debut: string
+  fin: string
+  absences: AbsencePaie[]
+}
+
+/** The month's validated sick and maternity leave, this month by default. */
+export function fetchAbsencesPaie(mois?: string | null, unite?: number | null): Promise<MoisPaie> {
+  const params = new URLSearchParams()
+  if (mois) params.set('mois', mois)
+  if (unite) params.set('unite', String(unite))
+  const query = params.toString()
+  return request<MoisPaie>(`/api/agents/absences/paie/${query ? `?${query}` : ''}`)
 }

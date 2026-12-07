@@ -2482,6 +2482,8 @@ class Absence(BaseModel):
         permissions = [
             # maternity and sickness D6
             ("view_naissance_absence", "Peut lire les dates de naissance des congés de maternité"),
+            # maternity and sickness D13
+            ("view_absences_paie", "Peut lire les congés de maladie et de maternité pour la paie"),
         ]
         constraints = [
             models.CheckConstraint(
