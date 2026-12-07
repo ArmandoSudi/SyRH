@@ -38,7 +38,16 @@ the work is merged.
   then frozen; later changes come as plus or minus days in the next statement.
 - « Absences pour la paie » replaces « Maladie et maternité » in the menu. Its « Saisie du mois »
   grid records the absences of a whole service in clicks. `create_demo_releves` joins the demo loop.
-<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 4d04493 2186b94 0e6c17c e558d53 25ff990 c96b135 69bf628 7742f27 1155a8b f0cbb77 4e1c1eb 00338e2 -->
+- Overtime (roadmap 5.6): « Heures supplémentaires » in the menu records the same work for several
+  agents at once, with the signed prior authorisation; SyRH splits the hours between working day,
+  night, weekly rest and public holiday. A card on the fiche corrects or cancels. Run `migrate`.
+- Référentiels has a « Heures supplémentaires » tab for each band's dated rate (none seeded), and
+  parameters for the night (19 h to 5 h) and a monthly ceiling (empty at first); past the ceiling,
+  an entry goes on to the Direction RH.
+- « Absences pour la paie » becomes « Relevé pour la paie »: the monthly statement now freezes the
+  overtime too, with later changes corrected in the next one. `create_demo_heures_sup` joins the
+  demo loop.
+<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 4d04493 2186b94 0e6c17c e558d53 25ff990 c96b135 69bf628 7742f27 1155a8b f0cbb77 4e1c1eb 00338e2 7dc45d4 a57fc4e ae5fdb4 8e27a5f d6bdba7 05989c0 -->
 
 ## 2026-12-06
 
