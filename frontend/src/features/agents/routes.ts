@@ -46,10 +46,18 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Planning des congés', permission: MODULE_PERMISSIONS.agents },
   },
   {
-    path: 'agents/maladie-maternite',
-    name: 'agents-maladie-maternite',
-    component: () => import('./views/MaladieMaterniteView.vue'),
-    meta: { title: 'Maladie et maternité', permission: 'agents.view_absences_paie' },
+    path: 'agents/absences-paie',
+    name: 'agents-absences-paie',
+    component: () => import('./views/AbsencesPaieView.vue'),
+    meta: { title: 'Absences pour la paie', permission: 'agents.view_absences_paie' },
+  },
+  // The page it replaced (days of absence for pay D19).
+  { path: 'agents/maladie-maternite', redirect: { name: 'agents-absences-paie' } },
+  {
+    path: 'agents/absences-paie/saisie',
+    name: 'agents-saisie-mois',
+    component: () => import('./views/SaisieMoisView.vue'),
+    meta: { title: 'Saisie du mois', permission: 'agents.add_absence' },
   },
   {
     path: 'agents/pieces',

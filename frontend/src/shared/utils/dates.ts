@@ -18,3 +18,15 @@ export function parseDate(iso: string | null | undefined): Date | null {
   const [year, month, day] = iso.split('-').map(Number)
   return new Date(year!, month! - 1, day!)
 }
+
+/** « décembre 2026 » for a month YYYY-MM. */
+export function nomMois(mois: string): string {
+  const [annee, m] = mois.split('-').map(Number) as [number, number]
+  return new Date(annee, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+}
+
+/** The month YYYY-MM moved by a number of months. */
+export function decalerMois(mois: string, pas: number): string {
+  const [annee, m] = mois.split('-').map(Number) as [number, number]
+  return localDate(new Date(annee, m - 1 + pas, 1)).slice(0, 7)
+}

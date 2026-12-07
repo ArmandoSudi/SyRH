@@ -12,7 +12,9 @@ export interface Operation {
   type_libelle: string
   statut: StatutOperation
   statut_libelle: string
-  agent: { id: number; matricule: string; nom: string }
+  /** Null for an absence statement, which is about a month (YYYY-MM). */
+  agent: { id: number; matricule: string; nom: string } | null
+  mois: string | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

@@ -5,6 +5,7 @@ import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 
 import { valider, type Operation } from '@/features/validations/api/validations'
+import { objetOperation } from '@/features/validations/components/objet'
 import { messagesErreur } from '@/features/validations/components/statuts'
 
 /** "Valider" or "Approuver", confirmed first (validation workflow D10, D20). */
@@ -49,9 +50,8 @@ async function confirmer() {
   >
     <div v-if="operation" class="form">
       <p>
-        {{ operation.type_libelle }} de <strong>{{ operation.agent.nom }}</strong>
-        <span class="sy-num"> ({{ operation.agent.matricule }})</span>, saisie par
-        {{ operation.auteur?.nom ?? '—' }}.
+        {{ operation.type_libelle }} : <strong>{{ objetOperation(operation) }}</strong
+        >, saisie par {{ operation.auteur?.nom ?? '—' }}.
       </p>
       <p v-if="approbation" class="sy-muted">
         Vous approuvez pour la Direction RH : la saisie entre en vigueur.
