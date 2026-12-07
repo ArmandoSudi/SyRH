@@ -133,3 +133,22 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-07
   runs to Saturday. Agents who do not work on Saturdays need a rule for when to include it.
 - **A full month is 26 (D4)**, whatever the number of holidays.
 - **The date in the month** when the statement must reach Rémunération; SyRH sets none.
+
+## Findings
+
+- **A month may hold several rejected statements.** Each submission is its own row; a rejected one
+  is marked replaced when its month is submitted again, so nothing is overwritten.
+- **A rejected first statement leaves the month open.** Until one is validated, any month up to
+  the current one can be submitted, so a wrong first month is put right by a rejection. Once
+  validated, the choice is final.
+- **Changing the parameter or a holiday corrects past months.** The recount reads them as they are
+  today, so a value changed for a month already validated gives corrections in the next statement.
+- **A correction lists the absences as they are today**, not those of the original statement: a
+  cancelled absence shows « Aucune ».
+- **The validator may not open the page.** The circuit follows the hierarchy, not the profiles: a
+  superior without `view_absences_paie` can validate the statement but sees only its month. At the
+  ARPTC the superior is the Chef de service — Administration du personnel, who has the right.
+- **Absences from the grid are validated one by one.** « À valider » has no group validation; worth
+  adding if the grid is used for many agents each month.
+- **The grid records no reason (« Motif »).** It is added on the fiche only while the absence is a
+  draft or rejected.

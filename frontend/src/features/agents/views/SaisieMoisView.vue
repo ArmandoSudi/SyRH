@@ -483,14 +483,15 @@ async function enregistrer() {
 }
 
 td {
-  height: 2.25rem;
+  position: relative;
+  height: 2.75rem;
   padding: 0;
 }
 
 .case {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 2.25rem;
   padding: 0;
   border: 0;
   background: transparent;

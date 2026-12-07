@@ -19,7 +19,7 @@ import { useAuthStore } from '@/features/auth/stores/auth'
 import { fetchUnites } from '@/features/referentiels/api/referentiels'
 import { messagesErreur, statutOperationSeverity } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
-import { decalerMois, formatDate, nomMois } from '@/shared/utils/dates'
+import { decalerMois, formatDate, formatPeriode, nomMois } from '@/shared/utils/dates'
 
 /**
  * The « Absences pour la paie » page (days of absence for pay D7 to D13, D19, D20): the days of
@@ -162,6 +162,7 @@ async function soumettre() {
           v-if="auth.can('agents.add_absence')"
           :as="RouterLink"
           :to="{ name: 'agents-saisie-mois', query: mois ? { mois } : {} }"
+          class="lien-bouton"
           label="Saisie du mois"
           icon="pi pi-table"
           severity="secondary"
@@ -243,10 +244,7 @@ async function soumettre() {
             <RouterLink :to="{ name: 'agents-fiche', params: { id: a.agent }, hash: '#absences' }">
               {{ a.agent_nom }}
             </RouterLink>
-            <span>
-              {{ a.type_nom }}, du {{ formatDate(a.date_debut) }} au
-              {{ formatDate(a.fin_effective) }}
-            </span>
+            <span> {{ a.type_nom }} {{ formatPeriode(a.date_debut, a.fin_effective) }} </span>
             <Tag :value="a.statut_libelle" severity="warn" />
           </li>
         </ul>
@@ -263,9 +261,12 @@ async function soumettre() {
     >
       <div v-if="entier" class="form">
         <p>
-          Relevé de <strong>{{ nomMois(entier.mois) }}</strong> pour toute l'ARPTC : agents absents
-          : {{ entier.lignes.length }}, corrections : {{ entier.corrections.length }}. Ses chiffres
-          ne changent plus une fois soumis.
+          <strong class="capitale">{{ nomMois(entier.mois) }}</strong
+          >, pour toute l'ARPTC. Une fois soumis, les chiffres ne changent plus.
+        </p>
+        <p>
+          Agents absents : <strong>{{ entier.lignes.length }}</strong> · Corrections :
+          <strong>{{ entier.corrections.length }}</strong>
         </p>
         <Message
           v-if="entier.en_attente.length"
@@ -276,7 +277,8 @@ async function soumettre() {
           Absences pas encore validées, donc pas comptées :
           <ul class="liste-attente">
             <li v-for="a in entier.en_attente" :key="a.id">
-              {{ a.agent_nom }}, {{ a.type_nom }} du {{ formatDate(a.date_debut) }}
+              {{ a.agent_nom }} : {{ a.type_nom }}
+              {{ formatPeriode(a.date_debut, a.fin_effective) }}
             </li>
           </ul>
         </Message>
@@ -344,6 +346,14 @@ async function soumettre() {
   min-width: 9rem;
   text-align: center;
   font-weight: 600;
+  text-transform: capitalize;
+}
+
+.lien-bouton {
+  text-decoration: none;
+}
+
+.capitale {
   text-transform: capitalize;
 }
 

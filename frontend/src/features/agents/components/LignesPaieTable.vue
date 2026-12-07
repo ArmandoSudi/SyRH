@@ -4,7 +4,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 
 import { EFFETS, type LignePaie } from '@/features/agents/api/absencesPaie'
-import { formatDate, nomMois } from '@/shared/utils/dates'
+import { formatPeriode, nomMois } from '@/shared/utils/dates'
 
 /** Days of absence per agent and effect on pay; signed, with their month, for corrections. */
 const props = defineProps<{ lignes: LignePaie[]; vide: string; correction?: boolean }>()
@@ -21,7 +21,7 @@ function nombre(n: number): string {
     <template #empty>
       <p class="sy-muted">{{ vide }}</p>
     </template>
-    <Column header="Agent">
+    <Column header="Agent" class="agent">
       <template #body="{ data }">
         <RouterLink
           :to="{ name: 'agents-fiche', params: { id: data.agent }, hash: '#absences' }"
@@ -61,12 +61,8 @@ function nombre(n: number): string {
           :title="a.effet_paie_libelle"
         >
           {{ a.type_nom }}
-          <span class="sy-muted sy-num">
-            {{
-              a.du === a.au
-                ? `le ${formatDate(a.du)}`
-                : `du ${formatDate(a.du)} au ${formatDate(a.au)}`
-            }}
+          <span class="sy-muted sy-num dates">
+            {{ formatPeriode(a.du, a.au) }}
           </span>
         </span>
         <span v-if="!data.absences.length" class="sy-muted">Aucune</span>
@@ -82,8 +78,16 @@ function nombre(n: number): string {
   font-size: 0.8rem;
 }
 
+.dates {
+  display: block;
+}
+
 .nowrap {
   white-space: nowrap;
+}
+
+.liste :deep(td.agent) {
+  min-width: 14rem;
 }
 
 /* Narrow screens: the table scrolls inside the card instead of being cut. */
