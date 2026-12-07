@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/stores/auth'
 import * as editionApi from '@/features/referentiels/api/edition'
 import * as api from '@/features/referentiels/api/referentiels'
 import type {
+  JourFerie,
   Banque,
   Categorie,
   Echelon,
@@ -322,6 +323,20 @@ const ABSENCES: TypeAbsence[] = [
   },
 ]
 
+const FERIES: JourFerie[] = [
+  { id: 1, nom: 'Nouvel an', jour: 1, mois: 1, mois_libelle: 'janvier', annee: null, ...PERIODE },
+  {
+    id: 2,
+    nom: 'Deuil national',
+    jour: 13,
+    mois: 4,
+    mois_libelle: 'avril',
+    annee: 2026,
+    ...PERIODE,
+  },
+  { id: 3, nom: 'Indépendance', jour: 30, mois: 6, mois_libelle: 'juin', annee: null, ...PERIODE },
+]
+
 const BANQUES: Banque[] = [
   { id: 1, code: 'BCF', nom: 'Banque Commerciale du Fleuve', swift: 'BCFLCDKI', ...PERIODE },
   { id: 2, code: 'TRC', nom: 'Trésor Crédit', swift: '', ...PERIODE },
@@ -413,6 +428,7 @@ describe('ReferentielsView', () => {
     vi.mocked(api.fetchTypesSanction).mockResolvedValue(SANCTIONS)
     vi.mocked(api.fetchTypesDistinction).mockResolvedValue(DISTINCTIONS)
     vi.mocked(api.fetchTypesAbsence).mockResolvedValue(ABSENCES)
+    vi.mocked(api.fetchJoursFeries).mockResolvedValue(FERIES)
     vi.mocked(api.fetchBanques).mockResolvedValue(BANQUES)
     vi.mocked(api.fetchParametres).mockResolvedValue(PARAMETRES)
   })
@@ -977,10 +993,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'absences'
     })
 
-    it('comes between the sanction and distinction tab and the banks', async () => {
+    it('comes between the sanction and distinction tab and the holidays', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(7, 10)).toEqual(['Sanctions et distinctions', 'Absences', 'Banques'])
+      expect(tabs.slice(7, 10)).toEqual(['Sanctions et distinctions', 'Absences', 'Jours fériés'])
     })
 
     it('lists the types of today with their pay effect, piece, maximum duration and rules', async () => {
@@ -1045,6 +1061,38 @@ describe('ReferentielsView', () => {
     })
   })
 
+  describe('holidays tab', () => {
+    function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
+      return wrapper
+        .findAll('[data-test="feries"] tbody tr')
+        .map((tr) => tr.findAll('td').map((td) => td.text()))
+    }
+
+    beforeEach(() => {
+      useReferentielsStore().onglet = 'feries'
+    })
+
+    it('lists the holidays of today in calendar order, every year or one year only', async () => {
+      const wrapper = await mountView()
+
+      expect(api.fetchJoursFeries).toHaveBeenCalledWith({ date: localDate(new Date()) })
+      expect(table(wrapper)).toEqual([
+        ['1 janvier', 'Nouvel an', 'Chaque année', '01/01/2015', '—'],
+        ['13 avril', 'Deuil national', '2026', '01/01/2015', '—'],
+        ['30 juin', 'Indépendance', 'Chaque année', '01/01/2015', '—'],
+      ])
+    })
+
+    it('filters on name or month, ignoring accents', async () => {
+      const wrapper = await mountView()
+
+      await wrapper.get('[data-test="feries-search"]').setValue('independance')
+      expect(table(wrapper).map((row) => row[1])).toEqual(['Indépendance'])
+      await wrapper.get('[data-test="feries-search"]').setValue('avril')
+      expect(table(wrapper).map((row) => row[1])).toEqual(['Deuil national'])
+    })
+  })
+
   describe('banks tab', () => {
     function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
       return wrapper
@@ -1056,10 +1104,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'banques'
     })
 
-    it('comes after the absences tab', async () => {
+    it('comes after the holidays tab', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(8, 10)).toEqual(['Absences', 'Banques'])
+      expect(tabs.slice(9, 11)).toEqual(['Jours fériés', 'Banques'])
     })
 
     it('lists the banks of today with their SWIFT/BIC, or a dash', async () => {
@@ -1125,7 +1173,7 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(13)
+      expect(tabs).toHaveLength(14)
       expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
     })
 
@@ -1139,6 +1187,8 @@ describe('ReferentielsView', () => {
         ['Âge de la retraite', '65 ans', '01/01/2015', '—'],
         ['Durée de carrière avant la retraite', 'Non renseigné', '', ''],
         ["Taille maximale d'une pièce justificative", 'Non renseigné', '', ''],
+        ['Jours de congé acquis par mois de service', 'Non renseigné', '', ''],
+        ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
       ])
     })
 

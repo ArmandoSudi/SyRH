@@ -11,6 +11,8 @@ export const PARAMETRES: { cle: CleParametre; libelle: string }[] = [
   { cle: 'age_retraite', libelle: 'Âge de la retraite' },
   { cle: 'duree_carriere', libelle: 'Durée de carrière avant la retraite' },
   { cle: 'taille_max_piece', libelle: "Taille maximale d'une pièce justificative" },
+  { cle: 'jours_conge_mois', libelle: 'Jours de congé acquis par mois de service' },
+  { cle: 'anciennete_conge', libelle: "Années d'ancienneté pour un jour de congé en plus" },
 ]
 
 /** One row of the tab: a key and its value at the date, or none. */

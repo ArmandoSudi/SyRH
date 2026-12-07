@@ -30,6 +30,7 @@ import {
 } from '@/features/agents/components/fiche'
 import AbsencesCard from '@/features/agents/components/AbsencesCard.vue'
 import CarriereCard from '@/features/agents/components/CarriereCard.vue'
+import CongeAnnuelCard from '@/features/agents/components/CongeAnnuelCard.vue'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
 import FinDependanceDialog, {
@@ -492,6 +493,7 @@ const coordonnees = computed<[string, string][]>(() => {
         </section>
         <CarriereCard :agent-id="agent.id" @change="charger(agent.id)" />
         <AbsencesCard :agent-id="agent.id" @change="charger(agent.id)" />
+        <CongeAnnuelCard :agent-id="agent.id" />
         <section class="sy-card" data-test="fiche-dependants">
           <h2 class="sy-card-title titre-carte">
             <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>

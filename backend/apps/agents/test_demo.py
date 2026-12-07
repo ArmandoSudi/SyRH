@@ -606,3 +606,35 @@ class DemoAbsencesTests(TestCase):
         call_command("create_demo_absences", stdout=out)
         self.assertIn("0 créées", out.getvalue())
         self.assertEqual(Absence.objects.count(), 7)
+
+
+class DemoCongesTests(TestCase):
+    """The demo annual leave (annual leave, group 6): validated opening balances, and leave
+    validated, awaiting validation and beyond the balance."""
+
+    @override_settings(DEBUG=True)
+    def test_balances_and_leave_once(self):
+        from apps.validations.models import Operation
+
+        from .models import Absence, SoldeConge
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_conges", stdout=StringIO())
+        soldes = SoldeConge.objects.select_related("operation")
+        self.assertEqual(soldes.count(), 5)
+        self.assertTrue(all(row.operation.statut == "validee" for row in soldes))
+        from .management.commands.create_demo_conges import CONGES_DEMO
+
+        conges = Absence.objects.filter(motif__in=[c[3] for c in CONGES_DEMO]).with_statut()
+        statuts = sorted((row.agent.matricule, row.statut) for row in conges)
+        self.assertEqual(statuts, [("ARPTC/0002/2008", "soumise"), ("ARPTC/0006/2014", "validee"),
+                                   ("ARPTC/0013/2019", "a_approuver"),
+                                   ("ARPTC/0014/2021", "validee")])  # fmt: skip
+        au_dela = Operation.objects.get(
+            absences__in=conges.filter(agent__matricule="ARPTC/0013/2019")
+        )
+        self.assertEqual(au_dela.statut, "a_approuver")
+        self.assertTrue(au_dela.motif_approbation.startswith("Au-delà du solde"))
+        out = StringIO()
+        call_command("create_demo_conges", stdout=out)
+        self.assertIn("0 soldes initiaux et 0 congés", out.getvalue())

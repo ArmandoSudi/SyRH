@@ -53,7 +53,8 @@ class OperationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Operation
         fields = ["id", "type_operation", "type_libelle", "statut", "statut_libelle", "agent",
-                  "auteur", "etape", "unite", "approbation_requise", "date_creation",
+                  "auteur", "etape", "unite", "approbation_requise", "motif_approbation",
+                  "date_creation",
                   "date_soumission", "jours_attente", "dernier_motif", "problemes",
                   "peut_decider", "peut_soumettre"]  # fmt: skip
         read_only_fields = fields

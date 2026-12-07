@@ -157,6 +157,13 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
               {{ data.agent.nom }}
             </RouterLink>
             <span class="sy-num sy-muted">{{ data.agent.matricule }}</span>
+            <span
+              v-if="data.motif_approbation"
+              class="motif-approbation"
+              data-test="validation-motif-approbation"
+            >
+              {{ data.motif_approbation }}
+            </span>
           </div>
         </template>
       </Column>
@@ -330,5 +337,10 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
 .empty {
   padding: var(--sy-space-4) 0;
   text-align: center;
+}
+
+.motif-approbation {
+  color: var(--sy-warning);
+  font-size: 0.85rem;
 }
 </style>

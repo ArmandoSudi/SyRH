@@ -122,6 +122,11 @@ TYPE_ABSENCE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_typeabsence" for action in ("view", "add", "change")
 )
 
+# Editing the public holidays, never deleted (annual leave D1): the usual reference editors.
+JOUR_FERIE_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_jourferie" for action in ("view", "add", "change")
+)
+
 # Editing the general parameters, never deleted (general parameters D12, D13).
 PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
@@ -142,6 +147,7 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + PARAMETRE_EDIT_PERMISSIONS
     + TYPE_ALERTE_EDIT_PERMISSIONS
     + TYPE_ABSENCE_EDIT_PERMISSIONS
+    + JOUR_FERIE_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them
@@ -219,6 +225,11 @@ DEPENDANT_EDIT_PERMISSIONS = tuple(
 # Absences, entered by Administration du personnel, never deleted (absences D9, ADM-01).
 ABSENCE_EDIT_PERMISSIONS = tuple(f"agents.{action}_absence" for action in ("view", "add", "change"))
 
+# Opening leave balances, by the same people, never deleted (annual leave D10, D13).
+SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_soldeconge" for action in ("view", "add", "change")
+)
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -257,10 +268,16 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS
     ),
     "Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS + ABSENCE_EDIT_PERMISSIONS
+        AGENT_FILE_EDIT_PERMISSIONS
+        + DEPENDANT_EDIT_PERMISSIONS
+        + ABSENCE_EDIT_PERMISSIONS
+        + SOLDE_CONGE_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS + ABSENCE_EDIT_PERMISSIONS
+        AGENT_FILE_EDIT_PERMISSIONS
+        + DEPENDANT_EDIT_PERMISSIONS
+        + ABSENCE_EDIT_PERMISSIONS
+        + SOLDE_CONGE_EDIT_PERMISSIONS
     ),
     "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
     "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,

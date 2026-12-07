@@ -1123,6 +1123,71 @@ with sync_playwright() as p:
         page.wait_for_timeout(500)
         shot(page, "99-absence-ajouter")
 
+    # --- Annual leave (read only, the dialog is not saved) ---
+    if not only or "100-referentiels-feries" in only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-feries]").click()
+        page.locator("[data-test=feries] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "100-referentiels-feries")
+
+    if not only or only & {"101-fiche-conge", "102-absence-solde"}:
+        logout(page)
+        login(page, "demo.personnel")
+
+        def conge_de(matricule: str) -> None:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            page.goto(f"{BASE}/agents/{one(rows, matricule=matricule)['id']}#conge-annuel")
+            page.locator("[data-test=conge-termes]").wait_for()
+            page.wait_for_load_state("networkidle")
+            box = page.locator("[data-test=fiche-conge]").bounding_box()
+            page.mouse.wheel(0, box["y"] - 140)
+            page.wait_for_timeout(300)
+
+        # Lokwa: an opening balance, seniority days, a validated leave and a maladie.
+        conge_de("ARPTC/0006/2014")
+        shot(page, "101-fiche-conge")
+        # Kalala: a negative opening balance and a long leave already beyond it.
+        conge_de("ARPTC/0013/2019")
+        aujourdhui = date.today()
+        page.locator("[data-test=absence-ajouter]").click()
+        page.locator("[data-test=absence-dialog]").wait_for()
+        page.locator("[data-test=ab-type]").click()
+        page.get_by_role("option", name="Congé annuel").click()
+        debut, fin = aujourdhui + timedelta(days=100), aujourdhui + timedelta(days=104)
+        page.locator("[data-test=ab-debut] input").fill(debut.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-motif]").fill("Congé annuel, seconde partie")
+        page.locator("[data-test=ab-au-dela]").wait_for()
+        page.wait_for_timeout(300)
+        shot(page, "102-absence-solde")
+
+    if not only or "103-validations-au-dela" in only:
+        logout(page)
+        login(page, "demo.direction")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=validation-motif-approbation]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "103-validations-au-dela")
+
+    if not only or "104-planning-conges" in only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/conges")
+        page.locator("[data-test=planning-grille]").wait_for()
+        # The month the demo leave overlap most: 35 days from today.
+        aujourdhui = date.today()
+        cible = aujourdhui + timedelta(days=35)
+        for _ in range((cible.year - aujourdhui.year) * 12 + cible.month - aujourdhui.month):
+            page.locator("[data-test=planning-suivant]").click()
+            page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(300)
+        shot(page, "104-planning-conges")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

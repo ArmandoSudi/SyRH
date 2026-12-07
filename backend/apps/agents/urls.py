@@ -12,6 +12,7 @@ from .carriere_views import (
     SortieViewSet,
     SuspensionViewSet,
 )
+from .conge_views import ApercuCongeView, CongesView, PlanningCongesView, SoldeCongeView
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
@@ -64,6 +65,7 @@ urlpatterns = [
     path("import/verifier/", VerifierView.as_view(), name="agents-import-verifier"),
     path("import/historique/", HistoriqueView.as_view(), name="agents-import-historique"),
     path("absences/", absences_liste, name="agents-absences-liste"),
+    path("conges/planning/", PlanningCongesView.as_view(), name="agents-conges-planning"),
     path("<int:agent_pk>/documents/", documents, name="agents-documents"),
     path("<int:agent_pk>/documents/<int:pk>/fichier/", fichier, name="agents-document-fichier"),
     path("<int:agent_pk>/documents/<int:pk>/retrait/", retrait, name="agents-document-retrait"),
@@ -106,6 +108,9 @@ urlpatterns = [
         name="agents-distinction-detail",
     ),
     path("<int:agent_pk>/absences/", absences, name="agents-absences"),
+    path("<int:agent_pk>/conges/", CongesView.as_view(), name="agents-conges"),
+    path("<int:agent_pk>/conges/apercu/", ApercuCongeView.as_view(), name="agents-conges-apercu"),
+    path("<int:agent_pk>/solde-conge/", SoldeCongeView.as_view(), name="agents-solde-conge"),
     path("<int:agent_pk>/absences/<int:pk>/", absence_detail, name="agents-absence-detail"),
     path(
         "<int:agent_pk>/absences/<int:pk>/annulation/",

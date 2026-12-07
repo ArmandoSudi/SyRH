@@ -33,6 +33,7 @@ class TypeOperation(models.TextChoices):
     DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"  # exit D13
     ABSENCE = "absence", "Absence"  # absences D1, D9
+    SOLDE_CONGE = "solde_conge", "Solde initial de congé"  # annual leave D10
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -54,6 +55,8 @@ SANCTIONS = (TypeOperation.SANCTION,)
 DISTINCTIONS = (TypeOperation.DISTINCTION,)
 # Absences D9.
 ABSENCES = (TypeOperation.ABSENCE,)
+# Annual leave D10.
+SOLDES_CONGE = (TypeOperation.SOLDE_CONGE,)
 
 
 class StatutOperation(models.TextChoices):
@@ -95,6 +98,13 @@ class Operation(BaseModel):
         "approbation de la Direction RH",
         default=False,
         help_text="Lue sur la règle de son type au moment de la soumission (D9).",
+    )
+    motif_approbation = models.CharField(
+        "motif de l'approbation",
+        max_length=200,
+        blank=True,
+        help_text="Pourquoi la Direction RH approuve hors de la règle du type, par exemple un "
+        "congé au-delà du solde (congé annuel D11).",
     )
     date_soumission = models.DateTimeField("date de soumission", null=True, blank=True)
 

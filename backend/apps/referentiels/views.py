@@ -13,6 +13,7 @@ from .models import (
     Echelon,
     Fonction,
     Grade,
+    JourFerie,
     MotifSortie,
     Parametre,
     PieceRequise,
@@ -32,6 +33,7 @@ from .serializers import (
     EchelonSerializer,
     FonctionSerializer,
     GradeSerializer,
+    JourFerieSerializer,
     MotifSortieSerializer,
     ParametreSerializer,
     PeriodeSerializer,
@@ -186,6 +188,13 @@ class BanqueViewSet(EditionMixin, ClassificationViewSet):
 
     serializer_class = BanqueSerializer
     queryset = Banque.objects.all()
+
+
+class JourFerieViewSet(EditionMixin, ClassificationViewSet):
+    """Public holidays in calendar order (annual leave D1), edited by the reference editors."""
+
+    serializer_class = JourFerieSerializer
+    queryset = JourFerie.objects.all()
 
 
 class ParametreViewSet(EditionMixin, ClassificationViewSet):

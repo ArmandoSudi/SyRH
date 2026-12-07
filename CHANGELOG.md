@@ -3,6 +3,26 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-07
+
+- Public holidays: a dated « Jours fériés » tab in Référentiels, every year or one year only,
+  seeded with the eleven DRC holidays (6 April and 2 August from 2023) and edited by the reference
+  editors. Two new parameters, « Jours de congé acquis par mois de service » (1) and « Années
+  d'ancienneté pour un jour de congé en plus » (5), seeded from 2015. Run `migrate`.
+- Annual leave (roadmap 5.3): leave counts working days, Monday to Friday, holidays left out; an
+  agent earns one day per month of service plus one a year per five years of seniority; untaken
+  days carry one year, then are lost. An opening balance (« Solde initial ») goes through the
+  validation circuit and replaces the carry of its year. API at `/api/agents/<id>/conges/`.
+- A leave beyond the balance on its first day goes on to the Direction RH at submission, whatever
+  the absence circuit says; the Validations page shows « Au-delà du solde : N jours. ».
+- The fiche has a « Congé annuel » card (year picker, each term of the balance, the year's leave,
+  the opening balance), and the absence dialog shows a leave's working days, the balance after it
+  and the warning beyond it.
+- « Planning des congés » in the menu: a month of annual leave by service, validated and pending
+  leave, weekends and holidays shaded. `create_demo_conges` loads demo balances and leave (added
+  to the demo loop in `docs/deployment.md`); user guide sections on all of it.
+<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 -->
+
 ## 2026-12-06
 
 - Absence types (roadmap 5.1, opening Milestone 5): a dated reference table of the kinds of leave
@@ -31,7 +51,7 @@ the work is merged.
   sur salaire » when it is still unused. `create_demo_absences` loads one absence per status
   (added to the demo loop in `docs/deployment.md`). In the demo, Administration du personnel now
   reads the certificat médical. User guide sections on recording an absence and on the page.
-<!-- commits: 4cfd85b 94dd212 a3ee3ea 62f50e4 624fdbe 36f975a 651e44f fcbd147 f242a02 32a5b5a a446774 67010e6 4de3fcd d63b1f5 -->
+<!-- commits: 4cfd85b 94dd212 a3ee3ea 62f50e4 624fdbe 36f975a 651e44f fcbd147 f242a02 32a5b5a a446774 67010e6 4de3fcd d63b1f5 0f34a2e -->
 
 ## 2026-12-04
 

@@ -22,6 +22,7 @@ from .models import (
     PieceJointe,
     Reprise,
     Sanction,
+    SoldeConge,
     Sortie,
     Suspension,
 )
@@ -679,4 +680,24 @@ class ImportDossiersAdmin(BaseModelAdmin, admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SoldeConge)
+class SoldeCongeAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Opening leave balances, read-only (annual leave D10): recorded and submitted in the
+    app, where every rule runs."""
+
+    list_display = ["agent", "annee", "jours", "operation"]
+    list_select_related = ["agent", "operation"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    fields = ["agent", "annee", "jours", "motif", "operation"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

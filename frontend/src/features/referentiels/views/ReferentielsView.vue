@@ -8,6 +8,7 @@ import Tabs from 'primevue/tabs'
 import AbsencesTable from '@/features/referentiels/components/AbsencesTable.vue'
 import BanquesTable from '@/features/referentiels/components/BanquesTable.vue'
 import ClassificationTree from '@/features/referentiels/components/ClassificationTree.vue'
+import JoursFeriesTable from '@/features/referentiels/components/JoursFeriesTable.vue'
 import FonctionsTable from '@/features/referentiels/components/FonctionsTable.vue'
 import OrganisationTree from '@/features/referentiels/components/OrganisationTree.vue'
 import ParametresTable from '@/features/referentiels/components/ParametresTable.vue'
@@ -44,6 +45,7 @@ const store = useReferentielsStore()
         <Tab value="sorties" data-test="tab-sorties">Sorties et suspensions</Tab>
         <Tab value="sanctions" data-test="tab-sanctions">Sanctions et distinctions</Tab>
         <Tab value="absences" data-test="tab-absences">Absences</Tab>
+        <Tab value="feries" data-test="tab-feries">Jours fériés</Tab>
         <Tab value="banques" data-test="tab-banques">Banques</Tab>
         <Tab value="parametres" data-test="tab-parametres">Paramètres</Tab>
         <Tab value="validations" data-test="tab-validations">Circuits de validation</Tab>
@@ -76,6 +78,9 @@ const store = useReferentielsStore()
         </TabPanel>
         <TabPanel value="absences">
           <AbsencesTable />
+        </TabPanel>
+        <TabPanel value="feries">
+          <JoursFeriesTable />
         </TabPanel>
         <TabPanel value="banques">
           <BanquesTable />

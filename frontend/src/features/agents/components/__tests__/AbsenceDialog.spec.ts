@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 
 import * as api from '@/features/agents/api/absences'
+import * as conges from '@/features/agents/api/conges'
 import * as documents from '@/features/agents/api/documents'
 import * as referentiels from '@/features/referentiels/api/referentiels'
 import { ApiError } from '@/shared/utils/http'
@@ -13,6 +14,10 @@ vi.mock('@/features/agents/api/absences', async (original) => ({
   ...(await original<typeof api>()),
   ajouterAbsence: vi.fn<typeof api.ajouterAbsence>(),
   corrigerAbsence: vi.fn<typeof api.corrigerAbsence>(),
+}))
+vi.mock('@/features/agents/api/conges', async (original) => ({
+  ...(await original<typeof conges>()),
+  fetchApercuConge: vi.fn<typeof conges.fetchApercuConge>(),
 }))
 vi.mock('@/features/agents/api/documents')
 vi.mock('@/features/agents/api/evenements')
@@ -102,6 +107,27 @@ describe('AbsenceDialog', () => {
     await flushPromises()
     expect(el('ab-piece').textContent).toContain('CMD — Certificat médical')
     expect(el('ab-regle').textContent).toContain('Retenue sur salaire · 6 mois au plus')
+  })
+
+  it('shows the working days and the balance after a leave, and warns beyond it', async () => {
+    vi.mocked(conges.fetchApercuConge).mockResolvedValue({
+      jours: 5, solde: 2, solde_apres: -3, au_dela: 3,
+    }) // prettier-ignore
+    const wrapper = await open()
+    const pickers = wrapper.findAllComponents({ name: 'DatePicker' })
+    await pickers[0]!.vm.$emit('update:modelValue', new Date(2026, 2, 9))
+    await pickers[1]!.vm.$emit('update:modelValue', new Date(2026, 2, 13))
+    await flushPromises()
+    expect(conges.fetchApercuConge).not.toHaveBeenCalled()
+    await wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    expect(conges.fetchApercuConge).toHaveBeenCalledWith(7, '2026-03-09', '2026-03-13', undefined)
+    expect(el('ab-solde').textContent).toContain('5 jours ouvrés')
+    expect(el('ab-solde').textContent).toContain('solde après : -3 jours')
+    expect(el('ab-au-dela').textContent).toContain('approbation de la Direction RH requise')
+    await wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    expect(el('ab-solde')).toBeNull()
   })
 
   it('sends the chosen piece with the entry and shows errors on their fields', async () => {
