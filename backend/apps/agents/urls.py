@@ -17,6 +17,7 @@ from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSe
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
 from .import_views import HistoriqueView, ImporterView, ModeleView, VerifierView
+from .maladie_views import ApercuMaladieView, ApercuMaterniteView, MaladiesView
 from .views import AgentViewSet
 
 router = SimpleRouter()
@@ -111,6 +112,17 @@ urlpatterns = [
     path("<int:agent_pk>/absences/", absences, name="agents-absences"),
     path("<int:agent_pk>/conges/", CongesView.as_view(), name="agents-conges"),
     path("<int:agent_pk>/conges/apercu/", ApercuCongeView.as_view(), name="agents-conges-apercu"),
+    path("<int:agent_pk>/maladies/", MaladiesView.as_view(), name="agents-maladies"),
+    path(
+        "<int:agent_pk>/maladies/apercu/",
+        ApercuMaladieView.as_view(),
+        name="agents-maladies-apercu",
+    ),
+    path(
+        "<int:agent_pk>/maternite/apercu/",
+        ApercuMaterniteView.as_view(),
+        name="agents-maternite-apercu",
+    ),
     path("<int:agent_pk>/solde-conge/", SoldeCongeView.as_view(), name="agents-solde-conge"),
     path("<int:agent_pk>/absences/<int:pk>/", absence_detail, name="agents-absence-detail"),
     path(

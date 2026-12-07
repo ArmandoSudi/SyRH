@@ -2572,11 +2572,9 @@ class Absence(BaseModel):
             return
         if self.pk and self.est_validee():
             return
-        from .maladies import limite
+        from .maladies import fin_maternite
 
-        fin = self.date_debut + timedelta(days=limite(self.type, self.date_debut) - 1)
-        service = dernier_jour_service(self.agent_id, self.date_debut)
-        self.date_fin = min(fin, service) if service else fin
+        self.date_fin = fin_maternite(self.agent_id, self.type, self.date_debut)
 
     def check_maternite(self, errors: dict[str, list[str]]) -> None:
         """Maternity and sickness D3, D5."""

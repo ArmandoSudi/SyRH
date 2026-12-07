@@ -14,10 +14,12 @@ from apps.referentiels.models import (
     TypeAbsence,
     TypeContrat,
 )
+from apps.validations import services
+from apps.validations.models import Operation
 from apps.validations.models import StatutOperation as S
 from apps.validations.testing import D2015
 
-from . import absences
+from . import absences, maladies
 from .absences import PAS_VALIDEE_NAISSANCE
 from .models import (
     MATERNITE_FEMME,
@@ -166,6 +168,11 @@ class NaissanceAccessTests(Base):
         body = response.json()
         self.assertEqual((body["date_fin"], body["naissance_prevue"], body["nature"]),
                          ("2025-06-09", "2025-04-01", "maternite"))  # fmt: skip
+        apercu = self.api(self.personnel).get(
+            f"/api/agents/{self.elle.pk}/maternite/apercu/",
+            {"type": self.maternite.pk, "debut": "2025-08-01"},
+        )
+        self.assertEqual(apercu.json(), {"fin": "2025-10-31"})
         response = self.api(self.personnel).post(
             self.url(), {"type": self.conge.pk, "date_debut": "2025-09-01"}, format="json"
         )
@@ -196,3 +203,74 @@ class NaissanceAccessTests(Base):
         for groupe, champs in (("Auditeur", []), ("Direction RH", ["naissance"])):
             body = self.api(member(groupe, groupe)).get(f"/api/audit/entrees/{entree.pk}/").json()
             self.assertEqual([c["champ"] for c in body["changements"]], champs)
+
+
+class CumulTests(Base):
+    """A2. juriste's agent, leave in 2024 and 2025."""
+
+    def malade(self, debut, fin, statut=S.VALIDEE) -> Absence:
+        return self.absenter(self.maladie, debut, fin, agent=self.lui, statut=statut)
+
+    def cumul(self, jour):
+        return maladies.cumul(maladies.maladies_de(self.lui.pk), jour)
+
+    def soumettre(self, debut, fin) -> Operation:
+        body = self.creer(documents=[self.document().pk], date_debut=debut.isoformat(),
+                          date_fin=fin.isoformat()).json()  # fmt: skip
+        operation = Operation.objects.get(pk=body["operation"]["id"])
+        return services.soumettre(operation, self.personnel)
+
+    def test_adds_up_over_twelve_rolling_months_across_new_year(self):
+        self.malade(date(2024, 12, 23), date(2025, 1, 5))  # 14 days
+        self.malade(date(2025, 3, 10), date(2025, 3, 14))  # 5 days
+        self.assertEqual(self.cumul(date(2025, 3, 14)), 19)
+        self.assertEqual(self.cumul(date(2025, 12, 22)), 19)
+        self.assertEqual(self.cumul(date(2025, 12, 23)), 18)  # 23/12/2024 drops out
+        self.assertEqual(self.cumul(date(2026, 3, 14)), 0)
+
+    def test_only_leave_validated_or_pending_counts_to_its_actual_end(self):
+        self.malade(date(2025, 2, 3), date(2025, 2, 7), S.SOUMISE)
+        self.malade(date(2025, 2, 10), date(2025, 2, 14), S.BROUILLON)
+        self.malade(date(2025, 2, 17), date(2025, 2, 21), S.REJETEE)
+        annulee = self.malade(date(2025, 3, 3), date(2025, 3, 7))
+        absences.annuler(annulee, "Erreur de saisie", self.personnel)
+        courte = self.malade(date(2025, 3, 10), date(2025, 3, 21))
+        absences.raccourcir(courte, date(2025, 3, 12), self.personnel)
+        self.absenter(self.conge, date(2025, 3, 24), date(2025, 3, 28), agent=self.lui)
+        self.assertEqual(self.cumul(date(2025, 4, 1)), 8)
+
+    def test_exactly_six_months_stops_at_the_superior_and_longer_is_refused(self):
+        operation = self.soumettre(date(2025, 3, 1), date(2025, 8, 31))  # 184 days
+        self.assertEqual((operation.approbation_requise, operation.motif_approbation), (False, ""))
+        refused = self.creer(date_debut="2026-03-01", date_fin="2026-09-01")
+        self.assertIn("6 mois au plus", refused.json()["date_fin"][0])
+
+    def test_past_six_months_over_two_certificates_needs_the_direction(self):
+        self.malade(date(2025, 1, 1), date(2025, 4, 30))  # 120 days
+        # Six months from 1 May are 184 days: 64 are left.
+        dans = self.soumettre(date(2025, 5, 1), date(2025, 7, 3))
+        self.assertFalse(dans.approbation_requise)
+        au_dela = self.soumettre(date(2025, 7, 4), date(2025, 7, 5))
+        self.assertTrue(au_dela.approbation_requise)
+        self.assertEqual(au_dela.motif_approbation, "Au-delà de six mois de maladie : 2 jours.")
+        premier = Absence.objects.get(agent=self.lui, date_debut=date(2025, 1, 1))
+        absences.annuler(premier, "Erreur de saisie", self.personnel)
+        au_dela.refresh_from_db()
+        self.assertTrue(au_dela.approbation_requise)  # decided at submission, kept
+        services.valider(au_dela, self.chef_bureau)
+        au_dela.refresh_from_db()
+        self.assertEqual(au_dela.statut, S.A_APPROUVER)
+
+    def test_preview_and_cumul_through_the_api(self):
+        self.malade(date(2025, 1, 1), date(2025, 4, 30))
+        base = f"/api/agents/{self.lui.pk}/maladies/"
+        client = self.api(self.personnel)
+        params = {"type": self.maladie.pk, "debut": "2025-05-01", "fin": "2025-07-05"}
+        self.assertEqual(client.get(f"{base}apercu/", params).json(),
+                         {"jours": 66, "cumul": 186, "limite": 184, "limite_libelle": "six mois",
+                          "au_dela": 2})  # fmt: skip
+        self.assertEqual(client.get(f"{base}apercu/", {**params, "type": self.conge.pk})
+                         .status_code, 400)  # fmt: skip
+        self.malade(TODAY, TODAY)
+        self.assertEqual(client.get(base).json()["cumul"], self.cumul(TODAY))
+        self.assertEqual(self.api(member("rien")).get(base).status_code, 403)
