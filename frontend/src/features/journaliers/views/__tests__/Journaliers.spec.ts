@@ -141,6 +141,21 @@ describe('JournalierDialog', () => {
 })
 
 describe('JournalierView', () => {
+  it('offers « Engager » to those who hire, and links the agent once done', async () => {
+    const droit = ['agents.add_agent']
+    const lien = (await monter(JournalierView, droit)).wrapper.get(
+      '[data-test="journalier-engager"]',
+    )
+    expect(lien.attributes('href')).toBe('/agents/nouveau?journalier=3')
+    vi.mocked(api.fetchJournalier).mockResolvedValue(
+      journalier({ agent: { id: 9, matricule: 'AR/0009/26' } }),
+    )
+    const { wrapper } = await monter(JournalierView, [...droit, ...ECRIT])
+    expect(wrapper.get('[data-test="journalier-agent"] a').attributes('href')).toBe('/agents/9')
+    expect(wrapper.find('[data-test="journalier-engager"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="engagement-ajouter"]').exists()).toBe(false)
+  })
+
   it('no longer offers the cancellation once a day is worked', async () => {
     vi.mocked(api.fetchJournalier).mockResolvedValue(
       journalier({ engagements: [engagement({ taux: '7.50', jours_prestes: 2 })] }),

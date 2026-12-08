@@ -14,10 +14,10 @@ from rest_framework.test import APIClient
 
 from apps.agents import releves
 from apps.agents.jours_paie import fin_du_mois, mois_suivant
-from apps.agents.models import Agent
+from apps.agents.models import Agent, Contrat
 from apps.agents.test_access import member
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import Cle, Parametre
+from apps.referentiels.models import Categorie, Cle, Echelon, Grade, Parametre
 from apps.registres.models import FIN_AVANT_DEBUT, NEVER_DELETED
 from apps.validations import services as circuit
 from apps.validations.models import Operation, RegleApprobation
@@ -490,6 +490,85 @@ class ReleveTests(Base):
         self.transmettre(mois(1))
         self.assertEqual(releves.blocage(mois(3)), "")
         self.assertEqual(releves.lignes_du_mois(mois(1)), [])
+
+
+class EngagementAgentTests(Base):
+    """A3: hiring a day labourer."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        categorie = Categorie.objects.create(code="ZA", nom="Z", rang=90, date_ouverture=D2015)
+        grade = Grade.objects.create(code="ZA1", nom="Z 1", categorie=categorie, rang=90,
+                                     date_ouverture=D2015)  # fmt: skip
+        cls.echelon = Echelon.objects.create(grade=grade, numero=1, date_ouverture=D2015)
+
+    def engager(self, engagement, debut, **changes):
+        return self.api(self.attache).post("/api/agents/", {
+            "matricule": "AR/9001/26", "nom": "Mabiala", "sexe": "M",
+            "date_naissance": "1990-03-02", "lieu_naissance": "Boma",
+            "contrat": {"type_contrat": self.cdi.pk, "date_debut": debut},
+            "affectation": {"unite": self.bcar.pk, "fonction": self.f_atb.pk},
+            "classement": {"echelon": self.echelon.pk}, "journalier": engagement.journalier_id,
+            **changes,
+        }, format="json")  # fmt: skip
+
+    def test_identity_filled_in_then_both_files_linked_once(self):
+        engagement = self.engagement()
+        self.cocher(engagement, jour(-8))
+        url = f"{URL}{engagement.journalier_id}/engagement/"
+        data = self.api(self.attache).get(url).json()
+        self.assertEqual((data["nom"], data["dernier_jour"]), ("Mabiala", jour(-8).isoformat()))
+        self.assertEqual(self.api(self.personnel).get(url).status_code, 403)
+        # After the last day worked, even within the engagement.
+        response = self.engager(engagement, jour(-8))
+        self.assertIn("dernier jour presté", response.json()["contrat"]["date_debut"][0])
+        self.assertFalse(Agent.objects.filter(matricule="AR/9001/26").exists())
+        agent = self.engager(engagement, jour(-5)).json()
+        self.assertEqual(agent["journalier"], engagement.journalier_id)
+        fiche = self.api(self.personnel).get(f"{URL}{engagement.journalier_id}/").json()
+        self.assertEqual(fiche["agent"], {"id": agent["id"], "matricule": "AR/9001/26"})
+        self.assertEqual(fiche["engagements"][0]["statut"], "termine")
+        encore = self.engager(engagement, jour(-5), matricule="AR/9002/26")
+        self.assertEqual(encore.json(), {"journalier": [registre.ENGAGE_DEJA]})
+
+    def test_then_no_engagement_and_no_day_from_the_contract(self):
+        engagement = self.engagement()
+        self.cocher(engagement, jour(-8))
+        self.assertEqual(self.engager(engagement, jour(-5)).status_code, 201)
+        self.assertIn(
+            "contrat d'agent", self.cocher(engagement, jour(-5))[engagement.journalier_id][0]
+        )
+        self.assertEqual(self.cocher(engagement, jour(-6)), {})
+        self.assertEqual(self.cocher(engagement, jour(-8), preste=False), {})
+        response = self.api(self.personnel).post(
+            f"{URL}{engagement.journalier_id}/engagements/",
+            self.donnees_engagement(jour(30), jour(40)), format="json",
+        )  # fmt: skip
+        self.assertEqual(response.status_code, 400)
+        with self.assertRaises(ValidationError):
+            registre.changer_fin(engagement, jour(40), "x", self.personnel)
+
+    def test_refused_while_pending_and_nothing_linked_on_an_error(self):
+        soumis = self.engagement(statut=S.SOUMISE)
+        self.assertEqual(self.engager(soumis, jour(0)).json(),
+                         {"journalier": [registre.ENGAGEMENT_EN_ATTENTE]})  # fmt: skip
+        prolonge = self.engagement(nom="Prolongé")
+        changement = self.changer(prolonge, jour(40), valider=False)
+        self.assertEqual(self.engager(prolonge, jour(0)).status_code, 400)
+        circuit.rejeter(changement.operation, self.chef_perso, "Pas maintenant")
+        self.assertEqual(self.engager(prolonge, jour(0), nom="").status_code, 400)
+        prolonge.journalier.refresh_from_db()
+        self.assertIsNone(prolonge.journalier.agent)
+
+    def test_a_contract_moved_back_stops_the_circuit(self):
+        engagement = self.engagement()
+        self.cocher(engagement, jour(-3))
+        agent = Agent.objects.get(pk=self.engager(engagement, jour(-2)).json()["id"])
+        contrat = agent.contrats.get()
+        self.assertEqual(registre.verifier(contrat.operation), [])
+        Contrat.objects.filter(pk=contrat.pk).update_audited(None, date_debut=jour(-3))
+        self.assertIn("dernier jour presté", registre.verifier(contrat.operation)[0])
 
 
 class AccesTests(Base):

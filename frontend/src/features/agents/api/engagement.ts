@@ -22,6 +22,8 @@ export interface Engagement {
   classement: { echelon: number | null }
   /** The intern this agent was (interns D17). */
   stagiaire?: number
+  /** The day labourer this agent was (day labourers D15). */
+  journalier?: number
 }
 
 /** Hires an agent, all or nothing; answers the new agent (D2, D5). */

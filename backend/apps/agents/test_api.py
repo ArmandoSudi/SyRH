@@ -94,6 +94,7 @@ class AgentApiTests(TestCase):
                 "statut": "sans_contrat",
                 "statut_libelle": "Sans contrat",
                 "stagiaire": None,
+                "journalier": None,
                 "affectation_actuelle": None,
                 "classement_actuel": None,
                 "cree_par": None,

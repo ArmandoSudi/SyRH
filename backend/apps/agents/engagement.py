@@ -13,6 +13,8 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework.permissions import BasePermission
 
+from apps.journaliers.models import Journalier
+from apps.journaliers.services import registre as journaliers
 from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import Echelon, Fonction, TypeContrat, UniteOrganisationnelle
 from apps.stagiaires.models import Stagiaire
@@ -72,9 +74,12 @@ class EngagementSerializer(serializers.Serializer):
     contrat = ContratSection()
     affectation = AffectationSection()
     classement = ClassementSection()
-    # The intern this agent was (interns D17).
+    # The intern or the day labourer this agent was (interns D17, day labourers D15).
     stagiaire = serializers.PrimaryKeyRelatedField(
         queryset=Stagiaire.objects.all(), required=False, allow_null=True, default=None
+    )
+    journalier = serializers.PrimaryKeyRelatedField(
+        queryset=Journalier.objects.all(), required=False, allow_null=True, default=None
     )
 
 
@@ -154,15 +159,16 @@ def engager(data: dict, auteur) -> Agent:
                        echelon=data["classement"]["echelon"], **authors),
             errors, "classement", save=positions,
         )  # fmt: skip
-        stagiaire = data.get("stagiaire")
-        if stagiaire is not None:
-            stagiaire = stagiaires.verrouiller(stagiaire.pk)
-            if refus := stagiaires.refus_engagement(stagiaire):
-                errors["stagiaire"] = [refus]
-            elif refus := stagiaires.contrat_trop_tot(stagiaire, debut):
+        for champ, registre in (("stagiaire", stagiaires), ("journalier", journaliers)):
+            if data.get(champ) is None:
+                continue
+            personne = registre.verrouiller(data[champ].pk)
+            if refus := registre.refus_engagement(personne):
+                errors[champ] = [refus]
+            elif refus := registre.contrat_trop_tot(personne, debut):
                 errors.setdefault("contrat", {}).setdefault("date_debut", []).append(refus)
             elif not errors:
-                stagiaires.lier_agent(stagiaire, agent, auteur)
+                registre.lier_agent(personne, agent, auteur)
         if errors:
             raise serializers.ValidationError(errors)  # leaving atomic() rolls everything back
     return agent

@@ -152,6 +152,8 @@ export interface AgentDetail extends AgentResume {
   coordonnees?: Coordonnees | null
   /** The intern they were, if any (interns D17). */
   stagiaire?: number | null
+  /** The day labourer they were, if any (day labourers D15). */
+  journalier?: number | null
   date_engagement: string | null
   age: number
   anciennete: Anciennete | null
