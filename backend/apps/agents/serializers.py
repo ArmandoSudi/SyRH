@@ -207,6 +207,7 @@ class AgentDetailSerializer(AgentSerializer):
 
     coordonnees = serializers.SerializerMethodField()
     stagiaire = serializers.SerializerMethodField()
+    journalier = serializers.SerializerMethodField()
     age = serializers.SerializerMethodField()
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
@@ -227,6 +228,7 @@ class AgentDetailSerializer(AgentSerializer):
             *AgentSerializer.Meta.fields,
             "coordonnees",
             "stagiaire",
+            "journalier",
             "date_engagement",
             "age",
             "anciennete",
@@ -263,6 +265,11 @@ class AgentDetailSerializer(AgentSerializer):
         """The intern they were, if any (interns D17)."""
         stagiaire = getattr(agent, "stagiaire", None)
         return stagiaire and stagiaire.pk
+
+    def get_journalier(self, agent) -> int | None:
+        """The day labourer they were, if any (day labourers D15)."""
+        journalier = getattr(agent, "journalier", None)
+        return journalier and journalier.pk
 
     def get_contrat_actuel(self, agent):
         row = agent.contrat_au(self.context["aujourdhui"])

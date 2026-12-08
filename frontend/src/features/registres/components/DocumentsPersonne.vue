@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="P">
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
@@ -14,23 +14,25 @@ import {
   formatTaille,
 } from '@/features/agents/components/documents'
 import { useAuthStore } from '@/features/auth/stores/auth'
-import {
-  deposerDocument,
-  documentStagiaireUrl,
-  retirerDocument,
-  type DocumentStagiaire,
-  type Stagiaire,
-} from '@/features/stagiaires/api/stagiaires'
-import MotifDialog from '@/features/stagiaires/components/MotifDialog.vue'
+import type { DocumentPersonne, Registre } from '@/features/registres/api/registres'
+import MotifDialog from '@/features/registres/components/MotifDialog.vue'
 import { ApiError, type FieldErrors } from '@/shared/utils/http'
 
-/** The intern's documents (interns D11): optional, with a title, withdrawn and never deleted. */
-const props = defineProps<{ stagiaire: Stagiaire }>()
-const emit = defineEmits<{ change: [stagiaire: Stagiaire, message: string] }>()
+/** A person's documents (interns D11): optional, with a title, withdrawn and never deleted. */
+const props = defineProps<{
+  registre: Registre
+  documents: DocumentPersonne[]
+  /** « Par exemple : … » */
+  exemple: string
+  url: (document: number) => string
+  deposer: (titre: string, fichier: File) => Promise<P>
+  retirer: (document: number, motif: string) => Promise<P>
+}>()
+const emit = defineEmits<{ change: [personne: P, message: string] }>()
 
 const auth = useAuthStore()
-const peutAjouter = computed(() => auth.can('stagiaires.add_documentstagiaire'))
-const peutRetirer = computed(() => auth.can('stagiaires.change_documentstagiaire'))
+const peutAjouter = computed(() => auth.can(`${props.registre}s.add_document${props.registre}`))
+const peutRetirer = computed(() => auth.can(`${props.registre}s.change_document${props.registre}`))
 
 const ajout = ref(false)
 const titre = ref('')
@@ -54,7 +56,7 @@ function choisir(event: Event) {
   errors.value = message ? { fichier: [message] } : {}
 }
 
-async function deposer() {
+async function envoyer() {
   if (!fichier.value) {
     errors.value = { fichier: ['Choisissez un fichier.'] }
     return
@@ -63,9 +65,9 @@ async function deposer() {
   errors.value = {}
   general.value = null
   try {
-    const stagiaire = await deposerDocument(props.stagiaire.id, titre.value.trim(), fichier.value)
+    const personne = await props.deposer(titre.value.trim(), fichier.value)
     ajout.value = false
-    emit('change', stagiaire, 'Document ajouté.')
+    emit('change', personne, 'Document ajouté.')
   } catch (e) {
     if (e instanceof ApiError && Object.keys(e.fieldErrors).length) errors.value = e.fieldErrors
     else general.value = e instanceof Error ? e.message : String(e)
@@ -75,34 +77,23 @@ async function deposer() {
 }
 
 const retrait = ref(false)
-const cible = ref<DocumentStagiaire | null>(null)
-function ouvrirRetrait(document: DocumentStagiaire) {
+const cible = ref<DocumentPersonne | null>(null)
+function ouvrirRetrait(document: DocumentPersonne) {
   cible.value = document
   retrait.value = true
 }
 </script>
 
 <template>
-  <section class="sy-card" data-test="stagiaire-documents">
+  <section class="sy-card" :data-test="`${registre}-documents`">
     <h2 class="sy-card-title titre">
       <i class="pi pi-folder-open" aria-hidden="true" />
       Documents
     </h2>
-    <ul v-if="stagiaire.documents?.length" class="liste">
-      <li
-        v-for="d in stagiaire.documents"
-        :key="d.id"
-        :class="{ retire: d.retire }"
-        data-test="document"
-      >
+    <ul v-if="documents.length" class="liste">
+      <li v-for="d in documents" :key="d.id" :class="{ retire: d.retire }" data-test="document">
         <div class="ligne">
-          <a
-            :href="documentStagiaireUrl(stagiaire.id, d.id)"
-            target="_blank"
-            rel="noopener"
-            class="lien"
-            >{{ d.titre }}</a
-          >
+          <a :href="url(d.id)" target="_blank" rel="noopener" class="lien">{{ d.titre }}</a>
           <Tag v-if="d.retire" value="Retiré" severity="secondary" />
           <Button
             v-else-if="peutRetirer"
@@ -144,13 +135,13 @@ function ouvrirRetrait(document: DocumentStagiaire) {
       :style="{ width: '30rem' }"
       :breakpoints="{ '640px': '95vw' }"
     >
-      <form class="form" @submit.prevent="deposer">
+      <form class="form" @submit.prevent="envoyer">
         <label class="field">
           <span>Titre</span>
           <InputText
             v-model="titre"
             maxlength="150"
-            placeholder="Par exemple : Convention de stage"
+            :placeholder="`Par exemple : ${exemple}`"
             :invalid="!!errors.titre"
             data-test="document-titre"
           />
@@ -190,7 +181,7 @@ function ouvrirRetrait(document: DocumentStagiaire) {
           icon="pi pi-check"
           :loading="envoi"
           data-test="document-enregistrer"
-          @click="deposer"
+          @click="envoyer"
         />
       </template>
     </Dialog>
@@ -200,7 +191,7 @@ function ouvrirRetrait(document: DocumentStagiaire) {
       titre="Retirer le document"
       :texte="`« ${cible?.titre} » reste consultable, marqué comme retiré. Le retrait ne s'annule pas.`"
       action="Retirer"
-      :envoyer="(motif) => retirerDocument(stagiaire.id, cible!.id, motif)"
+      :envoyer="(motif) => retirer(cible!.id, motif)"
       @fait="(s) => emit('change', s, 'Document retiré.')"
     />
   </section>

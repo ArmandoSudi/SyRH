@@ -349,6 +349,13 @@ const coordonnees = computed<[string, string][]>(() => {
                 >Ancien stagiaire</RouterLink
               >
             </dd>
+            <dd v-if="agent.journalier" class="precision">
+              <RouterLink
+                :to="{ name: 'journaliers-fiche', params: { id: String(agent.journalier) } }"
+                data-test="fiche-journalier"
+                >Ancien journalier</RouterLink
+              >
+            </dd>
           </div>
           <div v-if="agent.retraite_prevue">
             <dt>Retraite prévue le</dt>

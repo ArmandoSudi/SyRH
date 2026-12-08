@@ -1327,6 +1327,33 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot(page, "121-primes")
 
+    # Day labourers (read only, nothing is saved): the register, the entry, a person's page and
+    # this month's grid with its statement and the correction of last month.
+    if not only or only & {"122-journaliers", "123-journalier-ajouter", "124-journalier",
+                           "125-jours-prestes"}:  # fmt: skip
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/journaliers")
+        page.locator("[data-test=journaliers-nom]").first.wait_for()
+        shot(page, "122-journaliers")
+        page.locator("[data-test=journaliers-ajouter]").click()
+        page.locator("[data-test=s-nom]").fill("Makiese")
+        page.locator("[data-test=s-naissance] input").fill("18/03/1994")
+        page.keyboard.press("Tab")
+        page.locator("[data-test=journalier-doublons]").wait_for()
+        page.locator("[data-test=s-lieu_naissance]").click()  # closes the calendar
+        shot(page, "123-journalier-ajouter")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/journaliers")
+        page.locator("[data-test=journaliers-nom]", has_text="Makiese").click()
+        page.locator("[data-test=journalier-nom]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "124-journalier")
+        page.goto(f"{BASE}/journaliers/jours")
+        page.locator("[data-test=jours-grille]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "125-jours-prestes")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

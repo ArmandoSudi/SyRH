@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from . import circuit
-from .models import EN_COURS, Decision, Operation, RegleApprobation, TypeOperation
+from .models import EN_COURS, RELEVES, Decision, Operation, RegleApprobation
 from .models import StatutOperation as S
 
 
@@ -43,6 +43,7 @@ class OperationSerializer(serializers.ModelSerializer):
     agent = serializers.SerializerMethodField()
     mois = serializers.SerializerMethodField()
     stagiaire = serializers.SerializerMethodField()
+    journalier = serializers.SerializerMethodField()
     auteur = serializers.SerializerMethodField()
     etape = serializers.SerializerMethodField()
     unite = serializers.SerializerMethodField()
@@ -55,9 +56,10 @@ class OperationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Operation
         fields = ["id", "type_operation", "type_libelle", "statut", "statut_libelle", "agent",
-                  "mois", "stagiaire", "auteur", "etape", "unite", "approbation_requise",
-                  "motif_approbation", "date_creation", "date_soumission", "jours_attente",
-                  "dernier_motif", "problemes", "peut_decider", "peut_soumettre"]  # fmt: skip
+                  "mois", "stagiaire", "journalier", "auteur", "etape", "unite",
+                  "approbation_requise", "motif_approbation", "date_creation",
+                  "date_soumission", "jours_attente", "dernier_motif", "problemes",
+                  "peut_decider", "peut_soumettre"]  # fmt: skip
         read_only_fields = fields
 
     def get_agent(self, operation) -> dict | None:
@@ -68,7 +70,9 @@ class OperationSerializer(serializers.ModelSerializer):
 
     def get_mois(self, operation) -> str | None:
         """The month of an absence statement, which has no agent (days of absence for pay D8)."""
-        releve = getattr(operation, "releve_absences", None)
+        releve = getattr(operation, "releve_absences", None) or getattr(
+            operation, "releve_journaliers", None
+        )
         return releve.mois.strftime("%Y-%m") if releve else None
 
     def get_stagiaire(self, operation) -> dict | None:
@@ -78,6 +82,18 @@ class OperationSerializer(serializers.ModelSerializer):
         if stage is None:
             return None
         return {"id": stage.stagiaire_id, "nom": nom_agent(stage.stagiaire)}
+
+    def get_journalier(self, operation) -> dict | None:
+        """The day labourer of an engagement or of its change (day labourers D4, D5)."""
+        changement = getattr(operation, "changement_engagement", None)
+        engagement = (
+            changement.engagement
+            if changement
+            else getattr(operation, "engagement_journalier", None)
+        )
+        if engagement is None:
+            return None
+        return {"id": engagement.journalier_id, "nom": nom_agent(engagement.journalier)}
 
     def get_auteur(self, operation) -> dict | None:
         if operation.auteur is None:
@@ -124,7 +140,7 @@ class OperationSerializer(serializers.ModelSerializer):
             and operation.auteur_id == request.user.pk
             and operation.statut in (S.BROUILLON, S.REJETEE)
             # A statement is submitted from its page, with fresh figures (D9).
-            and operation.type_operation != TypeOperation.RELEVE_ABSENCES
+            and operation.type_operation not in RELEVES
         )
 
 

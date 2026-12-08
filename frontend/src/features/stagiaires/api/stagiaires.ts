@@ -1,38 +1,17 @@
-import type { OperationEvenement } from '@/features/agents/api/evenements'
-import type { TypeMime } from '@/features/agents/api/documents'
+import type {
+  Changement,
+  Doublon as DoublonRegistre,
+  Identite,
+  Periode,
+  PeriodeFiche,
+  Personne,
+  Reprise,
+  StatutPeriode,
+} from '@/features/registres/api/registres'
 import { request, upload } from '@/shared/utils/http'
 
-/** An internship's status, computed on the day (interns D8). */
-export type StatutStage =
-  'brouillon' | 'soumis' | 'rejete' | 'a_venir' | 'en_cours' | 'termine' | 'annule'
-
-export const STATUTS_STAGE: { value: StatutStage; label: string }[] = [
-  { value: 'brouillon', label: 'Brouillon' },
-  { value: 'soumis', label: 'Soumis' },
-  { value: 'rejete', label: 'Rejeté' },
-  { value: 'a_venir', label: 'À venir' },
-  { value: 'en_cours', label: 'En cours' },
-  { value: 'termine', label: 'Terminé' },
-  { value: 'annule', label: 'Annulé' },
-]
-
-export function statutStageSeverity(statut: StatutStage): string {
-  switch (statut) {
-    case 'en_cours':
-      return 'success'
-    case 'soumis':
-    case 'a_venir':
-      return 'info'
-    case 'rejete':
-      return 'danger'
-    default:
-      return 'secondary'
-  }
-}
-
 /** An internship (interns D2). */
-export interface Stage {
-  id: number
+export interface Stage extends Periode {
   stagiaire: number
   stagiaire_nom: string
   type: number
@@ -42,77 +21,19 @@ export interface Stage {
   unite: number
   unite_nom: string
   encadreur: { id: number; matricule: string; nom: string }
-  /** YYYY-MM-DD, as first entered. */
-  date_debut: string
-  date_fin: string
-  /** The actual last day, changes validated since included (D6). */
-  fin: string
-  statut: StatutStage
-  statut_libelle: string
-  date_annulation: string | null
-  motif_annulation: string
-  annule_par_nom: string | null
   /** « ATS/2026/0001 » once the certificate is issued (D14), else empty. */
   numero_attestation: string
   date_attestation: string | null
   attestation_par_nom: string | null
-  operation: OperationEvenement | null
   /** USD a month; the key is absent for those who do not read the allowances (D19). */
   prime?: string | null
 }
 
-/** A new last day with its reason (D6). */
-export interface Changement {
-  id: number
-  date_fin: string
-  motif: string
-  auteur_nom: string | null
-  date_creation: string
-  operation: OperationEvenement | null
-}
-
-export interface StageFiche extends Stage {
-  changements: Changement[]
-}
-
-export interface DocumentStagiaire {
-  id: number
-  titre: string
-  nom_original: string
-  type_mime: TypeMime
-  taille: number
-  date_creation: string
-  cree_par_nom: string | null
-  retire: boolean
-  motif_retrait: string
-  date_retrait: string | null
-  retire_par_nom: string | null
-}
-
-export interface Identite {
-  nom: string
-  postnom: string
-  prenom: string
-  sexe: 'M' | 'F' | ''
-  date_naissance: string | null
-  lieu_naissance: string
-  nationalite: string
-  telephone: string
-  courriel: string
-}
+export type StageFiche = Stage & PeriodeFiche
 
 /** The intern's page (D10); the keys a profile may not read are absent (D19). */
-export interface Stagiaire extends Omit<Identite, 'telephone' | 'courriel'> {
-  id: number
-  nom_complet: string
-  telephone?: string
-  courriel?: string
-  /** Hired since (D17). */
-  agent: { id: number; matricule: string } | null
-  /** Only the chef and the Direction RH still correct the identity (D5). */
-  identite_fixe: boolean
+export interface Stagiaire extends Personne {
   stages: StageFiche[]
-  documents?: DocumentStagiaire[]
 }
 
 export interface StageSaisie {
@@ -127,11 +48,7 @@ export interface StageSaisie {
   soumettre: boolean
 }
 
-export interface Doublon {
-  id: number
-  nom: string
-  date_naissance: string
-  lieu_naissance: string
+export interface Doublon extends DoublonRegistre {
   stages: number
 }
 
@@ -140,7 +57,7 @@ export interface FiltresStages {
   etablissement?: string
   unite?: number
   type?: number
-  statut?: StatutStage
+  statut?: StatutPeriode
   page?: number
   taille?: number
 }
@@ -178,15 +95,6 @@ export interface PrimesDuMois {
   total: string
 }
 
-/** What fills in « Engager un agent » (D17). */
-export interface EngagementStagiaire extends Identite {
-  id: number
-  nom_complet: string
-  date_naissance: string
-  /** The last day of their last validated internship. */
-  dernier_jour: string | null
-}
-
 const BASE = '/api/stagiaires/'
 const stageUrl = (stage: Pick<Stage, 'id' | 'stagiaire'>) =>
   `${BASE}${stage.stagiaire}/stages/${stage.id}/`
@@ -213,8 +121,8 @@ export function fetchEtablissements(): Promise<string[]> {
   return request<string[]>(`${BASE}etablissements/`)
 }
 
-export function fetchEngagement(id: number): Promise<EngagementStagiaire> {
-  return request<EngagementStagiaire>(`${BASE}${id}/engagement/`)
+export function fetchEngagement(id: number): Promise<Reprise> {
+  return request<Reprise>(`${BASE}${id}/engagement/`)
 }
 
 const moisQuery = (mois: string | null) => (mois ? `?mois=${mois}` : '')
@@ -298,13 +206,4 @@ export function retirerDocument(
 
 export function documentStagiaireUrl(stagiaireId: number, id: number): string {
   return `${BASE}${stagiaireId}/documents/${id}/fichier/`
-}
-
-/** « 150,50 USD ». */
-export function formatUsd(montant: string | number): string {
-  const texte = Number(montant).toLocaleString('fr-FR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-  return `${texte} USD`
 }

@@ -69,6 +69,15 @@ async function charger() {
 
 watch(boite, () => void charger(), { immediate: true })
 
+/** The page of a month's statement, for its readers. */
+function pageReleve(operation: Operation): string | null {
+  const [page, droit] =
+    operation.type_operation === 'releve_journaliers'
+      ? ['journaliers-jours', 'journaliers.view_montants']
+      : ['agents-absences-paie', 'agents.view_absences_paie']
+  return auth.can(droit!) ? page! : null
+}
+
 function ouvrirValidation(operation: Operation) {
   choisie.value = operation
   validation.value = true
@@ -168,8 +177,15 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
               {{ data.stagiaire.nom }}
             </RouterLink>
             <RouterLink
-              v-else-if="data.mois && auth.can('agents.view_absences_paie')"
-              :to="{ name: 'agents-absences-paie', query: { mois: data.mois } }"
+              v-else-if="data.journalier"
+              :to="{ name: 'journaliers-fiche', params: { id: data.journalier.id } }"
+              data-test="validation-journalier"
+            >
+              {{ data.journalier.nom }}
+            </RouterLink>
+            <RouterLink
+              v-else-if="data.mois && pageReleve(data)"
+              :to="{ name: pageReleve(data)!, query: { mois: data.mois } }"
               data-test="validation-mois"
             >
               {{ nomMois(data.mois) }}

@@ -274,6 +274,24 @@ STAGIAIRE_EDIT_PERMISSIONS = (
     + CONTACT_STAGIAIRE_READ_PERMISSIONS
 )
 
+# Day labourers D18: the same profiles as for the interns. The rates, days worked and statement
+# come with view_montants.
+MONTANTS_JOURNALIERS_READ_PERMISSIONS = ("journaliers.view_montants",)
+DIRECTION_JOURNALIERS_PERMISSIONS = MONTANTS_JOURNALIERS_READ_PERMISSIONS + (
+    "journaliers.view_contact_journalier",
+    "journaliers.view_documentjournalier",
+    "journaliers.corriger_identite",
+)
+JOURNALIER_EDIT_PERMISSIONS = (
+    tuple(
+        f"journaliers.{action}_{model}"
+        for model in ("journalier", "engagement", "documentjournalier", "jourpreste")
+        for action in ("view", "add", "change")
+    )
+    + MONTANTS_JOURNALIERS_READ_PERMISSIONS
+    + ("journaliers.view_contact_journalier", "journaliers.soumettre_releve")
+)
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -320,6 +338,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
         + STAGIAIRE_EDIT_PERMISSIONS
+        + JOURNALIER_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
         AGENT_FILE_EDIT_PERMISSIONS
@@ -330,19 +349,23 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
         + STAGIAIRE_EDIT_PERMISSIONS
+        + JOURNALIER_EDIT_PERMISSIONS
         + IDENTITE_STAGIAIRE_PERMISSIONS
+        + ("journaliers.corriger_identite",)
     ),
     "Rémunération": (
         BANQUE_EDIT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
+        + MONTANTS_JOURNALIERS_READ_PERMISSIONS
     ),
     "Chef de service — Rémunération": (
         BANQUE_EDIT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
+        + MONTANTS_JOURNALIERS_READ_PERMISSIONS
     ),
     "Direction RH": (
         COORDONNEES_READ_PERMISSIONS
@@ -355,6 +378,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + CONTACT_STAGIAIRE_READ_PERMISSIONS
         + DOCUMENT_STAGIAIRE_READ_PERMISSIONS
         + IDENTITE_STAGIAIRE_PERMISSIONS
+        + DIRECTION_JOURNALIERS_PERMISSIONS
     ),
 }
 

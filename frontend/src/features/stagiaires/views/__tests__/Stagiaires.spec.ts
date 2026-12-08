@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as referentiels from '@/features/referentiels/api/referentiels'
+import type { Changement, DocumentPersonne } from '@/features/registres/api/registres'
 import * as api from '@/features/stagiaires/api/stagiaires'
 import StagiaireDialog from '@/features/stagiaires/components/StagiaireDialog.vue'
 import * as validations from '@/features/validations/api/validations'
@@ -194,7 +195,7 @@ describe('StagiaireView', () => {
     dernier_motif: null,
     ...extra,
   })
-  const changement = (statut: validations.StatutOperation): api.Changement => ({
+  const changement = (statut: validations.StatutOperation): Changement => ({
     id: 6,
     date_fin: '2027-01-15',
     motif: 'Mémoire à finir',
@@ -302,7 +303,7 @@ describe('StagiaireView', () => {
   })
 
   it('withdraws a document with a reason', async () => {
-    const document: api.DocumentStagiaire = {
+    const document: DocumentPersonne = {
       id: 4, titre: 'Convention', nom_original: 'c.pdf', type_mime: 'application/pdf',
       taille: 900, date_creation: '2026-12-01T10:00:00Z', cree_par_nom: 'Personnel',
       retire: false, motif_retrait: '', date_retrait: null, retire_par_nom: null,

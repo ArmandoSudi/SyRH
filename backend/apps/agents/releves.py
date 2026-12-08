@@ -66,27 +66,30 @@ class Heures:
     unite_id: int | None = None
 
 
-def releve_de(mois: date) -> ReleveAbsences | None:
+# The day labourers' statement (day labourers D12) follows the same months: these take its model.
+
+
+def releve_de(mois: date, modele=ReleveAbsences):
     """The month's current statement, rejected or not."""
     return (
-        ReleveAbsences.objects.filter(mois=mois, remplace=False)
+        modele.objects.filter(mois=mois, remplace=False)
         .select_related("operation__auteur__agent")
         .first()
     )
 
 
-def valides():
-    return ReleveAbsences.objects.filter(operation__statut=S.VALIDEE)
+def valides(modele=ReleveAbsences):
+    return modele.objects.filter(operation__statut=S.VALIDEE)
 
 
-def blocage(mois: date) -> str:
+def blocage(mois: date, modele=ReleveAbsences) -> str:
     """Why the month cannot be submitted now; empty when it can (D10)."""
     if mois > timezone.localdate():
         return MOIS_FUTUR
-    attente = ReleveAbsences.objects.filter(operation__statut__in=EN_COURS).first()
+    attente = modele.objects.filter(operation__statut__in=EN_COURS).first()
     if attente is not None:
         return EN_ATTENTE.format(mois=du_mois(attente.mois))
-    transmis = sorted(valides().values_list("mois", flat=True))
+    transmis = sorted(valides(modele).values_list("mois", flat=True))
     if not transmis or mois == mois_suivant(transmis[-1]):
         return ""
     if mois in transmis:
@@ -171,30 +174,35 @@ def corrections_heures(mois: date) -> list[Heures]:
     return [ligne for m in transmis for ligne in _heures(m, ecarts[m])]
 
 
-@transaction.atomic
-def soumettre(mois: date, auteur) -> ReleveAbsences:
-    """D7 to D10: freeze the month's days, overtime and corrections, and send them to the author's
-    superior. Submissions run one at a time."""
+def ouvrir(mois: date, auteur, type_operation: str, verrou: int, modele=ReleveAbsences):
+    """The month's new statement, still without lines, in the submission's transaction: submissions
+    run one at a time, and the rejected statement is marked replaced (D9, D10)."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU])
-    motif = blocage(mois)
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [verrou])
+    motif = blocage(mois, modele)
     if motif:
         raise ValidationError(motif)
-    rejete = releve_de(mois)
+    rejete = releve_de(mois, modele)
     if rejete is not None:
         rejete.remplace = True
         rejete.modifie_par = auteur
         rejete.save(update_fields=["remplace"])
     qui = {"cree_par": auteur, "modifie_par": auteur}
-    operation = Operation.objects.create(
-        type_operation=TypeOperation.RELEVE_ABSENCES, auteur=auteur, **qui
-    )
-    releve = ReleveAbsences.objects.create(mois=mois, operation=operation, **qui)
+    operation = Operation.objects.create(type_operation=type_operation, auteur=auteur, **qui)
+    return modele.objects.create(mois=mois, operation=operation, **qui)
+
+
+@transaction.atomic
+def soumettre(mois: date, auteur) -> ReleveAbsences:
+    """D7 to D10: freeze the month's days, overtime and corrections, and send them to the author's
+    superior."""
+    releve = ouvrir(mois, auteur, TypeOperation.RELEVE_ABSENCES, VERROU)
+    qui = {"cree_par": auteur, "modifie_par": auteur}
     for ligne in (*lignes_du_mois(mois), *corrections(mois)):
         LigneReleve.objects.create(releve=releve, **vars(ligne), **qui)
     for heures in (*heures_du_mois(mois), *corrections_heures(mois)):
         LigneHeures.objects.create(releve=releve, **vars(heures), **qui)
-    releve.operation = services.soumettre(operation, auteur)
+    releve.operation = services.soumettre(releve.operation, auteur)
     return releve
 
 

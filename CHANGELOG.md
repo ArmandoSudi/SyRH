@@ -17,7 +17,13 @@ the work is merged.
 - « Primes du mois » lists the month's internship allowances, with an Excel file. « Engager » opens the
   hiring form with the intern's identity filled in and links both files.
 - `create_demo_stagiaires` joins the demo data. Run `migrate`.
-<!-- commits: 9d551fb 8bb4247 b4e9e50 6e952fc 3e177e4 507c8e3 836d85c 71426b8 09fa6a3 0618dcf -->
+- Day labourers (roadmap 5.9, last of Milestone 5): « Journaliers » in the menu, a register apart from
+  the agents', with each engagement's service, task and daily rate validated by the superior.
+- « Jours prestés » is a monthly grid of the days worked. Its statement for pay is validated, then
+  frozen; a day changed later comes as a correction in the next one. Excel file included.
+- « Engager » also hires a day labourer without retyping their identity.
+- `create_demo_journaliers` joins the demo data. Run `migrate`.
+<!-- commits: 9d551fb 8bb4247 b4e9e50 6e952fc 3e177e4 507c8e3 836d85c 71426b8 09fa6a3 0618dcf 5f47e90 c812a04 e76e7ed 016dba9 347b991 ab2055b 8233ece 300ce68 434f7fd -->
 
 ## 2026-12-07
 
