@@ -118,9 +118,8 @@ const titreMois = computed(() => (mois.value ? nomMois(mois.value) : ''))
         </Column>
         <Column header="Période">
           <template #body="{ data }">
-            <span class="sy-num nowrap"
-              >{{ formatDate(data.du) }} au {{ formatDate(data.au) }}</span
-            >
+            <span class="sy-num nowrap">{{ formatDate(data.du) }}</span>
+            <span class="sy-num nowrap bloc">au {{ formatDate(data.au) }}</span>
           </template>
         </Column>
         <Column header="Jours" field="jours" body-class="sy-num" />

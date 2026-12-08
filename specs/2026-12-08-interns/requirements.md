@@ -125,3 +125,18 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-08
 - **The types of internship**, and any maximum duration.
 - **A partial month** (D16): pro rata by calendar days is an assumption.
 - **The allowance**: whether the Direction RH must approve it.
+
+## Findings
+
+- **The certificate is printed from live data.** Its number, date and the internship's dates are fixed
+  once issued, but a name corrected later by the chef or the Direction RH, or a renamed unit, shows
+  on the next printout. Editable templates (9.1) can keep a copy.
+- **An issued certificate cannot be withdrawn**, and it blocks cancellation and any new last day.
+- **Hiring waits for the circuit**: an intern with an internship or a change awaiting validation is not
+  hired yet. Drafts and rejected internships do not count, and can no longer be submitted afterwards.
+- **The link stays when the hiring is rejected**: the same hiring is corrected and submitted again. Its
+  contract is then checked again against the last internship.
+- **A phone or email passed on makes an address necessary**: an agent's contact details need an address
+  and a town, which the interns' register does not hold.
+- **Alerts may now be about an intern.** The « Agent » column of « Alertes » and of the daily email is
+  now « Personne ».

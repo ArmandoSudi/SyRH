@@ -2,10 +2,12 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, OperationalError, connection, connections, transaction
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from openpyxl import load_workbook
 from rest_framework.test import APIClient
@@ -815,3 +817,22 @@ class RegistreTests(Base):
         labels = set(Operation.objects.values_list("type_operation", flat=True))
         self.assertEqual(labels, {TypeOperation.STAGE, TypeOperation.CHANGEMENT_STAGE})
         self.assertEqual(ChangementStage.objects.count(), 1)
+
+
+class DemoTests(TestCase):
+    @override_settings(DEBUG=True)
+    def test_interns_once(self):
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        for _ in range(2):
+            call_command("create_demo_stagiaires", stdout=StringIO())
+            stages = Stage.objects.complets()
+            self.assertEqual(
+                sorted(s.statut for s in stages), ["en_cours", "en_cours", "soumis", "termine"]
+            )
+        self.assertEqual(stages.exclude(numero_attestation="").get().statut, "termine")
+        self.assertEqual(ChangementStage.objects.count(), 1)
+
+    def test_refused_without_debug(self):
+        with self.assertRaises(CommandError):
+            call_command("create_demo_stagiaires", stdout=StringIO())
