@@ -10,7 +10,14 @@ the work is merged.
   absenteeism rate. Always live, with an Excel file and an A4 landscape printout.
 - Absence types have a « Compte dans l'absentéisme » setting, ticked at first for maladie, absence
   autorisée and absence injustifiée, and editable at any time. Run `migrate`.
-<!-- commits: 9d551fb 8bb4247 b4e9e50 6e952fc -->
+- Interns (roadmap 5.8): « Stagiaires » in the menu, a register apart from the agents', with each
+  internship, extension and early end validated by the superior, and optional encrypted documents.
+- « Fin de stage » alerts 30 and 7 days before the end, and a numbered internship certificate printed
+  on A4. Alerts and the daily email can now be about an intern.
+- « Primes du mois » lists the month's internship allowances, with an Excel file. « Engager » opens the
+  hiring form with the intern's identity filled in and links both files.
+- `create_demo_stagiaires` joins the demo data. Run `migrate`.
+<!-- commits: 9d551fb 8bb4247 b4e9e50 6e952fc 3e177e4 507c8e3 836d85c 71426b8 09fa6a3 0618dcf -->
 
 ## 2026-12-07
 
