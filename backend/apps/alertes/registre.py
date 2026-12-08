@@ -16,11 +16,12 @@ from django.db.models import Model, QuerySet
 @dataclass(frozen=True)
 class Echeance:
     """A deadline: the agent it concerns, the row it is about (a child, a contract...) and
-    the day it falls on."""
+    the day it falls on. An intern's has no agent (interns D12)."""
 
-    agent_id: int
+    agent_id: int | None
     objet: Model
     date: date
+    stagiaire_id: int | None = None
 
 
 @dataclass

@@ -48,6 +48,8 @@ STAGE_FIGE = "Ce stage est en cours de validation ou validé : il ne se corrige 
 CHANGEMENT_FIGE = "Cette modification est en cours de validation ou validée."
 DEJA_ENGAGE = "Ce stagiaire a été engagé comme agent : ses stages ne changent plus."
 ANNULATION_INCOMPLETE = "Une annulation porte sa date et son motif."
+ATTESTATION_INCOMPLETE = "Une attestation porte son numéro et sa date."
+ATTESTATION = {"numero_attestation", "date_attestation", "attestation_par"}
 ANNULATION = {"date_annulation", "motif_annulation", "annule_par"}
 
 
@@ -189,7 +191,8 @@ class StageQuerySet(BaseQuerySet):
 
 class Stage(NonSupprimable, BaseModel):
     """One internship (D2): the dates as first entered; its actual last day is `fin`, annotated
-    by complets(). Frozen once submitted, but for its cancellation (D7)."""
+    by complets(). Frozen once submitted, but for its cancellation
+    (D7) and its certificate (D14)."""
 
     module = "agents"
 
@@ -239,6 +242,21 @@ class Stage(NonSupprimable, BaseModel):
         related_name="+",
     )
 
+    # The certificate (D14): « ATS/2026/0001 », one series per year, given once.
+    numero_attestation = models.CharField(
+        "numéro de l'attestation", max_length=20, blank=True, editable=False
+    )
+    date_attestation = models.DateField("date de l'attestation", null=True, editable=False)
+    attestation_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="attestation établie par",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+    )
+
     objects = StageQuerySet.as_manager()
 
     class Meta:
@@ -265,6 +283,24 @@ class Stage(NonSupprimable, BaseModel):
                 | (Q(date_annulation__isnull=False) & ~Q(motif_annulation="")),
                 name="stage_annulation_complete",
                 violation_error_message=ANNULATION_INCOMPLETE,
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    numero_attestation="",
+                    date_attestation__isnull=True,
+                    attestation_par__isnull=True,
+                )
+                | (
+                    ~Q(numero_attestation="")
+                    & Q(date_attestation__isnull=False, date_annulation__isnull=True)
+                ),
+                name="stage_attestation_complete",
+                violation_error_message=ATTESTATION_INCOMPLETE,
+            ),
+            models.UniqueConstraint(
+                fields=["numero_attestation"],
+                condition=~Q(numero_attestation=""),
+                name="stage_attestation_unique",
             ),
         ]
 
@@ -312,8 +348,10 @@ class Stage(NonSupprimable, BaseModel):
             )
 
     def check_rules(self, update_fields=None) -> None:
-        if update_fields and set(update_fields) <= ANNULATION:
-            return  # services.annuler() checks
+        if update_fields and (
+            set(update_fields) <= ANNULATION or set(update_fields) <= ATTESTATION
+        ):
+            return  # services.annuler() and attester() check
         errors: dict[str, list[str]] = {}
         if self.pk is not None:
             statut = StatutOperation(

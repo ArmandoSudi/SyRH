@@ -23,21 +23,28 @@ class AlerteSerializer(serializers.ModelSerializer):
     type_code = serializers.CharField(source="type.code", read_only=True)
     etat_libelle = serializers.CharField(source="get_etat_display", read_only=True)
     agent = serializers.SerializerMethodField()
+    stagiaire = serializers.SerializerMethodField()
     objet_libelle = serializers.SerializerMethodField()
     jours_restants = serializers.SerializerMethodField()
     nouvelle = serializers.SerializerMethodField()
 
     class Meta:
         model = Alerte
-        fields = ["id", "type", "type_nom", "type_code", "agent", "objet_libelle", "echeance",
-                  "jours_restants", "delai_jours", "etat", "etat_libelle", "ouverte_le",
+        fields = ["id", "type", "type_nom", "type_code", "agent", "stagiaire", "objet_libelle",
+                  "echeance", "jours_restants", "delai_jours", "etat", "etat_libelle", "ouverte_le",
                   "fermee_le", "nouvelle"]  # fmt: skip
         read_only_fields = fields
 
-    def get_agent(self, alerte) -> dict:
+    def get_agent(self, alerte) -> dict | None:
         agent = alerte.agent
+        if agent is None:
+            return None
         noms = " ".join(part for part in (agent.nom, agent.postnom, agent.prenom) if part)
         return {"id": agent.pk, "matricule": agent.matricule, "nom": noms}
+
+    def get_stagiaire(self, alerte) -> dict | None:
+        stagiaire = alerte.stagiaire
+        return stagiaire and {"id": stagiaire.pk, "nom": str(stagiaire)}
 
     def get_objet_libelle(self, alerte) -> str:
         return registre.libelle(alerte.type.code, alerte.objet, alerte.echeance)

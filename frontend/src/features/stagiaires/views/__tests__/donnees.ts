@@ -20,6 +20,9 @@ export function stage(changes: Partial<StageFiche> = {}): StageFiche {
     date_annulation: null,
     motif_annulation: '',
     annule_par_nom: null,
+    numero_attestation: '',
+    date_attestation: null,
+    attestation_par_nom: null,
     operation: {
       id: 50,
       type_operation: 'stage',

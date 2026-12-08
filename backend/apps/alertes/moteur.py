@@ -107,6 +107,7 @@ def _appliquer(jour: date, execution: ExecutionAlertes):
                         Alerte(
                             type=type_,
                             agent_id=echeance.agent_id,
+                            stagiaire_id=echeance.stagiaire_id,
                             objet_type_id=objet_type.pk,
                             objet_id=echeance.objet.pk,
                             echeance=echeance.date,

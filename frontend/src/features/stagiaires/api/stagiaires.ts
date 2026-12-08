@@ -52,6 +52,10 @@ export interface Stage {
   date_annulation: string | null
   motif_annulation: string
   annule_par_nom: string | null
+  /** « ATS/2026/0001 » once the certificate is issued (D14), else empty. */
+  numero_attestation: string
+  date_attestation: string | null
+  attestation_par_nom: string | null
   operation: OperationEvenement | null
   /** USD a month; the key is absent for those who do not read the allowances (D19). */
   prime?: string | null
@@ -213,6 +217,11 @@ export function annulerStage(stage: Stage, motif_annulation: string): Promise<St
     method: 'POST',
     body: { motif_annulation },
   })
+}
+
+/** Issues the certificate, once (D14). */
+export function etablirAttestation(stage: Stage): Promise<Stagiaire> {
+  return request<Stagiaire>(`${stageUrl(stage)}attestation/`, { method: 'POST' })
 }
 
 export function deposerDocument(

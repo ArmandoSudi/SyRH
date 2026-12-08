@@ -9,7 +9,7 @@ from datetime import date
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.agents.documents import clean_original_name, lire_fichier
@@ -39,7 +39,11 @@ CHANGEMENT_EN_ATTENTE = "Une modification de ce stage attend déjà sa validatio
 CHANGEMENT_ANCIEN = "Seule la dernière modification d'un stage se corrige."
 MOTIF_REQUIS = "Indiquez le motif."
 STAGE_ANNULE = "Ce stage est annulé."
+ATTESTE = "L'attestation de ce stage est établie : il ne change plus."
+PAS_ATTESTABLE = "Seul un stage validé donne une attestation."
+PAS_FINI = "L'attestation s'établit à partir du dernier jour du stage, le {jour}."
 DOUBLONS_MAX = 10
+VERROU_ATTESTATION = 0x53795248_0508  # pg_advisory_xact_lock key: "SyRH" + 5.8
 
 
 def verrouiller(stagiaire_id: int) -> Stagiaire:
@@ -155,6 +159,8 @@ def verifier_changement(stage: Stage, changement: ChangementStage) -> dict[str, 
         return {"__all__": [STAGE_ANNULE]}
     if stage.operation.statut != StatutOperation.VALIDEE:
         return {"__all__": [PAS_VALIDE]}
+    if stage.numero_attestation:
+        return {"__all__": [ATTESTE]}
     autres = stage.changements.exclude(pk=changement.pk)
     if autres.exclude(operation__statut__in=(StatutOperation.VALIDEE, StatutOperation.REJETEE)):
         return {"__all__": [CHANGEMENT_EN_ATTENTE]}
@@ -201,6 +207,8 @@ def annuler(stage: Stage, motif: str, auteur) -> Stage:
     stage = charger(stage.pk)
     if stage.date_annulation or stage.operation.statut != StatutOperation.VALIDEE:
         raise ValidationError(PAS_VALIDE)
+    if stage.numero_attestation:
+        raise ValidationError(ATTESTE)
     if stage.changements.filter(operation__statut__in=EN_COURS).exists():
         raise ValidationError(CHANGEMENT_EN_ATTENTE)
     motif = (motif or "").strip()
@@ -211,6 +219,40 @@ def annuler(stage: Stage, motif: str, auteur) -> Stage:
     stage.annule_par = auteur
     stage.modifie_par = auteur
     stage.save(update_fields=["date_annulation", "motif_annulation", "annule_par"])
+    return stage
+
+
+def numero_suivant(annee: int) -> str:
+    """D14: one series per year. The lock makes two issues at once wait for each other."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU_ATTESTATION])
+    prefixe = f"ATS/{annee}/"
+    pris = Stage.objects.filter(numero_attestation__startswith=prefixe).values_list(
+        "numero_attestation", flat=True
+    )
+    dernier = max((int(numero.removeprefix(prefixe)) for numero in pris), default=0)
+    return f"{prefixe}{dernier + 1:04d}"
+
+
+@transaction.atomic
+def attester(stage: Stage, auteur) -> Stage:
+    """D14: give the internship its certificate, once; asked again, the same one."""
+    verrouiller(stage.stagiaire_id)
+    stage = charger(stage.pk)
+    if stage.numero_attestation:
+        return stage
+    if stage.date_annulation or stage.operation.statut != StatutOperation.VALIDEE:
+        raise ValidationError(PAS_ATTESTABLE)
+    if stage.changements.filter(operation__statut__in=EN_COURS).exists():
+        raise ValidationError(CHANGEMENT_EN_ATTENTE)
+    jour = timezone.localdate()
+    if jour < stage.fin:
+        raise ValidationError(PAS_FINI.format(jour=fr(stage.fin)))
+    stage.numero_attestation = numero_suivant(jour.year)
+    stage.date_attestation = jour
+    stage.attestation_par = auteur
+    stage.modifie_par = auteur
+    stage.save(update_fields=["numero_attestation", "date_attestation", "attestation_par"])
     return stage
 
 

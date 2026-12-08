@@ -12,6 +12,7 @@ PATCH /api/stagiaires/<id>/stages/<id>/             correct a draft or rejected 
 POST  .../stages/<id>/changements/                  a new last day, submitted at once (D6)
 PATCH .../stages/<id>/changements/<id>/             correct the last rejected one, submitted again
 POST  .../stages/<id>/annulation/                   cancel a validated internship (D7)
+POST  .../stages/<id>/attestation/                  its certificate, issued once (D14)
 GET   /api/stagiaires/<id>/documents/<id>/fichier/  the decrypted file (D11)
 POST  /api/stagiaires/<id>/documents/               add one (multipart: titre, fichier)
 POST  /api/stagiaires/<id>/documents/<id>/retrait/  withdraw a wrong one, with a reason
@@ -47,7 +48,8 @@ REFUS_LECTURE = "Vous ne pouvez pas consulter le registre des stagiaires."
 CONTACT = "stagiaires.view_contact_stagiaire"
 DOCUMENTS = "stagiaires.view_documentstagiaire"
 PRIMES = "stagiaires.view_primes"
-LIEES = ("stagiaire", "type", "unite", "encadreur", "operation", "annule_par__agent")
+LIEES = ("stagiaire", "type", "unite", "encadreur", "operation", "annule_par__agent",
+         "attestation_par__agent")  # fmt: skip
 
 
 class StagiairePermission(BasePermission):
@@ -141,6 +143,9 @@ def stage_json(stage: Stage, user, motifs=None) -> dict:
         "date_annulation": stage.date_annulation,
         "motif_annulation": stage.motif_annulation,
         "annule_par_nom": nom_utilisateur(stage.annule_par),
+        "numero_attestation": stage.numero_attestation,
+        "date_attestation": stage.date_attestation,
+        "attestation_par_nom": nom_utilisateur(stage.attestation_par),
         "operation": operation_json(stage, motifs),
     }
     if user.has_perm(PRIMES):
@@ -312,6 +317,9 @@ class StagiaireViewSet(viewsets.ViewSet):
         return self.faire(services.annuler, self.stage(),
                           request.data.get("motif_annulation", ""),
                           request_author(request))  # fmt: skip
+
+    def attestation(self, request, pk=None, stage_pk=None):
+        return self.faire(services.attester, self.stage(), request_author(request))
 
     def document(self) -> DocumentStagiaire:
         return get_object_or_404(

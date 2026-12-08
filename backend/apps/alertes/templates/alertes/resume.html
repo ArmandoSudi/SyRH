@@ -10,7 +10,7 @@
     <thead>
       <tr style="text-align: left; border-bottom: 1px solid #cbd2d9;">
         <th style="padding: 4px 8px;">Échéance</th>
-        <th style="padding: 4px 8px;">Agent</th>
+        <th style="padding: 4px 8px;">Personne</th>
         <th style="padding: 4px 8px;">Objet</th>
         <th style="padding: 4px 8px;">Délai</th>
       </tr>
@@ -19,7 +19,7 @@
       {% for alerte in section.alertes %}
       <tr style="border-bottom: 1px solid #e4e7eb;">
         <td style="padding: 4px 8px; white-space: nowrap;">{{ alerte.echeance_fr }}<br><span style="color: #616e7c;">{{ alerte.quand }}</span></td>
-        <td style="padding: 4px 8px;">{{ alerte.agent.matricule }} {{ alerte.agent.nom }}</td>
+        <td style="padding: 4px 8px;">{% if alerte.agent %}{{ alerte.agent.matricule }} {{ alerte.agent.nom }}{% else %}Stagiaire : {{ alerte.stagiaire.nom }}{% endif %}</td>
         <td style="padding: 4px 8px;">{{ alerte.objet_libelle }}</td>
         <td style="padding: 4px 8px; white-space: nowrap;">alerte à {{ alerte.delai_jours }} j</td>
       </tr>

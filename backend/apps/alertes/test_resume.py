@@ -240,6 +240,7 @@ class CoutTests(ResumeBase):
 
     def test_fixed_query_count(self):
         self.recipients(10, 0)
+        self.count()  # fills the content types' cache
         ten = self.count()
         self.recipients(190, 10)
         self.assertEqual(self.count(), ten)

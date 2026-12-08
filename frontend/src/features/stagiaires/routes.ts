@@ -15,4 +15,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./views/StagiaireView.vue'),
     meta: { title: 'Fiche du stagiaire', permission: MODULE_PERMISSIONS.agents },
   },
+  {
+    path: 'stagiaires/:id(\\d+)/stages/:stage(\\d+)/attestation',
+    name: 'stagiaires-attestation',
+    component: () => import('./views/AttestationView.vue'),
+    meta: { title: 'Attestation de stage', permission: MODULE_PERMISSIONS.agents },
+  },
 ]

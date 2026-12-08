@@ -13,6 +13,7 @@ import StagiaireDialog from '@/features/stagiaires/components/StagiaireDialog.vu
 import * as validations from '@/features/validations/api/validations'
 import { ApiError } from '@/shared/utils/http'
 
+import AttestationView from '../AttestationView.vue'
 import StagiairesView from '../StagiairesView.vue'
 import StagiaireView from '../StagiaireView.vue'
 import { stage, stagiaire } from './donnees'
@@ -27,6 +28,7 @@ vi.mock('@/features/stagiaires/api/stagiaires', async (original) => ({
   corrigerStagiaire: vi.fn<typeof api.corrigerStagiaire>(),
   corrigerStage: vi.fn<typeof api.corrigerStage>(),
   changerFin: vi.fn<typeof api.changerFin>(),
+  etablirAttestation: vi.fn<typeof api.etablirAttestation>(),
   annulerStage: vi.fn<typeof api.annulerStage>(),
   retirerDocument: vi.fn<typeof api.retirerDocument>(),
 }))
@@ -51,6 +53,11 @@ async function monter(vue: Component, permissions = ECRIT, path = '/stagiaires/3
     routes: [
       { path: '/stagiaires', name: 'stagiaires', component: vide },
       { path: '/stagiaires/:id', name: 'stagiaires-fiche', component: vide },
+      {
+        path: '/stagiaires/:id/stages/:stage/attestation',
+        name: 'stagiaires-attestation',
+        component: vide,
+      },
       { path: '/agents/:id', name: 'agents-fiche', component: vide },
     ],
   })
@@ -253,6 +260,28 @@ describe('StagiaireView', () => {
     expect(wrapper.find('[data-test="stage-finir"]').exists()).toBe(false)
   })
 
+  it('issues the certificate from the last day, then neither changes nor cancels', async () => {
+    const fini = { fin: '2026-01-31', statut: 'termine' as const }
+    vi.mocked(api.fetchStagiaire).mockResolvedValue(stagiaire({ stages: [stage(fini)] }))
+    vi.mocked(api.etablirAttestation).mockResolvedValue(stagiaire())
+    const { wrapper, router } = await monter(StagiaireView)
+    await wrapper.get('[data-test="stage-attester"]').trigger('click')
+    await flushPromises()
+    expect(api.etablirAttestation).toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe('/stagiaires/3/stages/5/attestation')
+
+    vi.mocked(api.fetchStagiaire).mockResolvedValue(
+      stagiaire({
+        stages: [stage({ ...fini, numero_attestation: 'ATS/2026/0001', date_attestation: '2026-02-01' })], // prettier-ignore
+      }),
+    )
+    const apres = (await monter(StagiaireView)).wrapper
+    expect(apres.get('[data-test="stage-attestation"]').text()).toContain('ATS/2026/0001')
+    for (const action of ['attester', 'finir', 'annuler']) {
+      expect(apres.find(`[data-test="stage-${action}"]`).exists()).toBe(false)
+    }
+  })
+
   it('withdraws a document with a reason', async () => {
     const document: api.DocumentStagiaire = {
       id: 4, titre: 'Convention', nom_original: 'c.pdf', type_mime: 'application/pdf',
@@ -273,5 +302,38 @@ describe('StagiaireView', () => {
     await flushPromises()
     expect(api.retirerDocument).toHaveBeenCalledWith(3, 4, 'Autre stagiaire')
     expect(wrapper.get('[data-test="document"]').text()).toContain('« Autre stagiaire »')
+  })
+})
+
+describe('AttestationView', () => {
+  const PATH = '/stagiaires/3/stages/5/attestation'
+
+  it('prints the actual dates and the number, without the allowance', async () => {
+    vi.mocked(api.fetchStagiaire).mockResolvedValue(
+      stagiaire({
+        stages: [
+          stage({
+            fin: '2027-01-15',
+            prime: '150.50',
+            numero_attestation: 'ATS/2027/0001',
+            date_attestation: '2027-01-18',
+          }),
+        ],
+      }),
+    )
+    const texte = (await monter(AttestationView, [], PATH)).wrapper
+      .get('[data-test="attestation"]')
+      .text()
+    expect(texte).toContain('N° ATS/2027/0001')
+    expect(texte).toContain('Madame Kalala Grâce, née à Kananga le 04/05/2002')
+    expect(texte).toContain('du 02/11/2026 au 15/01/2027.')
+    expect(texte).toContain('Fait à Kinshasa, le 18/01/2027')
+    expect(texte).not.toContain('150')
+  })
+
+  it('has nothing to print before the issue', async () => {
+    const { wrapper } = await monter(AttestationView, [], PATH)
+    expect(wrapper.find('[data-test="attestation-absente"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="attestation-imprimer"]').exists()).toBe(false)
   })
 })

@@ -4,19 +4,24 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, OperationalError, connection, connections, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.agents.models import Agent, Contrat
 from apps.agents.test_access import member
+from apps.alertes.models import Alerte, EtatAlerte
+from apps.alertes.moteur import calculer
+from apps.alertes.resume import preparer
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import Cle, Parametre, TypeStage
+from apps.referentiels.models import Cle, Parametre, TypeAlerte, TypeStage
 from apps.validations import services as circuit
 from apps.validations.models import Operation, RegleApprobation, TypeOperation
 from apps.validations.models import StatutOperation as S
 from apps.validations.testing import D2015, Hierarchie, unite
 
 from . import services
+from .alertes import FIN_STAGE
 from .models import (
     CHANGEMENT_FIGE,
     FIN_AVANT_DEBUT,
@@ -483,6 +488,131 @@ class DocumentTests(Base):
                     champs = {c["champ"] for c in detail["changements"]}
                     self.assertEqual("titre" in champs, lit)
         self.assertEqual(self.deposer(stage, user=self.directeur).status_code, 403)
+
+
+class AlerteTests(Base):
+    """A2: the end of an internship."""
+
+    def alertes(self, n=0):
+        calculer(jour(n))
+        return list(
+            Alerte.objects.filter(type__code=FIN_STAGE, etat=EtatAlerte.OUVERTE)
+            .order_by("delai_jours")
+            .values_list("stagiaire__nom", "agent", "delai_jours", "echeance")
+        )
+
+    def test_the_type_and_its_groups(self):
+        type_ = TypeAlerte.objects.get(code=FIN_STAGE)
+        self.assertEqual((type_.nom, type_.delais_jours), ("Fin de stage", [30, 7]))
+        self.assertEqual(set(type_.groupes.values_list("name", flat=True)), {
+            "Administration du personnel", "Chef de service — Administration du personnel",
+            "Direction RH",
+        })  # fmt: skip
+
+    def test_thirty_and_seven_days_before_moved_by_an_extension_closed_by_a_cancellation(self):
+        stage = self.stage(fin=jour(31))
+        self.stage(fin=jour(5), nom="Soumis", statut=S.SOUMISE)
+        self.assertEqual(self.alertes(), [])
+        self.assertEqual(self.alertes(1), [("Kalala", None, 30, jour(31))])
+        self.assertEqual([a[2] for a in self.alertes(24)], [7, 30])
+        self.changer(stage, jour(50), valider=False)
+        self.assertEqual(len(self.alertes(24)), 2)
+        circuit.valider(stage.changements.get().operation, self.chef_perso)
+        self.assertEqual(self.alertes(24), [("Kalala", None, 30, jour(50))])
+        services.annuler(stage, "Désistement", self.personnel)
+        self.assertEqual(self.alertes(24), [])
+
+    def test_the_page_and_the_daily_email_name_the_intern(self):
+        stage = self.stage(fin=jour(6))
+        execution = calculer()
+        lignes = self.api(self.personnel).get("/api/alertes/").json()["results"]
+        self.assertEqual(len(lignes), 2)
+        self.assertIsNone(lignes[0]["agent"])
+        self.assertEqual(lignes[0]["stagiaire"], {"id": stage.stagiaire_id, "nom": "Kalala"})
+        self.assertIn("Stage académique depuis le", lignes[0]["objet_libelle"])
+        self.personnel.email = "personnel@exemple.cd"
+        self.personnel.save()
+        messages = [r.message for r in preparer(execution) if r.utilisateur == self.personnel]
+        self.assertIn("Stagiaire : Kalala", messages[0].body)
+        self.assertIn("Stagiaire : Kalala", messages[0].alternatives[0].content)
+
+    def test_an_alert_is_about_an_agent_or_an_intern(self):
+        stage = self.stage(fin=jour(6))
+        calculer()
+        alerte = Alerte.objects.filter(stagiaire=stage.stagiaire).first()
+        alerte.agent = self.attache.agent
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            alerte.save()
+
+
+class AttestationTests(Base):
+    """A2: the certificate."""
+
+    def attester(self, stage, user=None):
+        return self.api(user or self.personnel).post(self.url(stage, "attestation/"))
+
+    def test_from_the_actual_last_day_numbered_once(self):
+        annee = timezone.localdate().year
+        stage = self.stage(fin=jour(0))
+        for _ in range(2):  # again: the same one
+            response = self.attester(stage)
+            self.assertEqual(response.status_code, 200, response.content)
+            lu = response.json()["stages"][0]
+            self.assertEqual(lu["numero_attestation"], f"ATS/{annee}/0001")
+            self.assertEqual(lu["date_attestation"], jour(0).isoformat())
+        autre = self.stage(fin=jour(-1), nom="Autre")
+        self.assertEqual(self.attester(autre, self.chef_perso).json()["stages"][0]
+                         ["numero_attestation"], f"ATS/{annee}/0002")  # fmt: skip
+
+    def test_one_series_per_year_past_9999(self):
+        ancien = self.stage(fin=jour(-1))
+        ancien.numero_attestation, ancien.date_attestation = "ATS/2026/9999", date(2026, 12, 1)
+        ancien.save(update_fields=["numero_attestation", "date_attestation"])
+        self.assertEqual(services.numero_suivant(2026), "ATS/2026/10000")
+        self.assertEqual(services.numero_suivant(2031), "ATS/2031/0001")
+
+    def test_two_issues_at_once_wait_for_each_other(self):
+        autre = connections.create_connection("default")
+        try:
+            with autre.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_lock(%s)", [services.VERROU_ATTESTATION])
+            with self.assertRaises(OperationalError), transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("SET LOCAL lock_timeout = '50ms'")
+                services.numero_suivant(2026)
+        finally:
+            autre.close()
+
+    def test_refused_before_the_end_unvalidated_cancelled_or_with_a_change_pending(self):
+        en_cours = self.stage(fin=jour(1))
+        self.assertIn("à partir du dernier jour", str(self.attester(en_cours).json()))
+        soumis = self.stage(fin=jour(-1), nom="Soumis", statut=S.SOUMISE)
+        self.assertEqual(self.attester(soumis).status_code, 400)
+        annule = self.stage(fin=jour(-1), nom="Annulé")
+        services.annuler(annule, "Désistement", self.personnel)
+        self.assertEqual(self.attester(annule).status_code, 400)
+        prolonge = self.stage(fin=jour(-1), nom="Prolongé")
+        changement = self.changer(prolonge, jour(-2), valider=False)
+        self.assertEqual(self.attester(prolonge).status_code, 400)
+        circuit.valider(changement.operation, self.chef_perso)
+        self.assertEqual(self.attester(prolonge).status_code, 200)
+
+    def test_once_issued_no_cancellation_nor_new_last_day(self):
+        stage = self.stage(fin=jour(-1))
+        self.attester(stage)
+        client = self.api(self.personnel)
+        for suite, data in (
+            ("annulation/", {"motif_annulation": "Erreur"}),
+            ("changements/", {"date_fin": jour(5), "motif": "Suite"}),
+        ):
+            response = client.post(self.url(stage, suite), data, format="json")
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(services.ATTESTE, str(response.json()))
+
+    def test_only_the_registers_keepers_issue(self):
+        stage = self.stage(fin=jour(-1))
+        for user in (self.attache, self.directeur):
+            self.assertEqual(self.attester(stage, user).status_code, 403)
 
 
 class ListeTests(Base):

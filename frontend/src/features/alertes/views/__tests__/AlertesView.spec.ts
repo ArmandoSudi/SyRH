@@ -112,6 +112,18 @@ describe('AlertesView', () => {
     document.body.innerHTML = ''
   })
 
+  it('links an alert about an intern to their page', async () => {
+    vi.mocked(api.fetchAlertes).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [alerte(1, { agent: null, stagiaire: { id: 3, nom: 'Kalala Grâce' } })],
+    })
+    const lien = (await mountView()).get('a.lien')
+    expect(lien.attributes('href')).toBe('/stagiaires/3')
+    expect(lien.text()).toBe('Stagiaire Kalala Grâce')
+  })
+
   it('loads the open alerts by default (alert engine D17)', async () => {
     await mountView()
     expect(api.fetchAlertes).toHaveBeenCalledWith({ etat: 'ouverte', type: null, page: 1 })

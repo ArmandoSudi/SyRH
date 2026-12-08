@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
@@ -9,6 +9,7 @@ import { useToast } from 'primevue/usetoast'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import {
   annulerStage,
+  etablirAttestation,
   fetchStagiaire,
   formatUsd,
   statutStageSeverity,
@@ -27,7 +28,7 @@ import {
   statutOperationSeverity,
 } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
-import { formatDate } from '@/shared/utils/dates'
+import { formatDate, localDate } from '@/shared/utils/dates'
 
 /**
  * The intern's page (interns D10): identity, internships with their changes, documents, and
@@ -35,6 +36,7 @@ import { formatDate } from '@/shared/utils/dates'
  */
 const auth = useAuthStore()
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const validations = useValidationsStore()
 
@@ -78,9 +80,12 @@ const enAttente = (stage: StageFiche) =>
   )
 const valide = (stage: StageFiche) => ['a_venir', 'en_cours', 'termine'].includes(stage.statut)
 /** A validated internship with no change waiting, of an intern not hired since (D6, D18). */
-const peutFinir = (stage: StageFiche) =>
-  peutChanger.value && valide(stage) && !enAttente(stage) && !stagiaire.value?.agent
-const peutAnnuler = (stage: StageFiche) => peutChanger.value && valide(stage) && !enAttente(stage)
+const peutFinir = (stage: StageFiche) => peutAnnuler(stage) && !stagiaire.value?.agent
+/** Not once the certificate is issued (D7). */
+const peutAnnuler = (stage: StageFiche) =>
+  peutChanger.value && valide(stage) && !enAttente(stage) && !stage.numero_attestation
+/** From the actual last day (D14). */
+const peutAttester = (stage: StageFiche) => peutAnnuler(stage) && stage.fin <= localDate(new Date())
 const peutCorriger = (stage: StageFiche) =>
   peutChanger.value && modifiable(stage.operation?.statut) && !stagiaire.value?.agent
 const peutSoumettre = (stage: StageFiche) =>
@@ -132,6 +137,27 @@ async function soumettreStage(stage: StageFiche) {
     envoi.value = null
   }
 }
+
+async function attester(stage: StageFiche) {
+  envoi.value = stage.id
+  try {
+    await etablirAttestation(stage)
+    await router.push(attestation(stage))
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: "L'attestation ne peut pas être établie",
+      detail: messagesErreur(e).join(' '),
+      life: 8000,
+    })
+  } finally {
+    envoi.value = null
+  }
+}
+const attestation = (stage: StageFiche) => ({
+  name: 'stagiaires-attestation',
+  params: { id: stage.stagiaire, stage: stage.id },
+})
 
 const identite = computed(() => {
   const s = stagiaire.value
@@ -225,6 +251,15 @@ const identite = computed(() => {
               }}<template v-if="s.annule_par_nom"> par {{ s.annule_par_nom }}</template> : «
               {{ s.motif_annulation }} »
             </div>
+            <div v-if="s.numero_attestation" data-test="stage-attestation">
+              <RouterLink :to="attestation(s)"
+                >Attestation <span class="sy-num">{{ s.numero_attestation }}</span></RouterLink
+              >
+              <span class="sy-muted">
+                établie le {{ formatDate(s.date_attestation)
+                }}<template v-if="s.attestation_par_nom"> par {{ s.attestation_par_nom }}</template>
+              </span>
+            </div>
             <ul v-if="s.changements.length" class="changements">
               <li class="sy-muted">
                 Dernier jour prévu à l'origine : {{ formatDate(s.date_fin) }}
@@ -272,6 +307,16 @@ const identite = computed(() => {
                 text
                 data-test="stage-corriger"
                 @click="ouvrir('stage', s)"
+              />
+              <Button
+                v-if="peutAttester(s)"
+                label="Établir l'attestation"
+                icon="pi pi-file"
+                size="small"
+                text
+                :loading="envoi === s.id"
+                data-test="stage-attester"
+                @click="attester(s)"
               />
               <Button
                 v-if="peutFinir(s)"
