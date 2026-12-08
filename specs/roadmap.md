@@ -131,9 +131,10 @@ in SyRH.
 - [x] **5.7 Monthly attendance report** (`ADM-08`). Expected, present and absent days by agent and
   by service, Monday to Friday, always live; the absence types that count in the absenteeism rate
   are set in Référentiels; Excel and print.
-- [ ] **5.8 Interns** — separate register, end-of-internship alert, certificate (`ADM-19`,
-  `ADM-20`).
-- [ ] **5.9 Day labourers** — separate register, days worked (`ADM-21`).
+- [ ] **5.8 Interns** — separate register, end-of-internship alert, certificate, the month's
+  allowances, hiring without retyping (`ADM-19`, `ADM-20`, `ADM-22`, `ADM-23`).
+- [ ] **5.9 Day labourers** — separate register, days worked, sent to pay each month, hiring
+  without retyping (`ADM-21`, `ADM-22`, `ADM-23`).
 
 ## Milestone 6 — Rémunération
 
