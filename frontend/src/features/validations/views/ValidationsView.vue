@@ -168,6 +168,13 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
               {{ data.stagiaire.nom }}
             </RouterLink>
             <RouterLink
+              v-else-if="data.journalier"
+              :to="{ name: 'journaliers-fiche', params: { id: data.journalier.id } }"
+              data-test="validation-journalier"
+            >
+              {{ data.journalier.nom }}
+            </RouterLink>
+            <RouterLink
               v-else-if="data.mois && auth.can('agents.view_absences_paie')"
               :to="{ name: 'agents-absences-paie', query: { mois: data.mois } }"
               data-test="validation-mois"

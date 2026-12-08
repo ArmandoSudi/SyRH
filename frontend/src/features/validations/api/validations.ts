@@ -12,10 +12,11 @@ export interface Operation {
   type_libelle: string
   statut: StatutOperation
   statut_libelle: string
-  /** Null for a statement, about a month (YYYY-MM), and for an internship. */
+  /** Null for a statement, about a month (YYYY-MM), for an internship and for a day labourer. */
   agent: { id: number; matricule: string; nom: string } | null
   mois: string | null
   stagiaire: { id: number; nom: string } | null
+  journalier: { id: number; nom: string } | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

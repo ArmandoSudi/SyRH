@@ -21,13 +21,15 @@ import {
   type TypeStage,
 } from '@/features/referentiels/api/referentiels'
 import {
+  STATUTS_PERIODE,
+  statutPeriodeSeverity,
+  type StatutPeriode,
+} from '@/features/registres/api/registres'
+import {
   fetchStages,
-  STATUTS_STAGE,
-  statutStageSeverity,
   type FiltresStages,
   type Stage,
   type Stagiaire,
-  type StatutStage,
 } from '@/features/stagiaires/api/stagiaires'
 import StagiaireDialog from '@/features/stagiaires/components/StagiaireDialog.vue'
 import { messagesErreur } from '@/features/validations/components/statuts'
@@ -179,7 +181,7 @@ function enregistre(stagiaire: Stagiaire, soumis: boolean) {
       />
       <Select
         :model-value="filtres.statut ?? null"
-        :options="STATUTS_STAGE"
+        :options="STATUTS_PERIODE"
         option-label="label"
         option-value="value"
         placeholder="Statut"
@@ -187,7 +189,7 @@ function enregistre(stagiaire: Stagiaire, soumis: boolean) {
         show-clear
         class="filtre"
         data-test="stages-statut"
-        @update:model-value="(v: StatutStage | null) => appliquer({ statut: v ?? undefined })"
+        @update:model-value="(v: StatutPeriode | null) => appliquer({ statut: v ?? undefined })"
       />
       <Button
         v-if="filtre"
@@ -268,7 +270,7 @@ function enregistre(stagiaire: Stagiaire, soumis: boolean) {
         <template #body="{ data }">
           <Tag
             :value="data.statut_libelle"
-            :severity="statutStageSeverity(data.statut)"
+            :severity="statutPeriodeSeverity(data.statut)"
             class="statut"
           />
         </template>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
@@ -21,6 +20,8 @@ import {
   type TypeStage,
 } from '@/features/referentiels/api/referentiels'
 import { normalise } from '@/features/referentiels/components/tree'
+import { identiteDe, identiteSaisie, identiteVide } from '@/features/registres/components/identite'
+import IdentiteFields from '@/features/registres/components/IdentiteFields.vue'
 import {
   ajouterStage,
   ajouterStagiaire,
@@ -28,13 +29,11 @@ import {
   corrigerStagiaire,
   fetchDoublons,
   fetchEtablissements,
-  type Doublon,
-  type Identite,
   type Stage,
   type StageSaisie,
   type Stagiaire,
 } from '@/features/stagiaires/api/stagiaires'
-import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
+import { localDate, parseDate } from '@/shared/utils/dates'
 import { ApiError, type FieldErrors } from '@/shared/utils/http'
 
 /**
@@ -55,21 +54,7 @@ const emit = defineEmits<{ enregistre: [stagiaire: Stagiaire, soumis: boolean] }
 
 const auth = useAuthStore()
 
-const SEXES = [
-  { value: 'F', label: 'Féminin' },
-  { value: 'M', label: 'Masculin' },
-]
-
 const vide = () => ({
-  nom: '',
-  postnom: '',
-  prenom: '',
-  sexe: '' as Identite['sexe'],
-  date_naissance: null as Date | null,
-  lieu_naissance: '',
-  nationalite: 'Congolaise',
-  telephone: '',
-  courriel: '',
   type: null as number | null,
   etablissement: '',
   filiere: '',
@@ -80,6 +65,7 @@ const vide = () => ({
   prime: null as number | null,
 })
 const form = reactive(vide())
+const personne = ref(identiteVide())
 const errors = ref<FieldErrors>({})
 const general = ref<string | null>(null)
 const sending = ref<'brouillon' | 'soumettre' | null>(null)
@@ -104,7 +90,6 @@ const peutSoumettre = computed(
   () => !props.stage?.operation || props.stage.operation.auteur === auth.user?.id,
 )
 
-const doublons = ref<Doublon[]>([])
 const types = ref<TypeStage[]>([])
 const unites = ref<NoeudUnite[]>([])
 const ecoles = ref<string[]>([])
@@ -117,19 +102,7 @@ watch(
     if (!open) return
     const { stagiaire: s, stage } = props
     Object.assign(form, vide())
-    if (s && props.mode === 'identite') {
-      Object.assign(form, {
-        nom: s.nom,
-        postnom: s.postnom,
-        prenom: s.prenom,
-        sexe: s.sexe,
-        date_naissance: parseDate(s.date_naissance),
-        lieu_naissance: s.lieu_naissance,
-        nationalite: s.nationalite,
-        telephone: s.telephone ?? '',
-        courriel: s.courriel ?? '',
-      })
-    }
+    personne.value = s && props.mode === 'identite' ? identiteDe(s) : identiteVide()
     if (stage && props.mode === 'stage') {
       Object.assign(form, {
         type: stage.type,
@@ -144,7 +117,6 @@ watch(
     }
     errors.value = {}
     general.value = null
-    doublons.value = []
     if (avecStage.value) {
       fetchEtablissements()
         .then((noms) => (ecoles.value = noms))
@@ -165,30 +137,6 @@ watch(
     if (u.status === 'fulfilled') unites.value = arbreUnites(u.value)
   },
   { immediate: true },
-)
-
-// D4: the same name and birth date.
-let recherche = 0
-async function chercherDoublons() {
-  const call = ++recherche
-  if (props.mode !== 'nouveau' || !form.nom.trim() || !form.date_naissance) {
-    doublons.value = []
-    return
-  }
-  try {
-    const rows = await fetchDoublons(form.nom.trim(), localDate(form.date_naissance))
-    if (call === recherche) doublons.value = rows
-  } catch {
-    if (call === recherche) doublons.value = []
-  }
-}
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(
-  () => [form.nom, form.date_naissance],
-  () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => void chercherDoublons(), 300)
-  },
 )
 
 const uniteSelection = computed({
@@ -217,21 +165,6 @@ async function proposerAgents(event: AutoCompleteCompleteEvent) {
 
 const jour = (date: Date | null) => (date ? localDate(date) : null)
 
-function identite(): Partial<Identite> {
-  const contact = { telephone: form.telephone.trim(), courriel: form.courriel.trim() }
-  if (identiteFixe.value) return contact
-  return {
-    nom: form.nom.trim(),
-    postnom: form.postnom.trim(),
-    prenom: form.prenom.trim(),
-    sexe: form.sexe,
-    date_naissance: jour(form.date_naissance),
-    lieu_naissance: form.lieu_naissance.trim(),
-    nationalite: form.nationalite.trim(),
-    ...contact,
-  }
-}
-
 function stageSaisi(soumettre: boolean): StageSaisie {
   const { encadreur } = form
   return {
@@ -254,9 +187,15 @@ async function enregistrer(soumettre = false) {
   try {
     let resultat: Stagiaire
     if (props.mode === 'nouveau') {
-      resultat = await ajouterStagiaire(identite(), stageSaisi(soumettre))
+      resultat = await ajouterStagiaire(
+        identiteSaisie(personne.value, identiteFixe.value),
+        stageSaisi(soumettre),
+      )
     } else if (props.mode === 'identite') {
-      resultat = await corrigerStagiaire(props.stagiaire!.id, identite())
+      resultat = await corrigerStagiaire(
+        props.stagiaire!.id,
+        identiteSaisie(personne.value, identiteFixe.value),
+      )
     } else if (props.stage) {
       resultat = await corrigerStage(props.stage, stageSaisi(soumettre))
     } else {
@@ -300,111 +239,16 @@ const erreur = (champ: string) => errors.value[champ] ?? []
 
       <fieldset v-if="avecIdentite" class="bloc">
         <legend>Identité</legend>
-        <p v-if="identiteFixe" class="sy-muted note" data-test="identite-fixe">
-          Un stage est validé ou en cours de validation : seuls le Chef de service et la Direction
-          RH corrigent l'identité. Le téléphone et le courriel restent modifiables.
-        </p>
-        <div class="grille">
-          <label
-            v-for="[cle, libelle] in [
-              ['nom', 'Nom'],
-              ['postnom', 'Postnom (facultatif)'],
-              ['prenom', 'Prénom (facultatif)'],
-            ] as const"
-            :key="cle"
-            class="field"
-          >
-            <span>{{ libelle }}</span>
-            <InputText
-              v-model="form[cle]"
-              maxlength="100"
-              :disabled="identiteFixe"
-              :invalid="!!erreur(cle).length"
-              :data-test="`s-${cle}`"
-            />
-            <small v-for="m in erreur(cle)" :key="m" class="error">{{ m }}</small>
-          </label>
-          <label class="field">
-            <span>Sexe</span>
-            <Select
-              v-model="form.sexe"
-              :options="SEXES"
-              option-label="label"
-              option-value="value"
-              placeholder="Choisir"
-              aria-label="Sexe"
-              :disabled="identiteFixe"
-              :invalid="!!erreur('sexe').length"
-              data-test="s-sexe"
-            />
-            <small v-for="m in erreur('sexe')" :key="m" class="error">{{ m }}</small>
-          </label>
-          <label class="field">
-            <span>Date de naissance</span>
-            <DatePicker
-              v-model="form.date_naissance"
-              date-format="dd/mm/yy"
-              show-icon
-              icon-display="input"
-              :max-date="new Date()"
-              :disabled="identiteFixe"
-              :invalid="!!erreur('date_naissance').length"
-              data-test="s-naissance"
-            />
-            <small v-for="m in erreur('date_naissance')" :key="m" class="error">{{ m }}</small>
-          </label>
-          <label
-            v-for="[cle, libelle] in [
-              ['lieu_naissance', 'Lieu de naissance'],
-              ['nationalite', 'Nationalité'],
-            ] as const"
-            :key="cle"
-            class="field"
-          >
-            <span>{{ libelle }}</span>
-            <InputText
-              v-model="form[cle]"
-              :disabled="identiteFixe"
-              :invalid="!!erreur(cle).length"
-              :data-test="`s-${cle}`"
-            />
-            <small v-for="m in erreur(cle)" :key="m" class="error">{{ m }}</small>
-          </label>
-          <label
-            v-for="[cle, libelle] in [
-              ['telephone', 'Téléphone (facultatif)'],
-              ['courriel', 'Courriel (facultatif)'],
-            ] as const"
-            :key="cle"
-            class="field"
-          >
-            <span>{{ libelle }}</span>
-            <InputText
-              v-model="form[cle]"
-              :invalid="!!erreur(cle).length"
-              :data-test="`s-${cle}`"
-            />
-            <small v-for="m in erreur(cle)" :key="m" class="error">{{ m }}</small>
-          </label>
-        </div>
-        <Message
-          v-if="doublons.length"
-          severity="warn"
-          :closable="false"
-          class="doublons"
-          data-test="stagiaire-doublons"
+        <IdentiteFields
+          v-model="personne"
+          registre="stagiaire"
+          :errors="errors"
+          :fixe="identiteFixe"
+          periode="le stage"
+          :chercher="mode === 'nouveau' ? fetchDoublons : null"
         >
-          Déjà au registre avec ce nom et cette date de naissance. S'il s'agit de la même personne,
-          ajoutez le stage sur sa fiche.
-          <RouterLink
-            v-for="d in doublons"
-            :key="d.id"
-            :to="{ name: 'stagiaires-fiche', params: { id: d.id } }"
-            class="doublon"
-          >
-            {{ d.nom }}, né(e) le {{ formatDate(d.date_naissance) }} à {{ d.lieu_naissance }}
-          </RouterLink>
-        </Message>
+          <template #fixe>Un stage est validé ou en cours de validation :</template>
+        </IdentiteFields>
       </fieldset>
 
       <fieldset v-if="avecStage" class="bloc">
@@ -557,10 +401,6 @@ const erreur = (champ: string) => errors.value[champ] ?? []
   padding: 0 var(--sy-space-1);
 }
 
-.note {
-  margin: 0 0 var(--sy-space-3);
-}
-
 .grille {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
@@ -572,17 +412,6 @@ const erreur = (champ: string) => errors.value[champ] ?? []
   flex-direction: column;
   gap: var(--sy-space-1);
   min-width: 0;
-}
-
-.doublons {
-  margin-top: var(--sy-space-3);
-}
-
-.doublon {
-  display: block;
-  margin-top: var(--sy-space-1);
-  color: inherit;
-  font-weight: 600;
 }
 
 .error {

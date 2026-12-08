@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="P">
 import { ref, watch } from 'vue'
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
@@ -6,21 +6,21 @@ import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 import Textarea from 'primevue/textarea'
 
-import {
-  changerFin,
-  type Changement,
-  type Stage,
-  type Stagiaire,
-} from '@/features/stagiaires/api/stagiaires'
+import type { Changement, NouvelleFin, Periode } from '@/features/registres/api/registres'
 import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
 import { ApiError, type FieldErrors } from '@/shared/utils/http'
 
 /** « Prolonger ou terminer » (interns D6): a new last day with its reason, submitted at once;
  * or the last rejected one, corrected. */
-const props = defineProps<{ stage: Stage | null; changement: Changement | null }>()
+const props = defineProps<{
+  titre: string
+  periode: Periode | null
+  changement: Changement | null
+  envoyer: (data: NouvelleFin) => Promise<P>
+}>()
 
 const visible = defineModel<boolean>('visible', { required: true })
-const emit = defineEmits<{ enregistre: [stagiaire: Stagiaire] }>()
+const emit = defineEmits<{ enregistre: [personne: P] }>()
 
 const fin = ref<Date | null>(null)
 const motif = ref('')
@@ -30,22 +30,22 @@ const envoi = ref(false)
 
 watch(visible, (open) => {
   if (!open) return
-  fin.value = parseDate(props.changement?.date_fin ?? props.stage?.fin)
+  fin.value = parseDate(props.changement?.date_fin ?? props.periode?.fin)
   motif.value = props.changement?.motif ?? ''
   errors.value = {}
   general.value = null
 })
 
 async function enregistrer() {
-  if (!props.stage) return
+  if (!props.periode) return
   envoi.value = true
   errors.value = {}
   general.value = null
   try {
     const data = { date_fin: fin.value ? localDate(fin.value) : null, motif: motif.value.trim() }
-    const stagiaire = await changerFin(props.stage, data, props.changement)
+    const personne = await props.envoyer(data)
     visible.value = false
-    emit('enregistre', stagiaire)
+    emit('enregistre', personne)
   } catch (e) {
     if (e instanceof ApiError && Object.keys(e.fieldErrors).length) errors.value = e.fieldErrors
     else general.value = e instanceof Error ? e.message : String(e)
@@ -59,14 +59,14 @@ async function enregistrer() {
   <Dialog
     v-model:visible="visible"
     modal
-    header="Prolonger ou terminer le stage"
+    :header="titre"
     :style="{ width: '30rem' }"
     :breakpoints="{ '640px': '95vw' }"
     data-test="fin-dialog"
   >
-    <form v-if="stage" class="form" @submit.prevent="enregistrer">
+    <form v-if="periode" class="form" @submit.prevent="enregistrer">
       <p class="sy-muted">
-        Du {{ formatDate(stage.date_debut) }} au {{ formatDate(stage.fin) }}. Le nouveau dernier
+        Du {{ formatDate(periode.date_debut) }} au {{ formatDate(periode.fin) }}. Le nouveau dernier
         jour compte une fois validé.
       </p>
       <label class="field">
@@ -76,7 +76,7 @@ async function enregistrer() {
           date-format="dd/mm/yy"
           show-icon
           icon-display="input"
-          :min-date="parseDate(stage.date_debut) ?? undefined"
+          :min-date="parseDate(periode.date_debut) ?? undefined"
           :invalid="!!errors.date_fin"
           data-test="fin-date"
         />

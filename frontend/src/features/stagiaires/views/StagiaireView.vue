@@ -8,25 +8,32 @@ import { useToast } from 'primevue/usetoast'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
 import {
+  enAttente,
+  estValide,
+  formatUsd,
+  statutPeriodeSeverity,
+  type Changement,
+  type NouvelleFin,
+} from '@/features/registres/api/registres'
+import ChangementsPeriode from '@/features/registres/components/ChangementsPeriode.vue'
+import DocumentsPersonne from '@/features/registres/components/DocumentsPersonne.vue'
+import FinDialog from '@/features/registres/components/FinDialog.vue'
+import MotifDialog from '@/features/registres/components/MotifDialog.vue'
+import PersonneEntete from '@/features/registres/components/PersonneEntete.vue'
+import {
   annulerStage,
+  changerFin,
+  deposerDocument,
+  documentStagiaireUrl,
   etablirAttestation,
   fetchStagiaire,
-  formatUsd,
-  statutStageSeverity,
-  type Changement,
+  retirerDocument,
   type StageFiche,
   type Stagiaire,
 } from '@/features/stagiaires/api/stagiaires'
-import DocumentsStagiaire from '@/features/stagiaires/components/DocumentsStagiaire.vue'
-import FinStageDialog from '@/features/stagiaires/components/FinStageDialog.vue'
-import MotifDialog from '@/features/stagiaires/components/MotifDialog.vue'
 import StagiaireDialog from '@/features/stagiaires/components/StagiaireDialog.vue'
 import { soumettre } from '@/features/validations/api/validations'
-import {
-  messagesErreur,
-  modifiable,
-  statutOperationSeverity,
-} from '@/features/validations/components/statuts'
+import { messagesErreur, modifiable } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
 import { formatDate, localDate } from '@/shared/utils/dates'
 
@@ -43,17 +50,6 @@ const validations = useValidationsStore()
 const stagiaire = ref<Stagiaire | null>(null)
 const error = ref<string | null>(null)
 
-const peutIdentite = computed(
-  () => auth.can('stagiaires.change_stagiaire') || auth.can('stagiaires.corriger_identite'),
-)
-/** D18: once, with nothing waiting for validation. */
-const peutEngager = computed(
-  () =>
-    auth.can('agents.add_agent') &&
-    !!stagiaire.value &&
-    !stagiaire.value.agent &&
-    !stagiaire.value.stages.some((s) => s.statut === 'soumis' || enAttente(s)),
-)
 const peutChanger = computed(() => auth.can('stagiaires.change_stage'))
 
 async function charger() {
@@ -82,28 +78,17 @@ function actualiser(data: Stagiaire, summary: string) {
   void validations.rafraichir()
 }
 
-const enAttente = (stage: StageFiche) =>
-  stage.changements.some(
-    (c) => c.operation && ['soumise', 'a_approuver'].includes(c.operation.statut),
-  )
-const valide = (stage: StageFiche) => ['a_venir', 'en_cours', 'termine'].includes(stage.statut)
 /** A validated internship with no change waiting, of an intern not hired since (D6, D18). */
 const peutFinir = (stage: StageFiche) => peutAnnuler(stage) && !stagiaire.value?.agent
 /** Not once the certificate is issued (D7). */
 const peutAnnuler = (stage: StageFiche) =>
-  peutChanger.value && valide(stage) && !enAttente(stage) && !stage.numero_attestation
+  peutChanger.value && estValide(stage) && !enAttente(stage) && !stage.numero_attestation
 /** From the actual last day (D14). */
 const peutAttester = (stage: StageFiche) => peutAnnuler(stage) && stage.fin <= localDate(new Date())
 const peutCorriger = (stage: StageFiche) =>
   peutChanger.value && modifiable(stage.operation?.statut) && !stagiaire.value?.agent
 const peutSoumettre = (stage: StageFiche) =>
   peutCorriger(stage) && stage.operation?.auteur === auth.user?.id
-/** Only the last one, by its author (D6). */
-const peutReprendre = (stage: StageFiche, c: Changement) =>
-  peutFinir(stage) &&
-  c === stage.changements[stage.changements.length - 1] &&
-  c.operation?.statut === 'rejetee' &&
-  c.operation.auteur === auth.user?.id
 
 const dialogue = ref(false)
 const mode = ref<'identite' | 'stage'>('stage')
@@ -166,20 +151,6 @@ const attestation = (stage: StageFiche) => ({
   name: 'stagiaires-attestation',
   params: { id: stage.stagiaire, stage: stage.id },
 })
-
-const identite = computed(() => {
-  const s = stagiaire.value
-  if (!s) return []
-  const lignes: [string, string][] = [
-    ['Sexe', s.sexe === 'F' ? 'Féminin' : 'Masculin'],
-    ['Naissance', `${formatDate(s.date_naissance)} à ${s.lieu_naissance}`],
-    ['Nationalité', s.nationalite || '—'],
-  ]
-  if (s.telephone !== undefined) {
-    lignes.push(['Téléphone', s.telephone || '—'], ['Courriel', s.courriel || '—'])
-  }
-  return lignes
-})
 </script>
 
 <template>
@@ -192,48 +163,12 @@ const identite = computed(() => {
     </Message>
     <p v-else-if="!stagiaire" class="sy-muted">Chargement…</p>
     <template v-else>
-      <section class="sy-card">
-        <div class="tete">
-          <h1 data-test="stagiaire-nom">{{ stagiaire.nom_complet }}</h1>
-          <Button
-            v-if="peutIdentite"
-            label="Corriger"
-            icon="pi pi-pencil"
-            size="small"
-            text
-            data-test="stagiaire-corriger"
-            @click="ouvrir('identite')"
-          />
-          <Button
-            v-if="peutEngager"
-            as="router-link"
-            :to="{ name: 'agents-nouveau', query: { stagiaire: String(stagiaire.id) } }"
-            label="Engager"
-            icon="pi pi-user-plus"
-            size="small"
-            class="engager"
-            data-test="stagiaire-engager"
-          />
-        </div>
-        <Message
-          v-if="stagiaire.agent"
-          severity="info"
-          :closable="false"
-          class="engage"
-          data-test="stagiaire-agent"
-        >
-          Engagé comme agent :
-          <RouterLink :to="{ name: 'agents-fiche', params: { id: stagiaire.agent.id } }">
-            <span class="sy-num">{{ stagiaire.agent.matricule }}</span>
-          </RouterLink>
-        </Message>
-        <dl class="identite" data-test="stagiaire-identite">
-          <div v-for="[libelle, valeur] in identite" :key="libelle">
-            <dt class="sy-muted">{{ libelle }}</dt>
-            <dd>{{ valeur }}</dd>
-          </div>
-        </dl>
-      </section>
+      <PersonneEntete
+        registre="stagiaire"
+        :personne="stagiaire"
+        :libre="!stagiaire.stages.some((s) => s.statut === 'soumis' || enAttente(s))"
+        @corriger="ouvrir('identite')"
+      />
 
       <section class="sy-card" data-test="stagiaire-stages">
         <h2 class="sy-card-title titre">
@@ -247,7 +182,7 @@ const identite = computed(() => {
               <span class="sy-num"
                 >du {{ formatDate(s.date_debut) }} au {{ formatDate(s.fin) }}</span
               >
-              <Tag :value="s.statut_libelle" :severity="statutStageSeverity(s.statut)" />
+              <Tag :value="s.statut_libelle" :severity="statutPeriodeSeverity(s.statut)" />
             </div>
             <div>
               {{ s.etablissement }}<template v-if="s.filiere">, {{ s.filiere }}</template>
@@ -278,34 +213,11 @@ const identite = computed(() => {
                 }}<template v-if="s.attestation_par_nom"> par {{ s.attestation_par_nom }}</template>
               </span>
             </div>
-            <ul v-if="s.changements.length" class="changements">
-              <li class="sy-muted">
-                Dernier jour prévu à l'origine : {{ formatDate(s.date_fin) }}
-              </li>
-              <li v-for="c in s.changements" :key="c.id" data-test="changement">
-                <div class="entete">
-                  <span class="sy-num">Dernier jour au {{ formatDate(c.date_fin) }}</span>
-                  <Tag
-                    v-if="c.operation"
-                    :value="c.operation.statut_libelle"
-                    :severity="statutOperationSeverity(c.operation.statut)"
-                  />
-                  <Button
-                    v-if="peutReprendre(s, c)"
-                    label="Corriger et soumettre"
-                    icon="pi pi-pencil"
-                    size="small"
-                    text
-                    data-test="changement-corriger"
-                    @click="ouvrirFin(s, c)"
-                  />
-                </div>
-                <div class="sy-muted">{{ c.motif }}</div>
-                <div v-if="c.operation?.dernier_motif" class="motif">
-                  Rejetée : « {{ c.operation.dernier_motif }} »
-                </div>
-              </li>
-            </ul>
+            <ChangementsPeriode
+              :periode="s"
+              :modifiable="peutFinir(s)"
+              @corriger="(c) => ouvrirFin(s, c)"
+            />
             <div class="actions">
               <Button
                 v-if="peutSoumettre(s)"
@@ -370,7 +282,16 @@ const identite = computed(() => {
         />
       </section>
 
-      <DocumentsStagiaire v-if="stagiaire.documents" :stagiaire="stagiaire" @change="actualiser" />
+      <DocumentsPersonne
+        v-if="stagiaire.documents"
+        registre="stagiaire"
+        :documents="stagiaire.documents"
+        exemple="Convention de stage"
+        :url="(id) => documentStagiaireUrl(stagiaire!.id, id)"
+        :deposer="(titre, fichier) => deposerDocument(stagiaire!.id, titre, fichier)"
+        :retirer="(id, motif) => retirerDocument(stagiaire!.id, id, motif)"
+        @change="actualiser"
+      />
 
       <StagiaireDialog
         v-model:visible="dialogue"
@@ -381,10 +302,12 @@ const identite = computed(() => {
           (s, soumis) => actualiser(s, soumis ? 'Stage soumis à validation.' : 'Enregistré.')
         "
       />
-      <FinStageDialog
+      <FinDialog
         v-model:visible="fin"
-        :stage="stageChoisi"
+        titre="Prolonger ou terminer le stage"
+        :periode="stageChoisi"
         :changement="changementChoisi"
+        :envoyer="(data: NouvelleFin) => changerFin(stageChoisi!, data, changementChoisi)"
         @enregistre="(s) => actualiser(s, 'Nouveau dernier jour soumis à validation.')"
       />
       <MotifDialog
@@ -410,7 +333,6 @@ const identite = computed(() => {
   text-decoration: none;
 }
 
-.tete,
 .entete,
 .actions {
   display: flex;
@@ -423,56 +345,17 @@ const identite = computed(() => {
   display: none;
 }
 
-.tete h1 {
-  margin: 0;
-  font-size: 1.4rem;
-}
-
 .titre {
   margin: 0 0 var(--sy-space-4);
 }
 
-.engager {
-  margin-left: auto;
-  text-decoration: none;
-}
-
-.engage {
-  margin-top: var(--sy-space-3);
-}
-
-.engage a {
-  color: inherit;
-  font-weight: 600;
-}
-
-.identite {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: var(--sy-space-3);
-  margin: var(--sy-space-3) 0 0;
-}
-
-.identite dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.stages,
-.changements {
+.stages {
   list-style: none;
   margin: 0 0 var(--sy-space-4);
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--sy-space-4);
-}
-
-.changements {
-  margin: var(--sy-space-2) 0 0;
-  padding-left: var(--sy-space-3);
-  border-left: 2px solid var(--sy-border);
-  gap: var(--sy-space-2);
 }
 
 .stages li {

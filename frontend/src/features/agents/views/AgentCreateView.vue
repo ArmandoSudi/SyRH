@@ -41,7 +41,8 @@ import {
   type Grade,
   type TypeContrat,
 } from '@/features/referentiels/api/referentiels'
-import { fetchEngagement, type EngagementStagiaire } from '@/features/stagiaires/api/stagiaires'
+import type { Reprise } from '@/features/registres/api/registres'
+import { fetchEngagement } from '@/features/stagiaires/api/stagiaires'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
 import { ApiError, type FieldErrors } from '@/shared/utils/http'
@@ -73,7 +74,7 @@ const piecesExigees = ref<{ nom: string; obligatoire: boolean }[]>([])
 const homonymes = ref<AgentResume[]>([])
 const autreAgent = ref(false)
 /** The intern hired, whose identity fills in the form (interns D17). */
-const stagiaire = ref<EngagementStagiaire | null>(null)
+const stagiaire = ref<Reprise | null>(null)
 let suggestion = ''
 
 const SEXES = [

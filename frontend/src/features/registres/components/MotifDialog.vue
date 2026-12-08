@@ -1,23 +1,22 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="P">
 import { ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Textarea from 'primevue/textarea'
 
-import type { Stagiaire } from '@/features/stagiaires/api/stagiaires'
 import { messagesErreur } from '@/features/validations/components/statuts'
 
-/** A refusal or withdrawal that asks for its reason: cancelling an internship (interns D7) and
- * withdrawing a document (D11). */
+/** A refusal or withdrawal that asks for its reason: cancelling an internship or engagement
+ * (interns D7) and withdrawing a document (D11). */
 const props = defineProps<{
   titre: string
   texte: string
   action: string
-  envoyer: (motif: string) => Promise<Stagiaire>
+  envoyer: (motif: string) => Promise<P>
 }>()
 
 const visible = defineModel<boolean>('visible', { required: true })
-const emit = defineEmits<{ fait: [stagiaire: Stagiaire] }>()
+const emit = defineEmits<{ fait: [personne: P] }>()
 
 const motif = ref('')
 const erreurs = ref<string[]>([])
@@ -33,9 +32,9 @@ async function confirmer() {
   envoi.value = true
   erreurs.value = []
   try {
-    const stagiaire = await props.envoyer(motif.value.trim())
+    const personne = await props.envoyer(motif.value.trim())
     visible.value = false
-    emit('fait', stagiaire)
+    emit('fait', personne)
   } catch (e) {
     erreurs.value = messagesErreur(e)
   } finally {

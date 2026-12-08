@@ -6,10 +6,10 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Message from 'primevue/message'
 
+import { formatUsd } from '@/features/registres/api/registres'
 import {
   exportPrimesUrl,
   fetchPrimes,
-  formatUsd,
   type PrimesDuMois,
 } from '@/features/stagiaires/api/stagiaires'
 import { messagesErreur } from '@/features/validations/components/statuts'
