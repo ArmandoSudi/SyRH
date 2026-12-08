@@ -150,6 +150,8 @@ export interface AgentDetail extends AgentResume {
   classement_actuel: (ClassementActuel & { categorie_code: string }) | null
   /** Absent unless the user reads contact details, the Direction RH only (Q35). */
   coordonnees?: Coordonnees | null
+  /** The intern they were, if any (interns D17). */
+  stagiaire?: number | null
   date_engagement: string | null
   age: number
   anciennete: Anciennete | null

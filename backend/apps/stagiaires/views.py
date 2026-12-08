@@ -5,6 +5,9 @@ POST  /api/stagiaires/                              an intern and their first in
                                                     submitted at once with `soumettre`
 GET   /api/stagiaires/doublons/?nom=&date_naissance=  the interns already registered (D4)
 GET   /api/stagiaires/etablissements/               the schools already used (D3)
+GET   /api/stagiaires/primes/?mois=YYYY-MM          the month's allowances (D16)
+GET   /api/stagiaires/primes/export/                the same as an .xlsx
+GET   /api/stagiaires/<id>/engagement/              what fills in « Engager un agent » (D17)
 GET   /api/stagiaires/<id>/                         an intern with their internships
 PATCH /api/stagiaires/<id>/                         correct their identity, phone or email (D5)
 POST  /api/stagiaires/<id>/stages/                  another internship
@@ -17,7 +20,7 @@ GET   /api/stagiaires/<id>/documents/<id>/fichier/  the decrypted file (D11)
 POST  /api/stagiaires/<id>/documents/               add one (multipart: titre, fichier)
 POST  /api/stagiaires/<id>/documents/<id>/retrait/  withdraw a wrong one, with a reason
 
-Whoever opens Agents reads; the allowance comes with view_primes, the phone and email with
+Whoever opens Agents reads; the allowances come with view_primes, the phone and email with
 view_contact_stagiaire, the documents with view_documentstagiaire: for everyone else the keys
 are absent.
 """
@@ -26,14 +29,18 @@ from datetime import date
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from apps.accounts.roles import module_permission
 from apps.agents.absence_views import AbsencePagination, drf
+from apps.agents.conge_views import PlanningSerializer
 from apps.agents.document_views import reponse_fichier
+from apps.agents.import_views import XLSX
 from apps.agents.recherche import TAILLE_MAX, sans_accents, sous_unites
 from apps.agents.serializers import derniers_motifs, operation_json
 from apps.core.mixins import request_author
@@ -42,6 +49,7 @@ from apps.validations.serializers import nom_agent, nom_utilisateur
 
 from . import services
 from .models import ChangementStage, DocumentStagiaire, Stage, Stagiaire, StatutStage
+from .primes import classeur, primes
 
 REFUS = "Vous ne pouvez pas modifier le registre des stagiaires."
 REFUS_LECTURE = "Vous ne pouvez pas consulter le registre des stagiaires."
@@ -61,7 +69,13 @@ class StagiairePermission(BasePermission):
             self.message = REFUS_LECTURE
             return False
         if request.method == "GET":
-            return view.action != "fichier" or user.has_perm(DOCUMENTS)
+            droit = {
+                "fichier": DOCUMENTS,
+                "primes": PRIMES,
+                "primes_export": PRIMES,
+                "engagement": "agents.add_agent",
+            }.get(view.action)
+            return droit is None or user.has_perm(droit)
         self.message = REFUS
         if view.action == "partial_update" and user.has_perm("stagiaires.corriger_identite"):
             return True
@@ -351,6 +365,35 @@ class StagiaireViewSet(viewsets.ViewSet):
              "lieu_naissance": row.lieu_naissance, "stages": len(row.stages.all())}
             for row in rows
         ])  # fmt: skip
+
+    def primes_du_mois(self, request) -> dict:
+        params = PlanningSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        return primes(params.validated_data.get("mois") or timezone.localdate().replace(day=1))
+
+    def primes(self, request):
+        return Response(self.primes_du_mois(request))
+
+    def primes_export(self, request):
+        data = self.primes_du_mois(request)
+        response = HttpResponse(classeur(data), content_type=XLSX)
+        nom = f"primes-de-stage-{data['mois']}.xlsx"
+        response["Content-Disposition"] = f'attachment; filename="{nom}"'
+        return response
+
+    def engagement(self, request, pk=None):
+        """D17, D19: the phone and email go to whoever may hire."""
+        stagiaire = self.stagiaire()
+        refus = services.refus_engagement(stagiaire)
+        if refus:
+            raise serializers.ValidationError(refus)
+        champs = (*services.IDENTITE, *services.CONTACT)
+        return Response({
+            "id": stagiaire.pk,
+            "nom_complet": str(stagiaire),
+            **{name: getattr(stagiaire, name) for name in champs},
+            "dernier_jour": services.derniere_fin(stagiaire),
+        })  # fmt: skip
 
     def etablissements(self, request):
         noms = Stage.objects.order_by("etablissement").values_list("etablissement", flat=True)

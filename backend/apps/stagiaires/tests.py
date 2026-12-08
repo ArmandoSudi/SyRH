@@ -2,10 +2,12 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, OperationalError, connection, connections, transaction
 from django.utils import timezone
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
 from apps.agents.models import Agent, Contrat
@@ -14,7 +16,15 @@ from apps.alertes.models import Alerte, EtatAlerte
 from apps.alertes.moteur import calculer
 from apps.alertes.resume import preparer
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import Cle, Parametre, TypeAlerte, TypeStage
+from apps.referentiels.models import (
+    Categorie,
+    Cle,
+    Echelon,
+    Grade,
+    Parametre,
+    TypeAlerte,
+    TypeStage,
+)
 from apps.validations import services as circuit
 from apps.validations.models import Operation, RegleApprobation, TypeOperation
 from apps.validations.models import StatutOperation as S
@@ -33,6 +43,7 @@ from .models import (
     Stage,
     Stagiaire,
 )
+from .primes import montant
 
 URL = "/api/stagiaires/"
 JOUR = timedelta(days=1)
@@ -613,6 +624,145 @@ class AttestationTests(Base):
         stage = self.stage(fin=jour(-1))
         for user in (self.attache, self.directeur):
             self.assertEqual(self.attester(stage, user).status_code, 403)
+
+
+class PrimesTests(Base):
+    """A3: the month's allowances."""
+
+    URL = f"{URL}primes/"
+
+    def montants(self, mois):
+        data = self.api(self.personnel).get(self.URL, {"mois": mois}).json()
+        return [(li["stagiaire_nom"], li["jours"], li["montant"]) for li in data["lignes"]], data[
+            "total"
+        ]
+
+    def test_full_and_partial_months_to_the_cent(self):
+        self.stage(date(2026, 1, 10), date(2026, 3, 15), nom="Alpha", prime="100")
+        self.stage(date(2026, 2, 1), date(2026, 2, 28), nom="Beta", prime="150.55")
+        self.stage(date(2026, 2, 1), date(2026, 2, 28), nom="Sans prime")
+        self.stage(date(2026, 2, 1), date(2026, 2, 28), nom="Soumis", prime="90", statut=S.SOUMISE)
+        annule = self.stage(date(2026, 2, 1), date(2026, 2, 28), nom="Annulé", prime="90")
+        services.annuler(annule, "Désistement", self.personnel)
+        # 22/31, the full month, 15/31.
+        self.assertEqual(self.montants("2026-01"), ([("Alpha", 22, "70.97")], "70.97"))
+        self.assertEqual(
+            self.montants("2026-02"),
+            ([("Alpha", 28, "100.00"), ("Beta", 28, "150.55")], "250.55"),
+        )
+        self.assertEqual(self.montants("2026-03"), ([("Alpha", 15, "48.39")], "48.39"))
+        self.assertEqual(self.montants("2026-04"), ([], "0.00"))
+
+    def test_half_a_cent_goes_up_and_the_total_adds_the_lines(self):
+        self.assertEqual(montant(Decimal("0.01"), 15, 30), Decimal("0.01"))
+        for nom in ("Un", "Deux", "Trois"):
+            self.stage(date(2026, 6, 1), date(2026, 6, 10), nom=nom, prime="100")
+        self.assertEqual(self.montants("2026-06")[1], "99.99")
+
+    def test_a_new_last_day_counts_once_validated(self):
+        stage = self.stage(date(2026, 1, 1), date(2026, 2, 28), prime="280")
+        changement = self.changer(stage, date(2026, 2, 14), valider=False)
+        self.assertEqual(self.montants("2026-02")[1], "280.00")
+        circuit.valider(changement.operation, self.chef_perso)
+        self.assertEqual(self.montants("2026-02")[1], "140.00")
+
+    def test_the_excel_file_has_the_same_figures(self):
+        self.stage(date(2026, 1, 10), date(2026, 3, 15), nom="Alpha", prime="100")
+        response = self.api(self.personnel).get(f"{self.URL}export/", {"mois": "2026-01"})
+        self.assertIn("primes-de-stage-2026-01.xlsx", response["Content-Disposition"])
+        lignes = list(load_workbook(BytesIO(response.content)).active.values)
+        self.assertEqual((lignes[2][0], lignes[2][5], lignes[2][7]), ("Alpha", 22, 70.97))
+        self.assertEqual((lignes[3][0], lignes[3][7]), ("Total", 70.97))
+
+    def test_who_reads_them(self):
+        remuneration = member("remu", "Rémunération")
+        for user in (self.personnel, self.chef_perso, remuneration, self.directeur):
+            self.assertEqual(self.api(user).get(self.URL).status_code, 200, user)
+        for suite in ("", "export/"):
+            self.assertEqual(self.api(self.attache).get(self.URL + suite).status_code, 403)
+        self.assertEqual(
+            self.api(self.personnel).get(self.URL, {"mois": "2026-13"}).status_code, 400
+        )
+
+
+class EngagementTests(Base):
+    """A3: hiring an intern."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        categorie = Categorie.objects.create(code="ZA", nom="Z", rang=90, date_ouverture=D2015)
+        grade = Grade.objects.create(code="ZA1", nom="Z 1", categorie=categorie, rang=90,
+                                     date_ouverture=D2015)  # fmt: skip
+        cls.echelon = Echelon.objects.create(grade=grade, numero=1, date_ouverture=D2015)
+
+    def engager(self, stage, debut=None, user=None, **changes):
+        return self.api(user or self.attache).post("/api/agents/", {
+            "matricule": "AR/9001/26", "nom": "Kalala", "sexe": "F",
+            "date_naissance": "2002-05-04", "lieu_naissance": "Kananga",
+            "contrat": {"type_contrat": self.cdi.pk, "date_debut": debut or jour(0)},
+            "affectation": {"unite": self.bcar.pk, "fonction": self.f_atb.pk},
+            "classement": {"echelon": self.echelon.pk}, "stagiaire": stage.stagiaire_id, **changes,
+        }, format="json")  # fmt: skip
+
+    def test_prefill_for_those_who_hire(self):
+        stage = self.stage(fin=jour(-1))
+        stage.stagiaire.telephone = "+243 810 000 111"
+        stage.stagiaire.save()
+        url = f"{URL}{stage.stagiaire_id}/engagement/"
+        data = self.api(self.attache).get(url).json()
+        self.assertEqual((data["nom"], data["telephone"], data["dernier_jour"]),
+                         ("Kalala", "+243 810 000 111", jour(-1).isoformat()))  # fmt: skip
+        for user in (self.personnel, self.directeur):
+            self.assertEqual(self.api(user).get(url).status_code, 403)
+
+    def test_both_files_linked_once(self):
+        stage = self.stage(fin=jour(-1))
+        response = self.engager(stage)
+        self.assertEqual(response.status_code, 201, response.content)
+        agent = response.json()
+        self.assertEqual(agent["stagiaire"], stage.stagiaire_id)
+        fiche = self.api(self.personnel).get(f"{URL}{stage.stagiaire_id}/").json()
+        self.assertEqual(fiche["agent"], {"id": agent["id"], "matricule": "AR/9001/26"})
+        encore = self.engager(stage, matricule="AR/9002/26")
+        self.assertEqual(encore.json(), {"stagiaire": [services.ENGAGE_DEJA]})
+        self.assertFalse(Agent.objects.filter(matricule="AR/9002/26").exists())
+        url = f"{URL}{stage.stagiaire_id}/"
+        self.assertEqual(self.api(self.attache).get(f"{url}engagement/").status_code, 400)
+        nouveau = self.api(self.personnel).post(
+            f"{url}stages/", self.donnees_stage(jour(10), jour(20)), format="json"
+        )
+        self.assertEqual(nouveau.status_code, 400)
+
+    def test_the_contract_starts_after_the_last_validated_internship(self):
+        stage = self.stage(fin=jour(5))
+        self.stage(jour(50), jour(60), stagiaire=stage.stagiaire, statut=S.REJETEE)
+        response = self.engager(stage, jour(5))
+        self.assertIn("après le dernier jour", response.json()["contrat"]["date_debut"][0])
+        self.assertFalse(Agent.objects.filter(matricule="AR/9001/26").exists())
+        self.assertEqual(self.engager(stage, jour(6)).status_code, 201)
+
+    def test_nothing_is_linked_when_the_hiring_is_refused(self):
+        stage = self.stage(fin=jour(-1))
+        self.assertEqual(self.engager(stage, nom="").status_code, 400)
+        stage.stagiaire.refresh_from_db()
+        self.assertIsNone(stage.stagiaire.agent)
+
+    def test_refused_while_an_internship_or_a_change_is_pending(self):
+        soumis = self.stage(fin=jour(-1), statut=S.SOUMISE)
+        self.assertEqual(self.engager(soumis).json(),
+                         {"stagiaire": [services.ENGAGEMENT_EN_ATTENTE]})  # fmt: skip
+        prolonge = self.stage(fin=jour(-1), nom="Prolongé")
+        self.changer(prolonge, jour(9), valider=False)
+        self.assertEqual(self.engager(prolonge).status_code, 400)
+
+    def test_a_contract_moved_back_stops_the_circuit(self):
+        stage = self.stage(fin=jour(5))
+        agent = Agent.objects.get(pk=self.engager(stage, jour(6)).json()["id"])
+        contrat = agent.contrats.get()
+        self.assertEqual(services.verifier_stage(contrat.operation), [])
+        Contrat.objects.filter(pk=contrat.pk).update_audited(None, date_debut=jour(5))
+        self.assertIn("après le dernier jour", services.verifier_stage(contrat.operation)[0])
 
 
 class ListeTests(Base):

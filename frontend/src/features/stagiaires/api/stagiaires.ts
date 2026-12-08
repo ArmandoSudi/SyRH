@@ -152,6 +152,41 @@ export interface PageStages {
   results: Stage[]
 }
 
+/** One line of « Primes du mois » (D16); amounts in USD. */
+export interface LignePrime {
+  stage: number
+  stagiaire: number
+  stagiaire_nom: string
+  type_nom: string
+  unite_nom: string
+  /** The days counted in the month. */
+  du: string
+  au: string
+  jours: number
+  prime: string
+  montant: string
+}
+
+export interface PrimesDuMois {
+  /** YYYY-MM. */
+  mois: string
+  debut: string
+  fin: string
+  /** Calendar days of the month. */
+  jours: number
+  lignes: LignePrime[]
+  total: string
+}
+
+/** What fills in « Engager un agent » (D17). */
+export interface EngagementStagiaire extends Identite {
+  id: number
+  nom_complet: string
+  date_naissance: string
+  /** The last day of their last validated internship. */
+  dernier_jour: string | null
+}
+
 const BASE = '/api/stagiaires/'
 const stageUrl = (stage: Pick<Stage, 'id' | 'stagiaire'>) =>
   `${BASE}${stage.stagiaire}/stages/${stage.id}/`
@@ -176,6 +211,21 @@ export function fetchDoublons(nom: string, date_naissance: string): Promise<Doub
 
 export function fetchEtablissements(): Promise<string[]> {
   return request<string[]>(`${BASE}etablissements/`)
+}
+
+export function fetchEngagement(id: number): Promise<EngagementStagiaire> {
+  return request<EngagementStagiaire>(`${BASE}${id}/engagement/`)
+}
+
+const moisQuery = (mois: string | null) => (mois ? `?mois=${mois}` : '')
+
+export function fetchPrimes(mois: string | null): Promise<PrimesDuMois> {
+  return request<PrimesDuMois>(`${BASE}primes/${moisQuery(mois)}`)
+}
+
+/** The Excel file, a plain link: the session cookie goes with it. */
+export function exportPrimesUrl(mois: string | null): string {
+  return `${BASE}primes/export/${moisQuery(mois)}`
 }
 
 // Every write answers with the intern's page.

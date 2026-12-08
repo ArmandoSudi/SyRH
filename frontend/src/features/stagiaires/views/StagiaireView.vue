@@ -46,6 +46,14 @@ const error = ref<string | null>(null)
 const peutIdentite = computed(
   () => auth.can('stagiaires.change_stagiaire') || auth.can('stagiaires.corriger_identite'),
 )
+/** D18: once, with nothing waiting for validation. */
+const peutEngager = computed(
+  () =>
+    auth.can('agents.add_agent') &&
+    !!stagiaire.value &&
+    !stagiaire.value.agent &&
+    !stagiaire.value.stages.some((s) => s.statut === 'soumis' || enAttente(s)),
+)
 const peutChanger = computed(() => auth.can('stagiaires.change_stage'))
 
 async function charger() {
@@ -195,6 +203,16 @@ const identite = computed(() => {
             text
             data-test="stagiaire-corriger"
             @click="ouvrir('identite')"
+          />
+          <Button
+            v-if="peutEngager"
+            as="router-link"
+            :to="{ name: 'agents-nouveau', query: { stagiaire: String(stagiaire.id) } }"
+            label="Engager"
+            icon="pi pi-user-plus"
+            size="small"
+            class="engager"
+            data-test="stagiaire-engager"
           />
         </div>
         <Message
@@ -412,6 +430,11 @@ const identite = computed(() => {
 
 .titre {
   margin: 0 0 var(--sy-space-4);
+}
+
+.engager {
+  margin-left: auto;
+  text-decoration: none;
 }
 
 .engage {

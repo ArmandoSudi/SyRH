@@ -93,6 +93,7 @@ class AgentApiTests(TestCase):
                 "nationalite": "Congolaise",
                 "statut": "sans_contrat",
                 "statut_libelle": "Sans contrat",
+                "stagiaire": None,
                 "affectation_actuelle": None,
                 "classement_actuel": None,
                 "cree_par": None,

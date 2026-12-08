@@ -198,14 +198,26 @@ function enregistre(stagiaire: Stagiaire, soumis: boolean) {
         data-test="stages-effacer"
         @click="effacer"
       />
-      <Button
-        v-if="auth.can('stagiaires.add_stagiaire')"
-        label="Ajouter un stagiaire"
-        icon="pi pi-plus"
-        class="ajouter"
-        data-test="stages-ajouter"
-        @click="dialogue = true"
-      />
+      <div class="ajouter">
+        <Button
+          v-if="auth.can('stagiaires.view_primes')"
+          as="router-link"
+          :to="{ name: 'stagiaires-primes' }"
+          label="Primes du mois"
+          icon="pi pi-dollar"
+          severity="secondary"
+          outlined
+          class="lien-bouton"
+          data-test="stages-primes"
+        />
+        <Button
+          v-if="auth.can('stagiaires.add_stagiaire')"
+          label="Ajouter un stagiaire"
+          icon="pi pi-plus"
+          data-test="stages-ajouter"
+          @click="dialogue = true"
+        />
+      </div>
     </div>
 
     <p class="sy-muted resume" data-test="stages-compte">{{ compte }}</p>
@@ -305,7 +317,14 @@ function enregistre(stagiaire: Stagiaire, soumis: boolean) {
 }
 
 .ajouter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-3);
   margin-left: auto;
+}
+
+.lien-bouton {
+  text-decoration: none;
 }
 
 .resume {

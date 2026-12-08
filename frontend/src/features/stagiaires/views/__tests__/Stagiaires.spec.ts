@@ -14,6 +14,7 @@ import * as validations from '@/features/validations/api/validations'
 import { ApiError } from '@/shared/utils/http'
 
 import AttestationView from '../AttestationView.vue'
+import PrimesView from '../PrimesView.vue'
 import StagiairesView from '../StagiairesView.vue'
 import StagiaireView from '../StagiaireView.vue'
 import { stage, stagiaire } from './donnees'
@@ -28,6 +29,7 @@ vi.mock('@/features/stagiaires/api/stagiaires', async (original) => ({
   corrigerStagiaire: vi.fn<typeof api.corrigerStagiaire>(),
   corrigerStage: vi.fn<typeof api.corrigerStage>(),
   changerFin: vi.fn<typeof api.changerFin>(),
+  fetchPrimes: vi.fn<typeof api.fetchPrimes>(),
   etablirAttestation: vi.fn<typeof api.etablirAttestation>(),
   annulerStage: vi.fn<typeof api.annulerStage>(),
   retirerDocument: vi.fn<typeof api.retirerDocument>(),
@@ -58,6 +60,8 @@ async function monter(vue: Component, permissions = ECRIT, path = '/stagiaires/3
         name: 'stagiaires-attestation',
         component: vide,
       },
+      { path: '/stagiaires/primes', name: 'stagiaires-primes', component: vide },
+      { path: '/agents/nouveau', name: 'agents-nouveau', component: vide },
       { path: '/agents/:id', name: 'agents-fiche', component: vide },
     ],
   })
@@ -282,6 +286,21 @@ describe('StagiaireView', () => {
     }
   })
 
+  it('offers « Engager » to those who hire, once nothing waits', async () => {
+    const droit = ['agents.add_agent']
+    const lien = (await monter(StagiaireView, droit)).wrapper.get('[data-test="stagiaire-engager"]')
+    expect(lien.attributes('href')).toBe('/agents/nouveau?stagiaire=3')
+    for (const changes of [
+      { agent: { id: 9, matricule: 'AR/0009/26' } },
+      { stages: [stage({ changements: [changement('soumise')] })] },
+      { stages: [stage({ statut: 'soumis' })] },
+    ]) {
+      vi.mocked(api.fetchStagiaire).mockResolvedValue(stagiaire(changes))
+      const { wrapper } = await monter(StagiaireView, droit)
+      expect(wrapper.find('[data-test="stagiaire-engager"]').exists()).toBe(false)
+    }
+  })
+
   it('withdraws a document with a reason', async () => {
     const document: api.DocumentStagiaire = {
       id: 4, titre: 'Convention', nom_original: 'c.pdf', type_mime: 'application/pdf',
@@ -335,5 +354,27 @@ describe('AttestationView', () => {
     const { wrapper } = await monter(AttestationView, [], PATH)
     expect(wrapper.find('[data-test="attestation-absente"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="attestation-imprimer"]').exists()).toBe(false)
+  })
+})
+
+describe('PrimesView', () => {
+  it('lists the month with its total, and changes month', async () => {
+    vi.mocked(api.fetchPrimes).mockImplementation(async (mois) => ({
+      mois: mois ?? '2026-01', debut: '2026-01-01', fin: '2026-01-31', jours: 31, total: '70.97',
+      lignes: [{
+        stage: 5, stagiaire: 3, stagiaire_nom: 'Kalala Grâce', type_nom: 'Stage académique',
+        unite_nom: 'Service juridique', du: '2026-01-10', au: '2026-01-31', jours: 22,
+        prime: '100.00', montant: '70.97',
+      }],
+    })) // prettier-ignore
+    const { wrapper } = await monter(PrimesView, [], '/stagiaires/primes')
+    expect(wrapper.get('[data-test="primes"]').text()).toMatch(/70,97\sUSD/)
+    expect(wrapper.get('[data-test="primes-total"]').text()).toMatch(/Total : 70,97\sUSD/)
+    await wrapper.get('[data-test="primes-suivant"]').trigger('click')
+    await flushPromises()
+    expect(api.fetchPrimes).toHaveBeenLastCalledWith('2026-02')
+    expect(wrapper.get('[data-test="primes-export"]').attributes('href')).toBe(
+      '/api/stagiaires/primes/export/?mois=2026-02',
+    )
   })
 })

@@ -20,6 +20,8 @@ export interface Engagement {
   }
   affectation: { unite: number | null; fonction: number | null }
   classement: { echelon: number | null }
+  /** The intern this agent was (interns D17). */
+  stagiaire?: number
 }
 
 /** Hires an agent, all or nothing; answers the new agent (D2, D5). */

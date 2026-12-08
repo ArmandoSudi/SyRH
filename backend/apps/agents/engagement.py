@@ -15,6 +15,8 @@ from rest_framework.permissions import BasePermission
 
 from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import Echelon, Fonction, TypeContrat, UniteOrganisationnelle
+from apps.stagiaires import services as stagiaires
+from apps.stagiaires.models import Stagiaire
 
 from .models import Affectation, Agent, Classement, Contrat, Coordonnees
 from .validation import ouvrir_engagement
@@ -70,6 +72,10 @@ class EngagementSerializer(serializers.Serializer):
     contrat = ContratSection()
     affectation = AffectationSection()
     classement = ClassementSection()
+    # The intern this agent was (interns D17).
+    stagiaire = serializers.PrimaryKeyRelatedField(
+        queryset=Stagiaire.objects.all(), required=False, allow_null=True, default=None
+    )
 
 
 def coordonnees_saisies(data: dict | None) -> bool:
@@ -148,6 +154,15 @@ def engager(data: dict, auteur) -> Agent:
                        echelon=data["classement"]["echelon"], **authors),
             errors, "classement", save=positions,
         )  # fmt: skip
+        stagiaire = data.get("stagiaire")
+        if stagiaire is not None:
+            stagiaire = stagiaires.verrouiller(stagiaire.pk)
+            if refus := stagiaires.refus_engagement(stagiaire):
+                errors["stagiaire"] = [refus]
+            elif refus := stagiaires.contrat_trop_tot(stagiaire, debut):
+                errors.setdefault("contrat", {}).setdefault("date_debut", []).append(refus)
+            elif not errors:
+                stagiaires.lier_agent(stagiaire, agent, auteur)
         if errors:
             raise serializers.ValidationError(errors)  # leaving atomic() rolls everything back
     return agent

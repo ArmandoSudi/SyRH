@@ -155,7 +155,9 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
             "type_suspension", "operation", "reprise__operation"
         )
         # Exit D8 and the forecast (retirement forecast D12): the exit read without a query.
-        return queryset.select_related("coordonnees", "sortie__operation").prefetch_related(
+        return queryset.select_related(
+            "coordonnees", "sortie__operation", "stagiaire"
+        ).prefetch_related(
             Prefetch("contrats", queryset=contrats),
             Prefetch("suspensions", queryset=suspensions),
             Prefetch("conjoints", queryset=conjoints),
