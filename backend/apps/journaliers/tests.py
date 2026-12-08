@@ -3,11 +3,13 @@ actions shared with the interns' register are also covered by apps.stagiaires.te
 
 from datetime import date, timedelta
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.db import OperationalError, connection, connections, transaction
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from openpyxl import load_workbook
 from rest_framework.test import APIClient
@@ -667,3 +669,22 @@ class AccesTests(Base):
         autre = self.engagement(nom="Autre")
         url = f"{URL}{autre.journalier_id}/documents/{document.pk}/fichier/"
         self.assertEqual(api.get(url).status_code, 404)
+
+
+class DemoTests(TestCase):
+    @override_settings(DEBUG=True)
+    def test_day_labourers_once(self):
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        for _ in range(2):
+            call_command("create_demo_journaliers", stdout=StringIO())
+            engagements = Engagement.objects.complets()
+            self.assertEqual(
+                sorted(e.statut for e in engagements), ["en_cours", "en_cours", "soumis", "termine"]
+            )
+        self.assertEqual(ReleveJournaliers.objects.get().mois, mois(1))
+        self.assertEqual([li.jours for li in jours.corrections(mois(0))], [1])
+
+    def test_refused_without_debug(self):
+        with self.assertRaises(CommandError):
+            call_command("create_demo_journaliers", stdout=StringIO())
