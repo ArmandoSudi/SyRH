@@ -3,6 +3,15 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-08
+
+- Monthly attendance report (roadmap 5.7): « Présences » in the menu shows each month's expected,
+  present and absent days by agent and by service, Monday to Friday without holidays, with the
+  absenteeism rate. Always live, with an Excel file and an A4 landscape printout.
+- Absence types have a « Compte dans l'absentéisme » setting, ticked at first for maladie, absence
+  autorisée and absence injustifiée, and editable at any time. Run `migrate`.
+<!-- commits: 9d551fb 8bb4247 b4e9e50 6e952fc -->
+
 ## 2026-12-07
 
 - Public holidays: a dated « Jours fériés » tab in Référentiels, every year or one year only,
