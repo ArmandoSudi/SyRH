@@ -10,6 +10,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Journaliers', permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'journaliers/jours',
+    name: 'journaliers-jours',
+    component: () => import('./views/JoursView.vue'),
+    meta: { title: 'Jours prestés', permission: 'journaliers.view_montants' },
+  },
+  {
     path: 'journaliers/:id(\\d+)',
     name: 'journaliers-fiche',
     component: () => import('./views/JournalierView.vue'),

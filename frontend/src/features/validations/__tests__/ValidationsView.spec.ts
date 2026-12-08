@@ -75,6 +75,7 @@ async function mountView(component: object = ValidationsView) {
       { path: '/', component: { template: '<div />' } },
       { path: '/agents/:id', name: 'agents-fiche', component: { template: '<div />' } },
       { path: '/stagiaires/:id', name: 'stagiaires-fiche', component: { template: '<div />' } },
+      { path: '/journaliers/jours', name: 'journaliers-jours', component: { template: '<div />' } },
       { path: '/journaliers/:id', name: 'journaliers-fiche', component: { template: '<div />' } },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
       { path: '/paie', name: 'agents-absences-paie', component: { template: '<div />' } },

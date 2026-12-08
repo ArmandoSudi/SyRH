@@ -1,3 +1,4 @@
+import type { Releve } from '@/features/agents/api/absencesPaie'
 import type {
   Changement,
   Doublon,
@@ -20,6 +21,8 @@ export interface Engagement extends Periode {
   tache: string
   /** USD a day; the key is absent for those who do not read the amounts (D18). */
   taux?: string
+  /** The days worked so far, absent for the same readers. */
+  jours_prestes?: number
 }
 
 export type EngagementFiche = Engagement & PeriodeFiche
@@ -149,4 +152,91 @@ export function retirerDocument(id: number, document: number, motif: string): Pr
 
 export function documentUrl(id: number, document: number): string {
   return `${BASE}${id}/documents/${document}/fichier/`
+}
+
+/** A validated engagement on a day labourer's row of the grid (D9). */
+export interface EngagementGrille {
+  id: number
+  tache: string
+  unite_nom: string
+  taux: string
+  debut: string
+  fin: string
+  /** The days open to ticking; none when `au` comes before `du`. */
+  du: string
+  au: string
+  /** The days worked in the month. */
+  jours: string[]
+}
+
+export interface LigneGrille {
+  id: number
+  nom: string
+  engagements: EngagementGrille[]
+}
+
+/** A line of the statement (D11); in corrections, plus or minus days (D13). */
+export interface LigneReleve {
+  engagement: number
+  /** YYYY-MM. */
+  mois: string
+  nom: string
+  service: string
+  tache: string
+  jours: number
+  taux: string
+  montant: string
+}
+
+/** « Jours prestés » (D9, D11 to D14). */
+export interface MoisJournaliers {
+  mois: string
+  jours_feries: { date: string; nom: string }[]
+  peut_saisir: boolean
+  journaliers: LigneGrille[]
+  releve: Releve | null
+  /** The lines are those of the submitted statement. */
+  fige: boolean
+  /** Why the month cannot be submitted now; empty when it can. */
+  blocage: string
+  peut_soumettre: boolean
+  lignes: LigneReleve[]
+  corrections: LigneReleve[]
+  total_jours: number
+  total: string
+}
+
+export interface JourChange {
+  journalier: number
+  jour: string
+  preste: boolean
+}
+
+/** The refusals of a save: then nothing is saved. */
+export interface RefusJours {
+  journalier: number
+  nom: string
+  erreurs: string[]
+}
+
+const moisQuery = (mois: string | null) => (mois ? `?mois=${mois}` : '')
+
+export function fetchJours(mois: string | null): Promise<MoisJournaliers> {
+  return request<MoisJournaliers>(`${BASE}jours/${moisQuery(mois)}`)
+}
+
+export function enregistrerJours(
+  mois: string,
+  changements: JourChange[],
+): Promise<MoisJournaliers> {
+  return request<MoisJournaliers>(`${BASE}jours/`, { method: 'POST', body: { mois, changements } })
+}
+
+export function soumettreReleve(mois: string): Promise<MoisJournaliers> {
+  return request<MoisJournaliers>(`${BASE}jours/soumettre/`, { method: 'POST', body: { mois } })
+}
+
+/** The Excel file, a plain link: the session cookie goes with it. */
+export function exportJoursUrl(mois: string | null): string {
+  return `${BASE}jours/export/${moisQuery(mois)}`
 }

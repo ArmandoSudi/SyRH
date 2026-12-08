@@ -70,7 +70,9 @@ class OperationSerializer(serializers.ModelSerializer):
 
     def get_mois(self, operation) -> str | None:
         """The month of an absence statement, which has no agent (days of absence for pay D8)."""
-        releve = getattr(operation, "releve_absences", None)
+        releve = getattr(operation, "releve_absences", None) or getattr(
+            operation, "releve_journaliers", None
+        )
         return releve.mois.strftime("%Y-%m") if releve else None
 
     def get_stagiaire(self, operation) -> dict | None:

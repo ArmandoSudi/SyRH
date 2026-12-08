@@ -3,11 +3,17 @@ actions shared with the interns' register are also covered by apps.stagiaires.te
 
 from datetime import date, timedelta
 from decimal import Decimal
+from io import BytesIO
 
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import OperationalError, connection, connections, transaction
 from django.utils import timezone
+from openpyxl import load_workbook
 from rest_framework.test import APIClient
 
+from apps.agents import releves
+from apps.agents.jours_paie import fin_du_mois, mois_suivant
 from apps.agents.models import Agent
 from apps.agents.test_access import member
 from apps.audit.models import EntreeAudit
@@ -18,8 +24,18 @@ from apps.validations.models import Operation, RegleApprobation
 from apps.validations.models import StatutOperation as S
 from apps.validations.testing import D2015, Hierarchie, unite
 
-from .models import ENGAGEMENT_FIGE, TAUX_POSITIF, DocumentJournalier, Engagement, Journalier
-from .services import registre
+from . import jours
+from .models import (
+    ENGAGEMENT_FIGE,
+    RELEVE_FIGE,
+    TAUX_POSITIF,
+    DocumentJournalier,
+    Engagement,
+    Journalier,
+    JourPreste,
+    ReleveJournaliers,
+)
+from .services import JOURS_PRESTES, registre
 
 URL = "/api/journaliers/"
 JOUR = timedelta(days=1)
@@ -27,6 +43,14 @@ JOUR = timedelta(days=1)
 
 def jour(n: int) -> date:
     return timezone.localdate() + n * JOUR
+
+
+def mois(n: int) -> date:
+    """The first day of the month n months ago."""
+    premier = timezone.localdate().replace(day=1)
+    for _ in range(n):
+        premier = (premier - JOUR).replace(day=1)
+    return premier
 
 
 class Base(Hierarchie):
@@ -78,6 +102,17 @@ class Base(Hierarchie):
         if valider:
             circuit.valider(changement.operation, self.chef_perso)
         return changement
+
+    def cocher(self, engagement, *dates, preste=True):
+        """Tick or untick days; what was refused."""
+        changements = {engagement.journalier_id: dict.fromkeys(dates, preste)}
+        return jours.enregistrer(changements, self.personnel)
+
+    def transmettre(self, debut, *, valider=True) -> ReleveJournaliers:
+        releve = jours.soumettre(debut, self.personnel)
+        if valider:
+            circuit.valider(releve.operation, self.chef_perso)
+        return releve
 
     def url(self, engagement, suite=""):
         return f"{URL}{engagement.journalier_id}/engagements/{engagement.pk}/{suite}"
@@ -231,6 +266,232 @@ class RegistreTests(Base):
             self.assertEqual(data["nom"], user.username)
 
 
+class JoursTests(Base):
+    """A2: the days worked, and what they close in the register (D5, D6)."""
+
+    def poster(self, engagement, *changements, debut=None):
+        return self.api(self.personnel).post(f"{URL}jours/", {
+            "mois": f"{debut or mois(1):%Y-%m}",
+            "changements": [
+                {"journalier": engagement.journalier_id, "jour": jour_, "preste": preste}
+                for jour_, preste in changements
+            ],
+        }, format="json")  # fmt: skip
+
+    def test_ticked_unticked_and_ticked_again(self):
+        engagement = self.engagement(mois(2), jour(30))
+        a, b = mois(1), mois(1) + 4 * JOUR
+        data = self.poster(engagement, (a, True), (b, True)).json()
+        rangee = data["journaliers"][0]["engagements"][0]
+        self.assertEqual(rangee["jours"], [a.isoformat(), b.isoformat()])
+        self.assertEqual((rangee["du"], rangee["au"]),
+                         (a.isoformat(), fin_du_mois(a).isoformat()))  # fmt: skip
+        self.assertEqual((data["total_jours"], data["total"]), (2, "15.00"))
+        self.assertEqual(self.poster(engagement, (a, False)).json()["total"], "7.50")
+        self.poster(engagement, (a, False), (b, True))  # already so: nothing more in the audit log
+        self.assertEqual(self.poster(engagement, (a, True)).json()["total"], "15.00")
+        entrees = EntreeAudit.objects.filter(table__model="jourpreste")
+        self.assertEqual(sorted(e.action for e in entrees),
+                         ["creation"] * 2 + ["modification"] * 2)  # fmt: skip
+        with self.assertRaisesMessage(PermissionError, NEVER_DELETED):
+            JourPreste.objects.first().delete()
+
+    def test_a_refused_day_saves_nothing(self):
+        bon = self.engagement(mois(1), jour(10))
+        for autre, refuse in (
+            (self.engagement(mois(1) + 3 * JOUR, jour(10), nom="Tard"), mois(1) + 2 * JOUR),
+            (self.engagement(mois(1), nom="Brouillon", statut=S.BROUILLON), mois(1)),
+            (self.engagement(mois(1), nom="Soumis", statut=S.SOUMISE), mois(1)),
+        ):
+            with self.subTest(autre.journalier.nom):
+                api = self.api(self.personnel)
+                corps = {"mois": f"{mois(1):%Y-%m}", "changements": [
+                    {"journalier": bon.journalier_id, "jour": mois(1), "preste": True},
+                    {"journalier": autre.journalier_id, "jour": refuse, "preste": True},
+                ]}  # fmt: skip
+                response = api.post(f"{URL}jours/", corps, format="json")
+                self.assertEqual(response.status_code, 400)
+                refus = response.json()["journaliers"]
+                self.assertEqual([r["nom"] for r in refus], [autre.journalier.nom])
+                self.assertFalse(JourPreste.objects.exists())
+
+    def test_up_to_today(self):
+        engagement = self.engagement(jour(-1), jour(10))
+        self.assertEqual(self.cocher(engagement, jour(0)), {})
+        refus = self.cocher(engagement, jour(-1), jour(1))
+        self.assertIn("n'est pas encore passé", refus[engagement.journalier_id][0])
+        self.assertEqual(JourPreste.objects.count(), 1)
+
+    def test_the_days_are_those_of_the_month(self):
+        engagement = self.engagement(mois(2), jour(10))
+        response = self.poster(engagement, (mois(2), True))
+        self.assertEqual(response.json(), {"changements": ["Les jours doivent être dans le mois."]})
+        self.assertEqual(self.poster(engagement).status_code, 400)
+
+    def test_sundays_and_holidays_are_open(self):
+        engagement = self.engagement(mois(1), jour(10))
+        tous = [mois(1) + n * JOUR for n in range(fin_du_mois(mois(1)).day)]
+        self.assertEqual(self.cocher(engagement, *tous), {})
+        self.assertEqual(jours.lignes_du_mois(mois(1))[0].jours, len(tous))
+
+    def test_an_end_before_a_day_worked_is_refused_and_so_is_the_cancellation(self):
+        engagement = self.engagement(jour(-10), jour(20))
+        self.cocher(engagement, jour(-5))
+        api = self.api(self.personnel)
+        url = self.url(engagement, "changements/")
+        response = api.post(url, {"date_fin": jour(-6), "motif": "x"})
+        self.assertIn("déjà presté", response.json()["date_fin"][0])
+        annulation = self.url(engagement, "annulation/")
+        response = api.post(annulation, {"motif_annulation": "x"})
+        self.assertEqual(response.json(), {"non_field_errors": [JOURS_PRESTES]})
+        changement = self.changer(engagement, jour(-5), valider=False)
+        # The early end already closes the days after it.
+        self.assertIn(engagement.journalier_id, self.cocher(engagement, jour(-4)))
+        circuit.rejeter(changement.operation, self.chef_perso, "Pas encore")
+        self.assertEqual(self.cocher(engagement, jour(-4)), {})
+        self.cocher(engagement, jour(-5), jour(-4), preste=False)
+        response = api.post(annulation, {"motif_annulation": "x"})
+        self.assertEqual(response.status_code, 200)
+
+    def test_a_pending_extension_opens_no_day(self):
+        engagement = self.engagement(jour(-10), jour(-3))
+        changement = self.changer(engagement, jour(5), valider=False)
+        self.assertTrue(self.cocher(engagement, jour(-1)))
+        circuit.valider(changement.operation, self.chef_perso)
+        self.assertEqual(self.cocher(engagement, jour(-1)), {})
+
+
+class ReleveTests(Base):
+    """A2: the statement (D11 to D14)."""
+
+    def contenu(self, releve):
+        return [
+            (li.mois, li.nom, li.tache, li.jours, str(li.montant)) for li in releve.lignes.all()
+        ]
+
+    def test_two_rates_in_a_month_to_the_cent_then_frozen(self):
+        debut = mois(1)
+        premier = self.engagement(debut, debut + 9 * JOUR, taux="7.35")
+        second = self.engagement(debut + 10 * JOUR, jour(10), taux="8.15", tache="Peinture",
+                                 journalier=premier.journalier)  # fmt: skip
+        self.cocher(premier, *(debut + n * JOUR for n in (1, 2, 9, 10, 11)))
+        releve = self.transmettre(debut)
+        attendu = [(debut, "Mabiala", "Jardins", 3, "22.05"),
+                   (debut, "Mabiala", "Peinture", 2, "16.30")]  # fmt: skip
+        self.assertEqual(self.contenu(releve), attendu)
+        registre.corriger_identite(premier.journalier, {"nom": "Autre"}, self.chef_perso)
+        self.cocher(second, debut + 12 * JOUR)
+        self.assertEqual(self.contenu(releve), attendu)
+        data = self.api(self.personnel).get(f"{URL}jours/?mois={debut:%Y-%m}").json()
+        self.assertEqual((data["fige"], data["total"], data["releve"]["statut"]),
+                         (True, "38.35", "validee"))  # fmt: skip
+        self.assertEqual(len(data["journaliers"][0]["engagements"][1]["jours"]), 3)
+        for row in (releve, releve.lignes.first()):
+            with self.assertRaisesMessage(PermissionError, RELEVE_FIGE):
+                row.save()
+            with self.assertRaisesMessage(PermissionError, RELEVE_FIGE):
+                row.delete()
+
+    def test_validated_by_the_superior_in_the_order_of_the_months(self):
+        api = self.api(self.personnel)
+
+        def soumettre(debut):
+            return api.post(f"{URL}jours/soumettre/", {"mois": f"{debut:%Y-%m}"}, format="json")
+
+        self.assertEqual(soumettre(mois_suivant(mois(0))).json(),
+                         {"non_field_errors": [releves.MOIS_FUTUR]})  # fmt: skip
+        # A month without days is submitted too.
+        data = soumettre(mois(2)).json()
+        self.assertEqual((data["lignes"], data["total"], data["releve"]["statut"]),
+                         ([], "0.00", "soumise"))  # fmt: skip
+        self.assertEqual(soumettre(mois(1)).status_code, 400)
+        row = self.api(self.chef_perso).get("/api/validations/").json()[0]
+        self.assertEqual((row["type_libelle"], row["agent"], row["mois"]),
+                         ("Relevé des journaliers", None, f"{mois(2):%Y-%m}"))  # fmt: skip
+        url = f"/api/validations/{row['id']}/valider/"
+        self.assertEqual(api.post(url).status_code, 403)
+        self.assertEqual(self.api(self.chef_perso).post(url).status_code, 200)
+        for debut in (mois(3), mois(2), mois(0)):
+            self.assertEqual(soumettre(debut).status_code, 400)
+        self.assertEqual(soumettre(mois(1)).status_code, 201)
+
+    def test_a_rejected_one_is_kept_and_its_month_sent_again(self):
+        engagement = self.engagement(mois(1), jour(10))
+        self.cocher(engagement, mois(1))
+        rejete = self.transmettre(mois(1), valider=False)
+        circuit.rejeter(rejete.operation, self.chef_perso, "Un jour manque")
+        url = f"/api/validations/{rejete.operation_id}/soumettre/"
+        self.assertEqual(self.api(self.personnel).post(url).status_code, 400)
+        self.cocher(engagement, mois(1) + JOUR)
+        releve = self.transmettre(mois(1))
+        rejete.refresh_from_db()
+        self.assertTrue(rejete.remplace)
+        self.assertEqual([self.contenu(r)[0][3] for r in (rejete, releve)], [1, 2])
+
+    def test_a_late_change_comes_once_in_the_next_statement_at_its_own_rate(self):
+        debut = mois(3)
+        ancien = self.engagement(debut, debut + 9 * JOUR, taux="7.50")
+        nouveau = self.engagement(debut + 10 * JOUR, jour(10), taux="9", tache="Peinture",
+                                  journalier=ancien.journalier)  # fmt: skip
+        self.cocher(ancien, debut, debut + JOUR)
+        self.transmettre(debut)
+        self.cocher(ancien, debut, debut + JOUR, preste=False)
+        self.cocher(nouveau, debut + 12 * JOUR, mois(2))
+        releve = self.transmettre(mois(2))
+        self.assertEqual(self.contenu(releve), [
+            (debut, "Mabiala", "Jardins", -2, "-15.00"),
+            (debut, "Mabiala", "Peinture", 1, "9.00"),
+            (mois(2), "Mabiala", "Peinture", 1, "9.00"),
+        ])  # fmt: skip
+        self.assertEqual(self.contenu(self.transmettre(mois(1))), [])
+        # All its days withdrawn, a sent engagement may be cancelled: the correction stayed.
+        registre.annuler(ancien, "Erreur", self.personnel)
+        self.assertEqual(jours.corrections(mois(0)), [])
+
+    def test_a_month_before_the_first_statement_is_never_sent(self):
+        self.cocher(self.engagement(mois(3), jour(10)), mois(3))
+        self.transmettre(mois(2))
+        self.assertEqual(self.contenu(self.transmettre(mois(1))), [])
+
+    def test_the_excel_file_has_the_same_figures(self):
+        engagement = self.engagement(mois(2), jour(10), taux="7.35")
+        self.cocher(engagement, mois(2))
+        self.transmettre(mois(2))
+        self.cocher(engagement, mois(2), preste=False)
+        self.cocher(engagement, mois(1), mois(1) + JOUR)
+        self.transmettre(mois(1), valider=False)
+        response = self.api(self.personnel).get(f"{URL}jours/export/?mois={mois(1):%Y-%m}")
+        rows = list(load_workbook(BytesIO(response.content)).active.values)
+        self.assertEqual([(r[0], r[3] and r[3].date(), r[4], r[6]) for r in rows[2:-1]],
+                         [("Mabiala", mois(2), -1, -7.35),
+                          ("Mabiala", mois(1), 2, 14.7)])  # fmt: skip
+        self.assertEqual((rows[-1][4], rows[-1][6]), (1, 7.35))
+
+    def test_one_statement_under_concurrent_submissions(self):
+        """A second submission waits for the lock the first one holds until its commit."""
+        autre = connections.create_connection("default")
+        try:
+            with autre.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_lock(%s)", [jours.VERROU])
+            with self.assertRaises(OperationalError), transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("SET LOCAL lock_timeout = '200ms'")
+                self.transmettre(mois(1), valider=False)
+        finally:
+            autre.close()
+        self.assertFalse(ReleveJournaliers.objects.exists())
+        self.transmettre(mois(1), valider=False)
+        with self.assertRaises(ValidationError), transaction.atomic():
+            self.transmettre(mois(1), valider=False)
+        self.assertEqual(ReleveJournaliers.objects.count(), 1)
+
+    def test_the_agents_statement_is_apart(self):
+        self.cocher(self.engagement(mois(1), jour(10)), mois(1))
+        self.transmettre(mois(1))
+        self.assertEqual(releves.blocage(mois(3)), "")
+        self.assertEqual(releves.lignes_du_mois(mois(1)), [])
+
+
 class AccesTests(Base):
     """A4."""
 
@@ -252,6 +513,12 @@ class AccesTests(Base):
                 liste = api.get(URL).json()["results"]
                 self.assertEqual("taux" in fiche["engagements"][0], taux)
                 self.assertEqual("taux" in liste[0], taux)
+                self.assertEqual("jours_prestes" in fiche["engagements"][0], taux)
+                for url in (f"{URL}jours/", f"{URL}jours/export/"):
+                    self.assertEqual(api.get(url).status_code, 200 if taux else 403)
+                saisie = groupe.endswith("Administration du personnel")
+                for url in (f"{URL}jours/", f"{URL}jours/soumettre/"):
+                    self.assertEqual(api.post(url, {}).status_code, 400 if saisie else 403)
                 for champ in ("telephone", "courriel", "documents"):
                     self.assertEqual(champ in fiche, contact)
 
@@ -276,16 +543,26 @@ class AccesTests(Base):
 
     def test_the_audit_log_hides_the_rate_and_the_contact(self):
         self.api(self.personnel).post(URL, self.donnees(), format="json")
+        self.cocher(self.engagement(mois(1), jour(5), nom="Ilunga"), mois(1))
+        self.transmettre(mois(1))
         for user, visible in ((member("aud", "Auditeur"), False), (self.directeur, True)):
             champs = set()
-            for table in ("engagement", "journalier"):
-                entree = EntreeAudit.objects.get(table__app_label="journaliers",
-                                                 table__model=table)  # fmt: skip
+            for table in ("engagement", "journalier", "jourpreste", "lignejournalier"):
+                entree = EntreeAudit.objects.filter(table__app_label="journaliers",
+                                                    table__model=table).earliest("pk")  # fmt: skip
                 detail = self.api(user).get(f"/api/audit/entrees/{entree.pk}/").json()
                 champs |= {c["champ"] for c in detail["changements"]}
             with self.subTest(user.username):
                 self.assertLessEqual({"nom", "tache"}, champs)
-                for champ in ("taux", "telephone", "courriel"):
+                for champ in (
+                    "taux",
+                    "telephone",
+                    "courriel",
+                    "jour",
+                    "preste",
+                    "jours",
+                    "montant",
+                ):
                     self.assertEqual(champ in champs, visible, champ)
 
     def test_documents_are_encrypted_and_withdrawn(self):

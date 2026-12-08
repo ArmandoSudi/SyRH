@@ -28,6 +28,11 @@ CHAMPS_RESERVES: dict[tuple[str, str], tuple[set[str], str]] = {
         "journaliers.view_documentjournalier",
     ),
     ("journaliers", "engagement"): ({"taux"}, "journaliers.view_montants"),
+    ("journaliers", "jourpreste"): ({"jour", "preste"}, "journaliers.view_montants"),
+    ("journaliers", "lignejournalier"): (
+        {"jours", "taux", "montant"},
+        "journaliers.view_montants",
+    ),
 }
 
 SYSTEM_AUTHOR = "Système"

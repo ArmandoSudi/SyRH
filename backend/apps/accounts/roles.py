@@ -285,11 +285,11 @@ DIRECTION_JOURNALIERS_PERMISSIONS = MONTANTS_JOURNALIERS_READ_PERMISSIONS + (
 JOURNALIER_EDIT_PERMISSIONS = (
     tuple(
         f"journaliers.{action}_{model}"
-        for model in ("journalier", "engagement", "documentjournalier")
+        for model in ("journalier", "engagement", "documentjournalier", "jourpreste")
         for action in ("view", "add", "change")
     )
     + MONTANTS_JOURNALIERS_READ_PERMISSIONS
-    + ("journaliers.view_contact_journalier",)
+    + ("journaliers.view_contact_journalier", "journaliers.soumettre_releve")
 )
 
 # What the Gestion de carrière profiles edit on the agent record.

@@ -77,10 +77,11 @@ function actualiser(data: Journalier, summary: string) {
 }
 
 /** A validated engagement with no change waiting, of someone not hired since (D5, D16). */
-const peutFinir = (engagement: EngagementFiche) =>
-  peutAnnuler(engagement) && !journalier.value?.agent
-const peutAnnuler = (engagement: EngagementFiche) =>
+const peutFinir = (engagement: EngagementFiche) => stable(engagement) && !journalier.value?.agent
+const stable = (engagement: EngagementFiche) =>
   peutChanger.value && estValide(engagement) && !enAttente(engagement)
+/** Not once a day is worked (D6). */
+const peutAnnuler = (engagement: EngagementFiche) => stable(engagement) && !engagement.jours_prestes
 const peutCorriger = (engagement: EngagementFiche) =>
   peutChanger.value && modifiable(engagement.operation?.statut) && !journalier.value?.agent
 const peutSoumettre = (engagement: EngagementFiche) =>
@@ -161,7 +162,9 @@ async function soumettreEngagement(engagement: EngagementFiche) {
             </div>
             <div class="sy-muted">{{ e.unite_nom }}</div>
             <div v-if="e.taux" class="sy-num" data-test="engagement-taux">
-              Taux : {{ formatUsd(e.taux) }} par jour
+              Taux : {{ formatUsd(e.taux) }} par jour<template v-if="e.jours_prestes !== undefined"
+                >, jours prestés : {{ e.jours_prestes }}</template
+              >
             </div>
             <div v-if="e.operation?.dernier_motif" class="motif" data-test="engagement-rejet">
               Rejeté : « {{ e.operation.dernier_motif }} »

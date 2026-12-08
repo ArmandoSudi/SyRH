@@ -188,6 +188,17 @@ function enregistre(journalier: Journalier, soumis: boolean) {
       />
       <div class="ajouter">
         <Button
+          v-if="auth.can('journaliers.view_montants')"
+          as="router-link"
+          :to="{ name: 'journaliers-jours' }"
+          label="Jours prestés"
+          icon="pi pi-table"
+          severity="secondary"
+          outlined
+          class="lien-bouton"
+          data-test="journaliers-jours"
+        />
+        <Button
           v-if="auth.can('journaliers.add_journalier')"
           label="Ajouter un journalier"
           icon="pi pi-plus"

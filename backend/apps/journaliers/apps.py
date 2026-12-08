@@ -8,7 +8,9 @@ class JournaliersConfig(AppConfig):
     def ready(self):
         from apps.validations import services
 
+        from .jours import verifier_releve
         from .services import registre
 
-        if registre.verifier not in services.verifications:
-            services.verifications.append(registre.verifier)
+        for verification in (registre.verifier, verifier_releve):
+            if verification not in services.verifications:
+                services.verifications.append(verification)
