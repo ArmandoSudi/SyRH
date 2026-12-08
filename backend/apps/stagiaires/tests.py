@@ -3,13 +3,14 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.agents.models import Agent, Contrat
 from apps.agents.test_access import member
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import TypeStage
+from apps.referentiels.models import Cle, Parametre, TypeStage
 from apps.validations import services as circuit
 from apps.validations.models import Operation, RegleApprobation, TypeOperation
 from apps.validations.models import StatutOperation as S
@@ -23,6 +24,7 @@ from .models import (
     PRIME_POSITIVE,
     STAGE_FIGE,
     ChangementStage,
+    DocumentStagiaire,
     Stage,
     Stagiaire,
 )
@@ -410,6 +412,77 @@ class AccesTests(Base):
                 self.assertIn("nom", champs)
                 for champ in ("prime", "telephone", "courriel"):
                     self.assertEqual(champ in champs, visible, champ)
+
+
+class DocumentTests(Base):
+    """A4: the interns' documents (D11)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        if not Parametre.objects.filter(cle=Cle.TAILLE_MAX_PIECE).exists():
+            Parametre.objects.create(cle=Cle.TAILLE_MAX_PIECE, valeur=5, date_ouverture=D2015)
+
+    def deposer(self, stage, contenu=b"%PDF-1.4 convention", titre="Convention", user=None):
+        return self.api(user or self.personnel).post(
+            f"{URL}{stage.stagiaire_id}/documents/",
+            {"titre": titre, "fichier": SimpleUploadedFile("convention.pdf", contenu)},
+            format="multipart",
+        )
+
+    def test_encrypted_read_back_and_withdrawn(self):
+        stage = self.stage()
+        data = self.deposer(stage).json()["documents"][0]
+        self.assertEqual((data["titre"], data["nom_original"]), ("Convention", "convention.pdf"))
+        document = DocumentStagiaire.objects.get()
+        with open(document.fichier.storage.path(document.fichier.name), "rb") as stored:
+            self.assertNotIn(b"convention", stored.read())
+        url = f"{URL}{stage.stagiaire_id}/documents/{document.pk}/"
+        api = self.api(self.personnel)
+        response = api.get(f"{url}fichier/")
+        self.assertEqual(response.content, b"%PDF-1.4 convention")
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(api.post(f"{url}retrait/", {"motif": "Non"}).status_code, 400)
+        data = api.post(f"{url}retrait/", {"motif": "Mauvais stagiaire"}).json()["documents"][0]
+        self.assertTrue(data["retire"])
+        self.assertEqual(api.post(f"{url}retrait/", {"motif": "Encore une fois"}).status_code, 400)
+        with self.assertRaisesMessage(PermissionError, NEVER_DELETED):
+            document.delete()
+        autre = self.stage(nom="Autre")
+        url = f"{URL}{autre.stagiaire_id}/documents/{document.pk}/fichier/"
+        self.assertEqual(api.get(url).status_code, 404)
+
+    def test_refused_files(self):
+        stage = self.stage()
+        self.assertIn("fichier", self.deposer(stage, b"texte").json())
+        self.assertIn("fichier", self.deposer(stage, b"").json())
+        self.assertIn("titre", self.deposer(stage, titre=" ").json())
+
+    def test_who_reads_them(self):
+        stage = self.stage()
+        self.deposer(stage)
+        pk = DocumentStagiaire.objects.get().pk
+        entree = EntreeAudit.objects.get(table__model="documentstagiaire")
+        self.assertNotIn("Convention", entree.objet_libelle)
+        for groupe, lit in (
+            ("Administration du personnel", True),
+            ("Chef de service — Administration du personnel", True),
+            ("Direction RH", True),
+            ("Rémunération", False),
+            ("Gestion de carrière", False),
+            ("Auditeur", False),
+        ):
+            with self.subTest(groupe):
+                api = self.api(member(f"doc-{groupe}", groupe))
+                url = f"{URL}{stage.stagiaire_id}/"
+                self.assertEqual("documents" in api.get(url).json(), lit)
+                code = api.get(f"{url}documents/{pk}/fichier/").status_code
+                self.assertEqual(code, 200 if lit else 403)
+                if groupe in ("Direction RH", "Auditeur"):
+                    detail = api.get(f"/api/audit/entrees/{entree.pk}/").json()
+                    champs = {c["champ"] for c in detail["changements"]}
+                    self.assertEqual("titre" in champs, lit)
+        self.assertEqual(self.deposer(stage, user=self.directeur).status_code, 403)
 
 
 class ListeTests(Base):

@@ -257,15 +257,17 @@ ABSENCE_PAIE_READ_PERMISSIONS = ("agents.view_absences_paie",)
 RELEVE_ABSENCES_PERMISSIONS = ABSENCE_PAIE_READ_PERMISSIONS + ("agents.soumettre_releve_absences",)
 
 # Interns D19: Administration du personnel and its chef keep the register; the allowances are
-# read by them, Rémunération and the Direction RH; the phone and email by them and the Direction
-# RH. The identity of a validated intern is corrected by the chef or the Direction RH (D5).
+# read by them, Rémunération and the Direction RH; the phone, email and documents by them and the
+# Direction RH. The identity of a validated intern is corrected by the chef or the Direction RH
+# (D5).
 PRIMES_STAGE_READ_PERMISSIONS = ("stagiaires.view_primes",)
 CONTACT_STAGIAIRE_READ_PERMISSIONS = ("stagiaires.view_contact_stagiaire",)
+DOCUMENT_STAGIAIRE_READ_PERMISSIONS = ("stagiaires.view_documentstagiaire",)
 IDENTITE_STAGIAIRE_PERMISSIONS = ("stagiaires.corriger_identite",)
 STAGIAIRE_EDIT_PERMISSIONS = (
     tuple(
         f"stagiaires.{action}_{model}"
-        for model in ("stagiaire", "stage")
+        for model in ("stagiaire", "stage", "documentstagiaire")
         for action in ("view", "add", "change")
     )
     + PRIMES_STAGE_READ_PERMISSIONS
@@ -351,6 +353,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
         + CONTACT_STAGIAIRE_READ_PERMISSIONS
+        + DOCUMENT_STAGIAIRE_READ_PERMISSIONS
         + IDENTITE_STAGIAIRE_PERMISSIONS
     ),
 }

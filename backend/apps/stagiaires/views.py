@@ -12,9 +12,13 @@ PATCH /api/stagiaires/<id>/stages/<id>/             correct a draft or rejected 
 POST  .../stages/<id>/changements/                  a new last day, submitted at once (D6)
 PATCH .../stages/<id>/changements/<id>/             correct the last rejected one, submitted again
 POST  .../stages/<id>/annulation/                   cancel a validated internship (D7)
+GET   /api/stagiaires/<id>/documents/<id>/fichier/  the decrypted file (D11)
+POST  /api/stagiaires/<id>/documents/               add one (multipart: titre, fichier)
+POST  /api/stagiaires/<id>/documents/<id>/retrait/  withdraw a wrong one, with a reason
 
 Whoever opens Agents reads; the allowance comes with view_primes, the phone and email with
-view_contact_stagiaire: for everyone else the keys are absent.
+view_contact_stagiaire, the documents with view_documentstagiaire: for everyone else the keys
+are absent.
 """
 
 from datetime import date
@@ -28,6 +32,7 @@ from rest_framework.response import Response
 
 from apps.accounts.roles import module_permission
 from apps.agents.absence_views import AbsencePagination, drf
+from apps.agents.document_views import reponse_fichier
 from apps.agents.recherche import TAILLE_MAX, sans_accents, sous_unites
 from apps.agents.serializers import derniers_motifs, operation_json
 from apps.core.mixins import request_author
@@ -35,11 +40,12 @@ from apps.referentiels.models import TypeStage, UniteOrganisationnelle
 from apps.validations.serializers import nom_agent, nom_utilisateur
 
 from . import services
-from .models import ChangementStage, Stage, Stagiaire, StatutStage
+from .models import ChangementStage, DocumentStagiaire, Stage, Stagiaire, StatutStage
 
 REFUS = "Vous ne pouvez pas modifier le registre des stagiaires."
 REFUS_LECTURE = "Vous ne pouvez pas consulter le registre des stagiaires."
 CONTACT = "stagiaires.view_contact_stagiaire"
+DOCUMENTS = "stagiaires.view_documentstagiaire"
 PRIMES = "stagiaires.view_primes"
 LIEES = ("stagiaire", "type", "unite", "encadreur", "operation", "annule_par__agent")
 
@@ -53,7 +59,7 @@ class StagiairePermission(BasePermission):
             self.message = REFUS_LECTURE
             return False
         if request.method == "GET":
-            return True
+            return view.action != "fichier" or user.has_perm(DOCUMENTS)
         self.message = REFUS
         if view.action == "partial_update" and user.has_perm("stagiaires.corriger_identite"):
             return True
@@ -61,6 +67,8 @@ class StagiairePermission(BasePermission):
             "create": "add_stagiaire",
             "partial_update": "change_stagiaire",
             "ajouter": "add_stage",
+            "deposer": "add_documentstagiaire",
+            "retrait": "change_documentstagiaire",
         }.get(view.action, "change_stage")
         return user.has_perm(f"stagiaires.{droit}")
 
@@ -85,6 +93,11 @@ class ChangementWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = ChangementStage
         fields = ["date_fin", "motif"]
+
+
+class DepotSerializer(serializers.Serializer):
+    titre = serializers.CharField(max_length=150)
+    fichier = serializers.FileField(allow_empty_file=True)
 
 
 class DoublonsSerializer(serializers.Serializer):
@@ -175,6 +188,23 @@ def stagiaire_json(stagiaire: Stagiaire, user) -> dict:
         data["agent"] = {"id": stagiaire.agent_id, "matricule": stagiaire.agent.matricule}
     if user.has_perm(CONTACT):
         data |= {name: getattr(stagiaire, name) for name in services.CONTACT}
+    if user.has_perm(DOCUMENTS):
+        data["documents"] = [
+            {
+                "id": d.pk,
+                "titre": d.titre,
+                "nom_original": d.nom_original,
+                "type_mime": d.type_mime,
+                "taille": d.taille,
+                "date_creation": d.date_creation,
+                "cree_par_nom": nom_utilisateur(d.cree_par),
+                "retire": d.retire,
+                "motif_retrait": d.motif_retrait,
+                "date_retrait": d.date_retrait,
+                "retire_par_nom": nom_utilisateur(d.retire_par),
+            }
+            for d in stagiaire.documents.select_related("cree_par__agent", "retire_par__agent")
+        ]
     return data
 
 
@@ -282,6 +312,25 @@ class StagiaireViewSet(viewsets.ViewSet):
         return self.faire(services.annuler, self.stage(),
                           request.data.get("motif_annulation", ""),
                           request_author(request))  # fmt: skip
+
+    def document(self) -> DocumentStagiaire:
+        return get_object_or_404(
+            DocumentStagiaire, pk=self.kwargs["document_pk"], stagiaire_id=self.kwargs["pk"]
+        )
+
+    def deposer(self, request, pk=None):
+        stagiaire = self.stagiaire()
+        form = DepotSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        return self.faire(services.deposer, stagiaire, auteur=request_author(request),
+                          code=status.HTTP_201_CREATED, **form.validated_data)  # fmt: skip
+
+    def fichier(self, request, pk=None, document_pk=None):
+        return reponse_fichier(self.document(), request)
+
+    def retrait(self, request, pk=None, document_pk=None):
+        motif = request.data.get("motif", "")
+        return self.faire(self.document().retirer, motif, request_author(request))
 
     def doublons(self, request):
         params = DoublonsSerializer(data=request.query_params)

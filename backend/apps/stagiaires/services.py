@@ -8,15 +8,24 @@ apps.validations, which calls verifier_stage() each time.
 from datetime import date
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
+from apps.agents.documents import clean_original_name, lire_fichier
 from apps.agents.recherche import sans_accents
 from apps.referentiels.models import fr
 from apps.validations import services
 from apps.validations.models import EN_COURS, MODIFIABLES, Operation, StatutOperation, TypeOperation
 
-from .models import DEJA_ENGAGE, FIN_AVANT_DEBUT, ChangementStage, Stage, Stagiaire
+from .models import (
+    DEJA_ENGAGE,
+    FIN_AVANT_DEBUT,
+    ChangementStage,
+    DocumentStagiaire,
+    Stage,
+    Stagiaire,
+)
 
 IDENTITE = ("nom", "postnom", "prenom", "sexe", "date_naissance", "lieu_naissance", "nationalite")
 CONTACT = ("telephone", "courriel")
@@ -203,6 +212,31 @@ def annuler(stage: Stage, motif: str, auteur) -> Stage:
     stage.modifie_par = auteur
     stage.save(update_fields=["date_annulation", "motif_annulation", "annule_par"])
     return stage
+
+
+def deposer(stagiaire: Stagiaire, titre: str, fichier, auteur) -> DocumentStagiaire:
+    """D11: the checks of the agents' documents, then the encrypted file."""
+    content, mime = lire_fichier(fichier)
+    document = DocumentStagiaire(
+        stagiaire=stagiaire,
+        titre=titre.strip(),
+        nom_original=clean_original_name(getattr(fichier, "name", ""), mime),
+        type_mime=mime,
+        taille=len(content),
+        cree_par=auteur,
+        modifie_par=auteur,
+    )
+    document.full_clean(exclude=["fichier"])
+    try:
+        with transaction.atomic():
+            document.fichier.save("document", ContentFile(content), save=False)
+            document.save()
+    except Exception:
+        # No row, so no file.
+        if document.fichier.name:
+            document.fichier.storage.delete(document.fichier.name)
+        raise
+    return document
 
 
 def verifier_stage(operation: Operation) -> list[str]:

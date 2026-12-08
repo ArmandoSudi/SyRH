@@ -9,10 +9,14 @@ from .models import COMPTES, COORDONNEES, EntreeAudit
 SCOPES: dict[str, str] = {**MODULES, COMPTES: "Comptes", COORDONNEES: "Coordonnées"}
 
 # Fields shown only to readers with a permission: the birth dates of maternity leave
-# (maternity and sickness D6), the interns' contact details and allowances (interns D19).
+# (maternity and sickness D6), the interns' contact details, documents and allowances (interns D19).
 CHAMPS_RESERVES: dict[tuple[str, str], tuple[set[str], str]] = {
     ("agents", "absence"): ({"naissance", "naissance_prevue"}, "agents.view_naissance_absence"),
     ("stagiaires", "stagiaire"): ({"telephone", "courriel"}, "stagiaires.view_contact_stagiaire"),
+    ("stagiaires", "documentstagiaire"): (
+        {"titre", "fichier", "nom_original", "motif_retrait"},
+        "stagiaires.view_documentstagiaire",
+    ),
     ("stagiaires", "stage"): ({"prime"}, "stagiaires.view_primes"),
 }
 

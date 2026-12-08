@@ -16,9 +16,23 @@ from django.db.models import Case, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
-from apps.agents.models import EARLIEST_BIRTH, PHONE_HELP, PHONE_PATTERN, Agent, StatutAgent
+from apps.agents.models import (
+    DEJA_RETIRE,
+    DOCUMENT_FIXE,
+    DOCUMENT_TYPES_MIME,
+    EARLIEST_BIRTH,
+    MOTIF_COURT,
+    MOTIF_MIN,
+    PHONE_HELP,
+    PHONE_PATTERN,
+    RETRAIT_INCOHERENT,
+    Agent,
+    StatutAgent,
+    chemin_document,
+)
 from apps.agents.models import ferme_le as ferme
 from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
+from apps.core.storage import get_document_storage
 from apps.referentiels.models import fr
 from apps.validations.models import EN_COURS, StatutOperation
 
@@ -361,3 +375,76 @@ class ChangementStage(NonSupprimable, BaseModel):
             if old.operation.statut in (*EN_COURS, StatutOperation.VALIDEE):
                 raise ValidationError(CHANGEMENT_FIGE)
         super().save(**kwargs)
+
+
+class DocumentStagiaire(NonSupprimable, BaseModel):
+    """A scanned document of an intern (D11): optional, with a title, encrypted on disk as the
+    agents' are. A wrong one is withdrawn with a reason; nothing else changes."""
+
+    module = "agents"
+    FIXES = ("stagiaire_id", "titre", "fichier", "nom_original", "type_mime", "taille")
+
+    stagiaire = models.ForeignKey(
+        Stagiaire, verbose_name="stagiaire", on_delete=models.PROTECT, related_name="documents"
+    )
+    titre = models.CharField("titre", max_length=150)
+    fichier = models.FileField(
+        "fichier", storage=get_document_storage, upload_to=chemin_document, max_length=100
+    )
+    nom_original = models.CharField("nom du fichier déposé", max_length=150)
+    type_mime = models.CharField("format", max_length=30, choices=DOCUMENT_TYPES_MIME)
+    taille = models.PositiveIntegerField("taille (octets)")
+    retire = models.BooleanField("retiré", default=False)
+    motif_retrait = models.TextField("motif du retrait", blank=True)
+    date_retrait = models.DateTimeField("date du retrait", null=True, blank=True)
+    retire_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retiré par",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "document de stagiaire"
+        verbose_name_plural = "documents de stagiaire"
+        ordering = ["-date_creation", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    retire=False,
+                    motif_retrait="",
+                    date_retrait__isnull=True,
+                    retire_par__isnull=True,
+                )
+                | Q(retire=True, motif_retrait__regex=r"\S", date_retrait__isnull=False),
+                name="documentstagiaire_retrait_coherent",
+                violation_error_message=RETRAIT_INCOHERENT,
+            ),
+        ]
+
+    def __str__(self):
+        # The audit log shows it to readers who may not know the title (D19).
+        return f"Document de {self.stagiaire}"
+
+    def save(self, **kwargs):
+        if self.pk is not None:
+            old = DocumentStagiaire.objects.get(pk=self.pk)
+            if any(getattr(old, name) != getattr(self, name) for name in self.FIXES):
+                raise ValidationError(DOCUMENT_FIXE)
+        super().save(**kwargs)
+
+    def retirer(self, motif: str, auteur) -> None:
+        if self.retire:
+            raise ValidationError({"motif": [DEJA_RETIRE]})
+        motif = (motif or "").strip()
+        if len(motif) < MOTIF_MIN:
+            raise ValidationError({"motif": [MOTIF_COURT]})
+        self.retire = True
+        self.motif_retrait = motif
+        self.date_retrait = timezone.now()
+        self.retire_par = auteur
+        self.modifie_par = auteur
+        self.save()
