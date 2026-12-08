@@ -90,6 +90,7 @@ const centimes = (montant: string) => Math.round(Number(montant) * 100)
 
 /** A day's box: the engagement that pays it, whether it is worked, and whether it can change. */
 function casesDe(j: LigneGrille) {
+  const aujourdhui = localDate(new Date())
   return jours.value.map((jour) => {
     const cle = `${j.id}|${jour.date}`
     const enregistre = j.engagements.find((e) => e.jours.includes(jour.date))
@@ -102,7 +103,9 @@ function casesDe(j: LigneGrille) {
       enregistre: !!enregistre,
       preste: changes.value.get(cle) ?? !!enregistre,
       modifiable: !!engagement && !!donnees.value?.peut_saisir,
-      horsEngagement: !j.engagements.some((e) => e.debut <= jour.date && jour.date <= e.fin),
+      ferme:
+        jour.date > aujourdhui ||
+        !j.engagements.some((e) => e.debut <= jour.date && jour.date <= e.fin),
     }
   })
 }
@@ -261,6 +264,8 @@ const pluriel = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''}`
             <thead>
               <tr>
                 <th scope="col" class="personne">Journalier</th>
+                <th scope="col" class="somme">Jours</th>
+                <th scope="col" class="somme">Montant</th>
                 <th
                   v-for="j in jours"
                   :key="j.date"
@@ -272,8 +277,6 @@ const pluriel = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''}`
                   <span class="initiale">{{ j.initiale }}</span>
                   <span class="sy-num">{{ j.numero }}</span>
                 </th>
-                <th scope="col" class="somme">Jours</th>
-                <th scope="col" class="somme">Montant</th>
               </tr>
             </thead>
             <tbody>
@@ -297,10 +300,12 @@ const pluriel = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''}`
                     >{{ e.tache }}, {{ formatUsd(e.taux) }}</span
                   >
                 </th>
+                <td class="somme sy-num" data-test="ligne-jours">{{ l.jours }}</td>
+                <td class="somme sy-num" data-test="ligne-montant">{{ formatUsd(l.montant) }}</td>
                 <td
                   v-for="c in l.cases"
                   :key="c.date"
-                  :class="{ repos: c.repos, ferme: c.horsEngagement, preste: c.preste }"
+                  :class="{ repos: c.repos, ferme: c.ferme, preste: c.preste }"
                   :title="c.repos ?? undefined"
                 >
                   <button
@@ -318,8 +323,6 @@ const pluriel = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''}`
                   </button>
                   <i v-else-if="c.preste" class="pi pi-check lu" role="img" aria-label="Presté" />
                 </td>
-                <td class="somme sy-num" data-test="ligne-jours">{{ l.jours }}</td>
-                <td class="somme sy-num" data-test="ligne-montant">{{ formatUsd(l.montant) }}</td>
               </tr>
             </tbody>
           </table>
@@ -328,7 +331,7 @@ const pluriel = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''}`
           <li><span class="carre preste" /> Jour presté</li>
           <li v-if="donnees.peut_saisir"><span class="carre change" /> Pas encore enregistré</li>
           <li><span class="carre repos" /> Dimanche ou jour férié, au taux normal</li>
-          <li><span class="carre ferme" /> Hors engagement</li>
+          <li><span class="carre ferme" /> À venir ou hors engagement</li>
         </ul>
       </template>
 

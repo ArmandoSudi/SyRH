@@ -92,7 +92,7 @@ in the HR department). Modules you have no access to are simply not shown.
 The menu has two parts:
 
 - the business modules: **Tableau de bord**, **Agents**, **Pièces des agents**, **Validations**,
-  **Stagiaires**, **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
+  **Stagiaires**, **Journaliers**, **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
 - under **Administration**: **Référentiels**, **Journal d'audit**, **Système**, **Design**.
 
 The module you are in is highlighted in black. Click the **SyRH** logo to go back to the
@@ -103,7 +103,7 @@ For example, a user with the **Social** profile only sees Agents, Social and Ré
 ![The side menu of a Social user: Tableau de bord, Agents, Social, Référentiels](./screenshots/15-menu-social.png)
 
 Which profile sees which module (everyone who opens Agents also sees **Pièces des agents**,
-**Stagiaires** and **Validations**):
+**Stagiaires**, **Journaliers** and **Validations**):
 
 | Profile | Modules in the menu (besides Tableau de bord) |
 | --- | --- |
@@ -1508,6 +1508,59 @@ For **Gestion de carrière** and its head of service: **Engager**, on the intern
 phone or email is filled in, add the address and the town, or clear them. The contract starts after
 the last day of the internship. Once saved, the intern's page and the agent's summary link to each
 other, and the intern gets no new internship.
+
+### Day labourers (Journaliers)
+
+**Journaliers** in the menu is the register of people paid by the day. Like the interns', it is separate
+from the agents'. Every profile that opens Agents reads it; **Administration du personnel** and its head
+of service keep it. The rates, the amounts and the days worked are read by Administration du personnel,
+Rémunération, their heads of service and the Direction RH.
+
+![The Journaliers page](./screenshots/122-journaliers.png)
+
+#### Enter a day labourer
+
+Click **Ajouter un journalier** and fill in the person, then the engagement: first and last day, task
+(**Tâche**; the ones already used are suggested), service and daily rate in USD.
+
+![Entering a day labourer already registered](./screenshots/123-journalier-ajouter.png)
+
+If someone with the same name and date of birth exists, SyRH shows them: open their page and use
+**Ajouter un engagement** instead. A person has one engagement at a time; a new rate is a new engagement.
+
+**Enregistrer et soumettre** sends the engagement to your superior for [validation](#8-validations). Once
+submitted it no longer changes, unless it is rejected.
+
+![A day labourer's page](./screenshots/124-journalier.png)
+
+- **Prolonger ou terminer**: a new last day with the reason, which counts once validated. It cannot come
+  before a day already worked.
+- **Annuler l'engagement**: for an engagement without any day worked.
+- **Documents**: optional, withdrawn with a reason and never deleted, as for an intern.
+
+#### The days worked (Jours prestés)
+
+**Jours prestés**, at the top of the Journaliers page, has one row per person and one box per day. Click
+the days worked, then **Enregistrer**: the whole grid is saved at once, or nothing if a day is refused.
+Boxes are open within a validated engagement, up to today. Sundays and holidays are in grey; they can be
+ticked and are paid at the normal rate.
+
+![The month's days and the statement for pay](./screenshots/125-jours-prestes.png)
+
+#### The statement for pay (Relevé pour la paie)
+
+Below the grid is what the month gives: days × rate for each engagement. At the end of the month, click
+**Soumettre le relevé**. Your superior validates it, and its lines no longer change. Months are sent in
+order, one at a time, even a month without days; a rejected one is submitted again. **Exporter (Excel)**
+gives the same figures as a file.
+
+You can still change a day of a month already sent. The difference comes in the next statement, under
+**Corrections des mois précédents**. The months before your first statement are never sent.
+
+#### Hire a day labourer
+
+**Engager**, on their page, works as for [an intern](#hire-an-intern). The contract starts after the last
+day worked; from its first day, no day can be ticked any more. Earlier days can still be corrected.
 
 ### Import existing files (Importer les dossiers existants)
 
