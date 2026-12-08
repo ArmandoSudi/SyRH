@@ -15,8 +15,8 @@ from rest_framework.permissions import BasePermission
 
 from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import Echelon, Fonction, TypeContrat, UniteOrganisationnelle
-from apps.stagiaires import services as stagiaires
 from apps.stagiaires.models import Stagiaire
+from apps.stagiaires.services import registre as stagiaires
 
 from .models import Affectation, Agent, Classement, Contrat, Coordonnees
 from .validation import ouvrir_engagement
