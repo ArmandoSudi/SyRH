@@ -128,7 +128,9 @@ in SyRH.
 - [x] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
   `ADM-10`). Four bands with dated rates, several agents at once, the Direction RH beyond a
   monthly ceiling (`Q21`, empty at first), and the hours in the monthly statement for pay.
-- [ ] **5.7 Monthly attendance report** (`ADM-08`).
+- [x] **5.7 Monthly attendance report** (`ADM-08`). Expected, present and absent days by agent and
+  by service, Monday to Friday, always live; the absence types that count in the absenteeism rate
+  are set in Référentiels; Excel and print.
 - [ ] **5.8 Interns** — separate register, end-of-internship alert, certificate (`ADM-19`,
   `ADM-20`).
 - [ ] **5.9 Day labourers** — separate register, days worked (`ADM-21`).

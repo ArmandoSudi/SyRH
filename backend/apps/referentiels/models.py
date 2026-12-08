@@ -1451,6 +1451,12 @@ class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
         default=True,
         help_text="Les absences de ce type passent par le circuit de validation.",
     )
+    # Attendance report D6, D7: not a fixed rule, it changes no absence and no pay.
+    compte_absenteisme = models.BooleanField(
+        "compte dans l'absentéisme",
+        default=False,
+        help_text="Les jours d'absence entrent dans le taux d'absentéisme, mois passés compris.",
+    )
     date_ouverture = models.DateField("date d'ouverture")
     date_fermeture = models.DateField(
         "date de fermeture",

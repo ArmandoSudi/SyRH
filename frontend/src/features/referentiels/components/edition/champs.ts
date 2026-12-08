@@ -356,6 +356,12 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         genre: 'oui-non',
         aide: 'Les absences de ce type passent par le circuit de validation.',
       },
+      {
+        nom: 'compte_absenteisme',
+        libelle: "Compte dans l'absentéisme",
+        genre: 'oui-non',
+        aide: 'Les jours entrent dans le taux de la page « Présences », mois passés compris.',
+      },
     ],
   },
   'types-suspension': {

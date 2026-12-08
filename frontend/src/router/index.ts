@@ -22,7 +22,6 @@ const placeholder = () => import('./PlaceholderView.vue')
 const upcoming: RouteRecordRaw[] = (
   [
     ['carriere', 'Carrière'],
-    ['personnel', 'Présences et absences'],
     ['paie', 'Paie'],
     ['social', 'Social'],
     ['formation', 'Formation'],

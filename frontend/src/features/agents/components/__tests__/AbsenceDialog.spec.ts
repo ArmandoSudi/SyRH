@@ -36,6 +36,7 @@ const TYPE = {
   unite_duree: '' as const,
   compte_conge: false,
   avec_validation: true,
+  compte_absenteisme: false,
   ...PERIODE,
 }
 const TYPES: referentiels.TypeAbsence[] = [

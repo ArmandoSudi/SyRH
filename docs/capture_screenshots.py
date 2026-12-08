@@ -1277,6 +1277,21 @@ with sync_playwright() as p:
         page.locator("[data-test=fiche-heures]").scroll_into_view_if_needed()
         shot(page, "113-fiche-heures")
 
+    # --- The attendance report of last month (read only) ---
+    if not only or only & {"114-presences", "115-presences-services"}:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/personnel")
+        page.locator("[data-test=presences-liste]").wait_for()
+        page.locator("[data-test=presences-precedent]").click()
+        page.locator("[data-test=presences-liste] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(400)
+        shot(page, "114-presences")
+        page.get_by_role("button", name="Par service").click()
+        page.wait_for_timeout(300)
+        shot(page, "115-presences-services")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

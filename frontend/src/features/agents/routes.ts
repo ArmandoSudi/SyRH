@@ -46,6 +46,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Heures supplémentaires', permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'personnel',
+    name: 'personnel',
+    component: () => import('./views/PresencesView.vue'),
+    meta: { title: 'Présences', permission: MODULE_PERMISSIONS.personnel },
+  },
+  {
     path: 'agents/conges',
     name: 'agents-conges',
     component: () => import('./views/PlanningCongesView.vue'),

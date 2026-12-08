@@ -6,9 +6,8 @@ find your way around, and use the screens that are available today.
 > **Where the application stands (November 2026).** The foundations are in place: sign-in,
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent, and the validation of every entry. The
-> business modules (Agents, Carrière, Présences, Paie, Social, Formation) appear in the menu but
-> are not built yet. The dashboard shows demonstration figures only.
+> each agent, and the validation of every entry. The Carrière, Paie, Social and Formation modules
+> appear in the menu but are not built yet. The dashboard shows demonstration figures only.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -122,9 +121,10 @@ and Direction RH only.
 
 ### Modules that are not built yet
 
-Carrière, Présences, Paie, Social and Formation open a page that says
+Carrière, Paie, Social and Formation open a page that says
 **Ce module n'est pas encore développé** (this module is not built yet). **Agents** opens the
-[agent list](#6-agents) and **Pièces des agents** the agents' documents.
+[agent list](#6-agents), **Pièces des agents** the agents' documents and **Présences** the
+[monthly attendance report](#the-monthly-attendance-report-présences).
 
 ![The Carrière module: not built yet](./screenshots/06-module-upcoming.png)
 
@@ -439,6 +439,9 @@ maladie, maternité, mission, absence autorisée and absence injustifiée. For e
   **Durée maximale** and never counts against annual leave;
 - the tag **Compte sur le congé**: the days come off the agent's annual leave balance (the congé
   annuel only);
+- the tag **Absentéisme**: the days count in the absenteeism rate of the
+  [Présences](#the-monthly-attendance-report-présences) page (at first maladie, absence autorisée
+  and absence injustifiée);
 - the tag **Sans validation**: absences of this type are recorded without going through the
   validation circuit. By default, every type is validated.
 
@@ -447,6 +450,7 @@ maladie, maternité, mission, absence autorisée and absence injustifiée. For e
 Search by code, name or piece. Change the **Types d'absence au** date to see the list as it was on
 that day. Once [absences](#record-an-absence-ajouter-une-absence) of a type have been recorded,
 its effect on pay and its rules can no longer change: close the type and open a new one instead.
+**Compte dans l'absentéisme** can always change: use **Corriger**. The rate of past months follows.
 
 ### Jours fériés
 
@@ -1248,6 +1252,39 @@ absent, then **Enregistrer et soumettre**.
 - The service and the month are locked while days are chosen: save, or click **Tout effacer**.
 
 Your superior then validates each absence on the **Validations** page.
+
+### The monthly attendance report (Présences)
+
+**Présences** in the menu shows, for a month, the days each agent was expected at work, present and
+absent, and the absenteeism rate. Administration du personnel, its head of service, the Direction RH
+and the Auditeur open it. Nothing is typed there: an agent is present unless an absence says
+otherwise.
+
+![The Présences page, by agent](./screenshots/114-presences.png)
+
+Choose a **Service** (sub-units included), move from month to month with the arrows, and switch
+between **Par agent** and **Par service**. A unit's figures include those of the units below it.
+
+![The same month by service](./screenshots/115-presences-services.png)
+
+How the days are counted:
+
+- **Attendus**: Monday to Friday, without public holidays, while the agent is under contract and not
+  suspended. The current month stops today;
+- each type of absence has its column, paid or not. **Présents** is what remains. A mission is in its
+  own column, not in **Présents**;
+- **Absentéisme**: the days of the types marked *, divided by the days expected. The types are chosen
+  in [Référentiels → Absences](#absences);
+- an agent transferred during the month has their days split between the two services.
+
+The figures are always up to date: an absence entered or cancelled late changes a past month.
+Absences not validated yet are not counted; the page says how many there are.
+
+**Why it differs from the Relevé pour la paie.** The statement for pay counts Monday to Saturday, a
+full month as 26 days, and only the absences that change pay. Its figures are fixed once submitted.
+
+**Exporter (Excel)** gives a file with two sheets, by agent and by service. **Imprimer** prints the
+view on screen on A4 landscape; choose **Enregistrer au format PDF** as the printer to keep a PDF.
 
 ### The absences of every agent (Absences)
 

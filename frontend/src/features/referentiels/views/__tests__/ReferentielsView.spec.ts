@@ -293,6 +293,7 @@ const ABSENCES: TypeAbsence[] = [
     unite_duree: '',
     compte_conge: true,
     avec_validation: true,
+    compte_absenteisme: false,
     ...PERIODE,
   },
   {
@@ -309,6 +310,7 @@ const ABSENCES: TypeAbsence[] = [
     unite_duree: 'mois',
     compte_conge: false,
     avec_validation: true,
+    compte_absenteisme: true,
     ...PERIODE,
   },
   {
@@ -325,6 +327,7 @@ const ABSENCES: TypeAbsence[] = [
     unite_duree: 'jours',
     compte_conge: false,
     avec_validation: false,
+    compte_absenteisme: true,
     ...PERIODE,
   },
 ]
@@ -1016,7 +1019,7 @@ describe('ReferentielsView', () => {
         ['CA', 'Congé annuel Compte sur le congé', 'Rémunérée', '—', '—', '01/01/2015', '—'],
         [
           'MAL',
-          'Congé de maladie Nature : maladie',
+          'Congé de maladie Nature : maladieAbsentéisme',
           'Transport non versé',
           'CMD — Certificat médical',
           '6 mois',
@@ -1025,7 +1028,7 @@ describe('ReferentielsView', () => {
         ],
         [
           'INJ',
-          'Absence injustifiée Sans validation',
+          'Absence injustifiée AbsentéismeSans validation',
           'Non rémunérée',
           '—',
           '3 jours',

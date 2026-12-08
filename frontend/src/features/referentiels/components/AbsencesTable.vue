@@ -154,6 +154,12 @@ const {
             data-test="absences-nature"
           />
           <Tag v-if="data.compte_conge" value="Compte sur le congé" severity="info" />
+          <Tag
+            v-if="data.compte_absenteisme"
+            value="Absentéisme"
+            severity="warn"
+            data-test="absences-absenteisme"
+          />
           <Tag v-if="!data.avec_validation" value="Sans validation" severity="secondary" />
         </span>
       </template>
