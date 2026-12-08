@@ -98,3 +98,15 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-08
 - **Missions**: whether their days should be shown as present (D4).
 - **Chefs of other services**: whether they should receive their own service's report; they have no
   access today.
+
+## Findings
+
+- **A replaced type has two columns.** Columns follow the type's row, so a type closed and reopened
+  during a month appears twice, each with its own setting.
+- **A suspension past its planned end** keeps the agent out of the report until a validated return
+  (D2), as it does for their status.
+- **The count of pending absences** for a service reads the agent's unit on the last day counted, as
+  « Relevé pour la paie » does, not day by day as D9.
+- **The landscape sheet is set while the page is open.** A named CSS page printed a blank portrait
+  sheet at the end.
+- **No demo data was added**: the demo absences already fill the report.

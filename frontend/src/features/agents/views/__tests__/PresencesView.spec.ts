@@ -73,7 +73,7 @@ describe('PresencesView', () => {
     expect(resume).toContain('9,5 %')
     const liste = wrapper.get('[data-test="presences-liste"]')
     expect(liste.findAll('th').map((th) => th.text())).toEqual([
-      'Agent', 'Attendus', 'Présents', 'Absence injustifiée *', 'Congé annuel', 'Absentéisme',
+      'Agent', 'Attendus', 'Présents', 'Absence injustifiée\u00a0*', 'Congé annuel', 'Absentéisme',
     ]) // prettier-ignore
     expect(liste.text()).toContain('AR/0007/20 · Sans service')
     expect(liste.get('a').attributes('href')).toBe('/agents/7#absences')

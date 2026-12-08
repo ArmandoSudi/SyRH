@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
@@ -85,6 +85,12 @@ function decaler(pas: number) {
 const dernierMois = computed(() => !mois.value || mois.value >= localDate(new Date()).slice(0, 7))
 const titreMois = computed(() => (mois.value ? nomMois(mois.value) : ''))
 const lien = computed(() => exportPresencesUrl(mois.value, unite.value))
+
+// D15: the sheet turns for this page only. A named CSS page would add a blank portrait one.
+const paysage = document.createElement('style')
+paysage.textContent = '@media print { @page { size: A4 landscape; margin: 12mm; } }'
+onMounted(() => document.head.append(paysage))
+onBeforeUnmount(() => paysage.remove())
 
 function imprimer() {
   window.print()
@@ -239,7 +245,11 @@ function imprimer() {
               <span class="sy-num">{{ data.presents }}</span>
             </template>
           </Column>
-          <Column v-for="t in donnees.types" :key="t.id" :header="t.compte ? `${t.nom} *` : t.nom">
+          <Column
+            v-for="t in donnees.types"
+            :key="t.id"
+            :header="t.compte ? `${t.nom}\u00a0*` : t.nom"
+          >
             <template #body="{ data }">
               <strong v-if="data.absents[t.id]" class="sy-num">{{ data.absents[t.id] }}</strong>
               <span v-else class="sy-muted">—</span>
@@ -372,15 +382,9 @@ function imprimer() {
   }
 }
 
-/* D15: A4 landscape, the table over several pages with its header repeated. */
-@page presences {
-  size: A4 landscape;
-  margin: 12mm;
-}
-
+/* D15: the table runs over several pages, with its header repeated. */
 @media print {
   .page {
-    page: presences;
     display: block;
   }
 
