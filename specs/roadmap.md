@@ -134,8 +134,9 @@ in SyRH.
 - [x] **5.8 Interns** (`ADM-19`, `ADM-20`, `ADM-22`, `ADM-23`). A register apart from the agents',
   validated by the superior; alert 30 and 7 days before the end; numbered A4 certificate; the
   month's allowances with Excel; hiring from the register without retyping.
-- [ ] **5.9 Day labourers** — separate register, days worked, sent to pay each month, hiring
-  without retyping (`ADM-21`, `ADM-22`, `ADM-23`).
+- [x] **5.9 Day labourers** (`ADM-21`, `ADM-22`, `ADM-23`). A register apart from the agents', each
+  engagement with its task and daily rate, validated by the superior; a monthly grid of days worked;
+  a frozen statement for pay with late corrections and Excel; hiring without retyping.
 
 ## Milestone 6 — Rémunération
 

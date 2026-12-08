@@ -105,3 +105,20 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-08
 - **Sundays and holidays**: paid at the normal rate here.
 - **Half days**: not recorded here.
 - **The daily rate**: whether the Direction RH must approve it.
+
+## Findings
+
+- **One code for both registers.** The interns' register and this one share `apps/registres` and
+  `features/registres`: identity, periods, changes of last day, documents and hiring. The interns' tests
+  pass unchanged.
+- **An early end awaiting validation already closes the days after it**, so its validation never meets a
+  day worked since.
+- **Corrections are net, per engagement and month**: one day ticked and another unticked cancel out.
+- **Days of the months before the first statement are never sent.**
+- **A month can be submitted before it ends**, as for the « Relevé pour la paie ». The days ticked after
+  that come in the next statement as corrections.
+- **Hiring ends the engagement**: it shows « Terminé » from the first day of the contract.
+- **An engagement can be cancelled once all its days are unticked.** If those days had been sent to pay,
+  the correction still goes.
+- **The grid shows the days and the amount next to the name**, so that they stay in view at laptop width.
+  At phone width only the statement below gives them.

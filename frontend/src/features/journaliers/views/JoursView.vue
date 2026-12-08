@@ -666,5 +666,10 @@ const pluriel = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''}`
     min-width: 8.5rem;
     max-width: 8.5rem;
   }
+
+  /* The statement below gives them; the days need the width. */
+  .grille .somme {
+    display: none;
+  }
 }
 </style>
