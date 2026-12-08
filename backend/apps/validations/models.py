@@ -38,6 +38,9 @@ class TypeOperation(models.TextChoices):
     HEURES_SUP = "heures_sup", "Heures supplémentaires"  # overtime D10
     STAGE = "stage", "Stage"  # interns D5
     CHANGEMENT_STAGE = "changement_stage", "Prolongation ou fin de stage"  # interns D6
+    JOURNALIER = "journalier", "Engagement d'un journalier"  # day labourers D4
+    CHANGEMENT_JOURNALIER = "changement_journalier", "Prolongation ou fin d'engagement"  # D5
+    RELEVE_JOURNALIERS = "releve_journaliers", "Relevé des journaliers"  # D11
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -63,8 +66,13 @@ ABSENCES = (TypeOperation.ABSENCE,)
 SOLDES_CONGE = (TypeOperation.SOLDE_CONGE,)
 # Interns D5, D6.
 STAGES = (TypeOperation.STAGE, TypeOperation.CHANGEMENT_STAGE)
-# About a month (days of absence for pay D8) or an intern, not an agent.
-SANS_AGENT = (TypeOperation.RELEVE_ABSENCES, *STAGES)
+# Day labourers D4, D5.
+JOURNALIERS = (TypeOperation.JOURNALIER, TypeOperation.CHANGEMENT_JOURNALIER)
+# The month's statements, submitted from their page with fresh figures (days of absence for pay
+# D9, day labourers D12).
+RELEVES = (TypeOperation.RELEVE_ABSENCES, TypeOperation.RELEVE_JOURNALIERS)
+# About a month, an intern or a day labourer, not an agent.
+SANS_AGENT = (*RELEVES, *STAGES, *JOURNALIERS)
 
 
 class StatutOperation(models.TextChoices):
@@ -94,7 +102,7 @@ class Operation(BaseModel):
         null=True,
         blank=True,
         related_name="operations",
-        help_text="Vide pour une opération qui porte sur un mois ou sur un stagiaire.",
+        help_text="Vide pour une opération qui porte sur un mois, un stagiaire ou un journalier.",
     )
     statut = models.CharField(
         "statut", max_length=20, choices=StatutOperation.choices, default=StatutOperation.BROUILLON
