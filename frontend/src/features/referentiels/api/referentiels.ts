@@ -195,6 +195,8 @@ export interface TypeAbsence extends Periode {
   compte_conge: boolean
   /** Entries go through the validation circuit (phase 5.2). */
   avec_validation: boolean
+  /** The days count in the absenteeism rate (attendance report D6). */
+  compte_absenteisme: boolean
 }
 
 /** A public holiday (annual leave D1): every year when annee is null, else that year only. */
