@@ -9,7 +9,9 @@ export interface Alerte {
   type: number
   type_nom: string
   type_code: string
-  agent: { id: number; matricule: string; nom: string }
+  /** The person it is about: an agent, or an intern (interns D12). */
+  agent: { id: number; matricule: string; nom: string } | null
+  stagiaire?: { id: number; nom: string } | null
   objet_libelle: string
   echeance: string
   /** Days from today to the due date; negative once past. */
@@ -98,6 +100,13 @@ export const ETATS: { label: string; value: FiltreEtat }[] = [
   { label: 'Résolues', value: 'resolue' },
   { label: 'Fermées (échues et résolues)', value: 'fermees' },
 ]
+
+/** The person an alert is about: the link to their page and how to name them. */
+export function personne(alerte: Alerte): { to: string; numero: string; nom: string } {
+  const { agent, stagiaire } = alerte
+  if (agent) return { to: `/agents/${agent.id}`, numero: agent.matricule, nom: agent.nom }
+  return { to: `/stagiaires/${stagiaire?.id}`, numero: 'Stagiaire', nom: stagiaire?.nom ?? '' }
+}
 
 /** How far off a due date is, in words. */
 export function echeanceEnMots(jours: number): string {

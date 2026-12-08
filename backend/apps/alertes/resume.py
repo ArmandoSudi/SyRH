@@ -50,7 +50,7 @@ def preparer(execution: ExecutionAlertes) -> list[Resume]:
         return []
     alertes = list(
         Alerte.objects.filter(execution_ouverture=execution, etat=EtatAlerte.OUVERTE)
-        .select_related("type", "agent")
+        .select_related("type", "agent", "stagiaire")
         .prefetch_related(GenericPrefetch("objet", registre.chargements()))
         .order_by("type__nom", "echeance", "-delai_jours", "id")
     )

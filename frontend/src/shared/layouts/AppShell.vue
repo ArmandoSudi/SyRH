@@ -61,6 +61,12 @@ const mainNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.agents,
   },
   {
+    to: '/stagiaires',
+    label: 'Stagiaires',
+    icon: 'pi pi-id-card',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
     to: '/validations',
     label: 'Validations',
     icon: 'pi pi-check-square',

@@ -25,10 +25,11 @@ class ExecutionAlertesAdmin(LectureSeule, admin.ModelAdmin):
 
 @admin.register(Alerte)
 class AlerteAdmin(LectureSeule, admin.ModelAdmin):
-    list_display = ["type", "agent", "echeance", "delai_jours", "etat", "ouverte_le", "fermee_le"]
+    list_display = ["type", "agent", "stagiaire", "echeance", "delai_jours", "etat", "ouverte_le",
+                    "fermee_le"]  # fmt: skip
     list_filter = ["type", "etat"]
-    list_select_related = ["type", "agent"]
-    search_fields = ["agent__matricule", "agent__nom"]
+    list_select_related = ["type", "agent", "stagiaire"]
+    search_fields = ["agent__matricule", "agent__nom", "stagiaire__nom"]
 
 
 @admin.register(Vue)

@@ -35,6 +35,7 @@ function operation(overrides: Partial<api.Operation> = {}): api.Operation {
     statut_libelle: 'Soumise',
     agent: { id: 7, matricule: 'AR/0007/26', nom: 'Mukendi Patrick' },
     mois: null,
+    stagiaire: null,
     auteur: { id: 2, nom: 'Kabongo Élodie' },
     etape: 'validation',
     unite: { id: 3, code: 'BCAR', nom: 'Bureau carrières' },
@@ -72,6 +73,7 @@ async function mountView(component: object = ValidationsView) {
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/agents/:id', name: 'agents-fiche', component: { template: '<div />' } },
+      { path: '/stagiaires/:id', name: 'stagiaires-fiche', component: { template: '<div />' } },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
       { path: '/paie', name: 'agents-absences-paie', component: { template: '<div />' } },
     ],
@@ -138,6 +140,20 @@ describe('ValidationsView', () => {
     await flushPromises()
     const dialog = document.querySelector('[data-test="validation-dialog-motif"]')
     expect(dialog?.textContent).toContain(motif)
+  })
+
+  it('names and links the intern of an internship, which has no agent', async () => {
+    const stagiaire = { id: 3, nom: 'Kalala Grâce' }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_libelle: 'Stage', agent: null, stagiaire }),
+    ])
+    const wrapper = await mountView()
+    const lien = wrapper.get('[data-test="validation-stagiaire"]')
+    expect([lien.text(), lien.attributes('href')]).toEqual(['Kalala Grâce', '/stagiaires/3'])
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test="validation-dialog"]')
+    expect(dialog?.textContent).toContain('Kalala Grâce')
   })
 
   it('names the month of an absence statement, which has no agent', async () => {

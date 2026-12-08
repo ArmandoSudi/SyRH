@@ -91,8 +91,9 @@ class EtatAlerte(models.TextChoices):
 
 
 class Alerte(SansSuppression):
-    """A lead time reached for one deadline (D9): the type, the agent, the row it is about,
-    the due date and the lead time. Crossing 90 then 30 days gives two rows.
+    """A lead time reached for one deadline (D9): the type, the agent or the intern
+    (interns D12), the row it is about, the due date and the lead time. Crossing 90
+    then 30 days gives two rows.
 
     Open while the due date is ahead; past due (`echue`) once it has passed; resolved when
     the deadline vanished or moved, or its type was deactivated (D11).
@@ -105,7 +106,20 @@ class Alerte(SansSuppression):
         related_name="alertes",
     )
     agent = models.ForeignKey(
-        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="alertes"
+        "agents.Agent",
+        verbose_name="agent",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="alertes",
+    )
+    stagiaire = models.ForeignKey(
+        "stagiaires.Stagiaire",
+        verbose_name="stagiaire",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="alertes",
     )
     objet_type = models.ForeignKey(
         ContentType, verbose_name="type d'objet", on_delete=models.PROTECT, related_name="+"
@@ -151,6 +165,11 @@ class Alerte(SansSuppression):
                 condition=Q(etat=EtatAlerte.OUVERTE, fermee_le__isnull=True)
                 | (~Q(etat=EtatAlerte.OUVERTE) & Q(fermee_le__isnull=False)),
                 name="alerte_fermee_hors_ouverte",
+            ),
+            models.CheckConstraint(
+                condition=Q(agent__isnull=False, stagiaire__isnull=True)
+                | Q(agent__isnull=True, stagiaire__isnull=False),
+                name="alerte_agent_ou_stagiaire",
             ),
             models.CheckConstraint(condition=Q(delai_jours__gte=1), name="alerte_delai_positif"),
             # A resolved row does not block the same deadline coming back (D11).

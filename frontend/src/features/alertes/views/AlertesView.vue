@@ -12,6 +12,7 @@ import {
   ETATS,
   fetchAlertes,
   fetchTypesRecus,
+  personne,
   urgence,
   type Alerte,
   type FiltresAlertes,
@@ -183,13 +184,10 @@ function vide(): string {
           </div>
         </template>
       </Column>
-      <Column header="Agent">
+      <Column header="Personne">
         <template #body="{ data }">
-          <RouterLink
-            :to="{ name: 'agents-fiche', params: { id: String(data.agent.id) } }"
-            class="lien"
-          >
-            <span class="sy-num">{{ data.agent.matricule }}</span> {{ data.agent.nom }}
+          <RouterLink :to="personne(data).to" class="lien">
+            <span class="sy-num">{{ personne(data).numero }}</span> {{ personne(data).nom }}
           </RouterLink>
         </template>
       </Column>

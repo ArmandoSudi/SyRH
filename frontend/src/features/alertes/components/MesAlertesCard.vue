@@ -2,7 +2,13 @@
 import { onMounted, ref, watch } from 'vue'
 import Tag from 'primevue/tag'
 
-import { echeanceEnMots, fetchAlertes, urgence, type Alerte } from '@/features/alertes/api/alertes'
+import {
+  echeanceEnMots,
+  fetchAlertes,
+  personne,
+  urgence,
+  type Alerte,
+} from '@/features/alertes/api/alertes'
 import { useAlertesStore } from '@/features/alertes/stores/alertes'
 import { formatDate } from '@/shared/utils/dates'
 
@@ -71,8 +77,8 @@ watch(
             <Tag v-if="row.nouvelle" value="Nouvelle" severity="info" class="nouvelle"
           /></strong>
           <span class="sy-muted">
-            <RouterLink :to="`/agents/${row.agent.id}`">{{ row.agent.nom }}</RouterLink>
-            ({{ row.agent.matricule }}) — {{ row.objet_libelle }}
+            <RouterLink :to="personne(row).to">{{ personne(row).nom }}</RouterLink>
+            ({{ personne(row).numero }}) — {{ row.objet_libelle }}
           </span>
           <span class="sy-muted">Échéance le {{ formatDate(row.echeance) }}</span>
         </div>

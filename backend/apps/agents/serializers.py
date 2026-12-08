@@ -206,6 +206,7 @@ class AgentDetailSerializer(AgentSerializer):
     their age, seniority and contract in force on today (agent summary page D4, D7)."""
 
     coordonnees = serializers.SerializerMethodField()
+    stagiaire = serializers.SerializerMethodField()
     age = serializers.SerializerMethodField()
     anciennete = serializers.SerializerMethodField()
     contrat_actuel = serializers.SerializerMethodField()
@@ -225,6 +226,7 @@ class AgentDetailSerializer(AgentSerializer):
         fields = [
             *AgentSerializer.Meta.fields,
             "coordonnees",
+            "stagiaire",
             "date_engagement",
             "age",
             "anciennete",
@@ -256,6 +258,11 @@ class AgentDetailSerializer(AgentSerializer):
         except Coordonnees.DoesNotExist:
             return None
         return CoordonneesSerializer(coordonnees, context=self.context).data
+
+    def get_stagiaire(self, agent) -> int | None:
+        """The intern they were, if any (interns D17)."""
+        stagiaire = getattr(agent, "stagiaire", None)
+        return stagiaire and stagiaire.pk
 
     def get_contrat_actuel(self, agent):
         row = agent.contrat_au(self.context["aujourdhui"])

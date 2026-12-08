@@ -92,7 +92,7 @@ in the HR department). Modules you have no access to are simply not shown.
 The menu has two parts:
 
 - the business modules: **Tableau de bord**, **Agents**, **Pièces des agents**, **Validations**,
-  **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
+  **Stagiaires**, **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
 - under **Administration**: **Référentiels**, **Journal d'audit**, **Système**, **Design**.
 
 The module you are in is highlighted in black. Click the **SyRH** logo to go back to the
@@ -102,8 +102,8 @@ For example, a user with the **Social** profile only sees Agents, Social and Ré
 
 ![The side menu of a Social user: Tableau de bord, Agents, Social, Référentiels](./screenshots/15-menu-social.png)
 
-Which profile sees which module (everyone who opens Agents also sees **Pièces des agents** and
-**Validations**):
+Which profile sees which module (everyone who opens Agents also sees **Pièces des agents**,
+**Stagiaires** and **Validations**):
 
 | Profile | Modules in the menu (besides Tableau de bord) |
 | --- | --- |
@@ -220,9 +220,9 @@ Most people only read this screen. The editors of a list (see
 [Who changes the reference data](#who-changes-the-reference-data)) also change it here, on every
 tab (see [Change the reference data](#change-the-reference-data)).
 
-The screen has fifteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
+The screen has sixteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
 **Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Sanctions et
-distinctions**, **Absences**, **Jours fériés**, **Heures supplémentaires**, **Banques**,
+distinctions**, **Absences**, **Jours fériés**, **Heures supplémentaires**, **Types de stage**, **Banques**,
 **Paramètres**, **Circuits de validation** and **Alertes**. On a narrow window, use the arrows at either end of the tab bar to reach the last
 ones.
 
@@ -489,6 +489,13 @@ invented.
 
 When a rate changes, use **Remplacer à une date**. The hours of the night and the monthly ceiling
 are on the **Paramètres** tab.
+
+### Types de stage
+
+The **Types de stage** tab lists the kinds of internship offered when an [intern](#interns-stagiaires)
+is entered. SyRH starts with two: stage académique and stage professionnel.
+
+![The Types de stage tab](./screenshots/116-types-stage.png)
 
 ### Banques
 
@@ -1434,6 +1441,74 @@ draft or after a rejection, **Corriger** next to the end reopens the form.
 
 ![A divorced wife, shown in grey; a new wife can be recorded](./screenshots/61-epouse-divorcee.png)
 
+### Interns (Stagiaires)
+
+**Stagiaires** in the menu is the register of interns. It is separate from the agents': an intern has
+no matricule and is in no agent list, count or pay. Every profile that opens Agents reads it;
+**Administration du personnel** and its head of service keep it.
+
+![The Stagiaires page](./screenshots/117-stagiaires.png)
+
+Filter by name, school (**Établissement**), host unit (sub-units included), type and status. Click a
+name to open the intern's page.
+
+#### Enter an intern
+
+Click **Ajouter un stagiaire** and fill in the person, then the internship: first and last day, type,
+school (the names already used are suggested), host unit, supervisor (**Encadreur**, an agent in
+service on the first day) and, if there is one, the monthly allowance in USD.
+
+![Entering an intern already registered](./screenshots/118-stagiaire-ajouter.png)
+
+If an intern with the same name and date of birth exists, SyRH shows them: open their page and use
+**Ajouter un stage** instead. One intern does one internship at a time.
+
+**Enregistrer et soumettre** sends the internship to your superior for [validation](#8-validations).
+Once submitted it no longer changes, unless it is rejected. The intern's name and birth details are
+then corrected by the head of service or the Direction RH only; the phone and email stay open.
+
+#### Extend, end early or cancel
+
+![An intern's page, with an extended internship](./screenshots/119-stagiaire.png)
+
+- **Prolonger ou terminer**: a new last day, later or earlier, with the reason. It counts once your
+  superior has validated it. The first date stays on the page.
+- **Annuler le stage**: for an internship that did not take place, with the reason. It stays on the
+  page but no longer counts.
+
+Neither is possible once the certificate is issued.
+
+**Documents** holds the scanned papers (PDF, JPEG or PNG), all optional. A wrong one is withdrawn with
+a reason, never deleted. Documents, phone and email are read by Administration du personnel, its head
+of service and the Direction RH.
+
+#### The certificate (Attestation de stage)
+
+From the last day of a validated internship, click **Établir l'attestation**. The certificate gets its
+number (`ATS/2026/0001`, starting again each year) and today's date, once: opening it again shows
+the same one. **Imprimer** prints it on A4, for the Direction RH to sign.
+
+![The certificate](./screenshots/120-attestation.png)
+
+Check the dates and the name first: after the certificate is issued, the dates no longer change.
+
+#### The month's allowances (Primes du mois)
+
+**Primes du mois**, at the top of the Stagiaires page, lists what each validated internship with an
+allowance gives in a month. A full month gives the full amount; a partial one, the amount × days of
+internship ÷ days of the month. The list is always up to date; **Exporter (Excel)** gives it as a
+file. Administration du personnel, Rémunération, their heads of service and the Direction RH read it.
+
+![The month's allowances](./screenshots/121-primes.png)
+
+#### Hire an intern
+
+For **Gestion de carrière** and its head of service: **Engager**, on the intern's page, opens
+[Engager un agent](#hire-an-agent-engager-un-agent) with the identity, phone and email filled in. If a
+phone or email is filled in, add the address and the town, or clear them. The contract starts after
+the last day of the internship. Once saved, the intern's page and the agent's summary link to each
+other, and the intern gets no new internship.
+
 ### Import existing files (Importer les dossiers existants)
 
 For the **Direction RH**, once, when SyRH goes live: the agents already at the ARPTC are loaded
@@ -1597,7 +1672,7 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 ## 8. Validations
 
 Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
-advancement, wife, child and end of a dependant's status entered in SyRH is a **saisie** (an entry) that goes through these steps:
+advancement, wife, child, end of a dependant's status and internship entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.
@@ -1680,12 +1755,13 @@ a contract, suspension or interim waiting in the validation circuit opens nothin
 | Fin d'intérim | The last day of the interim | 30, 7 days | The date is corrected |
 | Limite de congé de maladie | For an agent on sick leave: the day their cumul passes six months if the leave goes on | 30 days | The agent comes back |
 | Retour de congé de maternité | The day after the leave's last day | 15 days | The leave is shortened (the alert moves) or cancelled |
+| Fin de stage | The last day of an intern's internship | 30, 7 days | The internship is extended or ended early (the alert moves) or cancelled |
 | Congés de maladie répétés | The day there are no longer 3 separate sick leaves within 12 months | Opens at once | The count falls below 3, or a further leave opens a new alert |
 
 For every type, an agent whose exit is validated on or before the due date gets no alert, and
 their open alerts are resolved. Child alerts go to Administration du personnel, its chef de
 service and the Direction RH; the five career alerts to Gestion de carrière, its chef de service
-and the Direction RH; the sick leave limit to Administration du personnel, its chef de service and
+and the Direction RH; the sick leave limit and the end of an internship to Administration du personnel, its chef de service and
 the Direction RH; the return from maternity leave to the first two; repeated sick leave to the
 Direction RH only. Certificates with no working day between them count as one leave. The lead times and the profiles can be changed (see below).
 
@@ -1697,7 +1773,7 @@ kind of alert.
 ![The career alerts, as Gestion de carrière reads them](./screenshots/92-alertes-carriere.png)
 
 Each row shows the **Échéance** (the due date) with how far off it is, red within 30 days and
-orange within 90, the agent (a link to their file), what the alert is about (the child with
+orange within 90, the person (a link to the agent's file or the intern's page), what the alert is about (the child with
 their birth date, the contract, the suspension or the interim with its dates, or the reason of
 the retirement), the type of alert and the **Délai atteint**: the lead time that opened it. A
 deadline found 20 days ahead has two rows, one for 90 days and one for 30.

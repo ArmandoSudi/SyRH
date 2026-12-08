@@ -23,6 +23,7 @@ from .models import (
     TypeDistinction,
     TypeDocument,
     TypeSanction,
+    TypeStage,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -308,6 +309,16 @@ class MajorationHeuresAdmin(BaseModelAdmin, admin.ModelAdmin):
     list_display = ["tranche", "taux", "date_ouverture", "date_fermeture"]
     list_filter = [OuvertFilter, "tranche"]
     fields = ["tranche", "taux", "date_ouverture", "date_fermeture"]
+
+
+@admin.register(TypeStage)
+class TypeStageAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Internship types (interns D3), edited by the reference editors."""
+
+    list_display = ["code", "nom", "date_ouverture", "date_fermeture"]
+    list_filter = [OuvertFilter]
+    search_fields = ["code", "nom"]
+    fields = ["code", "nom", "date_ouverture", "date_fermeture"]
 
 
 @admin.register(Banque)

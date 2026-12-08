@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.referentiels",
     "apps.agents",
     "apps.validations",
+    "apps.stagiaires",
     "apps.alertes",
 ]
 

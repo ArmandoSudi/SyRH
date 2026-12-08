@@ -33,6 +33,23 @@ from .serializers import DocumentSerializer, DocumentUploadSerializer, RetraitSe
 logger = logging.getLogger(__name__)
 
 
+def reponse_fichier(document, request) -> HttpResponse:
+    """The decrypted file, with headers that stop the browser guessing or caching (D19)."""
+    try:
+        with document.fichier.open() as opened:
+            content = opened.read()
+    except DocumentIndechiffrable:
+        logger.error("Document %s cannot be decrypted (%s).", document.pk, document.fichier.name)
+        return Response({"detail": UNREADABLE}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    attachment = request.query_params.get("telechargement") in ("1", "true")
+    response = HttpResponse(content, content_type=document.type_mime)
+    response["Content-Disposition"] = content_disposition_header(attachment, document.nom_original)
+    response["Content-Length"] = str(len(content))
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 class DocumentPermission(BasePermission):
     """Reading needs Agents; uploading add_document, retiring change_document (D15).
 
@@ -97,25 +114,8 @@ class DocumentViewSet(viewsets.GenericViewSet):
 
     @action(detail=True, methods=["get"])
     def fichier(self, request, agent_pk=None, pk=None):
-        """The decrypted file, with headers that stop the browser guessing or caching (D19)."""
         document = get_object_or_404(self.get_queryset(), pk=pk)
-        try:
-            with document.fichier.open() as opened:
-                content = opened.read()
-        except DocumentIndechiffrable:
-            logger.error(
-                "Document %s cannot be decrypted (%s).", document.pk, document.fichier.name
-            )
-            return Response({"detail": UNREADABLE}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        attachment = request.query_params.get("telechargement") in ("1", "true")
-        response = HttpResponse(content, content_type=document.type_mime)
-        response["Content-Disposition"] = content_disposition_header(
-            attachment, document.nom_original
-        )
-        response["Content-Length"] = str(len(content))
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
+        return reponse_fichier(document, request)
 
     @action(detail=True, methods=["post"])
     def retrait(self, request, agent_pk=None, pk=None):

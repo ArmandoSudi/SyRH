@@ -1292,6 +1292,41 @@ with sync_playwright() as p:
         page.wait_for_timeout(300)
         shot(page, "115-presences-services")
 
+    # --- Interns (read only, the dialog is not saved) ---
+    if not only or only & {"116-types-stage", "117-stagiaires", "118-stagiaire-ajouter",
+                           "119-stagiaire", "120-attestation", "121-primes"}:  # fmt: skip
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-types-stage]").click()
+        page.wait_for_load_state("networkidle")
+        shot(page, "116-types-stage")
+        page.goto(f"{BASE}/stagiaires")
+        page.locator("[data-test=stages-stagiaire]").first.wait_for()
+        shot(page, "117-stagiaires")
+        page.locator("[data-test=stages-ajouter]").click()
+        page.locator("[data-test=s-nom]").fill("Mbala")
+        page.locator("[data-test=s-naissance] input").fill("04/05/2002")
+        page.keyboard.press("Tab")
+        page.locator("[data-test=stagiaire-doublons]").wait_for()
+        page.locator("[data-test=s-lieu_naissance]").click()  # closes the calendar
+        shot(page, "118-stagiaire-ajouter")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/stagiaires")
+        page.locator("[data-test=stages-stagiaire]", has_text="Mbala").click()
+        page.locator("[data-test=stagiaire-nom]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "119-stagiaire")
+        page.goto(f"{BASE}/stagiaires")
+        page.locator("[data-test=stages-stagiaire]", has_text="Tshibangu").click()
+        page.locator("[data-test=stage-attestation] a").click()
+        page.locator("[data-test=attestation]").wait_for()
+        shot(page, "120-attestation")
+        page.goto(f"{BASE}/stagiaires/primes")
+        page.locator("[data-test=primes] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "121-primes")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:

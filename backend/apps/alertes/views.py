@@ -43,7 +43,7 @@ class AlerteViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         return (
             Alerte.objects.filter(type__in=types_recus(user))
             .annotate(vue=Exists(Vue.objects.filter(alerte=OuterRef("pk"), utilisateur=user)))
-            .select_related("type", "agent")
+            .select_related("type", "agent", "stagiaire")
             .prefetch_related(GenericPrefetch("objet", registre.chargements()))
         )
 

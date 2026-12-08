@@ -342,6 +342,13 @@ const coordonnees = computed<[string, string][]>(() => {
             <dd class="sy-num" data-test="fiche-engagement">
               {{ formatDate(agent.date_engagement) }}
             </dd>
+            <dd v-if="agent.stagiaire" class="precision">
+              <RouterLink
+                :to="{ name: 'stagiaires-fiche', params: { id: String(agent.stagiaire) } }"
+                data-test="fiche-stagiaire"
+                >Ancien stagiaire</RouterLink
+              >
+            </dd>
           </div>
           <div v-if="agent.retraite_prevue">
             <dt>Retraite prévue le</dt>

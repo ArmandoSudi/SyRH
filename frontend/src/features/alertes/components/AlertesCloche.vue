@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { echeanceEnMots, type Alerte } from '@/features/alertes/api/alertes'
+import { echeanceEnMots, personne, type Alerte } from '@/features/alertes/api/alertes'
 import { useAlertesStore } from '@/features/alertes/stores/alertes'
 import { formatDate } from '@/shared/utils/dates'
 
@@ -140,7 +140,7 @@ async function toutVu() {
                 {{ echeanceEnMots(alerte.jours_restants) }}</span
               >
             </span>
-            <span class="sy-muted">{{ alerte.agent.matricule }} {{ alerte.agent.nom }}</span>
+            <span class="sy-muted">{{ personne(alerte).numero }} {{ personne(alerte).nom }}</span>
             <span class="sy-muted objet">{{ alerte.objet_libelle }}</span>
           </button>
         </li>
