@@ -18,6 +18,7 @@ import SanctionsDistinctions from '@/features/referentiels/components/SanctionsD
 import SortiesSuspensions from '@/features/referentiels/components/SortiesSuspensions.vue'
 import SitesTable from '@/features/referentiels/components/SitesTable.vue'
 import TypesAlerteTable from '@/features/referentiels/components/TypesAlerteTable.vue'
+import TypesStageTable from '@/features/referentiels/components/TypesStageTable.vue'
 import TypesContratTable from '@/features/referentiels/components/TypesContratTable.vue'
 import { useReferentielsStore } from '@/features/referentiels/stores/referentiels'
 import ReglesApprobation from '@/features/validations/components/ReglesApprobation.vue'
@@ -48,6 +49,7 @@ const store = useReferentielsStore()
         <Tab value="absences" data-test="tab-absences">Absences</Tab>
         <Tab value="feries" data-test="tab-feries">Jours fériés</Tab>
         <Tab value="majorations" data-test="tab-majorations">Heures supplémentaires</Tab>
+        <Tab value="typesStage" data-test="tab-types-stage">Types de stage</Tab>
         <Tab value="banques" data-test="tab-banques">Banques</Tab>
         <Tab value="parametres" data-test="tab-parametres">Paramètres</Tab>
         <Tab value="validations" data-test="tab-validations">Circuits de validation</Tab>
@@ -86,6 +88,9 @@ const store = useReferentielsStore()
         </TabPanel>
         <TabPanel value="majorations">
           <MajorationsTable />
+        </TabPanel>
+        <TabPanel value="typesStage">
+          <TypesStageTable />
         </TabPanel>
         <TabPanel value="banques">
           <BanquesTable />

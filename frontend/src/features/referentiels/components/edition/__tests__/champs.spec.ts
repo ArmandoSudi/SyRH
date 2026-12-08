@@ -15,8 +15,8 @@ describe('edit rights', () => {
     expect(peutAjouter(both, EDITIONS.fonctions)).toBe(false)
   })
 
-  it('describes the eighteen tables, each with what identifies a row', () => {
-    expect(Object.keys(EDITIONS)).toHaveLength(18)
+  it('describes the nineteen tables, each with what identifies a row', () => {
+    expect(Object.keys(EDITIONS)).toHaveLength(19)
     for (const edition of Object.values(EDITIONS)) {
       const names = edition.champs.map((c) => c.nom)
       expect(

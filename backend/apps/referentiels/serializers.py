@@ -24,6 +24,7 @@ from .models import (
     TypeDistinction,
     TypeDocument,
     TypeSanction,
+    TypeStage,
     TypeSuspension,
     UniteDuree,
     UniteOrganisationnelle,
@@ -347,6 +348,14 @@ class BanqueSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
     class Meta:
         model = Banque
         fields = ["id", "code", "nom", "swift", "date_ouverture", "date_fermeture", *BASE_FIELDS]
+
+
+class TypeStageSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """A kind of internship (interns D3)."""
+
+    class Meta:
+        model = TypeStage
+        fields = ["id", "code", "nom", "date_ouverture", "date_fermeture", *BASE_FIELDS]
 
 
 class JourFerieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):

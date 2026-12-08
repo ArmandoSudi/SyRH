@@ -132,6 +132,11 @@ MAJORATION_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_majorationheures" for action in ("view", "add", "change")
 )
 
+# Editing the internship types, never deleted (interns D3): the usual reference editors.
+TYPE_STAGE_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_typestage" for action in ("view", "add", "change")
+)
+
 # Editing the general parameters, never deleted (general parameters D12, D13).
 PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
@@ -154,6 +159,7 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + TYPE_ABSENCE_EDIT_PERMISSIONS
     + JOUR_FERIE_EDIT_PERMISSIONS
     + MAJORATION_EDIT_PERMISSIONS
+    + TYPE_STAGE_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them
@@ -250,6 +256,22 @@ NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
 ABSENCE_PAIE_READ_PERMISSIONS = ("agents.view_absences_paie",)
 RELEVE_ABSENCES_PERMISSIONS = ABSENCE_PAIE_READ_PERMISSIONS + ("agents.soumettre_releve_absences",)
 
+# Interns D19: Administration du personnel and its chef keep the register; the allowances are
+# read by them, Rémunération and the Direction RH; the phone and email by them and the Direction
+# RH. The identity of a validated intern is corrected by the chef or the Direction RH (D5).
+PRIMES_STAGE_READ_PERMISSIONS = ("stagiaires.view_primes",)
+CONTACT_STAGIAIRE_READ_PERMISSIONS = ("stagiaires.view_contact_stagiaire",)
+IDENTITE_STAGIAIRE_PERMISSIONS = ("stagiaires.corriger_identite",)
+STAGIAIRE_EDIT_PERMISSIONS = (
+    tuple(
+        f"stagiaires.{action}_{model}"
+        for model in ("stagiaire", "stage")
+        for action in ("view", "add", "change")
+    )
+    + PRIMES_STAGE_READ_PERMISSIONS
+    + CONTACT_STAGIAIRE_READ_PERMISSIONS
+)
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -295,6 +317,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + NAISSANCE_READ_PERMISSIONS
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
+        + STAGIAIRE_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
         AGENT_FILE_EDIT_PERMISSIONS
@@ -304,12 +327,20 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + NAISSANCE_READ_PERMISSIONS
         + RELEVE_ABSENCES_PERMISSIONS
         + SOLDE_CONGE_EDIT_PERMISSIONS
+        + STAGIAIRE_EDIT_PERMISSIONS
+        + IDENTITE_STAGIAIRE_PERMISSIONS
     ),
     "Rémunération": (
-        BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS + ABSENCE_PAIE_READ_PERMISSIONS
+        BANQUE_EDIT_PERMISSIONS
+        + PAIE_RECORD_EDIT_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
+        + PRIMES_STAGE_READ_PERMISSIONS
     ),
     "Chef de service — Rémunération": (
-        BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS + ABSENCE_PAIE_READ_PERMISSIONS
+        BANQUE_EDIT_PERMISSIONS
+        + PAIE_RECORD_EDIT_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
+        + PRIMES_STAGE_READ_PERMISSIONS
     ),
     "Direction RH": (
         COORDONNEES_READ_PERMISSIONS
@@ -318,6 +349,9 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + SANCTION_READ_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
+        + PRIMES_STAGE_READ_PERMISSIONS
+        + CONTACT_STAGIAIRE_READ_PERMISSIONS
+        + IDENTITE_STAGIAIRE_PERMISSIONS
     ),
 }
 

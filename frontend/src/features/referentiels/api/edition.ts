@@ -13,6 +13,7 @@ export type TableEditable =
   | 'types-sanction'
   | 'types-distinction'
   | 'types-absence'
+  | 'types-stage'
   | 'parametres'
   | 'sites'
   | 'unites'

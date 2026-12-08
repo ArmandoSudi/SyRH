@@ -218,6 +218,12 @@ export interface MajorationHeures extends Periode {
   taux: number
 }
 
+/** A kind of internship (interns D3). */
+export interface TypeStage extends Periode {
+  code: string
+  nom: string
+}
+
 /** A bank agents are paid through (banks D17); swift is "" when unknown. */
 export interface Banque extends Periode {
   code: string
@@ -343,6 +349,10 @@ export function fetchTypesAbsence(options: PeriodeOptions = {}): Promise<TypeAbs
 /** Public holidays open on a date (the API defaults to today), in calendar order, or all. */
 export function fetchMajorationsHeures(options: PeriodeOptions = {}): Promise<MajorationHeures[]> {
   return request<MajorationHeures[]>(`/api/referentiels/majorations-heures/${periode(options)}`)
+}
+
+export function fetchTypesStage(options: PeriodeOptions = {}): Promise<TypeStage[]> {
+  return request<TypeStage[]>(`/api/referentiels/types-stage/${periode(options)}`)
 }
 
 export function fetchJoursFeries(options: PeriodeOptions = {}): Promise<JourFerie[]> {

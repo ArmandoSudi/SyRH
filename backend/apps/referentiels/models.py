@@ -1598,6 +1598,38 @@ class Banque(FlatListRules, BaseModel):
             raise ValidationError({"swift": [SWIFT_INVALIDE]})
 
 
+class TypeStage(FlatListRules, BaseModel):
+    """A kind of internship, such as « Stage académique » (interns D3)."""
+
+    module = "referentiels"
+
+    code = models.CharField("code", max_length=20)
+    nom = models.CharField("nom", max_length=150)
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le type n'existe plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "type de stage"
+        verbose_name_plural = "types de stage"
+        ordering = ["nom", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("typestage_fermeture_apres_ouverture"),
+            unique_per_period(
+                "typestage_code_unique_par_periode",
+                "code",
+                message="Un autre type porte déjà ce code sur une partie de cette période.",
+            ),
+        ]
+
+
 MOIS = [
     (1, "janvier"), (2, "février"), (3, "mars"), (4, "avril"), (5, "mai"), (6, "juin"),
     (7, "juillet"), (8, "août"), (9, "septembre"), (10, "octobre"), (11, "novembre"),

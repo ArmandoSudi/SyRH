@@ -437,6 +437,15 @@ describe('ReferentielsView', () => {
     vi.mocked(api.fetchTypesSanction).mockResolvedValue(SANCTIONS)
     vi.mocked(api.fetchTypesDistinction).mockResolvedValue(DISTINCTIONS)
     vi.mocked(api.fetchTypesAbsence).mockResolvedValue(ABSENCES)
+    vi.mocked(api.fetchTypesStage).mockResolvedValue([
+      {
+        id: 1,
+        code: 'ACA',
+        nom: 'Stage académique',
+        date_ouverture: '2015-01-01',
+        date_fermeture: null,
+      },
+    ])
     vi.mocked(api.fetchJoursFeries).mockResolvedValue(FERIES)
     vi.mocked(api.fetchMajorationsHeures).mockResolvedValue([
       { id: 1, tranche: 'repos', tranche_libelle: 'Repos hebdomadaire', taux: 60, ...PERIODE },
@@ -1122,6 +1131,17 @@ describe('ReferentielsView', () => {
     })
   })
 
+  describe('internship types tab', () => {
+    it('lists the types open today', async () => {
+      useReferentielsStore().onglet = 'typesStage'
+      const wrapper = await mountView()
+
+      expect(api.fetchTypesStage).toHaveBeenCalledWith({ date: localDate(new Date()) })
+      const cells = wrapper.findAll('[data-test="types-stage"] tbody td').map((td) => td.text())
+      expect(cells).toEqual(['ACA', 'Stage académique', '01/01/2015', '—'])
+    })
+  })
+
   describe('banks tab', () => {
     function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
       return wrapper
@@ -1133,10 +1153,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'banques'
     })
 
-    it('comes after the overtime tab', async () => {
+    it('comes after the internship types tab', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(9, 12)).toEqual(['Jours fériés', 'Heures supplémentaires', 'Banques'])
+      expect(tabs.slice(10, 13)).toEqual(['Heures supplémentaires', 'Types de stage', 'Banques'])
     })
 
     it('lists the banks of today with their SWIFT/BIC, or a dash', async () => {
@@ -1202,7 +1222,7 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(15)
+      expect(tabs).toHaveLength(16)
       expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
     })
 

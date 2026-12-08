@@ -225,6 +225,13 @@ export const EDITIONS: Record<TableEditable, Edition> = {
       },
     ],
   },
+  'types-stage': {
+    table: 'types-stage',
+    modele: 'typestage',
+    un: 'un type de stage',
+    confirmation: 'Type de stage enregistré.',
+    champs: [CODE, NOM],
+  },
   banques: {
     table: 'banques',
     modele: 'banque',

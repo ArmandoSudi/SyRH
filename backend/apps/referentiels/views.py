@@ -25,6 +25,7 @@ from .models import (
     TypeDistinction,
     TypeDocument,
     TypeSanction,
+    TypeStage,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -47,6 +48,7 @@ from .serializers import (
     TypeDistinctionSerializer,
     TypeDocumentSerializer,
     TypeSanctionSerializer,
+    TypeStageSerializer,
     TypeSuspensionSerializer,
     UniteOrganisationnelleSerializer,
 )
@@ -183,6 +185,13 @@ class TypeDistinctionViewSet(EditionMixin, ClassificationViewSet):
 
     serializer_class = TypeDistinctionSerializer
     queryset = TypeDistinction.objects.select_related("type_document")
+
+
+class TypeStageViewSet(EditionMixin, ClassificationViewSet):
+    """Internship types by name (interns D3), edited by the reference editors."""
+
+    serializer_class = TypeStageSerializer
+    queryset = TypeStage.objects.all()
 
 
 class BanqueViewSet(EditionMixin, ClassificationViewSet):

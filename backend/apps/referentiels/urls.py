@@ -18,6 +18,7 @@ from .views import (
     TypeDistinctionViewSet,
     TypeDocumentViewSet,
     TypeSanctionViewSet,
+    TypeStageViewSet,
     TypeSuspensionViewSet,
     UniteOrganisationnelleViewSet,
 )
@@ -39,6 +40,7 @@ router.register("types-sanction", TypeSanctionViewSet, basename="referentiels-ty
 router.register(
     "types-distinction", TypeDistinctionViewSet, basename="referentiels-typedistinction"
 )
+router.register("types-stage", TypeStageViewSet, basename="referentiels-typestage")
 router.register("banques", BanqueViewSet, basename="referentiels-banque")
 router.register("jours-feries", JourFerieViewSet, basename="referentiels-jourferie")
 router.register(
