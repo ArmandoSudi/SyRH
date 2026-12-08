@@ -733,8 +733,7 @@ with sync_playwright() as p:
         page.locator("[data-test=validations-vide]").wait_for()
 
     # --- End of dependant status (creates one: take these against the scratch servers) --
-    FIN_SHOTS = {"58-echeances-enfants", "59-fin-qualite-ajouter", "60-fin-qualite-brouillon",
-                 "61-epouse-divorcee"}  # fmt: skip
+    FIN_SHOTS = {"59-fin-qualite-ajouter", "60-fin-qualite-brouillon", "61-epouse-divorcee"}
     if not only or only & FIN_SHOTS:
         def agent_id(matricule: str) -> int:
             rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
@@ -742,10 +741,6 @@ with sync_playwright() as p:
 
         logout(page)
         login(page, "demo.personnel")
-        page.goto(f"{BASE}/")
-        page.locator("[data-test=echeance-enfant]").first.wait_for()
-        page.wait_for_load_state("networkidle")
-        shot(page, "58-echeances-enfants")
 
         # A child marries: record the end, attach the certificate, submit.
         mukendi = agent_id("ARPTC/0001/2008")
@@ -1083,6 +1078,282 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         shot(page, "88-referentiels-sanctions")
 
+    # --- Absence types (read only) ---
+    if not only or "96-referentiels-absences" in only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-absences]").click()
+        page.locator("[data-test=absences] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "96-referentiels-absences")
+
+    # --- Absences (read only, the dialog is not saved) ---
+    if not only or "97-absences" in only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/absences")
+        page.locator("[data-test=absences] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "97-absences")
+
+    if not only or only & {"98-fiche-absences", "99-absence-ajouter"}:
+        logout(page)
+        login(page, "demo.personnel")
+        # Ilunga: a validated congé annuel and a maladie cut short by an early return.
+        rows = api("GET", "/api/agents/?q=ARPTC/0003/2010&statut=")["results"]
+        page.goto(f"{BASE}/agents/{one(rows, matricule='ARPTC/0003/2010')['id']}#absences")
+        page.locator("[data-test=absence]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        box = page.locator("[data-test=fiche-absences]").bounding_box()
+        page.mouse.wheel(0, box["y"] - 140)
+        page.wait_for_timeout(300)
+        shot(page, "98-fiche-absences")
+        aujourdhui = date.today()
+        page.locator("[data-test=absence-ajouter]").click()
+        page.locator("[data-test=absence-dialog]").wait_for()
+        page.locator("[data-test=ab-type]").click()
+        page.get_by_role("option", name="Maladie").click()
+        debut, fin = aujourdhui + timedelta(days=20), aujourdhui + timedelta(days=24)
+        page.locator("[data-test=ab-debut] input").fill(debut.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-motif]").fill("Intervention chirurgicale programmée")
+        page.wait_for_timeout(500)
+        shot(page, "99-absence-ajouter")
+
+    # --- Annual leave (read only, the dialog is not saved) ---
+    if not only or "100-referentiels-feries" in only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-feries]").click()
+        page.locator("[data-test=feries] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "100-referentiels-feries")
+
+    if not only or only & {"101-fiche-conge", "102-absence-solde"}:
+        logout(page)
+        login(page, "demo.personnel")
+
+        def conge_de(matricule: str) -> None:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            page.goto(f"{BASE}/agents/{one(rows, matricule=matricule)['id']}#conge-annuel")
+            page.locator("[data-test=conge-termes]").wait_for()
+            page.wait_for_load_state("networkidle")
+            box = page.locator("[data-test=fiche-conge]").bounding_box()
+            page.mouse.wheel(0, box["y"] - 140)
+            page.wait_for_timeout(300)
+
+        # Lokwa: an opening balance, seniority days, a validated leave and a maladie.
+        conge_de("ARPTC/0006/2014")
+        shot(page, "101-fiche-conge")
+        # Kalala: a negative opening balance and a long leave already beyond it.
+        conge_de("ARPTC/0013/2019")
+        aujourdhui = date.today()
+        page.locator("[data-test=absence-ajouter]").click()
+        page.locator("[data-test=absence-dialog]").wait_for()
+        page.locator("[data-test=ab-type]").click()
+        page.get_by_role("option", name="Congé annuel").click()
+        debut, fin = aujourdhui + timedelta(days=100), aujourdhui + timedelta(days=104)
+        page.locator("[data-test=ab-debut] input").fill(debut.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-fin] input").fill(fin.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-motif]").fill("Congé annuel, seconde partie")
+        page.locator("[data-test=ab-au-dela]").wait_for()
+        page.wait_for_timeout(300)
+        shot(page, "102-absence-solde")
+
+    if not only or "103-validations-au-dela" in only:
+        logout(page)
+        login(page, "demo.direction")
+        page.goto(f"{BASE}/validations")
+        page.locator("[data-test=validation-motif-approbation]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "103-validations-au-dela")
+
+    if not only or "104-planning-conges" in only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/conges")
+        page.locator("[data-test=planning-grille]").wait_for()
+        # The month the demo leave overlap most: 35 days from today.
+        aujourdhui = date.today()
+        cible = aujourdhui + timedelta(days=35)
+        for _ in range((cible.year - aujourdhui.year) * 12 + cible.month - aujourdhui.month):
+            page.locator("[data-test=planning-suivant]").click()
+            page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(300)
+        shot(page, "104-planning-conges")
+
+    # --- Sick and maternity leave (read only, the dialogs are not saved) ---
+    if not only or only & {"105-absence-maladie", "106-absence-maternite"}:
+        logout(page)
+        login(page, "demo.personnel")
+
+        def nouvelle_absence(matricule: str, type_: str, debut: int, fin=None) -> None:
+            rows = api("GET", f"/api/agents/?q={matricule}&statut=")["results"]
+            page.goto(f"{BASE}/agents/{one(rows, matricule=matricule)['id']}#absences")
+            page.locator("[data-test=absences-liste], [data-test=absences-vide]").wait_for()
+            page.wait_for_load_state("networkidle")
+            page.locator("[data-test=absence-ajouter]").click()
+            page.locator("[data-test=absence-dialog]").wait_for()
+            page.locator("[data-test=ab-type]").click()
+            page.get_by_role("option", name=type_).click()
+            for champ, n in (("ab-debut", debut), ("ab-fin", fin)):
+                if n is not None:
+                    jour = date.today() + timedelta(days=n)
+                    page.locator(f"[data-test={champ}] input").fill(jour.strftime("%d/%m/%Y"))
+                    page.keyboard.press("Escape")
+
+        # Bahati: on sick leave, close to six months of cumul.
+        nouvelle_absence("ARPTC/0005/2012", "Maladie", 16, 45)
+        page.locator("[data-test=ab-maladie-au-dela]").wait_for()
+        shot(page, "105-absence-maladie")
+        nouvelle_absence("ARPTC/0002/2008", "Maternité", 60)
+        prevue = date.today() + timedelta(days=90)
+        page.locator("[data-test=ab-naissance-prevue] input").fill(prevue.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ab-duree]").wait_for()
+        shot(page, "106-absence-maternite")
+
+    # --- Absences for pay (the statement and the grid are not submitted) ---
+    if not only or only & {"107-absences-paie", "108-releve-soumettre", "109-saisie-mois"}:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/absences-paie")
+        page.locator("[data-test=paie-corrections]").wait_for()
+        page.wait_for_load_state("networkidle")
+        tall(page, "107-absences-paie")
+        page.locator("[data-test=paie-soumettre]").click()
+        page.locator("[data-test=releve-avertissement]").wait_for()
+        shot(page, "108-releve-soumettre")
+        page.goto(f"{BASE}/agents/absences-paie/saisie")
+        page.locator("[data-test=saisie-unite]").click()
+        page.locator(".p-tree-node-label", has_text="ressources humaines").first.click()
+        page.locator("[data-test=saisie-grille]").wait_for()
+        page.locator("[data-test=saisie-type]").click()
+        page.get_by_role("option", name="Absence injustifiée").click()
+        for ligne, rangs in ((1, (3, 4, 5)), (3, (8,))):
+            cases = page.locator("[data-test=saisie-grille] tbody tr").nth(ligne).locator("button")
+            for rang in rangs:
+                cases.nth(rang).click()
+        shot(page, "109-saisie-mois")
+
+    # --- Overtime (the dialog is not saved) ---
+    if not only or only & {"110-referentiels-heures", "111-heures-sup", "112-heures-dialog",
+                           "113-fiche-heures"}:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-majorations]").click()
+        page.locator("[data-test=majorations] tbody tr").first.wait_for()
+        shot(page, "110-referentiels-heures")
+        page.goto(f"{BASE}/agents/heures-sup")
+        page.locator("[data-test=heures-agent]").first.wait_for()
+        shot(page, "111-heures-sup")
+        page.locator("[data-test=heures-ajouter]").click()
+        for matricule in ("0014", "0011"):
+            page.locator("#heures-agents").press_sequentially(matricule)
+            page.locator(".p-autocomplete-option", has_text=matricule).click()
+        # A Saturday night last month, when the first agent is already near the ceiling.
+        fin = date.today().replace(day=1) - timedelta(days=1)
+        samedi = fin - timedelta(days=(fin.weekday() - 5) % 7)
+        page.locator("[data-test=heures-date] input").fill(samedi.strftime("%d/%m/%Y"))
+        page.keyboard.press("Escape")
+        for champ, heure in (("heures-debut", "18:00"), ("heures-fin", "02:00")):
+            page.locator(f"[data-test={champ}]").click()
+            page.get_by_role("option", name=heure).last.click()
+            page.wait_for_timeout(300)  # the list closes before the next opens
+        page.locator("[data-test=heures-travail]").fill("Mise à jour des serveurs")
+        page.locator("[data-test=heures-au-dela]").wait_for()
+        shot(page, "112-heures-dialog")
+        page.goto(f"{BASE}/agents/heures-sup")
+        page.locator("[data-test=heures-agent]", has_text="0014").first.click()
+        page.locator("[data-test=heures-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.locator("[data-test=fiche-heures]").scroll_into_view_if_needed()
+        shot(page, "113-fiche-heures")
+
+    # --- The attendance report of last month (read only) ---
+    if not only or only & {"114-presences", "115-presences-services"}:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/personnel")
+        page.locator("[data-test=presences-liste]").wait_for()
+        page.locator("[data-test=presences-precedent]").click()
+        page.locator("[data-test=presences-liste] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(400)
+        shot(page, "114-presences")
+        page.get_by_role("button", name="Par service").click()
+        page.wait_for_timeout(300)
+        shot(page, "115-presences-services")
+
+    # --- Interns (read only, the dialog is not saved) ---
+    if not only or only & {"116-types-stage", "117-stagiaires", "118-stagiaire-ajouter",
+                           "119-stagiaire", "120-attestation", "121-primes"}:  # fmt: skip
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-types-stage]").click()
+        page.wait_for_load_state("networkidle")
+        shot(page, "116-types-stage")
+        page.goto(f"{BASE}/stagiaires")
+        page.locator("[data-test=stages-stagiaire]").first.wait_for()
+        shot(page, "117-stagiaires")
+        page.locator("[data-test=stages-ajouter]").click()
+        page.locator("[data-test=s-nom]").fill("Mbala")
+        page.locator("[data-test=s-naissance] input").fill("04/05/2002")
+        page.keyboard.press("Tab")
+        page.locator("[data-test=stagiaire-doublons]").wait_for()
+        page.locator("[data-test=s-lieu_naissance]").click()  # closes the calendar
+        shot(page, "118-stagiaire-ajouter")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/stagiaires")
+        page.locator("[data-test=stages-stagiaire]", has_text="Mbala").click()
+        page.locator("[data-test=stagiaire-nom]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "119-stagiaire")
+        page.goto(f"{BASE}/stagiaires")
+        page.locator("[data-test=stages-stagiaire]", has_text="Tshibangu").click()
+        page.locator("[data-test=stage-attestation] a").click()
+        page.locator("[data-test=attestation]").wait_for()
+        shot(page, "120-attestation")
+        page.goto(f"{BASE}/stagiaires/primes")
+        page.locator("[data-test=primes] tbody tr").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "121-primes")
+
+    # Day labourers (read only, nothing is saved): the register, the entry, a person's page and
+    # this month's grid with its statement and the correction of last month.
+    if not only or only & {"122-journaliers", "123-journalier-ajouter", "124-journalier",
+                           "125-jours-prestes"}:  # fmt: skip
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/journaliers")
+        page.locator("[data-test=journaliers-nom]").first.wait_for()
+        shot(page, "122-journaliers")
+        page.locator("[data-test=journaliers-ajouter]").click()
+        page.locator("[data-test=s-nom]").fill("Makiese")
+        page.locator("[data-test=s-naissance] input").fill("18/03/1994")
+        page.keyboard.press("Tab")
+        page.locator("[data-test=journalier-doublons]").wait_for()
+        page.locator("[data-test=s-lieu_naissance]").click()  # closes the calendar
+        shot(page, "123-journalier-ajouter")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/journaliers")
+        page.locator("[data-test=journaliers-nom]", has_text="Makiese").click()
+        page.locator("[data-test=journalier-nom]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "124-journalier")
+        page.goto(f"{BASE}/journaliers/jours")
+        page.locator("[data-test=jours-grille]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "125-jours-prestes")
+
     # --- Alerts (read only, the dialog is not saved; before the exit shots retire Ilunga,
     # whose children David and Esther reach 25 within 90 and 30 days) ---
     if not only or "89-alertes" in only:
@@ -1102,6 +1373,25 @@ with sync_playwright() as p:
         page.locator("[data-test=alertes] tbody tr").first.wait_for()
         page.wait_for_load_state("networkidle")
         shot(page, "92-alertes-carriere")
+
+    # Notifications (4.4): the dashboard card, the bell's panel and the preferences, as
+    # Gestion de carrière sees them before marking anything seen.
+    if not only or only & {"93-mes-alertes", "94-cloche", "95-preferences"}:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/")
+        page.locator("[data-test=mes-alertes-ligne]").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "93-mes-alertes")
+        page.locator("[data-test=cloche]").click()
+        page.locator("[data-test=cloche-alerte]").first.wait_for()
+        page.wait_for_timeout(300)
+        shot(page, "94-cloche")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/compte/preferences")
+        page.locator("[data-test=resume-quotidien]").wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "95-preferences")
 
     if not only or only & {"90-referentiels-alertes", "91-type-alerte-modifier"}:
         logout(page)

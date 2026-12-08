@@ -10,6 +10,10 @@ export type Onglet =
   | 'pieces'
   | 'sorties'
   | 'sanctions'
+  | 'absences'
+  | 'feries'
+  | 'majorations'
+  | 'typesStage'
   | 'banques'
   | 'parametres'
   | 'validations'
@@ -49,6 +53,15 @@ export const useReferentielsStore = defineStore('referentiels', () => {
   // One date and one filter for both lists: sanction and distinction types.
   const sanctions = ref({ date: new Date(), texte: '' })
 
+  const absences = ref({ date: new Date(), texte: '' })
+
+  const feries = ref({ date: new Date(), texte: '' })
+
+  // Four bands: a date, no text filter.
+  const majorations = ref({ date: new Date() })
+
+  const typesStage = ref({ date: new Date(), texte: '' })
+
   const banques = ref({ date: new Date(), texte: '' })
 
   // Four rows: a date, no text filter.
@@ -66,6 +79,10 @@ export const useReferentielsStore = defineStore('referentiels', () => {
     pieces,
     sorties,
     sanctions,
+    absences,
+    feries,
+    majorations,
+    typesStage,
     banques,
     parametres,
   }

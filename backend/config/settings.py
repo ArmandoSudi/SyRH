@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "apps.referentiels",
     "apps.agents",
     "apps.validations",
+    "apps.stagiaires",
+    "apps.journaliers",
     "apps.alertes",
 ]
 
@@ -113,6 +115,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # start without a valid one. A test run gets a throwaway key and directory.
 TESTING = sys.argv[1:2] == ["test"]
 SYRH_DOCUMENT_KEYS = env.list("SYRH_DOCUMENT_KEYS", default=[])
+# The address users open SyRH at: links in the emails (notifications D12).
+SYRH_URL = env("SYRH_URL", default="http://localhost:5173")
 SYRH_DOCUMENT_ROOT = Path(env("SYRH_DOCUMENT_ROOT", default=str(BASE_DIR / "var" / "documents")))
 if TESTING:
     from cryptography.fernet import Fernet
@@ -138,11 +142,29 @@ TASKS = {
     },
 }
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+
+def mailer(url: str) -> dict:
+    """A MAILERS entry from an EMAIL_URL (notifications D13): smtp+tls://user:password@host:587,
+    smtp+ssl://... for SSL; the console backend, which prints the emails in the worker's log,
+    without one."""
+    config = environ.Env.email_url_config(url)
+    entry = {"BACKEND": config["EMAIL_BACKEND"]}
+    if config["EMAIL_BACKEND"].endswith("smtp.EmailBackend"):
+        entry["OPTIONS"] = {
+            "host": config.get("EMAIL_HOST", ""),
+            "port": config.get("EMAIL_PORT") or 25,
+            "username": config.get("EMAIL_HOST_USER", ""),
+            "password": config.get("EMAIL_HOST_PASSWORD", ""),
+            "use_tls": bool(config.get("EMAIL_USE_TLS")),
+            "use_ssl": bool(config.get("EMAIL_USE_SSL")),
+            # A mail server that does not answer must not hold the worker.
+            "timeout": 30,
+        }
+    return entry
+
+
+MAILERS = {"default": mailer(env("EMAIL_URL", default="consolemail://"))}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="SyRH <syrh@localhost>")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

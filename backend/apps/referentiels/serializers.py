@@ -12,16 +12,21 @@ from .models import (
     Echelon,
     Fonction,
     Grade,
+    JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
     TypeSanction,
+    TypeStage,
     TypeSuspension,
+    UniteDuree,
     UniteOrganisationnelle,
 )
 
@@ -243,6 +248,45 @@ class MotifSortieSerializer(DocumentRowSerializer):
         ]
 
 
+class TypeAbsenceSerializer(DocumentRowSerializer):
+    """An absence type with its pay effect and rules in words (absence types D2, D11)."""
+
+    effet_paie_libelle = serializers.CharField(source="get_effet_paie_display", read_only=True)
+    nature_libelle = serializers.CharField(source="get_nature_display", read_only=True)
+    type_document_libelle = serializers.CharField(
+        source="type_document", read_only=True, default=None
+    )
+    # The screen sends null for « no unit »; the column stores "".
+    unite_duree = serializers.ChoiceField(
+        choices=UniteDuree.choices, allow_blank=True, allow_null=True, required=False
+    )
+
+    def validate_unite_duree(self, value):
+        return value or ""
+
+    class Meta:
+        model = TypeAbsence
+        fields = [
+            "id",
+            "code",
+            "nom",
+            "effet_paie",
+            "effet_paie_libelle",
+            "nature",
+            "nature_libelle",
+            "type_document",
+            "type_document_libelle",
+            "duree_max",
+            "unite_duree",
+            "compte_conge",
+            "avec_validation",
+            "compte_absenteisme",
+            "date_ouverture",
+            "date_fermeture",
+            *BASE_FIELDS,
+        ]
+
+
 class TypeSanctionSerializer(DocumentRowSerializer):
     class Meta:
         model = TypeSanction
@@ -304,6 +348,36 @@ class BanqueSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
     class Meta:
         model = Banque
         fields = ["id", "code", "nom", "swift", "date_ouverture", "date_fermeture", *BASE_FIELDS]
+
+
+class TypeStageSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """A kind of internship (interns D3)."""
+
+    class Meta:
+        model = TypeStage
+        fields = ["id", "code", "nom", "date_ouverture", "date_fermeture", *BASE_FIELDS]
+
+
+class JourFerieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """A public holiday (annual leave D1); annee is null when it comes back every year."""
+
+    mois_libelle = serializers.CharField(source="get_mois_display", read_only=True)
+
+    class Meta:
+        model = JourFerie
+        fields = ["id", "nom", "jour", "mois", "mois_libelle", "annee", "date_ouverture",
+                  "date_fermeture", *BASE_FIELDS]  # fmt: skip
+
+
+class MajorationHeuresSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
+    """A dated overtime rate, with its band's label (overtime D3)."""
+
+    tranche_libelle = serializers.CharField(source="get_tranche_display", read_only=True)
+
+    class Meta:
+        model = MajorationHeures
+        fields = ["id", "tranche", "tranche_libelle", "taux", "date_ouverture",
+                  "date_fermeture", *BASE_FIELDS]  # fmt: skip
 
 
 class ParametreSerializer(ModelRulesSerializerMixin, BaseModelSerializer):

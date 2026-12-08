@@ -24,6 +24,7 @@ from typing import NamedTuple
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import ArrayField, DateRangeField, RangeOperators
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Func, IntegerField, Q, Value, When
 
@@ -892,6 +893,7 @@ class Evenement(models.TextChoices):
     SANCTION = "sanction", "Sanction"
     DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"
+    ABSENCE = "absence", "Absence"  # absences D1
     MARIAGE = "mariage", "Mariage"
     NAISSANCE = "naissance", "Naissance"
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"
@@ -1217,9 +1219,13 @@ class RegleFixeMixin:
             return
         old = type(self)._base_manager.filter(pk=self.pk).values(*self.REGLES_FIXES).first()
         changed = [f for f in self.REGLES_FIXES if old and old[f] != getattr(self, f)]
-        if changed and getattr(self, self.RELATION).exists():
+        # The records may come in a later phase (absence types D7): no relation, nothing used.
+        records = getattr(self, self.RELATION, None)
+        if changed and records is not None and records.exists():
             raise ValidationError({
-                f: [REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])]
+                f.removesuffix("_id"): [
+                    REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
+                ]
                 for f in changed
             })  # fmt: skip
 
@@ -1345,6 +1351,189 @@ class TypeDistinction(RegleFixeMixin, DocumentRules, BaseModel):
         ]
 
 
+class EffetPaie(models.TextChoices):
+    """What an absence does to pay (absence types D2); Milestone 6 applies it."""
+
+    REMUNEREE = "remuneree", "Rémunérée"
+    TRANSPORT_RETENU = "transport_retenu", "Transport non versé"
+    RETENUE_SALAIRE = "retenue_salaire", "Retenue sur salaire"
+    NON_REMUNEREE = "non_remuneree", "Non rémunérée"
+
+
+class UniteDuree(models.TextChoices):
+    JOURS = "jours", "jours"
+    MOIS = "mois", "mois"
+
+
+class NatureAbsence(models.TextChoices):
+    """The absences with rules of their own (maternity and sickness D1)."""
+
+    ORDINAIRE = "ordinaire", "Ordinaire"
+    MALADIE = "maladie", "Maladie"
+    MATERNITE = "maternite", "Maternité"
+
+
+DUREE_SANS_UNITE = "Indiquez l'unité de la durée maximale : jours ou mois."
+UNITE_SANS_DUREE = "Indiquez la durée maximale, ou laissez l'unité vide."
+DUREE_MIN = "La durée maximale doit être d'au moins 1 ; laissez vide s'il n'y en a pas."
+CONGE_NON_REMUNERE = "Un type qui compte sur le congé annuel doit être « Rémunérée »."
+NATURE_SANS_DUREE = "Un type de nature « Maladie » ou « Maternité » porte une durée maximale."
+NATURE_CONGE = "Un type de nature « Maladie » ou « Maternité » ne compte pas sur le congé annuel."
+
+
+class TypeAbsence(RegleFixeMixin, DocumentRules, BaseModel):
+    """A kind of absence or leave, such as Maladie (absence types D1 to D7).
+
+    It says what the absence does to pay (`effet_paie`, applied by Milestone 6), the piece
+    an entry must carry, its longest duration, whether the days come off the annual leave
+    balance (phase 5.3) and whether entries are validated (phase 5.2). Once absences use
+    it, these rules no longer change: it is closed and a successor opened.
+    """
+
+    module = "referentiels"
+    SUBJECT = "Le type d'absence"
+    REGLES_FIXES = {
+        "effet_paie": "l'effet sur la paie",
+        "duree_max": "la durée maximale",
+        "unite_duree": "la durée maximale",
+        "compte_conge": "le décompte du congé",
+        "avec_validation": "la validation",
+        "type_document_id": "la pièce exigée",  # absences D8
+        "nature": "la nature",  # maternity and sickness D1
+    }
+    OBJETS = "absences"
+    RELATION = "absences"
+
+    code = models.CharField("code", max_length=20)
+    nom = models.CharField("nom", max_length=150)
+    effet_paie = models.CharField(
+        "effet sur la paie",
+        max_length=20,
+        choices=EffetPaie.choices,
+        default=EffetPaie.REMUNEREE,
+        help_text="Ce que les jours d'absence changent à la paie.",
+    )
+    nature = models.CharField(
+        "nature",
+        max_length=10,
+        choices=NatureAbsence.choices,
+        default=NatureAbsence.ORDINAIRE,
+        help_text=(
+            "Maladie : les jours s'ajoutent sur 12 mois. Maternité : SyRH fixe le dernier jour."
+        ),
+    )
+    type_document = models.ForeignKey(
+        TypeDocument,
+        verbose_name="pièce exigée",
+        on_delete=models.PROTECT,
+        related_name="types_absence",
+        null=True,
+        blank=True,
+        help_text="La pièce justificative qu'une absence de ce type doit porter, s'il y en a une.",
+    )
+    duree_max = models.PositiveSmallIntegerField(
+        "durée maximale",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1, DUREE_MIN)],
+        help_text="Au-delà, l'absence est refusée ; vide s'il n'y a pas de limite.",
+    )
+    unite_duree = models.CharField(
+        "unité de la durée", max_length=5, choices=UniteDuree.choices, blank=True
+    )
+    compte_conge = models.BooleanField(
+        "compte sur le congé annuel",
+        default=False,
+        help_text="Les jours pris sont retirés du solde de congé annuel.",
+    )
+    avec_validation = models.BooleanField(
+        "avec validation",
+        default=True,
+        help_text="Les absences de ce type passent par le circuit de validation.",
+    )
+    # Attendance report D6, D7: not a fixed rule, it changes no absence and no pay.
+    compte_absenteisme = models.BooleanField(
+        "compte dans l'absentéisme",
+        default=False,
+        help_text="Les jours d'absence entrent dans le taux d'absentéisme, mois passés compris.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le type n'existe plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "type d'absence"
+        verbose_name_plural = "types d'absence"
+        ordering = ["nom", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(effet_paie__in=EffetPaie.values),
+                name="typeabsence_effet_valide",
+                violation_error_message="Effet sur la paie inconnu.",
+            ),
+            models.CheckConstraint(
+                condition=Q(duree_max__isnull=True, unite_duree="")
+                | (Q(duree_max__gte=1) & Q(unite_duree__in=UniteDuree.values)),
+                name="typeabsence_duree_avec_unite",
+                violation_error_message=DUREE_SANS_UNITE,
+            ),
+            models.CheckConstraint(
+                condition=Q(compte_conge=False) | Q(effet_paie=EffetPaie.REMUNEREE),
+                name="typeabsence_conge_remunere",
+                violation_error_message=CONGE_NON_REMUNERE,
+            ),
+            models.CheckConstraint(
+                condition=Q(nature=NatureAbsence.ORDINAIRE)
+                | Q(
+                    nature__in=[NatureAbsence.MALADIE, NatureAbsence.MATERNITE],
+                    duree_max__isnull=False,
+                    compte_conge=False,
+                ),
+                name="typeabsence_nature_avec_duree",
+                violation_error_message=NATURE_SANS_DUREE,
+            ),
+            closing_after_opening("typeabsence_fermeture_apres_ouverture"),
+            unique_per_period(
+                "typeabsence_code_unique_par_periode",
+                "code",
+                message=(
+                    "Un autre type d'absence porte déjà ce code sur une partie de cette période."
+                ),
+            ),
+        ]
+
+    def check_absence(self) -> None:
+        """The duration with its unit, a leave type paid (D5, D6), on their fields."""
+        errors: dict[str, list[str]] = {}
+        if self.duree_max is not None and not self.unite_duree:
+            errors["unite_duree"] = [DUREE_SANS_UNITE]
+        if self.duree_max is None and self.unite_duree:
+            errors["duree_max"] = [UNITE_SANS_DUREE]
+        if self.compte_conge and self.effet_paie != EffetPaie.REMUNEREE:
+            errors["compte_conge"] = [CONGE_NON_REMUNERE]
+        if self.nature != NatureAbsence.ORDINAIRE:
+            if self.duree_max is None:
+                errors.setdefault("duree_max", []).append(NATURE_SANS_DUREE)
+            if self.compte_conge:
+                errors.setdefault("compte_conge", []).append(NATURE_CONGE)
+        raise_if(errors)
+
+    def clean(self):
+        super().clean()
+        self.check_absence()
+
+    def save(self, **kwargs):
+        self.check_absence()
+        super().save(**kwargs)
+
+
 SWIFT_PATTERN = r"^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$"
 SWIFT_INVALIDE = (
     "Code SWIFT/BIC invalide : 8 ou 11 caractères, soit 4 lettres pour la banque, 2 pour le "
@@ -1409,6 +1598,241 @@ class Banque(FlatListRules, BaseModel):
             raise ValidationError({"swift": [SWIFT_INVALIDE]})
 
 
+class TypeStage(FlatListRules, BaseModel):
+    """A kind of internship, such as « Stage académique » (interns D3)."""
+
+    module = "referentiels"
+
+    code = models.CharField("code", max_length=20)
+    nom = models.CharField("nom", max_length=150)
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le type n'existe plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "type de stage"
+        verbose_name_plural = "types de stage"
+        ordering = ["nom", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("typestage_fermeture_apres_ouverture"),
+            unique_per_period(
+                "typestage_code_unique_par_periode",
+                "code",
+                message="Un autre type porte déjà ce code sur une partie de cette période.",
+            ),
+        ]
+
+
+MOIS = [
+    (1, "janvier"), (2, "février"), (3, "mars"), (4, "avril"), (5, "mai"), (6, "juin"),
+    (7, "juillet"), (8, "août"), (9, "septembre"), (10, "octobre"), (11, "novembre"),
+    (12, "décembre"),
+]  # fmt: skip
+FERIE_DATE_INVALIDE = "Ce jour n'existe pas dans ce mois."
+FERIE_EN_DOUBLE = "Un autre jour férié tombe déjà ce jour-là sur une partie de cette période."
+
+
+class JourFerieQuerySet(ClassificationQuerySet):
+    def dates(self, debut: date, fin: date) -> set[date]:
+        """The holiday dates from debut to fin included, each holiday counted on the days it
+        is open (annual leave D1, D3)."""
+        return set(self.noms(debut, fin))
+
+    def noms(self, debut: date, fin: date) -> dict[date, str]:
+        """The holidays from debut to fin included, by date, with their name (D16)."""
+        jours: dict[date, str] = {}
+        rows = self.filter(date_ouverture__lte=fin).filter(
+            Q(date_fermeture__isnull=True) | Q(date_fermeture__gt=debut)
+        )
+        for row in rows:
+            for annee in range(debut.year, fin.year + 1):
+                if row.annee and row.annee != annee:
+                    continue
+                try:
+                    jour = date(annee, row.mois, row.jour)
+                except ValueError:  # 29 February in a common year
+                    continue
+                if debut <= jour <= fin and row.ouvert_le(jour):
+                    jours[jour] = row.nom
+        return jours
+
+
+class JourFerie(BaseModel):
+    """A public holiday, such as 30 June (annual leave D1, D2).
+
+    Without a year it comes back every year; with one it falls on that date only (a
+    moveable or one-off holiday). Dated like the other reference data: a holiday created
+    or abolished by law keeps the past right. Leave days skip it (D3).
+    """
+
+    module = "referentiels"
+
+    nom = models.CharField("nom", max_length=150)
+    jour = models.PositiveSmallIntegerField(
+        "jour", validators=[MinValueValidator(1), MaxValueValidator(31)]
+    )
+    mois = models.PositiveSmallIntegerField("mois", choices=MOIS)
+    annee = models.PositiveSmallIntegerField(
+        "année",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(2000), MaxValueValidator(2100)],
+        help_text="Vide : le jour revient chaque année. Renseignée : cette année seulement.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le jour férié n'existe plus.",
+    )
+
+    objects = JourFerieQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "jour férié"
+        verbose_name_plural = "jours fériés"
+        ordering = ["mois", "jour", "annee", "date_ouverture"]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("jourferie_fermeture_apres_ouverture"),
+            models.CheckConstraint(
+                condition=Q(jour__gte=1, jour__lte=31) & Q(mois__gte=1, mois__lte=12),
+                name="jourferie_jour_mois_valides",
+                violation_error_message=FERIE_DATE_INVALIDE,
+            ),
+        ]
+
+    def __str__(self):
+        libelle = dict(MOIS).get(self.mois, "?")
+        quand = f"{self.jour} {libelle}" + (f" {self.annee}" if self.annee else "")
+        return f"{self.nom} ({quand})"
+
+    def ouvert_le(self, jour: date) -> bool:
+        return self.date_ouverture <= jour and (
+            self.date_fermeture is None or jour < self.date_fermeture
+        )
+
+    def check_rules(self) -> None:
+        check_closing_after_opening(self)
+        errors: dict[str, list[str]] = {}
+        if self.jour and self.mois:
+            try:
+                date(self.annee or 2000, self.mois, self.jour)  # 2000 has a 29 February
+            except ValueError:
+                errors["jour"] = [FERIE_DATE_INVALIDE]
+        if not errors and self.jour and self.mois and self.date_ouverture:
+            autres = JourFerie.objects.filter(jour=self.jour, mois=self.mois).exclude(pk=self.pk)
+            if self.annee:
+                autres = autres.filter(Q(annee__isnull=True) | Q(annee=self.annee))
+            fin = self.date_fermeture
+            autres = autres.filter(Q(date_fermeture__isnull=True)
+                                   | Q(date_fermeture__gt=self.date_ouverture))  # fmt: skip
+            if fin is not None:
+                autres = autres.filter(date_ouverture__lt=fin)
+            if autres.exists():
+                errors["jour"] = [FERIE_EN_DOUBLE]
+        raise_if(errors)
+
+    def clean(self):
+        super().clean()
+        self.nom = (self.nom or "").strip()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.nom = (self.nom or "").strip()
+        self.check_rules()
+        super().save(**kwargs)
+
+
+class TrancheHeures(models.TextChoices):
+    """The overtime bands, in display order (overtime D1). The frontend mirrors this list."""
+
+    JOUR = "jour", "Jour ouvrable"
+    NUIT = "nuit", "Nuit"
+    REPOS = "repos", "Repos hebdomadaire"
+    FERIE = "ferie", "Jour férié"
+
+
+MAJORATION_EN_DOUBLE = "Un taux est déjà ouvert pour cette tranche sur cette période."
+MAJORATION_MAX = 300
+
+
+class MajorationHeures(BaseModel):
+    """The dated percentage added to an hour of one overtime band (overtime D3).
+
+    One rate per band at a time. Nothing reads it yet: pay applies it in Milestone 6, and
+    a band without a rate still collects its hours.
+    """
+
+    module = "referentiels"
+
+    Tranche = TrancheHeures
+
+    tranche = models.CharField("tranche", max_length=10, choices=TrancheHeures.choices)
+    taux = models.PositiveSmallIntegerField(
+        "majoration (%)",
+        validators=[MaxValueValidator(MAJORATION_MAX)],
+        help_text=f"De 0 à {MAJORATION_MAX} %, en plus du taux horaire.",
+    )
+    date_ouverture = models.DateField("date d'ouverture")
+    date_fermeture = models.DateField(
+        "date de fermeture",
+        null=True,
+        blank=True,
+        help_text="Premier jour où le taux ne s'applique plus.",
+    )
+
+    objects = ClassificationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "majoration des heures supplémentaires"
+        verbose_name_plural = "majorations des heures supplémentaires"
+        # The bands in the order of D1, then the opening date.
+        ordering = [
+            Case(
+                *(When(tranche=v, then=Value(i)) for i, v in enumerate(TrancheHeures.values)),
+                output_field=models.IntegerField(),
+            ),
+            "date_ouverture",
+        ]
+        default_permissions = NO_DELETE
+        constraints = [
+            closing_after_opening("majorationheures_fermeture_apres_ouverture"),
+            unique_per_period(
+                "majorationheures_unique_par_periode", "tranche", message=MAJORATION_EN_DOUBLE
+            ),
+            models.CheckConstraint(
+                condition=Q(tranche__in=TrancheHeures.values),
+                name="majorationheures_tranche_valide",
+                violation_error_message="Tranche inconnue.",
+            ),
+            models.CheckConstraint(
+                condition=Q(taux__gte=0, taux__lte=MAJORATION_MAX),
+                name="majorationheures_taux_valide",
+                violation_error_message=f"La majoration va de 0 à {MAJORATION_MAX} %.",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tranche_display()} : {self.taux} %"
+
+    def clean(self):
+        super().clean()
+        check_closing_after_opening(self)
+
+    def save(self, **kwargs):
+        check_closing_after_opening(self)
+        super().save(**kwargs)
+
+
 class Cle(models.TextChoices):
     """The general parameters later phases read, in display order (general parameters D2).
     The frontend mirrors this list."""
@@ -1418,6 +1842,13 @@ class Cle(models.TextChoices):
     AGE_RETRAITE = "age_retraite", "Âge de la retraite"
     DUREE_CARRIERE = "duree_carriere", "Durée de carrière avant la retraite"
     TAILLE_MAX_PIECE = "taille_max_piece", "Taille maximale d'une pièce justificative"
+    JOURS_CONGE_MOIS = "jours_conge_mois", "Jours de congé acquis par mois de service"
+    ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
+    MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
+    JOURS_BASE_PAIE = "jours_base_paie", "Jours de paie d'un mois complet"
+    NUIT_DEBUT = "nuit_debut", "Début de la nuit, pour les heures supplémentaires"
+    NUIT_FIN = "nuit_fin", "Fin de la nuit, pour les heures supplémentaires"
+    PLAFOND_HEURES_SUP = "plafond_heures_sup", "Plafond mensuel d'heures supplémentaires"
 
 
 class Definition(NamedTuple):
@@ -1433,6 +1864,14 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.AGE_RETRAITE: Definition("ans", 55, 75),
     Cle.DUREE_CARRIERE: Definition("ans", 20, 45),
     Cle.TAILLE_MAX_PIECE: Definition("Mo", 1, 50),  # document storage D12
+    Cle.JOURS_CONGE_MOIS: Definition("jours", 1, 3),  # annual leave D5
+    Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
+    Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
+    Cle.JOURS_BASE_PAIE: Definition("jours", 20, 31),  # days of absence for pay D6
+    # Overtime D4: these bounds keep the night across midnight.
+    Cle.NUIT_DEBUT: Definition("h", 17, 23),
+    Cle.NUIT_FIN: Definition("h", 3, 8),
+    Cle.PLAFOND_HEURES_SUP: Definition("h", 1, 200),  # overtime D5; no value, no ceiling
 }
 
 

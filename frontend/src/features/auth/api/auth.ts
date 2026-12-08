@@ -14,6 +14,13 @@ export interface User {
   agent: { id: number; matricule: string; nom: string } | null
   /** In a recipient group of an alert type: the « Alertes » page opens (alert engine D18). */
   recoit_alertes: boolean
+  /** The daily email digest of new alerts (notifications D10), on by default. */
+  resume_quotidien: boolean
+}
+
+/** What a user changes for themself on « Mes préférences ». */
+export interface Preferences {
+  resume_quotidien: boolean
 }
 
 export function login(username: string, password: string): Promise<User> {
@@ -27,6 +34,11 @@ export function logout(): Promise<void> {
 /** The signed-in user. A 401 here just means "nobody is signed in". */
 export function fetchMe(): Promise<User> {
   return request<User>('/api/auth/me/', { notifyUnauthorized: false })
+}
+
+/** Saves the user's own settings; answers the updated user. */
+export function updatePreferences(preferences: Partial<Preferences>): Promise<User> {
+  return request<User>('/api/auth/preferences/', { method: 'PATCH', body: preferences })
 }
 
 export function changePassword(oldPassword: string, newPassword: string): Promise<void> {

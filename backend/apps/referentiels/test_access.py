@@ -34,11 +34,13 @@ from .models import (
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeContrat,
     TypeDocument,
     TypeSuspension,
     UniteOrganisationnelle,
 )
+from .test_parametres import SEMES
 
 T = UniteOrganisationnelle.Type
 Unite = UniteOrganisationnelle
@@ -293,7 +295,9 @@ class AdminTests(TestCase):
             url, {"code": "DRH-NEW", "nom": "Service renommé", "date_ouverture": "2020-01-01"}
         )
         self.assertEqual(response.status_code, 302)
-        entry = EntreeAudit.objects.filter(objet_id=unit.pk, action="modification").get()
+        entry = EntreeAudit.objects.filter(
+            table__model="uniteorganisationnelle", objet_id=unit.pk, action="modification"
+        ).get()
         self.assertEqual(entry.auteur, self.carriere)
 
     def test_rule_errors_show_next_to_the_field(self):
@@ -388,7 +392,9 @@ class ClassificationAdminTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.a1.refresh_from_db()
         self.assertEqual((self.a1.nom, self.a1.categorie), ("Attaché corrigé", self.cd))
-        entry = EntreeAudit.objects.get(objet_id=self.a1.pk, action="modification")
+        entry = EntreeAudit.objects.get(
+            table__model="grade", objet_id=self.a1.pk, action="modification"
+        )
         self.assertEqual(entry.auteur, self.carriere)
 
     def test_echelon_grade_is_read_only_on_change(self):
@@ -1348,13 +1354,14 @@ class PiecesApiTests(TestCase):
                     self.assertEqual(self.get(url, name).status_code, 200, name)
 
     def test_open_today_by_default_at_a_date_or_all_in_order(self):
-        self.assertEqual(self.ids(TYPES_DOCUMENT), [self.ctr.pk, self.dec.pk])
+        # The type seeded for overtime comes first.
+        self.assertEqual(self.ids(TYPES_DOCUMENT)[1:], [self.ctr.pk, self.dec.pk])
         self.assertEqual(self.ids(PIECES), [self.contrat.pk, self.promotion.pk, self.formation.pk])
         self.assertEqual(
             self.ids(PIECES, date="2019-12-31"),
             [self.contrat.pk, self.casier.pk, self.promotion.pk, self.formation.pk],
         )
-        self.assertEqual(len(self.ids(TYPES_DOCUMENT, toutes="1")), 3)
+        self.assertEqual(len(self.ids(TYPES_DOCUMENT, toutes="1")), 4)
         self.assertEqual(len(self.ids(PIECES, toutes="1")), 4)
 
     def test_fields(self):
@@ -1631,7 +1638,8 @@ class ParametresApiTests(TestCase):
         return client.get(PARAMETRES, params)
 
     def ids(self, **params):
-        return [row["id"] for row in self.get(**params).json()]
+        """The ids of the rows this test created: the leave parameters are seeded."""
+        return [row["id"] for row in self.get(**params).json() if row["cle"] not in SEMES]
 
     def test_access(self):
         self.assertEqual(self.get(None).status_code, 401)
@@ -1861,13 +1869,13 @@ class DemoPiecesTests(TestCase):
     def test_refuses_without_debug(self):
         with self.assertRaises(CommandError):
             self.run_command()
-        self.assertFalse(TypeDocument.objects.exists())
+        self.assertFalse(TypeDocument.objects.exclude(code="AHS").exists())
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):
         output = self.run_command()
 
-        self.assertIn("32 créées", output)  # 13 types, 19 requirements
+        self.assertIn("33 créées", output)  # 14 types, 19 requirements
         for model in (TypeDocument, PieceRequise):
             for obj in model.objects.all():
                 obj.full_clean()  # every rule holds
@@ -1893,6 +1901,16 @@ class DemoPiecesTests(TestCase):
             .exists()
         )
 
+        # The seeded absence types get their piece (absence types D9).
+        self.assertEqual(
+            dict(
+                TypeAbsence.objects.exclude(type_document=None).values_list(
+                    "code", "type_document__code"
+                )
+            ),
+            {"MAL": "CMD", "MAT": "CMD", "MIS": "ODM"},
+        )
+
         before = (PieceRequise.objects.count(), EntreeAudit.objects.count())
         self.assertIn("0 créées", self.run_command())
         self.assertEqual((PieceRequise.objects.count(), EntreeAudit.objects.count()), before)
@@ -1910,7 +1928,7 @@ class DemoSortiesTests(TestCase):
     def test_refuses_without_debug(self):
         with self.assertRaises(CommandError):
             self.run_command()
-        self.assertFalse(TypeDocument.objects.exists())
+        self.assertFalse(TypeDocument.objects.exclude(code="AHS").exists())
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):
@@ -2002,7 +2020,7 @@ class DemoParametresTests(TestCase):
     def test_refuses_without_debug(self):
         with self.assertRaises(CommandError):
             self.run_command()
-        self.assertFalse(Parametre.objects.exists())
+        self.assertFalse(Parametre.objects.exclude(cle__in=SEMES).exists())
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):

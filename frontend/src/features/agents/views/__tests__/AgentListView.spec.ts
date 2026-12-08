@@ -225,6 +225,7 @@ describe('AgentListView', () => {
       permissions: ['accounts.access_agents', 'agents.add_agent'],
       agent: null,
       recoit_alertes: false,
+      resume_quotidien: true,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-nouveau"]').attributes('href')).toBe('/agents/nouveau')
@@ -244,6 +245,7 @@ describe('AgentListView', () => {
       permissions: ['accounts.access_agents', 'agents.importer_dossiers'],
       agent: null,
       recoit_alertes: false,
+      resume_quotidien: true,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-import"]').attributes('href')).toBe('/agents/import')

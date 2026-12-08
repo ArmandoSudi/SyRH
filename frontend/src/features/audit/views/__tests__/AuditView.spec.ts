@@ -42,6 +42,7 @@ async function signInWith(permissions: string[]) {
     permissions,
     agent: null,
     recoit_alertes: false,
+    resume_quotidien: true,
   })
   await useAuthStore().login('auditeur', 'x')
 }

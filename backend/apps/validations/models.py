@@ -32,6 +32,15 @@ class TypeOperation(models.TextChoices):
     SANCTION = "sanction", "Sanction"  # sanctions and distinctions D12
     DISTINCTION = "distinction", "Distinction"
     SORTIE = "sortie", "Sortie"  # exit D13
+    ABSENCE = "absence", "Absence"  # absences D1, D9
+    SOLDE_CONGE = "solde_conge", "Solde initial de congé"  # annual leave D10
+    RELEVE_ABSENCES = "releve_absences", "Relevé du mois"  # days of absence for pay D8
+    HEURES_SUP = "heures_sup", "Heures supplémentaires"  # overtime D10
+    STAGE = "stage", "Stage"  # interns D5
+    CHANGEMENT_STAGE = "changement_stage", "Prolongation ou fin de stage"  # interns D6
+    JOURNALIER = "journalier", "Engagement d'un journalier"  # day labourers D4
+    CHANGEMENT_JOURNALIER = "changement_journalier", "Prolongation ou fin d'engagement"  # D5
+    RELEVE_JOURNALIERS = "releve_journaliers", "Relevé des journaliers"  # D11
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -51,6 +60,19 @@ SORTIES = (TypeOperation.SORTIE,)
 # Sanctions and distinctions D12.
 SANCTIONS = (TypeOperation.SANCTION,)
 DISTINCTIONS = (TypeOperation.DISTINCTION,)
+# Absences D9.
+ABSENCES = (TypeOperation.ABSENCE,)
+# Annual leave D10.
+SOLDES_CONGE = (TypeOperation.SOLDE_CONGE,)
+# Interns D5, D6.
+STAGES = (TypeOperation.STAGE, TypeOperation.CHANGEMENT_STAGE)
+# Day labourers D4, D5.
+JOURNALIERS = (TypeOperation.JOURNALIER, TypeOperation.CHANGEMENT_JOURNALIER)
+# The month's statements, submitted from their page with fresh figures (days of absence for pay
+# D9, day labourers D12).
+RELEVES = (TypeOperation.RELEVE_ABSENCES, TypeOperation.RELEVE_JOURNALIERS)
+# About a month, an intern or a day labourer, not an agent.
+SANS_AGENT = (*RELEVES, *STAGES, *JOURNALIERS)
 
 
 class StatutOperation(models.TextChoices):
@@ -66,7 +88,7 @@ MODIFIABLES = (StatutOperation.BROUILLON, StatutOperation.REJETEE)
 
 
 class Operation(BaseModel):
-    """One entry under the workflow, about one agent (D6)."""
+    """One entry under the workflow, about one agent (D6); a kind in SANS_AGENT has none."""
 
     module = "agents"
 
@@ -74,7 +96,13 @@ class Operation(BaseModel):
         "type d'opération", max_length=30, choices=TypeOperation.choices
     )
     agent = models.ForeignKey(
-        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="operations"
+        "agents.Agent",
+        verbose_name="agent",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="operations",
+        help_text="Vide pour une opération qui porte sur un mois, un stagiaire ou un journalier.",
     )
     statut = models.CharField(
         "statut", max_length=20, choices=StatutOperation.choices, default=StatutOperation.BROUILLON
@@ -92,6 +120,13 @@ class Operation(BaseModel):
         "approbation de la Direction RH",
         default=False,
         help_text="Lue sur la règle de son type au moment de la soumission (D9).",
+    )
+    motif_approbation = models.CharField(
+        "motif de l'approbation",
+        max_length=200,
+        blank=True,
+        help_text="Pourquoi la Direction RH approuve hors de la règle du type, par exemple un "
+        "congé au-delà du solde (congé annuel D11).",
     )
     date_soumission = models.DateTimeField("date de soumission", null=True, blank=True)
 
@@ -113,11 +148,17 @@ class Operation(BaseModel):
                 name="operation_type_valide",
                 violation_error_message="Type d'opération inconnu.",
             ),
+            models.CheckConstraint(
+                condition=Q(type_operation__in=SANS_AGENT, agent__isnull=True)
+                | (~Q(type_operation__in=SANS_AGENT) & Q(agent__isnull=False)),
+                name="operation_agent_selon_type",
+                violation_error_message="Cette opération doit porter sur un agent.",
+            ),
         ]
 
     def __str__(self):
-        matricule = self.agent.matricule if self.agent_id else "?"
-        return f"{self.get_type_operation_display()} — {matricule} ({self.get_statut_display()})"
+        objet = self.agent.matricule if self.agent_id else f"n° {self.pk or '?'}"
+        return f"{self.get_type_operation_display()} — {objet} ({self.get_statut_display()})"
 
     def delete(self, *args, **kwargs):
         raise PermissionError("Une opération n'est jamais supprimée.")

@@ -4,6 +4,7 @@ See specs/2026-11-22-document-storage (D12, D13)."""
 from datetime import date
 
 from django.contrib.auth.models import Group
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -39,7 +40,9 @@ class ConfidentielModelTests(TestCase):
     def test_set_groupes_is_audited(self):
         auteur = member("chef", "Gestion de carrière")
         self.cmd.set_groupes([self.social], auteur=auteur)
-        entry = EntreeAudit.objects.filter(objet_id=self.cmd.pk, action="modification").last()
+        entry = EntreeAudit.objects.filter(
+            table__model="typedocument", objet_id=self.cmd.pk, action="modification"
+        ).last()
         self.assertEqual(entry.auteur, auteur)
         self.assertEqual(entry.changements[0]["champ"], "groupes_autorises")
         self.assertEqual(entry.changements[0]["ajoutes"], ["Social"])
@@ -93,7 +96,7 @@ class ConfidentielApiTests(EditionTestCase):
 
     def test_list_exposes_the_new_fields(self):
         self.create(confidentiel=True, groupes_autorises=[self.social.pk])
-        row = self.api.get(TYPES).json()[0]
+        row = next(r for r in self.api.get(TYPES).json() if r["code"] == "CMD")
         self.assertTrue(row["confidentiel"])
         self.assertEqual(row["groupes_autorises"], [self.social.pk])
         self.assertEqual(row["groupes_autorises_noms"], ["Social"])
@@ -108,7 +111,10 @@ class ConfidentielApiTests(EditionTestCase):
         self.assertEqual(response.status_code, 201, response.json())
         row = TypeDocument.objects.get(pk=response.json()["id"])
         self.assertEqual(list(row.groupes_autorises.all()), [self.social])
-        entry = EntreeAudit.objects.filter(objet_id=row.pk, action="modification").last()
+        table = ContentType.objects.get_for_model(TypeDocument)
+        entry = EntreeAudit.objects.filter(
+            table=table, objet_id=row.pk, action="modification"
+        ).last()
         self.assertEqual(entry.auteur, self.carriere)
 
     def test_correcting_the_name_keeps_the_groups(self):
@@ -150,7 +156,13 @@ class DemoTests(TestCase):
         self.assertTrue(cmd.confidentiel and cni.confidentiel)
         self.assertEqual(
             set(cmd.groupes_autorises.values_list("name", flat=True)),
-            {"Social", "Chef de service — Social", "Direction RH"},
+            {
+                "Social",
+                "Chef de service — Social",
+                "Administration du personnel",
+                "Chef de service — Administration du personnel",
+                "Direction RH",
+            },
         )
         self.assertFalse(TypeDocument.objects.get(code="CTR").confidentiel)
         count = EntreeAudit.objects.count()

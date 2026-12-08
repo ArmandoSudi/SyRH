@@ -6,15 +6,19 @@ from .views import (
     EchelonViewSet,
     FonctionViewSet,
     GradeViewSet,
+    JourFerieViewSet,
+    MajorationHeuresViewSet,
     MotifSortieViewSet,
     ParametreViewSet,
     PieceRequiseViewSet,
     SiteViewSet,
+    TypeAbsenceViewSet,
     TypeAlerteViewSet,
     TypeContratViewSet,
     TypeDistinctionViewSet,
     TypeDocumentViewSet,
     TypeSanctionViewSet,
+    TypeStageViewSet,
     TypeSuspensionViewSet,
     UniteOrganisationnelleViewSet,
 )
@@ -31,11 +35,17 @@ router.register("types-document", TypeDocumentViewSet, basename="referentiels-ty
 router.register("pieces-requises", PieceRequiseViewSet, basename="referentiels-piecerequise")
 router.register("motifs-sortie", MotifSortieViewSet, basename="referentiels-motifsortie")
 router.register("types-suspension", TypeSuspensionViewSet, basename="referentiels-typesuspension")
+router.register("types-absence", TypeAbsenceViewSet, basename="referentiels-typeabsence")
 router.register("types-sanction", TypeSanctionViewSet, basename="referentiels-typesanction")
 router.register(
     "types-distinction", TypeDistinctionViewSet, basename="referentiels-typedistinction"
 )
+router.register("types-stage", TypeStageViewSet, basename="referentiels-typestage")
 router.register("banques", BanqueViewSet, basename="referentiels-banque")
+router.register("jours-feries", JourFerieViewSet, basename="referentiels-jourferie")
+router.register(
+    "majorations-heures", MajorationHeuresViewSet, basename="referentiels-majorationheures"
+)
 router.register("types-alerte", TypeAlerteViewSet, basename="referentiels-typealerte")
 router.register("parametres", ParametreViewSet, basename="referentiels-parametre")
 

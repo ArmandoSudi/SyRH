@@ -102,24 +102,41 @@ in SyRH.
 - [x] **4.1 Alert engine** — scheduled job that computes upcoming deadlines.
 - [x] **4.2 Career alerts** — end of probation, end of contract, retirement at 12/6/3 months,
   end of suspension, end of interim.
-- [ ] **4.3 Dependant alerts** — child approaching 25.
-- [ ] **4.4 Notifications** — in-app list, then email (`TRA-04`).
+- [x] **4.3 Dependant alerts** — child approaching 25. Delivered with the alert engine (4.1): the
+  `ENFANT_LIMITE_AGE` type, 90 and 30 days ahead; no other dependant deadline in the cahier des
+  charges.
+- [x] **4.4 Notifications** — in-app list, then email (`TRA-04`). The bell with the unseen count
+  and the latest alerts, « vue » per user, the dashboard card « Mes alertes », and a daily email
+  digest after the morning run, with an opt-out in « Mes préférences ».
 
 ## Milestone 5 — Administration du personnel
 
-- [ ] **5.1 Absence types** — reference data, with their effect on pay.
-- [ ] **5.2 Absences** — entry with supporting document and validation (`ADM-02`, `ADM-03`).
-- [ ] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
-- [ ] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
-  leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`).
-- [ ] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock
-  interface (`ADM-01`, `Q14`).
-- [ ] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
-  `ADM-10`).
-- [ ] **5.7 Monthly attendance report** (`ADM-08`).
-- [ ] **5.8 Interns** — separate register, end-of-internship alert, certificate (`ADM-19`,
-  `ADM-20`).
-- [ ] **5.9 Day labourers** — separate register, days worked (`ADM-21`).
+- [x] **5.1 Absence types** — reference data, with their effect on pay.
+- [x] **5.2 Absences** — entry with supporting document and validation (`ADM-02`, `ADM-03`).
+  Recorded on the agent's fiche with its piece, through the circuit unless the type is « Sans
+  validation »; early return and cancellation once validated; the « Absences » page for every
+  agent reader. « Maladie » becomes « Retenue sur salaire ».
+- [x] **5.3 Annual leave** — entitlement, taken, balance (`ADM-04`).
+- [x] **5.4 Maternity and sickness** — maternity leave (3 months, transport withheld) and sick
+  leave (1 day to 6 months, salary deduction) flagged for pay (`ADM-05`, `ADM-06`, `Q8`). SyRH
+  sets the last day of a maternity leave; sick leave adds up over 12 months and goes on to the
+  Direction RH past six; the « Maladie et maternité » page for pay; three alerts.
+- [x] **5.5 Days of absence for pay** — entered by Administration du personnel; no time-clock
+  interface (`ADM-01`, `ADM-07`, `Q14`). Days counted Monday to Saturday from the validated
+  absences, 26 for a full month; a monthly statement, validated and frozen, with later changes
+  corrected in the next one; the « Saisie du mois » grid.
+- [x] **5.6 Overtime** — entry with prior authorisation, classified by rate band (`ADM-09`,
+  `ADM-10`). Four bands with dated rates, several agents at once, the Direction RH beyond a
+  monthly ceiling (`Q21`, empty at first), and the hours in the monthly statement for pay.
+- [x] **5.7 Monthly attendance report** (`ADM-08`). Expected, present and absent days by agent and
+  by service, Monday to Friday, always live; the absence types that count in the absenteeism rate
+  are set in Référentiels; Excel and print.
+- [x] **5.8 Interns** (`ADM-19`, `ADM-20`, `ADM-22`, `ADM-23`). A register apart from the agents',
+  validated by the superior; alert 30 and 7 days before the end; numbered A4 certificate; the
+  month's allowances with Excel; hiring from the register without retyping.
+- [x] **5.9 Day labourers** (`ADM-21`, `ADM-22`, `ADM-23`). A register apart from the agents', each
+  engagement with its task and daily rate, validated by the superior; a monthly grid of days worked;
+  a frozen statement for pay with late corrections and Excel; hiring without retyping.
 
 ## Milestone 6 — Rémunération
 

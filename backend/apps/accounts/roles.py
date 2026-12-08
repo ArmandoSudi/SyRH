@@ -117,6 +117,26 @@ SORTIE_EDIT_PERMISSIONS = tuple(
     for action in ("view", "add", "change")
 )
 
+# Editing the absence types, never deleted (absence types D10): the usual reference editors.
+TYPE_ABSENCE_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_typeabsence" for action in ("view", "add", "change")
+)
+
+# Editing the public holidays, never deleted (annual leave D1): the usual reference editors.
+JOUR_FERIE_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_jourferie" for action in ("view", "add", "change")
+)
+
+# Editing the overtime rates, never deleted (overtime D3): the usual reference editors.
+MAJORATION_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_majorationheures" for action in ("view", "add", "change")
+)
+
+# Editing the internship types, never deleted (interns D3): the usual reference editors.
+TYPE_STAGE_EDIT_PERMISSIONS = tuple(
+    f"referentiels.{action}_typestage" for action in ("view", "add", "change")
+)
+
 # Editing the general parameters, never deleted (general parameters D12, D13).
 PARAMETRE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_parametre" for action in ("view", "add", "change")
@@ -136,6 +156,10 @@ REFERENTIELS_EDIT_PERMISSIONS = (
     + SORTIE_EDIT_PERMISSIONS
     + PARAMETRE_EDIT_PERMISSIONS
     + TYPE_ALERTE_EDIT_PERMISSIONS
+    + TYPE_ABSENCE_EDIT_PERMISSIONS
+    + JOUR_FERIE_EDIT_PERMISSIONS
+    + MAJORATION_EDIT_PERMISSIONS
+    + TYPE_STAGE_EDIT_PERMISSIONS
 )
 
 # Editing the banks, never deleted: they belong to pay, so Rémunération edits them
@@ -210,6 +234,64 @@ DEPENDANT_EDIT_PERMISSIONS = tuple(
     for action in ("view", "add", "change")
 )
 
+# Absences, entered by Administration du personnel, never deleted (absences D9, ADM-01).
+ABSENCE_EDIT_PERMISSIONS = tuple(f"agents.{action}_absence" for action in ("view", "add", "change"))
+
+# Overtime, by the same people, never deleted (overtime D18, ADM-09).
+HEURES_SUP_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_heuressup" for action in ("view", "add", "change")
+)
+
+# Opening leave balances, by the same people, never deleted (annual leave D10, D13).
+SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_soldeconge" for action in ("view", "add", "change")
+)
+
+# The birth dates of maternity leave (maternity and sickness D6): those who enter them, Social
+# and the Direction RH.
+NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
+
+# The month's days of absence for pay (maternity and sickness D13, days of absence for pay D21):
+# read, and submitted by Administration du personnel and its chef.
+ABSENCE_PAIE_READ_PERMISSIONS = ("agents.view_absences_paie",)
+RELEVE_ABSENCES_PERMISSIONS = ABSENCE_PAIE_READ_PERMISSIONS + ("agents.soumettre_releve_absences",)
+
+# Interns D19: Administration du personnel and its chef keep the register; the allowances are
+# read by them, Rémunération and the Direction RH; the phone, email and documents by them and the
+# Direction RH. The identity of a validated intern is corrected by the chef or the Direction RH
+# (D5).
+PRIMES_STAGE_READ_PERMISSIONS = ("stagiaires.view_primes",)
+CONTACT_STAGIAIRE_READ_PERMISSIONS = ("stagiaires.view_contact_stagiaire",)
+DOCUMENT_STAGIAIRE_READ_PERMISSIONS = ("stagiaires.view_documentstagiaire",)
+IDENTITE_STAGIAIRE_PERMISSIONS = ("stagiaires.corriger_identite",)
+STAGIAIRE_EDIT_PERMISSIONS = (
+    tuple(
+        f"stagiaires.{action}_{model}"
+        for model in ("stagiaire", "stage", "documentstagiaire")
+        for action in ("view", "add", "change")
+    )
+    + PRIMES_STAGE_READ_PERMISSIONS
+    + CONTACT_STAGIAIRE_READ_PERMISSIONS
+)
+
+# Day labourers D18: the same profiles as for the interns. The rates, days worked and statement
+# come with view_montants.
+MONTANTS_JOURNALIERS_READ_PERMISSIONS = ("journaliers.view_montants",)
+DIRECTION_JOURNALIERS_PERMISSIONS = MONTANTS_JOURNALIERS_READ_PERMISSIONS + (
+    "journaliers.view_contact_journalier",
+    "journaliers.view_documentjournalier",
+    "journaliers.corriger_identite",
+)
+JOURNALIER_EDIT_PERMISSIONS = (
+    tuple(
+        f"journaliers.{action}_{model}"
+        for model in ("journalier", "engagement", "documentjournalier", "jourpreste")
+        for action in ("view", "add", "change")
+    )
+    + MONTANTS_JOURNALIERS_READ_PERMISSIONS
+    + ("journaliers.view_contact_journalier", "journaliers.soumettre_releve")
+)
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -247,23 +329,66 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Gestion de carrière": (
         REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS
     ),
-    "Administration du personnel": AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS,
-    "Chef de service — Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS + DEPENDANT_EDIT_PERMISSIONS
+    "Administration du personnel": (
+        AGENT_FILE_EDIT_PERMISSIONS
+        + DEPENDANT_EDIT_PERMISSIONS
+        + ABSENCE_EDIT_PERMISSIONS
+        + HEURES_SUP_EDIT_PERMISSIONS
+        + NAISSANCE_READ_PERMISSIONS
+        + RELEVE_ABSENCES_PERMISSIONS
+        + SOLDE_CONGE_EDIT_PERMISSIONS
+        + STAGIAIRE_EDIT_PERMISSIONS
+        + JOURNALIER_EDIT_PERMISSIONS
     ),
-    "Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
-    "Chef de service — Rémunération": BANQUE_EDIT_PERMISSIONS + PAIE_RECORD_EDIT_PERMISSIONS,
+    "Chef de service — Administration du personnel": (
+        AGENT_FILE_EDIT_PERMISSIONS
+        + DEPENDANT_EDIT_PERMISSIONS
+        + ABSENCE_EDIT_PERMISSIONS
+        + HEURES_SUP_EDIT_PERMISSIONS
+        + NAISSANCE_READ_PERMISSIONS
+        + RELEVE_ABSENCES_PERMISSIONS
+        + SOLDE_CONGE_EDIT_PERMISSIONS
+        + STAGIAIRE_EDIT_PERMISSIONS
+        + JOURNALIER_EDIT_PERMISSIONS
+        + IDENTITE_STAGIAIRE_PERMISSIONS
+        + ("journaliers.corriger_identite",)
+    ),
+    "Rémunération": (
+        BANQUE_EDIT_PERMISSIONS
+        + PAIE_RECORD_EDIT_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
+        + PRIMES_STAGE_READ_PERMISSIONS
+        + MONTANTS_JOURNALIERS_READ_PERMISSIONS
+    ),
+    "Chef de service — Rémunération": (
+        BANQUE_EDIT_PERMISSIONS
+        + PAIE_RECORD_EDIT_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
+        + PRIMES_STAGE_READ_PERMISSIONS
+        + MONTANTS_JOURNALIERS_READ_PERMISSIONS
+    ),
     "Direction RH": (
         COORDONNEES_READ_PERMISSIONS
         + VALIDATION_DRH_PERMISSIONS
         + IMPORT_PERMISSIONS
         + SANCTION_READ_PERMISSIONS
+        + NAISSANCE_READ_PERMISSIONS
+        + ABSENCE_PAIE_READ_PERMISSIONS
+        + PRIMES_STAGE_READ_PERMISSIONS
+        + CONTACT_STAGIAIRE_READ_PERMISSIONS
+        + DOCUMENT_STAGIAIRE_READ_PERMISSIONS
+        + IDENTITE_STAGIAIRE_PERMISSIONS
+        + DIRECTION_JOURNALIERS_PERMISSIONS
     ),
 }
 
 # Group name -> read rights of profiles that do not work in Django admin (their demo
 # accounts get no "Statut équipe"): the Auditeur reads the sanctions (sanctions D14).
-READ_PERMISSIONS: dict[str, tuple[str, ...]] = {"Auditeur": SANCTION_READ_PERMISSIONS}
+READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
+    "Auditeur": SANCTION_READ_PERMISSIONS,
+    "Social": NAISSANCE_READ_PERMISSIONS,
+    "Chef de service — Social": NAISSANCE_READ_PERMISSIONS,
+}
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
 # so a right a profile has lost is listed here to be removed from existing databases.

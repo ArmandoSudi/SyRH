@@ -13,15 +13,19 @@ from .models import (
     Echelon,
     Fonction,
     Grade,
+    JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
     TypeSanction,
+    TypeStage,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -31,16 +35,20 @@ from .serializers import (
     EchelonSerializer,
     FonctionSerializer,
     GradeSerializer,
+    JourFerieSerializer,
+    MajorationHeuresSerializer,
     MotifSortieSerializer,
     ParametreSerializer,
     PeriodeSerializer,
     PieceRequiseSerializer,
     SiteSerializer,
+    TypeAbsenceSerializer,
     TypeAlerteSerializer,
     TypeContratSerializer,
     TypeDistinctionSerializer,
     TypeDocumentSerializer,
     TypeSanctionSerializer,
+    TypeStageSerializer,
     TypeSuspensionSerializer,
     UniteOrganisationnelleSerializer,
 )
@@ -158,6 +166,13 @@ class TypeSuspensionViewSet(EditionMixin, ClassificationViewSet):
     queryset = TypeSuspension.objects.select_related("type_document")
 
 
+class TypeAbsenceViewSet(EditionMixin, ClassificationViewSet):
+    """Absence types by name, with their pay effect and rules (absence types D1 to D6)."""
+
+    serializer_class = TypeAbsenceSerializer
+    queryset = TypeAbsence.objects.select_related("type_document")
+
+
 class TypeSanctionViewSet(EditionMixin, ClassificationViewSet):
     """Sanction types by name, with their document and pay rules (sanctions D1, D2)."""
 
@@ -172,11 +187,32 @@ class TypeDistinctionViewSet(EditionMixin, ClassificationViewSet):
     queryset = TypeDistinction.objects.select_related("type_document")
 
 
+class TypeStageViewSet(EditionMixin, ClassificationViewSet):
+    """Internship types by name (interns D3), edited by the reference editors."""
+
+    serializer_class = TypeStageSerializer
+    queryset = TypeStage.objects.all()
+
+
 class BanqueViewSet(EditionMixin, ClassificationViewSet):
     """Banks by name (banks D16, D17), written by Rémunération and the administrator."""
 
     serializer_class = BanqueSerializer
     queryset = Banque.objects.all()
+
+
+class JourFerieViewSet(EditionMixin, ClassificationViewSet):
+    """Public holidays in calendar order (annual leave D1), edited by the reference editors."""
+
+    serializer_class = JourFerieSerializer
+    queryset = JourFerie.objects.all()
+
+
+class MajorationHeuresViewSet(EditionMixin, ClassificationViewSet):
+    """Overtime rates in band order (overtime D3), edited by the reference editors."""
+
+    serializer_class = MajorationHeuresSerializer
+    queryset = MajorationHeures.objects.all()
 
 
 class ParametreViewSet(EditionMixin, ClassificationViewSet):

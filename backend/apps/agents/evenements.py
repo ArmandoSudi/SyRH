@@ -15,6 +15,7 @@ from django.db.models import Model, Prefetch
 from apps.referentiels.models import Evenement
 
 from .models import (
+    Absence,
     Affectation,
     Agent,
     Classement,
@@ -126,6 +127,12 @@ def prefetch_evenements(queryset):
             ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
         ),
         Prefetch(
+            "absences",
+            queryset=Absence.objects.select_related(
+                "agent", "type__type_document", "operation"
+            ).prefetch_related(Prefetch("pieces_jointes", queryset=liens)),
+        ),
+        Prefetch(
             "distinctions",
             queryset=Distinction.objects.select_related(
                 "agent", "type__type_document", "operation"
@@ -213,9 +220,13 @@ def evenements_de(agent: Agent) -> list[EvenementAgent]:
     for row in agent.distinctions.all():
         events.append(EvenementAgent(row, "distinction", Evenement.DISTINCTION, row.date_effet))
 
+    # Absences D1: on their first day.
+    for row in agent.absences.all():
+        events.append(EvenementAgent(row, "absence", Evenement.ABSENCE, row.date_debut))
+
     order = {"contrat": 0, "affectation": 1, "classement": 2, "conjoint": 3, "enfant": 4,
              "findependance": 5, "interim": 6, "suspension": 7, "reprise": 8,
-             "sanction": 9, "distinction": 10, "sortie": 11}  # fmt: skip
+             "sanction": 9, "distinction": 10, "absence": 11, "sortie": 12}  # fmt: skip
     return sorted(events, key=lambda e: (-e.date.toordinal(), order[e.modele], -e.objet.pk))
 
 

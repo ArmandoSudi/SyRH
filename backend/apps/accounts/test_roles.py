@@ -178,6 +178,7 @@ class MePayloadTests(TestCase):
                 "accounts.access_formation",
                 "accounts.access_referentiels",
                 "accounts.access_social",
+                "agents.view_naissance_absence",  # maternity and sickness D6
             ],
         )
 
@@ -207,6 +208,7 @@ class DemoUsersCommandTests(TestCase):
             user = users.get(username=f"demo.{slug}")
             self.assertEqual(list(user.groups.values_list("name", flat=True)), [name])
             self.assertTrue(user.check_password("demo-pass-2026"))
+            self.assertEqual(user.email, f"{slug}@syrh.example")
             self.assertFalse(user.is_superuser)
             self.assertEqual(user.is_staff, name in EXTRA_PERMISSIONS)
 

@@ -46,6 +46,7 @@ async function mountAs(permissions: string[]) {
     permissions,
     agent: null,
     recoit_alertes: false,
+    resume_quotidien: true,
   })
   await useAuthStore().login('u', 'p')
   const wrapper = mount(TypesAlerteTable, {

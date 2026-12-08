@@ -18,6 +18,7 @@ import {
   type Boite,
   type Operation,
 } from '@/features/validations/api/validations'
+import { objetOperation } from '@/features/validations/components/objet'
 import RejetDialog from '@/features/validations/components/RejetDialog.vue'
 import ValidationDialog from '@/features/validations/components/ValidationDialog.vue'
 import {
@@ -26,7 +27,7 @@ import {
   statutOperationSeverity,
 } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
-import { formatDate } from '@/shared/utils/dates'
+import { formatDate, nomMois } from '@/shared/utils/dates'
 
 /**
  * The Validations page (validation workflow D18, D20): what the user must validate,
@@ -68,6 +69,15 @@ async function charger() {
 
 watch(boite, () => void charger(), { immediate: true })
 
+/** The page of a month's statement, for its readers. */
+function pageReleve(operation: Operation): string | null {
+  const [page, droit] =
+    operation.type_operation === 'releve_journaliers'
+      ? ['journaliers-jours', 'journaliers.view_montants']
+      : ['agents-absences-paie', 'agents.view_absences_paie']
+  return auth.can(droit!) ? page! : null
+}
+
 function ouvrirValidation(operation: Operation) {
   choisie.value = operation
   validation.value = true
@@ -79,7 +89,7 @@ function ouvrirRejet(operation: Operation) {
 }
 
 function apresDecision(operation: Operation, texte: string) {
-  toast.add({ severity: 'success', summary: texte, detail: operation.agent.nom, life: 4000 })
+  toast.add({ severity: 'success', summary: texte, detail: objetOperation(operation), life: 4000 })
   void store.rafraichir()
   void charger()
 }
@@ -153,10 +163,41 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
         <template #body="{ data }">
           <div class="saisie" data-test="validation-ligne">
             <strong>{{ data.type_libelle }}</strong>
-            <RouterLink :to="{ name: 'agents-fiche', params: { id: data.agent.id } }">
-              {{ data.agent.nom }}
+            <template v-if="data.agent">
+              <RouterLink :to="{ name: 'agents-fiche', params: { id: data.agent.id } }">
+                {{ data.agent.nom }}
+              </RouterLink>
+              <span class="sy-num sy-muted">{{ data.agent.matricule }}</span>
+            </template>
+            <RouterLink
+              v-else-if="data.stagiaire"
+              :to="{ name: 'stagiaires-fiche', params: { id: data.stagiaire.id } }"
+              data-test="validation-stagiaire"
+            >
+              {{ data.stagiaire.nom }}
             </RouterLink>
-            <span class="sy-num sy-muted">{{ data.agent.matricule }}</span>
+            <RouterLink
+              v-else-if="data.journalier"
+              :to="{ name: 'journaliers-fiche', params: { id: data.journalier.id } }"
+              data-test="validation-journalier"
+            >
+              {{ data.journalier.nom }}
+            </RouterLink>
+            <RouterLink
+              v-else-if="data.mois && pageReleve(data)"
+              :to="{ name: pageReleve(data)!, query: { mois: data.mois } }"
+              data-test="validation-mois"
+            >
+              {{ nomMois(data.mois) }}
+            </RouterLink>
+            <span v-else-if="data.mois" data-test="validation-mois">{{ nomMois(data.mois) }}</span>
+            <span
+              v-if="data.motif_approbation"
+              class="motif-approbation"
+              data-test="validation-motif-approbation"
+            >
+              {{ data.motif_approbation }}
+            </span>
           </div>
         </template>
       </Column>
@@ -194,8 +235,9 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
       </Column>
       <Column header="Pièces">
         <template #body="{ data }">
+          <span v-if="!data.agent && !data.problemes.length" class="sy-muted">—</span>
           <Tag
-            v-if="data.problemes.length"
+            v-else-if="data.problemes.length"
             value="Incomplet"
             severity="warn"
             :title="data.problemes.join('\n')"
@@ -203,6 +245,7 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
           />
           <Tag v-else-if="data.statut !== 'validee'" value="Complet" severity="success" />
           <RouterLink
+            v-if="data.agent"
             class="bloc lien"
             :to="{ name: 'agents-pieces', query: { agent: String(data.agent.id) } }"
           >
@@ -330,5 +373,10 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
 .empty {
   padding: var(--sy-space-4) 0;
   text-align: center;
+}
+
+.motif-approbation {
+  color: var(--sy-warning);
+  font-size: 0.85rem;
 }
 </style>

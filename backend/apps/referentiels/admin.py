@@ -11,15 +11,19 @@ from .models import (
     Echelon,
     Fonction,
     Grade,
+    JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     PieceRequise,
     Site,
+    TypeAbsence,
     TypeAlerte,
     TypeContrat,
     TypeDistinction,
     TypeDocument,
     TypeSanction,
+    TypeStage,
     TypeSuspension,
     UniteOrganisationnelle,
 )
@@ -244,6 +248,23 @@ class TypeSuspensionAdmin(BaseModelAdmin, admin.ModelAdmin):
               "date_fermeture"]  # fmt: skip
 
 
+@admin.register(TypeAbsence)
+class TypeAbsenceAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Absence types (absence types D1 to D6)."""
+
+    list_display = ["code", "nom", "nature", "effet_paie", "type_document", "duree_max",
+                    "unite_duree", "compte_conge", "avec_validation", "compte_absenteisme",
+                    "date_ouverture", "date_fermeture"]  # fmt: skip
+    list_filter = ["nature", "effet_paie", "compte_conge", "avec_validation",
+                   "compte_absenteisme", OuvertFilter]  # fmt: skip
+    search_fields = ["code", "nom"]
+    autocomplete_fields = ["type_document"]
+    list_select_related = ["type_document"]
+    fields = ["code", "nom", "nature", "effet_paie", "type_document", "duree_max", "unite_duree",
+              "compte_conge", "avec_validation", "compte_absenteisme", "date_ouverture",
+              "date_fermeture"]  # fmt: skip
+
+
 @admin.register(TypeSanction)
 class TypeSanctionAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Sanction types (sanctions and distinctions D1, D2)."""
@@ -269,6 +290,35 @@ class TypeDistinctionAdmin(BaseModelAdmin, admin.ModelAdmin):
     autocomplete_fields = ["type_document"]
     list_select_related = ["type_document"]
     fields = ["code", "nom", "type_document", "montant", "date_ouverture", "date_fermeture"]
+
+
+@admin.register(JourFerie)
+class JourFerieAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Public holidays (annual leave D1), edited by the reference editors."""
+
+    list_display = ["nom", "jour", "mois", "annee", "date_ouverture", "date_fermeture"]
+    list_filter = [OuvertFilter]
+    search_fields = ["nom"]
+    fields = ["nom", "jour", "mois", "annee", "date_ouverture", "date_fermeture"]
+
+
+@admin.register(MajorationHeures)
+class MajorationHeuresAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Overtime rates (overtime D3), edited by the reference editors."""
+
+    list_display = ["tranche", "taux", "date_ouverture", "date_fermeture"]
+    list_filter = [OuvertFilter, "tranche"]
+    fields = ["tranche", "taux", "date_ouverture", "date_fermeture"]
+
+
+@admin.register(TypeStage)
+class TypeStageAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Internship types (interns D3), edited by the reference editors."""
+
+    list_display = ["code", "nom", "date_ouverture", "date_fermeture"]
+    list_filter = [OuvertFilter]
+    search_fields = ["code", "nom"]
+    fields = ["code", "nom", "date_ouverture", "date_fermeture"]
 
 
 @admin.register(Banque)

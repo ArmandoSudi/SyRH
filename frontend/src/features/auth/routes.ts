@@ -20,4 +20,10 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('./views/PasswordView.vue'),
     meta: { title: 'Mot de passe' },
   },
+  {
+    path: 'compte/preferences',
+    name: 'preferences',
+    component: () => import('./views/PreferencesView.vue'),
+    meta: { title: 'Mes préférences' },
+  },
 ]

@@ -127,8 +127,11 @@ class ListTests(Base):
 
 class TypesTests(Base):
     def test_the_types_a_user_receives(self):
-        self.assertEqual([t["code"] for t in self.get(self.personnel, f"{URL}types/").json()],
-                         ["ENFANT_LIMITE_AGE"])  # fmt: skip
+        types = self.get(self.personnel, f"{URL}types/").json()
+        self.assertEqual(
+            [t["code"] for t in types],
+            ["ENFANT_LIMITE_AGE", "FIN_STAGE", "LIMITE_MALADIE", "RETOUR_MATERNITE"],
+        )
 
 
 class ExecutionTests(Base):

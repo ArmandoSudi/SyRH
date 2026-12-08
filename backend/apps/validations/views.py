@@ -28,6 +28,9 @@ from .serializers import (
     RejetSerializer,
 )
 
+LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "stage__stagiaire",
+         "changement_stage__stage__stagiaire", "engagement_journalier__journalier",
+         "changement_engagement__engagement__journalier")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
@@ -58,14 +61,14 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
         rejets = Decision.objects.filter(resultat=Decision.Resultat.REJETEE).order_by(
             "date_creation", "id"
         )
-        queryset = Operation.objects.select_related("agent", "auteur__agent").prefetch_related(
+        queryset = Operation.objects.select_related(*LIEES).prefetch_related(
             Prefetch("decisions", queryset=rejets)
         )
         if self.action == "retrieve":
             decisions = Decision.objects.select_related("cree_par__agent").order_by(
                 "date_creation", "id"
             )
-            queryset = Operation.objects.select_related("agent", "auteur__agent").prefetch_related(
+            queryset = Operation.objects.select_related(*LIEES).prefetch_related(
                 Prefetch("decisions", queryset=decisions)
             )
         return queryset

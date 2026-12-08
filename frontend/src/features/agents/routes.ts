@@ -34,6 +34,44 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Prévisions de retraite', permission: MODULE_PERMISSIONS.agents },
   },
   {
+    path: 'agents/absences',
+    name: 'agents-absences',
+    component: () => import('./views/AbsencesView.vue'),
+    meta: { title: 'Absences', permission: MODULE_PERMISSIONS.agents },
+  },
+  {
+    path: 'agents/heures-sup',
+    name: 'agents-heures-sup',
+    component: () => import('./views/HeuresSupView.vue'),
+    meta: { title: 'Heures supplémentaires', permission: MODULE_PERMISSIONS.agents },
+  },
+  {
+    path: 'personnel',
+    name: 'personnel',
+    component: () => import('./views/PresencesView.vue'),
+    meta: { title: 'Présences', permission: MODULE_PERMISSIONS.personnel },
+  },
+  {
+    path: 'agents/conges',
+    name: 'agents-conges',
+    component: () => import('./views/PlanningCongesView.vue'),
+    meta: { title: 'Planning des congés', permission: MODULE_PERMISSIONS.agents },
+  },
+  {
+    path: 'agents/absences-paie',
+    name: 'agents-absences-paie',
+    component: () => import('./views/AbsencesPaieView.vue'),
+    meta: { title: 'Relevé pour la paie', permission: 'agents.view_absences_paie' },
+  },
+  // The page it replaced (days of absence for pay D19).
+  { path: 'agents/maladie-maternite', redirect: { name: 'agents-absences-paie' } },
+  {
+    path: 'agents/absences-paie/saisie',
+    name: 'agents-saisie-mois',
+    component: () => import('./views/SaisieMoisView.vue'),
+    meta: { title: 'Saisie du mois', permission: 'agents.add_absence' },
+  },
+  {
     path: 'agents/pieces',
     name: 'agents-pieces',
     component: () => import('./views/AgentDocumentsView.vue'),

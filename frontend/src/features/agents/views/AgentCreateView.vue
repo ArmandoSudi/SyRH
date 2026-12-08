@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { onBeforeRouteLeave, RouterLink, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import DatePicker from 'primevue/datepicker'
@@ -41,7 +41,11 @@ import {
   type Grade,
   type TypeContrat,
 } from '@/features/referentiels/api/referentiels'
-import { formatDate, localDate } from '@/shared/utils/dates'
+import { fetchReprise } from '@/features/journaliers/api/journaliers'
+import type { Registre, Reprise } from '@/features/registres/api/registres'
+import { fetchEngagement } from '@/features/stagiaires/api/stagiaires'
+import { messagesErreur } from '@/features/validations/components/statuts'
+import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
 import { ApiError, type FieldErrors } from '@/shared/utils/http'
 
 /**
@@ -49,6 +53,7 @@ import { ApiError, type FieldErrors } from '@/shared/utils/http'
  * contract, post, summary; saved all at once, then the agent's Pièces page opens on the
  * missing hiring pieces.
  */
+const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
@@ -69,6 +74,9 @@ const echelons = ref<Echelon[]>([])
 const piecesExigees = ref<{ nom: string; obligatoire: boolean }[]>([])
 const homonymes = ref<AgentResume[]>([])
 const autreAgent = ref(false)
+/** The intern or day labourer hired, whose identity fills in the form (interns D17, day
+ * labourers D15). */
+const reprise = ref<(Reprise & { registre: Registre }) | null>(null)
 let suggestion = ''
 
 const SEXES = [
@@ -168,6 +176,27 @@ async function chargerReferences() {
     form.classement.echelon = null
 }
 
+async function reprendre() {
+  const registre: Registre = route.query.journalier ? 'journalier' : 'stagiaire'
+  const id = Number(route.query[registre])
+  if (!id) return
+  try {
+    const s = await (registre === 'journalier' ? fetchReprise(id) : fetchEngagement(id))
+    reprise.value = { ...s, registre }
+    form.nom = s.nom
+    form.postnom = s.postnom
+    form.prenom = s.prenom
+    form.sexe = s.sexe
+    form.date_naissance = parseDate(s.date_naissance)
+    form.lieu_naissance = s.lieu_naissance
+    form.nationalite = s.nationalite
+    form.coordonnees.telephone = s.telephone
+    form.coordonnees.courriel = s.courriel
+  } catch (e) {
+    general.value = `Le ${registre} n'a pas pu être repris : ${messagesErreur(e).join(' ')}`
+  }
+}
+
 /** Suggest the matricule from the hiring year, never over HR's own typing (D14). */
 async function suggerer() {
   if (!form.contrat.date_debut) return
@@ -245,7 +274,10 @@ async function enregistrer() {
   general.value = null
   errors.value = {}
   try {
-    const agent = await engager(versEngagement(form))
+    const agent = await engager({
+      ...versEngagement(form),
+      ...(reprise.value && { [reprise.value.registre]: reprise.value.id }),
+    })
     saved.value = true
     toast.add({
       severity: 'success',
@@ -257,6 +289,7 @@ async function enregistrer() {
   } catch (e) {
     if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
       errors.value = e.fieldErrors
+      general.value = (e.fieldErrors.stagiaire ?? e.fieldErrors.journalier)?.join(' ') ?? null
       etape.value = premiereEtapeEnErreur(e.fieldErrors) ?? 0
     } else {
       general.value = e instanceof Error ? e.message : String(e)
@@ -274,7 +307,9 @@ function beforeUnload(event: BeforeUnloadEvent) {
 }
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
-  void chargerReferences().then(() => (dirty.value = false))
+  void Promise.all([chargerReferences(), reprendre()])
+    .then(() => nextTick())
+    .then(() => (dirty.value = false))
 })
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 
@@ -323,6 +358,22 @@ const resume = computed(() => {
     <RouterLink :to="{ name: 'agents' }" class="retour sy-muted">
       <i class="pi pi-arrow-left" /> Retour à la liste des agents
     </RouterLink>
+
+    <Message
+      v-if="reprise"
+      severity="info"
+      :closable="false"
+      :data-test="`engagement-${reprise.registre}`"
+    >
+      Engagement du {{ reprise.registre }} {{ reprise.nom_complet }} : son identité est reprise.
+      <template v-if="reprise.dernier_jour">
+        Le contrat commence après le {{ formatDate(reprise.dernier_jour) }}, dernier jour
+        {{ reprise.registre === 'journalier' ? 'presté' : 'du stage' }}.
+      </template>
+      <template v-if="reprise.telephone || reprise.courriel">
+        À l'étape Coordonnées, ajoutez l'adresse et la ville, ou videz les champs repris.
+      </template>
+    </Message>
 
     <div class="sy-card card">
       <Stepper :value="etape + 1" linear>

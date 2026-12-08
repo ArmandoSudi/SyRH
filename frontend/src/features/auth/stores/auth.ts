@@ -66,6 +66,10 @@ export const useAuthStore = defineStore('auth', () => {
     clear()
   }
 
+  async function updatePreferences(preferences: Partial<authApi.Preferences>) {
+    user.value = await authApi.updatePreferences(preferences)
+  }
+
   /** Forgets the user locally, when the server says the session is gone. */
   function clear() {
     user.value = null
@@ -83,6 +87,7 @@ export const useAuthStore = defineStore('auth', () => {
     init,
     login,
     logout,
+    updatePreferences,
     clear,
   }
 })

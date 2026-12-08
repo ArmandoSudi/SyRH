@@ -1,6 +1,7 @@
 import type { TableEditable, Valeurs } from '@/features/referentiels/api/edition'
 import { EVENEMENTS } from '@/features/referentiels/components/pieces'
 import { PARAMETRES } from '@/features/referentiels/components/parametres'
+import { TRANCHES } from '@/features/referentiels/components/tranches'
 
 /** What kind of input a field needs in the edit dialog (reference data screens D12). */
 export type Genre = 'texte' | 'oui-non' | 'choix' | 'nombre' | 'date' | 'parent'
@@ -50,6 +51,37 @@ export const NIVEAUX_HIERARCHIQUES: { value: number; label: string }[] = [
   { value: 3, label: 'Chef de service' },
   { value: 2, label: 'Chef de bureau' },
   { value: 1, label: 'Attaché de bureau' },
+]
+
+/** The months, for a holiday's date (annual leave D1). */
+export const MOIS = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+]
+
+/** The pay effects of an absence type, as the API words them (absence types D2). */
+export const EFFETS_PAIE: { value: string; label: string }[] = [
+  { value: 'remuneree', label: 'Rémunérée' },
+  { value: 'transport_retenu', label: 'Transport non versé' },
+  { value: 'retenue_salaire', label: 'Retenue sur salaire' },
+  { value: 'non_remuneree', label: 'Non rémunérée' },
+]
+
+// The absences with rules of their own (maternity and sickness D1).
+const NATURES_ABSENCE = [
+  { value: 'ordinaire', label: 'Ordinaire' },
+  { value: 'maladie', label: 'Maladie' },
+  { value: 'maternite', label: 'Maternité' },
 ]
 
 const CODE: Champ = { nom: 'code', libelle: 'Code', genre: 'texte', requis: true }
@@ -145,6 +177,61 @@ export const EDITIONS: Record<TableEditable, Edition> = {
       },
     ],
   },
+  'majorations-heures': {
+    table: 'majorations-heures',
+    modele: 'majorationheures',
+    un: 'une majoration',
+    confirmation: 'Majoration enregistrée.',
+    champs: [
+      {
+        nom: 'tranche',
+        libelle: 'Tranche',
+        genre: 'choix',
+        requis: true,
+        fixe: true,
+        garde: true,
+        choix: TRANCHES.map(({ tranche, libelle }) => ({ value: tranche, label: libelle })),
+      },
+      {
+        nom: 'taux',
+        libelle: 'Majoration (%)',
+        genre: 'nombre',
+        requis: true,
+        aide: 'De 0 à 300 %, en plus du taux horaire.',
+      },
+    ],
+  },
+  'jours-feries': {
+    table: 'jours-feries',
+    modele: 'jourferie',
+    un: 'un jour férié',
+    confirmation: 'Jour férié enregistré.',
+    champs: [
+      NOM,
+      { nom: 'jour', libelle: 'Jour', genre: 'nombre', requis: true, garde: true },
+      {
+        nom: 'mois',
+        libelle: 'Mois',
+        genre: 'choix',
+        requis: true,
+        garde: true,
+        choix: MOIS.map((label, i) => ({ value: i + 1, label })),
+      },
+      {
+        nom: 'annee',
+        libelle: 'Année',
+        genre: 'nombre',
+        aide: 'Vide : le jour revient chaque année. Renseignée : cette année seulement.',
+      },
+    ],
+  },
+  'types-stage': {
+    table: 'types-stage',
+    modele: 'typestage',
+    un: 'un type de stage',
+    confirmation: 'Type de stage enregistré.',
+    champs: [CODE, NOM],
+  },
   banques: {
     table: 'banques',
     modele: 'banque',
@@ -221,6 +308,66 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         libelle: 'Avec montant',
         genre: 'oui-non',
         aide: "La distinction s'accompagne d'une somme versée une fois.",
+      },
+    ],
+  },
+  'types-absence': {
+    table: 'types-absence',
+    modele: 'typeabsence',
+    un: "un type d'absence",
+    confirmation: "Type d'absence enregistré.",
+    champs: [
+      CODE,
+      NOM,
+      {
+        nom: 'nature',
+        libelle: 'Nature',
+        genre: 'choix',
+        requis: true,
+        choix: NATURES_ABSENCE,
+        aide: 'Maladie : cumul suivi sur 12 mois. Maternité : SyRH fixe le dernier jour. Les deux demandent une durée maximale.',
+      },
+      {
+        nom: 'effet_paie',
+        libelle: 'Effet sur la paie',
+        genre: 'choix',
+        requis: true,
+        choix: EFFETS_PAIE,
+        aide: "Ce que les jours d'absence changent à la paie ; ne change plus une fois utilisé.",
+      },
+      { ...PIECE, requis: false, aide: "La pièce que l'absence doit porter, s'il y en a une." },
+      {
+        nom: 'duree_max',
+        libelle: 'Durée maximale',
+        genre: 'nombre',
+        aide: "Au-delà, l'absence est refusée. Vide s'il n'y a pas de limite.",
+      },
+      {
+        nom: 'unite_duree',
+        libelle: 'Unité de la durée',
+        genre: 'choix',
+        choix: [
+          { value: 'jours', label: 'jours' },
+          { value: 'mois', label: 'mois' },
+        ],
+      },
+      {
+        nom: 'compte_conge',
+        libelle: 'Compte sur le congé annuel',
+        genre: 'oui-non',
+        aide: 'Les jours pris sont retirés du solde de congé ; le type doit être « Rémunérée ».',
+      },
+      {
+        nom: 'avec_validation',
+        libelle: 'Avec validation',
+        genre: 'oui-non',
+        aide: 'Les absences de ce type passent par le circuit de validation.',
+      },
+      {
+        nom: 'compte_absenteisme',
+        libelle: "Compte dans l'absentéisme",
+        genre: 'oui-non',
+        aide: 'Les jours entrent dans le taux de la page « Présences », mois passés compris.',
       },
     ],
   },

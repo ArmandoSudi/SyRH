@@ -5,6 +5,7 @@ from apps.core.admin import BaseModelAdmin
 from apps.core.mixins import request_author
 
 from .models import (
+    Absence,
     Affectation,
     Agent,
     Classement,
@@ -16,11 +17,13 @@ from .models import (
     Document,
     Enfant,
     FinDependance,
+    HeuresSup,
     ImportDossiers,
     Interim,
     PieceJointe,
     Reprise,
     Sanction,
+    SoldeConge,
     Sortie,
     Suspension,
 )
@@ -568,6 +571,59 @@ class PieceJointeAdmin(BaseModelAdmin, admin.ModelAdmin):
         return False
 
 
+@admin.register(HeuresSup)
+class HeuresSupAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Overtime, read-only: entered, corrected and cancelled in the app (overtime D10)."""
+
+    list_display = ["agent", "date", "heure_debut", "heure_fin", "autorise_par"]
+    list_select_related = ["agent"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    fields = ["agent", "date", "heure_debut", "heure_fin", "travail", "date_autorisation",
+              "autorise_par", "document", "operation", "date_annulation", "motif_annulation",
+              "annule_par"]  # fmt: skip
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Absence)
+class AbsenceAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Absences, read-only (absences D1): entered, submitted, cancelled and shortened in the
+    app, where every rule runs."""
+
+    list_display = ["agent", "type", "date_debut", "date_fin", "date_fin_reelle", "statut"]
+    list_filter = ["type"]
+    list_select_related = ["agent", "type", "operation"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    fields = ["agent", "type", "date_debut", "date_fin", "motif", "operation", "date_fin_reelle",
+              "date_annulation", "motif_annulation", "annule_par"]  # fmt: skip
+    ordering = ["-date_debut", "-pk"]
+
+    @admin.display(description="statut")
+    def statut(self, obj):
+        from .models import StatutAbsence
+
+        return StatutAbsence(obj.statut).label
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Conjoint)
 class ConjointAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Wives (wife D1): read and corrected here; added on the agent page or in the app."""
@@ -646,4 +702,24 @@ class ImportDossiersAdmin(BaseModelAdmin, admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SoldeConge)
+class SoldeCongeAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Opening leave balances, read-only (annual leave D10): recorded and submitted in the
+    app, where every rule runs."""
+
+    list_display = ["agent", "annee", "jours", "operation"]
+    list_select_related = ["agent", "operation"]
+    search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom"]
+    fields = ["agent", "annee", "jours", "motif", "operation"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return [*self.fields, *super().get_readonly_fields(request, obj)]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

@@ -64,7 +64,8 @@ class TypeDocumentTests(TestCase):
         type_document("ANA", "Acte de naissance")
         type_document("CTR", "Contrat signé")
         self.assertEqual(
-            list(TypeDocument.objects.values_list("code", flat=True)), ["ANA", "CTR", "DIP"]
+            list(TypeDocument.objects.exclude(code="AHS").values_list("code", flat=True)),
+            ["ANA", "CTR", "DIP"],
         )
 
     def test_same_name_is_accepted(self):
@@ -116,7 +117,8 @@ class TypeDocumentHistoryTests(TestCase):
         type_document("LATER", debut=D2025)
 
         def codes_on(day):
-            return set(TypeDocument.objects.ouvertes(day).values_list("code", flat=True))
+            rows = TypeDocument.objects.ouvertes(day).exclude(code="AHS")  # seeded (overtime D9)
+            return set(rows.values_list("code", flat=True))
 
         self.assertEqual(codes_on(date(2014, 12, 31)), set())
         self.assertEqual(codes_on(date(2019, 12, 31)), {"ANA", "CJ"})
@@ -216,7 +218,7 @@ class PieceRequiseConstraintTests(TestCase):
             raw(PieceRequise, **values)
 
     def test_event_is_one_of_the_list(self):
-        self.assert_refused(evenement="absence")
+        self.assert_refused(evenement="conge")
 
     def test_closing_after_opening(self):
         self.assert_refused(evenement=E.MUTATION, date_fermeture=D2015)

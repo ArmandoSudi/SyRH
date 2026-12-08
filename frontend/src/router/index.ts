@@ -6,7 +6,9 @@ import * as audit from '@/features/audit/routes'
 import * as auth from '@/features/auth/routes'
 import * as dashboard from '@/features/dashboard/routes'
 import * as design from '@/features/design/routes'
+import * as journaliers from '@/features/journaliers/routes'
 import * as referentiels from '@/features/referentiels/routes'
+import * as stagiaires from '@/features/stagiaires/routes'
 import * as systeme from '@/features/systeme/routes'
 import * as validations from '@/features/validations/routes'
 import AppShell from '@/shared/layouts/AppShell.vue'
@@ -22,7 +24,6 @@ const placeholder = () => import('./PlaceholderView.vue')
 const upcoming: RouteRecordRaw[] = (
   [
     ['carriere', 'Carrière'],
-    ['personnel', 'Présences et absences'],
     ['paie', 'Paie'],
     ['social', 'Social'],
     ['formation', 'Formation'],
@@ -44,6 +45,8 @@ const router = createRouter({
       children: [
         ...dashboard.routes,
         ...agents.routes,
+        ...stagiaires.routes,
+        ...journaliers.routes,
         ...validations.routes,
         ...alertes.routes,
         ...upcoming,

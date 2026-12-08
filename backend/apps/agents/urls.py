@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .absence_views import AbsenceListeViewSet, AbsenceViewSet
 from .carriere_views import (
     AffectationViewSet,
     ClassementViewSet,
@@ -11,10 +12,16 @@ from .carriere_views import (
     SortieViewSet,
     SuspensionViewSet,
 )
+from .conge_views import ApercuCongeView, CongesView, PlanningCongesView, SoldeCongeView
 from .dependant_views import ConjointViewSet, EnfantViewSet, FinDependanceViewSet
 from .document_views import DocumentViewSet
 from .evenement_views import EvenementViewSet
+from .heures_sup_views import ApercuHeuresView, HeuresSupListeViewSet, HeuresSupViewSet
 from .import_views import HistoriqueView, ImporterView, ModeleView, VerifierView
+from .maladie_views import ApercuMaladieView, ApercuMaterniteView, MaladiesView
+from .presence_views import PresencesExportView, PresencesView
+from .releve_views import AbsencesPaieView, SoumettreReleveView
+from .saisie_mois import SaisieMoisView
 from .views import AgentViewSet
 
 router = SimpleRouter()
@@ -49,6 +56,16 @@ sanctions = SanctionViewSet.as_view({"get": "list", "post": "create"})
 sanction_detail = SanctionViewSet.as_view({"patch": "partial_update"})
 distinctions = DistinctionViewSet.as_view({"get": "list", "post": "create"})
 distinction_detail = DistinctionViewSet.as_view({"patch": "partial_update"})
+absences = AbsenceViewSet.as_view({"get": "list", "post": "create"})
+absence_detail = AbsenceViewSet.as_view({"patch": "partial_update"})
+absence_annulation = AbsenceViewSet.as_view({"post": "annulation"})
+absence_raccourci = AbsenceViewSet.as_view({"post": "raccourci"})
+absence_naissance = AbsenceViewSet.as_view({"post": "naissance"})
+absences_liste = AbsenceListeViewSet.as_view({"get": "list"})
+heures_liste = HeuresSupListeViewSet.as_view({"get": "list", "post": "create"})
+heures = HeuresSupViewSet.as_view({"get": "list"})
+heures_detail = HeuresSupViewSet.as_view({"patch": "partial_update"})
+heures_annulation = HeuresSupViewSet.as_view({"post": "annulation"})
 EVENEMENT = "<int:agent_pk>/evenements/<str:modele>/<int:objet_id>/pieces/"
 
 urlpatterns = [
@@ -57,6 +74,22 @@ urlpatterns = [
     path("import/modele/", ModeleView.as_view(), name="agents-import-modele"),
     path("import/verifier/", VerifierView.as_view(), name="agents-import-verifier"),
     path("import/historique/", HistoriqueView.as_view(), name="agents-import-historique"),
+    path("absences/", absences_liste, name="agents-absences-liste"),
+    path("heures-sup/", heures_liste, name="agents-heures-sup-liste"),
+    path("heures-sup/apercu/", ApercuHeuresView.as_view(), name="agents-heures-sup-apercu"),
+    path("<int:agent_pk>/heures-sup/", heures, name="agents-heures-sup"),
+    path("<int:agent_pk>/heures-sup/<int:pk>/", heures_detail, name="agents-heures-sup-detail"),
+    path(
+        "<int:agent_pk>/heures-sup/<int:pk>/annulation/",
+        heures_annulation,
+        name="agents-heures-sup-annulation",
+    ),
+    path("absences/saisie/", SaisieMoisView.as_view(), name="agents-absences-saisie"),
+    path("absences/paie/", AbsencesPaieView.as_view(), name="agents-absences-paie"),
+    path("absences/paie/soumettre/", SoumettreReleveView.as_view(), name="agents-releve-soumettre"),
+    path("presences/", PresencesView.as_view(), name="agents-presences"),
+    path("presences/export/", PresencesExportView.as_view(), name="agents-presences-export"),
+    path("conges/planning/", PlanningCongesView.as_view(), name="agents-conges-planning"),
     path("<int:agent_pk>/documents/", documents, name="agents-documents"),
     path("<int:agent_pk>/documents/<int:pk>/fichier/", fichier, name="agents-document-fichier"),
     path("<int:agent_pk>/documents/<int:pk>/retrait/", retrait, name="agents-document-retrait"),
@@ -97,6 +130,37 @@ urlpatterns = [
         "<int:agent_pk>/distinctions/<int:pk>/",
         distinction_detail,
         name="agents-distinction-detail",
+    ),
+    path("<int:agent_pk>/absences/", absences, name="agents-absences"),
+    path("<int:agent_pk>/conges/", CongesView.as_view(), name="agents-conges"),
+    path("<int:agent_pk>/conges/apercu/", ApercuCongeView.as_view(), name="agents-conges-apercu"),
+    path("<int:agent_pk>/maladies/", MaladiesView.as_view(), name="agents-maladies"),
+    path(
+        "<int:agent_pk>/maladies/apercu/",
+        ApercuMaladieView.as_view(),
+        name="agents-maladies-apercu",
+    ),
+    path(
+        "<int:agent_pk>/maternite/apercu/",
+        ApercuMaterniteView.as_view(),
+        name="agents-maternite-apercu",
+    ),
+    path("<int:agent_pk>/solde-conge/", SoldeCongeView.as_view(), name="agents-solde-conge"),
+    path("<int:agent_pk>/absences/<int:pk>/", absence_detail, name="agents-absence-detail"),
+    path(
+        "<int:agent_pk>/absences/<int:pk>/annulation/",
+        absence_annulation,
+        name="agents-absence-annulation",
+    ),
+    path(
+        "<int:agent_pk>/absences/<int:pk>/raccourci/",
+        absence_raccourci,
+        name="agents-absence-raccourci",
+    ),
+    path(
+        "<int:agent_pk>/absences/<int:pk>/naissance/",
+        absence_naissance,
+        name="agents-absence-naissance",
     ),
     path(EVENEMENT, joindre, name="agents-evenement-joindre"),
     path(f"{EVENEMENT}<int:lien>/retrait/", detacher, name="agents-evenement-retrait"),

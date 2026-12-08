@@ -8,6 +8,33 @@ from .models import COMPTES, COORDONNEES, EntreeAudit
 # Every scope an entry can carry, with its French label.
 SCOPES: dict[str, str] = {**MODULES, COMPTES: "Comptes", COORDONNEES: "Coordonnées"}
 
+# Fields shown only to readers with a permission: the birth dates of maternity leave
+# (maternity and sickness D6), the interns' contact details, documents and allowances (interns D19),
+# and the same for the day labourers (day labourers D18).
+CHAMPS_RESERVES: dict[tuple[str, str], tuple[set[str], str]] = {
+    ("agents", "absence"): ({"naissance", "naissance_prevue"}, "agents.view_naissance_absence"),
+    ("stagiaires", "stagiaire"): ({"telephone", "courriel"}, "stagiaires.view_contact_stagiaire"),
+    ("stagiaires", "documentstagiaire"): (
+        {"titre", "fichier", "nom_original", "motif_retrait"},
+        "stagiaires.view_documentstagiaire",
+    ),
+    ("stagiaires", "stage"): ({"prime"}, "stagiaires.view_primes"),
+    ("journaliers", "journalier"): (
+        {"telephone", "courriel"},
+        "journaliers.view_contact_journalier",
+    ),
+    ("journaliers", "documentjournalier"): (
+        {"titre", "fichier", "nom_original", "motif_retrait"},
+        "journaliers.view_documentjournalier",
+    ),
+    ("journaliers", "engagement"): ({"taux"}, "journaliers.view_montants"),
+    ("journaliers", "jourpreste"): ({"jour", "preste"}, "journaliers.view_montants"),
+    ("journaliers", "lignejournalier"): (
+        {"jours", "taux", "montant"},
+        "journaliers.view_montants",
+    ),
+}
+
 SYSTEM_AUTHOR = "Système"
 
 
@@ -57,9 +84,19 @@ class EntreeAuditSerializer(serializers.ModelSerializer):
 
 
 class EntreeAuditDetailSerializer(EntreeAuditSerializer):
+    changements = serializers.SerializerMethodField()
+
     class Meta(EntreeAuditSerializer.Meta):
         fields = [*EntreeAuditSerializer.Meta.fields, "changements"]
         read_only_fields = fields
+
+    def get_changements(self, entry) -> list[dict]:
+        champs, permission = CHAMPS_RESERVES.get(
+            (entry.table.app_label, entry.table.model), (set(), "")
+        )
+        if not champs or self.context["request"].user.has_perm(permission):
+            return entry.changements
+        return [c for c in entry.changements if c["champ"] not in champs]
 
 
 class FiltresSerializer(serializers.Serializer):

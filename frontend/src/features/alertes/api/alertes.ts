@@ -9,7 +9,9 @@ export interface Alerte {
   type: number
   type_nom: string
   type_code: string
-  agent: { id: number; matricule: string; nom: string }
+  /** The person it is about: an agent, or an intern (interns D12). */
+  agent: { id: number; matricule: string; nom: string } | null
+  stagiaire?: { id: number; nom: string } | null
   objet_libelle: string
   echeance: string
   /** Days from today to the due date; negative once past. */
@@ -19,6 +21,8 @@ export interface Alerte {
   etat_libelle: string
   ouverte_le: string
   fermee_le: string | null
+  /** Not seen yet by the signed-in user (notifications D1). */
+  nouvelle: boolean
 }
 
 export interface PageAlertes {
@@ -64,6 +68,24 @@ export function fetchAlertes(filtres: FiltresAlertes): Promise<PageAlertes> {
   return request<PageAlertes>(`${BASE}?${search.toString()}`)
 }
 
+/** The user's open alerts not seen yet (notifications D3). */
+export function fetchCompte(): Promise<{ nouvelles: number }> {
+  return request<{ nouvelles: number }>(`${BASE}compte/`)
+}
+
+/** The bell's panel: the ten latest open alerts, unseen first (D5). */
+export function fetchRecentes(): Promise<Alerte[]> {
+  return request<Alerte[]>(`${BASE}recentes/`)
+}
+
+export function marquerVue(id: number): Promise<void> {
+  return request(`${BASE}${id}/vue/`, { method: 'POST' })
+}
+
+export function toutMarquerVu(): Promise<void> {
+  return request(`${BASE}tout-vu/`, { method: 'POST' })
+}
+
 export function fetchTypesRecus(): Promise<TypeRecu[]> {
   return request<TypeRecu[]>(`${BASE}types/`)
 }
@@ -78,6 +100,13 @@ export const ETATS: { label: string; value: FiltreEtat }[] = [
   { label: 'Résolues', value: 'resolue' },
   { label: 'Fermées (échues et résolues)', value: 'fermees' },
 ]
+
+/** The person an alert is about: the link to their page and how to name them. */
+export function personne(alerte: Alerte): { to: string; numero: string; nom: string } {
+  const { agent, stagiaire } = alerte
+  if (agent) return { to: `/agents/${agent.id}`, numero: agent.matricule, nom: agent.nom }
+  return { to: `/stagiaires/${stagiaire?.id}`, numero: 'Stagiaire', nom: stagiaire?.nom ?? '' }
+}
 
 /** How far off a due date is, in words. */
 export function echeanceEnMots(jours: number): string {

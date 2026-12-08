@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ nom }},
+
+Le calcul des alertes du {{ jour|date:"d/m/Y" }} a ouvert {{ total }} nouvelle(s) alerte(s) pour vous.
+{% for section in sections %}
+{{ section.nom }} ({{ section.alertes|length }})
+{% for alerte in section.alertes %}- Échéance le {{ alerte.echeance_fr }} ({{ alerte.quand }}, alerte à {{ alerte.delai_jours }} j) : {% if alerte.agent %}{{ alerte.agent.matricule }} {{ alerte.agent.nom }}{% else %}Stagiaire : {{ alerte.stagiaire.nom }}{% endif %} — {{ alerte.objet_libelle }}
+{% endfor %}{% endfor %}
+Toutes vos alertes : {{ lien }}
+
+Vous recevez ce courriel parce que votre profil reçoit ces types d'alerte. Pour ne plus le recevoir, décochez « Recevoir le résumé quotidien par courriel » dans « Mes préférences ».
+
+— SyRH, ARPTC
+{% endautoescape %}

@@ -19,6 +19,13 @@ import ReglesApprobation from '../components/ReglesApprobation.vue'
 
 vi.mock('@/features/validations/api/validations')
 
+// PrimeVue's tabs ask for it on a timer, which may fire after a test has removed its stubs.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 function operation(overrides: Partial<api.Operation> = {}): api.Operation {
   return {
     id: 1,
@@ -27,10 +34,14 @@ function operation(overrides: Partial<api.Operation> = {}): api.Operation {
     statut: 'soumise',
     statut_libelle: 'Soumise',
     agent: { id: 7, matricule: 'AR/0007/26', nom: 'Mukendi Patrick' },
+    mois: null,
+    stagiaire: null,
+    journalier: null,
     auteur: { id: 2, nom: 'Kabongo Élodie' },
     etape: 'validation',
     unite: { id: 3, code: 'BCAR', nom: 'Bureau carrières' },
     approbation_requise: false,
+    motif_approbation: '',
     date_creation: '2026-11-20T09:00:00Z',
     date_soumission: '2026-11-25T09:00:00Z',
     jours_attente: 2,
@@ -53,6 +64,7 @@ function signIn(...permissions: string[]) {
     permissions: ['accounts.access_agents', ...permissions],
     agent: { id: 9, matricule: 'AR/0009/20', nom: 'Chef' },
     recoit_alertes: false,
+    resume_quotidien: true,
   }
 }
 
@@ -62,7 +74,11 @@ async function mountView(component: object = ValidationsView) {
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/agents/:id', name: 'agents-fiche', component: { template: '<div />' } },
+      { path: '/stagiaires/:id', name: 'stagiaires-fiche', component: { template: '<div />' } },
+      { path: '/journaliers/jours', name: 'journaliers-jours', component: { template: '<div />' } },
+      { path: '/journaliers/:id', name: 'journaliers-fiche', component: { template: '<div />' } },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
+      { path: '/paie', name: 'agents-absences-paie', component: { template: '<div />' } },
     ],
   })
   await router.push('/')
@@ -110,6 +126,57 @@ describe('ValidationsView', () => {
     expect(wrapper.get('[data-test="attente"]').text()).toContain('2 jours')
     expect(wrapper.find('[data-test="action-valider"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="action-rejeter"]').exists()).toBe(true)
+  })
+
+  it('says why a leave goes on to the Direction RH, in the list and the dialog', async () => {
+    const motif = 'Au-delà du solde : 3 jours.'
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({
+        type_libelle: 'Absence',
+        approbation_requise: true,
+        motif_approbation: motif,
+      }),
+    ])
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-motif-approbation"]').text()).toBe(motif)
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test="validation-dialog-motif"]')
+    expect(dialog?.textContent).toContain(motif)
+  })
+
+  it('names and links the day labourer of an engagement', async () => {
+    const journalier = { id: 4, nom: 'Mabiala Joël' }
+    vi.mocked(api.listOperations).mockResolvedValue([operation({ agent: null, journalier })])
+    const lien = (await mountView()).get('[data-test="validation-journalier"]')
+    expect([lien.text(), lien.attributes('href')]).toEqual(['Mabiala Joël', '/journaliers/4'])
+  })
+
+  it('names and links the intern of an internship, which has no agent', async () => {
+    const stagiaire = { id: 3, nom: 'Kalala Grâce' }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_libelle: 'Stage', agent: null, stagiaire }),
+    ])
+    const wrapper = await mountView()
+    const lien = wrapper.get('[data-test="validation-stagiaire"]')
+    expect([lien.text(), lien.attributes('href')]).toEqual(['Kalala Grâce', '/stagiaires/3'])
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test="validation-dialog"]')
+    expect(dialog?.textContent).toContain('Kalala Grâce')
+  })
+
+  it('names the month of an absence statement, which has no agent', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_libelle: 'Relevé du mois', agent: null, mois: '2026-11' }),
+    ])
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').text()).toBe('novembre 2026')
+    expect(wrapper.text()).not.toContain('Voir les pièces')
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-test="validation-dialog"]')
+    expect(dialog?.textContent).toContain('novembre 2026')
   })
 
   it('hides Suivi outside the Direction RH', async () => {

@@ -28,9 +28,12 @@ import {
   formatAnciennete,
   nomComplet,
 } from '@/features/agents/components/fiche'
+import AbsencesCard from '@/features/agents/components/AbsencesCard.vue'
 import CarriereCard from '@/features/agents/components/CarriereCard.vue'
+import CongeAnnuelCard from '@/features/agents/components/CongeAnnuelCard.vue'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
+import HeuresSupCard from '@/features/agents/components/HeuresSupCard.vue'
 import FinDependanceDialog, {
   type DependantCible,
 } from '@/features/agents/components/FinDependanceDialog.vue'
@@ -339,6 +342,20 @@ const coordonnees = computed<[string, string][]>(() => {
             <dd class="sy-num" data-test="fiche-engagement">
               {{ formatDate(agent.date_engagement) }}
             </dd>
+            <dd v-if="agent.stagiaire" class="precision">
+              <RouterLink
+                :to="{ name: 'stagiaires-fiche', params: { id: String(agent.stagiaire) } }"
+                data-test="fiche-stagiaire"
+                >Ancien stagiaire</RouterLink
+              >
+            </dd>
+            <dd v-if="agent.journalier" class="precision">
+              <RouterLink
+                :to="{ name: 'journaliers-fiche', params: { id: String(agent.journalier) } }"
+                data-test="fiche-journalier"
+                >Ancien journalier</RouterLink
+              >
+            </dd>
           </div>
           <div v-if="agent.retraite_prevue">
             <dt>Retraite prévue le</dt>
@@ -490,6 +507,13 @@ const coordonnees = computed<[string, string][]>(() => {
           <p v-else class="sy-muted">Aucun compte en vigueur.</p>
         </section>
         <CarriereCard :agent-id="agent.id" @change="charger(agent.id)" />
+        <AbsencesCard
+          :agent-id="agent.id"
+          :feminin="agent.sexe === 'F'"
+          @change="charger(agent.id)"
+        />
+        <CongeAnnuelCard :agent-id="agent.id" />
+        <HeuresSupCard :agent="agent" />
         <section class="sy-card" data-test="fiche-dependants">
           <h2 class="sy-card-title titre-carte">
             <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>

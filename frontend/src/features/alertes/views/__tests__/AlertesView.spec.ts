@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -14,6 +15,9 @@ vi.mock('@/features/alertes/api/alertes', async (original) => ({
   fetchAlertes: vi.fn<typeof api.fetchAlertes>(),
   fetchTypesRecus: vi.fn<typeof api.fetchTypesRecus>(),
   fetchDerniereExecution: vi.fn<typeof api.fetchDerniereExecution>(),
+  fetchCompte: vi.fn<typeof api.fetchCompte>(),
+  marquerVue: vi.fn<typeof api.marquerVue>(),
+  toutMarquerVu: vi.fn<typeof api.toutMarquerVu>(),
 }))
 
 const AUJOURDHUI = localDate(new Date())
@@ -33,6 +37,7 @@ function alerte(id: number, extra: Partial<Alerte> = {}): Alerte {
     etat_libelle: 'Ouverte',
     ouverte_le: '2026-12-03',
     fermee_le: null,
+    nouvelle: false,
     ...extra,
   }
 }
@@ -78,6 +83,8 @@ async function mountView() {
 describe('AlertesView', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    setActivePinia(createPinia())
+    vi.mocked(api.fetchCompte).mockResolvedValue({ nouvelles: 0 })
     vi.stubGlobal(
       'matchMedia',
       vi.fn<() => Partial<MediaQueryList>>(() => ({
@@ -103,6 +110,18 @@ describe('AlertesView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
+  })
+
+  it('links an alert about an intern to their page', async () => {
+    vi.mocked(api.fetchAlertes).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [alerte(1, { agent: null, stagiaire: { id: 3, nom: 'Kalala Grâce' } })],
+    })
+    const lien = (await mountView()).get('a.lien')
+    expect(lien.attributes('href')).toBe('/stagiaires/3')
+    expect(lien.text()).toBe('Stagiaire Kalala Grâce')
   })
 
   it('loads the open alerts by default (alert engine D17)', async () => {
@@ -174,5 +193,66 @@ describe('AlertesView', () => {
     })
     const wrapper = await mountView()
     expect(wrapper.get('[data-test="alertes-vide"]').text()).toBe('Aucune alerte ouverte.')
+  })
+
+  describe('seen marks (notifications D6)', () => {
+    beforeEach(() => {
+      vi.mocked(api.fetchAlertes).mockResolvedValue({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [alerte(1, { nouvelle: true }), alerte(2)],
+      })
+    })
+
+    it('tags the unseen alerts « Nouvelle » with a mark action', async () => {
+      const wrapper = await mountView()
+      const rows = wrapper.findAll('tbody tr')
+      expect(rows[0]!.find('[data-test="alertes-nouvelle"]').text()).toBe('Nouvelle')
+      expect(rows[0]!.find('[data-test="alertes-marquer-vue"]').exists()).toBe(true)
+      expect(rows[1]!.find('[data-test="alertes-nouvelle"]').exists()).toBe(false)
+      expect(rows[1]!.find('[data-test="alertes-marquer-vue"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="alertes-tout-vu"]').exists()).toBe(true)
+    })
+
+    it('marks one seen, reloads the rows and refreshes the bell count', async () => {
+      vi.mocked(api.marquerVue).mockResolvedValue()
+      const wrapper = await mountView()
+      vi.mocked(api.fetchAlertes).mockResolvedValue({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [alerte(1), alerte(2)],
+      })
+      await wrapper.find('[data-test="alertes-marquer-vue"]').trigger('click')
+      await flushPromises()
+      expect(api.marquerVue).toHaveBeenCalledWith(1)
+      expect(api.fetchCompte).toHaveBeenCalled()
+      expect(wrapper.find('[data-test="alertes-nouvelle"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="alertes-tout-vu"]').exists()).toBe(false)
+    })
+
+    it('marks all seen', async () => {
+      vi.mocked(api.toutMarquerVu).mockResolvedValue()
+      const wrapper = await mountView()
+      vi.mocked(api.fetchAlertes).mockResolvedValue({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [alerte(1), alerte(2)],
+      })
+      await wrapper.find('[data-test="alertes-tout-vu"]').trigger('click')
+      await flushPromises()
+      expect(api.toutMarquerVu).toHaveBeenCalled()
+      expect(wrapper.find('[data-test="alertes-nouvelle"]').exists()).toBe(false)
+    })
+
+    it('reports a failed mark', async () => {
+      vi.mocked(api.marquerVue).mockRejectedValue(new Error('Hors ligne'))
+      const wrapper = await mountView()
+      await wrapper.find('[data-test="alertes-marquer-vue"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="alertes-marquage-error"]').text()).toContain('Hors ligne')
+    })
   })
 })

@@ -12,13 +12,19 @@ export interface Operation {
   type_libelle: string
   statut: StatutOperation
   statut_libelle: string
-  agent: { id: number; matricule: string; nom: string }
+  /** Null for a statement, about a month (YYYY-MM), for an internship and for a day labourer. */
+  agent: { id: number; matricule: string; nom: string } | null
+  mois: string | null
+  stagiaire: { id: number; nom: string } | null
+  journalier: { id: number; nom: string } | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null
   /** The author's unit, where the operation was entered. */
   unite: { id: number; code: string; nom: string } | null
   approbation_requise: boolean
+  /** Why the Direction RH approves outside the type's rule, such as leave beyond the balance. */
+  motif_approbation: string
   date_creation: string
   date_soumission: string | null
   /** Days since the last step, while pending. */

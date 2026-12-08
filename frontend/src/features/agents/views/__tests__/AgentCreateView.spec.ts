@@ -11,12 +11,16 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import * as api from '@/features/agents/api/engagement'
 import * as referentiels from '@/features/referentiels/api/referentiels'
+import * as journaliers from '@/features/journaliers/api/journaliers'
+import * as stagiaires from '@/features/stagiaires/api/stagiaires'
 import { ApiError } from '@/shared/utils/http'
 
 import AgentCreateView from '../AgentCreateView.vue'
 
 vi.mock('@/features/agents/api/engagement')
 vi.mock('@/features/referentiels/api/referentiels')
+vi.mock('@/features/journaliers/api/journaliers')
+vi.mock('@/features/stagiaires/api/stagiaires')
 
 const P = { date_ouverture: '2015-01-01', date_fermeture: null }
 const CDI = { id: 1, code: 'CDI', nom: 'CDI', duree_determinee: false, periode_essai: true, ...P }
@@ -38,9 +42,9 @@ function makeRouter(): Router {
   })
 }
 
-async function mountForm() {
+async function mountForm(path = '/agents/nouveau') {
   const router = makeRouter()
-  await router.push('/agents/nouveau')
+  await router.push(path)
   await router.isReady()
   const wrapper = mount(
     { template: '<RouterView />' },
@@ -149,6 +153,54 @@ describe('AgentCreateView', () => {
     await next(wrapper)
     await next(wrapper)
     expect(errors(wrapper)).toEqual(['Ce champ est obligatoire.', 'Ce champ est obligatoire.'])
+  })
+
+  it('fills in an intern and sends who they were', async () => {
+    vi.mocked(stagiaires.fetchEngagement).mockResolvedValue({
+      id: 3, nom_complet: 'Kalala Grâce', nom: 'Kalala', postnom: '', prenom: 'Grâce', sexe: 'F',
+      date_naissance: '2002-05-04', lieu_naissance: 'Kananga', nationalite: 'Congolaise',
+      telephone: '', courriel: '', dernier_jour: '2025-12-31',
+    }) // prettier-ignore
+    vi.mocked(api.engager).mockRejectedValue(
+      new ApiError(400, 'x', { stagiaire: ['Déjà engagé.'] }),
+    )
+    const { wrapper } = await mountForm('/agents/nouveau?stagiaire=3')
+    expect(wrapper.get('[data-test="engagement-stagiaire"]').text()).toContain('31/12/2025')
+    await next(wrapper)
+    await next(wrapper)
+    await fillContract(wrapper)
+    await next(wrapper)
+    await fillPost(wrapper)
+    await next(wrapper)
+    await wrapper.get('[data-test="enregistrer"]').trigger('click')
+    await flushPromises()
+    expect(api.engager).toHaveBeenCalledWith(
+      expect.objectContaining({ stagiaire: 3, nom: 'Kalala', date_naissance: '2002-05-04' }),
+    )
+    expect(wrapper.get('[data-test="engagement-erreur"]').text()).toBe('Déjà engagé.')
+  })
+
+  it('fills in a day labourer, whose contract follows the last day worked', async () => {
+    vi.mocked(journaliers.fetchReprise).mockResolvedValue({
+      id: 4, nom_complet: 'Mabiala Joël', nom: 'Mabiala', postnom: '', prenom: 'Joël', sexe: 'M',
+      date_naissance: '1990-03-02', lieu_naissance: 'Boma', nationalite: 'Congolaise',
+      telephone: '', courriel: '', dernier_jour: '2025-12-30',
+    }) // prettier-ignore
+    const { wrapper } = await mountForm('/agents/nouveau?journalier=4')
+    expect(journaliers.fetchReprise).toHaveBeenCalledWith(4)
+    expect(wrapper.get('[data-test="engagement-journalier"]').text()).toMatch(
+      /30\/12\/2025, dernier jour\s+presté/,
+    )
+    await next(wrapper)
+    await next(wrapper)
+    await fillContract(wrapper)
+    await next(wrapper)
+    await fillPost(wrapper)
+    await next(wrapper)
+    await wrapper.get('[data-test="enregistrer"]').trigger('click')
+    expect(api.engager).toHaveBeenCalledWith(
+      expect.objectContaining({ journalier: 4, nom: 'Mabiala' }),
+    )
   })
 
   it('shows the end date only for a fixed-term type, and requires it', async () => {

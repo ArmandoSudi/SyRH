@@ -3,6 +3,123 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-08
+
+- Monthly attendance report (roadmap 5.7): « Présences » in the menu shows each month's expected,
+  present and absent days by agent and by service, Monday to Friday without holidays, with the
+  absenteeism rate. Always live, with an Excel file and an A4 landscape printout.
+- Absence types have a « Compte dans l'absentéisme » setting, ticked at first for maladie, absence
+  autorisée and absence injustifiée, and editable at any time. Run `migrate`.
+- Interns (roadmap 5.8): « Stagiaires » in the menu, a register apart from the agents', with each
+  internship, extension and early end validated by the superior, and optional encrypted documents.
+- « Fin de stage » alerts 30 and 7 days before the end, and a numbered internship certificate printed
+  on A4. Alerts and the daily email can now be about an intern.
+- « Primes du mois » lists the month's internship allowances, with an Excel file. « Engager » opens the
+  hiring form with the intern's identity filled in and links both files.
+- `create_demo_stagiaires` joins the demo data. Run `migrate`.
+- Day labourers (roadmap 5.9, last of Milestone 5): « Journaliers » in the menu, a register apart from
+  the agents', with each engagement's service, task and daily rate validated by the superior.
+- « Jours prestés » is a monthly grid of the days worked. Its statement for pay is validated, then
+  frozen; a day changed later comes as a correction in the next one. Excel file included.
+- « Engager » also hires a day labourer without retyping their identity.
+- `create_demo_journaliers` joins the demo data. Run `migrate`.
+<!-- commits: 9d551fb 8bb4247 b4e9e50 6e952fc 3e177e4 507c8e3 836d85c 71426b8 09fa6a3 0618dcf 5f47e90 c812a04 e76e7ed 016dba9 347b991 ab2055b 8233ece 300ce68 434f7fd -->
+
+## 2026-12-07
+
+- Public holidays: a dated « Jours fériés » tab in Référentiels, every year or one year only,
+  seeded with the eleven DRC holidays (6 April and 2 August from 2023) and edited by the reference
+  editors. Two new parameters, « Jours de congé acquis par mois de service » (1) and « Années
+  d'ancienneté pour un jour de congé en plus » (5), seeded from 2015. Run `migrate`.
+- Annual leave (roadmap 5.3): leave counts working days, Monday to Friday, holidays left out; an
+  agent earns one day per month of service plus one a year per five years of seniority; untaken
+  days carry one year, then are lost. An opening balance (« Solde initial ») goes through the
+  validation circuit and replaces the carry of its year. API at `/api/agents/<id>/conges/`.
+- A leave beyond the balance on its first day goes on to the Direction RH at submission, whatever
+  the absence circuit says; the Validations page shows « Au-delà du solde : N jours. ».
+- The fiche has a « Congé annuel » card (year picker, each term of the balance, the year's leave,
+  the opening balance), and the absence dialog shows a leave's working days, the balance after it
+  and the warning beyond it.
+- « Planning des congés » in the menu: a month of annual leave by service, validated and pending
+  leave, weekends and holidays shaded. `create_demo_conges` loads demo balances and leave (added
+  to the demo loop in `docs/deployment.md`); user guide sections on all of it.
+- Maternity leave (roadmap 5.4): for female agents, SyRH sets the last day three months after the
+  first; optional expected and actual birth dates, hidden from profiles that may not read them, in
+  the audit log too. Absence types carry a « nature » (ordinaire, maladie, maternité). Run
+  `migrate`.
+- Sick leave adds up over 12 rolling months, shown in the absence dialog and on the fiche; past
+  six months, the leave goes on to the Direction RH with its reason.
+- « Maladie et maternité » in the menu, for Administration du personnel, Rémunération and the
+  Direction RH: each month's validated leave with its days and effect on pay.
+- Three alerts: sick leave limit near, return from maternity leave, repeated sick leave (a new
+  parameter, 3 in 12 months). `create_demo_maladies` joins the demo loop in `docs/deployment.md`.
+- Days of absence for pay (roadmap 5.5): the days that change each agent's pay, counted Monday to
+  Saturday from the validated absences, holidays left out, 26 for a full month (a new parameter,
+  « Jours de paie d'un mois complet »). Run `migrate`.
+- A monthly absence statement: submitted by Administration du personnel, validated by the superior,
+  then frozen; later changes come as plus or minus days in the next statement.
+- « Absences pour la paie » replaces « Maladie et maternité » in the menu. Its « Saisie du mois »
+  grid records the absences of a whole service in clicks. `create_demo_releves` joins the demo loop.
+- Overtime (roadmap 5.6): « Heures supplémentaires » in the menu records the same work for several
+  agents at once, with the signed prior authorisation; SyRH splits the hours between working day,
+  night, weekly rest and public holiday. A card on the fiche corrects or cancels. Run `migrate`.
+- Référentiels has a « Heures supplémentaires » tab for each band's dated rate (none seeded), and
+  parameters for the night (19 h to 5 h) and a monthly ceiling (empty at first); past the ceiling,
+  an entry goes on to the Direction RH.
+- « Absences pour la paie » becomes « Relevé pour la paie »: the monthly statement now freezes the
+  overtime too, with later changes corrected in the next one. `create_demo_heures_sup` joins the
+  demo loop.
+<!-- commits: 6ccd541 46498f7 eb7e049 9a09515 ab182fa 028e1d8 c912399 91964f1 4d04493 2186b94 0e6c17c e558d53 25ff990 c96b135 69bf628 7742f27 1155a8b f0cbb77 4e1c1eb 00338e2 7dc45d4 a57fc4e ae5fdb4 8e27a5f d6bdba7 05989c0 -->
+
+## 2026-12-06
+
+- Absence types (roadmap 5.1, opening Milestone 5): a dated reference table of the kinds of leave
+  and absence, each with its effect on pay (rémunérée, transport non versé, retenue sur salaire,
+  non rémunérée), an optional required piece, a maximum duration in days or months, whether it
+  counts against annual leave and whether it goes through validation. Its rules are fixed once a
+  type is used. API at `/api/referentiels/types-absence/`, edited by the reference editors.
+- Migrations `referentiels.0023` and `0024` load the seven `ADM-02` types (congé annuel, congé de
+  circonstance, maladie, maternité, mission, absence autorisée, absence injustifiée), open from
+  the day of the migration: run `migrate`. Maladie and maternité get the certificat médical and
+  mission the ordre de mission when those document types exist; otherwise set them on the tab.
+- Référentiels has a new « Absences » tab: the list at a chosen date, with pay effect tags,
+  search, and add, correct, replace and close for the editors. `create_demo_pieces` adds the
+  ordre de mission and links the pieces. User guide section « Absences ».
+- Absences (roadmap 5.2): Administration du personnel records an agent's absences on the fiche,
+  with the type's piece chosen among the agent's documents or uploaded from the form. Dates stay
+  within a contract, before any exit and outside a suspension, without overlap and within the
+  type's maximum. An absence goes through the validation circuit, or is validated at once for a
+  type « Sans validation »; once validated it can be shortened (« Retour anticipé ») or cancelled
+  with a reason, and stays in the timeline and the audit log. API at `/api/agents/<id>/absences/`
+  and `/api/agents/absences/`.
+- A new « Absences » page lists every absence, filtered by agent, type, service, period and
+  status, for every agent reader; a row opens the fiche at its absences.
+- Migrations `agents.0022`, `referentiels.0025`, `0026` and `validations.0018`, `0019`: run
+  `migrate`. Absences validate without Direction RH approval, and « Maladie » becomes « Retenue
+  sur salaire » when it is still unused. `create_demo_absences` loads one absence per status
+  (added to the demo loop in `docs/deployment.md`). In the demo, Administration du personnel now
+  reads the certificat médical. User guide sections on recording an absence and on the page.
+<!-- commits: 4cfd85b 94dd212 a3ee3ea 62f50e4 624fdbe 36f975a 651e44f fcbd147 f242a02 32a5b5a a446774 67010e6 4de3fcd d63b1f5 0f34a2e -->
+
+## 2026-12-04
+
+- Notifications (roadmap 4.4, closing Milestone 4): alerts are now « vues » per user. The bell in
+  the top bar shows the unseen count (« 9+ » past nine) and opens the ten latest open alerts; a
+  click marks one seen and opens the Alertes page, « Tout marquer comme vu » marks them all.
+- The Alertes page tags unseen alerts « Nouvelle » with « Marquer comme vue »; the dashboard card
+  « Mes alertes » (unseen count, five soonest) replaces « Enfants atteignant 25 ans », whose
+  endpoint `/api/agents/echeances-enfants/` is removed.
+- Daily email digest: after a successful morning run, each recipient with an address gets one
+  French email listing the alerts that run opened for them, grouped by type; sent once per run,
+  failures kept on the run, `manage.py envoyer_resume` to retry. Opt-out on a new « Mes
+  préférences » page from the account menu (`PATCH /api/auth/preferences/`).
+- Settings: `EMAIL_URL` (SMTP), `DEFAULT_FROM_EMAIL` and `SYRH_URL` in `.env`; without
+  `EMAIL_URL` emails print in the worker's log. See `docs/deployment.md` « Email ». Migrations
+  `accounts.0005`, `alertes.0002` and `alertes.0003`: run `migrate`. Demo accounts get
+  `<name>@syrh.example` addresses; user guide sections with screenshots.
+- Roadmap 4.3 ticked: the child reaching 25 shipped with the alert engine (4.1).
+<!-- commits: 29fad7f c871ccb 6458538 e123830 0ee8cf9 8073c6b 16cad5c 2ad9fc2 edcf1f8 93f7cf0 a4ab0d9 -->
+
 ## 2026-12-03
 
 - Retirement forecast (roadmap 3.7): a new **Retraites** page, open to every agent reader, lists

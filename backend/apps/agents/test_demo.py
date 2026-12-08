@@ -360,21 +360,13 @@ class DemoCircuitTests(TestCase):
         self.assertIn("0 enfants créés", out.getvalue())
 
     @override_settings(DEBUG=True)
-    def test_a_demo_divorce_and_a_child_near_25(self):
-        from apps.agents.dependants import echeances_enfants
-        from apps.referentiels.models import Cle, Parametre
-
+    def test_a_demo_divorce(self):
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("1 fins de qualité de dépendant créées", out.getvalue())
         bahati = Agent.objects.get(matricule="ARPTC/0005/2012")
         self.assertIsNone(bahati.conjoint_a_charge(date.today()))
         self.assertEqual(bahati.conjoint_a_charge(date(2020, 1, 1)).nom, "Kavira")
-        Parametre.objects.get_or_create(cle=Cle.AGE_LIMITE_ENFANT, defaults={
-            "valeur": 25, "date_ouverture": date(2000, 1, 1)})  # fmt: skip
-        rows = echeances_enfants(date.today(), 90)
-        self.assertEqual([(e.prenom, (jour - date.today()).days) for e, jour in rows],
-                         [("Esther", 20), ("David", 45)])  # fmt: skip
         out = StringIO()
         call_command("create_demo_agents", stdout=out)
         self.assertIn("0 fins de qualité de dépendant créées", out.getvalue())
@@ -590,3 +582,137 @@ class DemoRetraitesTests(TestCase):
         self.assertEqual(marques, {"ARPTC/0012/2024": "retard", "ARPTC/0003/2010": "3",
                                    "ARPTC/0006/2014": "12"})  # fmt: skip
         self.assertNotIn("ARPTC/0009/2018", marques)  # retired (Mavungu)
+
+
+class DemoAbsencesTests(TestCase):
+    """The demo absences (absences, group 5): one per status, with their pieces."""
+
+    @override_settings(DEBUG=True)
+    def test_one_absence_per_status_once(self):
+        from .models import Absence
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_absences", stdout=StringIO())
+        rows = Absence.objects.with_statut().select_related("type")
+        self.assertEqual(
+            sorted((row.type.code, row.statut) for row in rows),
+            [("AUT", "rejetee"), ("CA", "annulee"), ("CA", "validee"), ("CC", "brouillon"),
+             ("MAL", "validee"), ("MAL", "validee"), ("MIS", "soumise")],
+        )  # fmt: skip
+        raccourcie = rows.get(date_fin_reelle__isnull=False)
+        self.assertEqual(raccourcie.type.code, "MAL")
+        self.assertTrue(all(row.pieces_jointes.exists() for row in rows if row.piece_exigee))
+        out = StringIO()
+        call_command("create_demo_absences", stdout=out)
+        self.assertIn("0 créées", out.getvalue())
+        self.assertEqual(Absence.objects.count(), 7)
+
+
+class DemoCongesTests(TestCase):
+    """The demo annual leave (annual leave, group 6): validated opening balances, and leave
+    validated, awaiting validation and beyond the balance."""
+
+    @override_settings(DEBUG=True)
+    def test_balances_and_leave_once(self):
+        from apps.validations.models import Operation
+
+        from .models import Absence, SoldeConge
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_conges", stdout=StringIO())
+        soldes = SoldeConge.objects.select_related("operation")
+        self.assertEqual(soldes.count(), 5)
+        self.assertTrue(all(row.operation.statut == "validee" for row in soldes))
+        from .management.commands.create_demo_conges import CONGES_DEMO
+
+        conges = Absence.objects.filter(motif__in=[c[3] for c in CONGES_DEMO]).with_statut()
+        statuts = sorted((row.agent.matricule, row.statut) for row in conges)
+        self.assertEqual(statuts, [("ARPTC/0002/2008", "soumise"), ("ARPTC/0006/2014", "validee"),
+                                   ("ARPTC/0013/2019", "a_approuver"),
+                                   ("ARPTC/0014/2021", "validee")])  # fmt: skip
+        au_dela = Operation.objects.get(
+            absences__in=conges.filter(agent__matricule="ARPTC/0013/2019")
+        )
+        self.assertEqual(au_dela.statut, "a_approuver")
+        self.assertTrue(au_dela.motif_approbation.startswith("Au-delà du solde"))
+        out = StringIO()
+        call_command("create_demo_conges", stdout=out)
+        self.assertIn("0 soldes initiaux et 0 congés", out.getvalue())
+
+
+class DemoMaladiesTests(TestCase):
+    """The demo sick and maternity leave (maternity and sickness, group 6) open the three kinds
+    of alert, and one leave past six months awaits the Direction RH."""
+
+    @override_settings(DEBUG=True)
+    def test_leave_and_alerts_once(self):
+        from apps.alertes import moteur
+        from apps.alertes.models import Alerte
+        from apps.validations.models import Operation
+
+        from .management.commands.create_demo_maladies import MALADIES_DEMO
+        from .models import Absence
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_maladies", stdout=StringIO())
+        rows = Absence.objects.filter(motif__in=[m[-1] for m in MALADIES_DEMO]).with_statut()
+        self.assertEqual(rows.count(), len(MALADIES_DEMO))
+        attente = rows.get(statut="a_approuver")
+        self.assertEqual(attente.agent.matricule, "ARPTC/0007/2015")
+        motif = Operation.objects.get(absences=attente).motif_approbation
+        self.assertTrue(motif.startswith("Au-delà de six mois de maladie"), motif)
+        self.assertIsNotNone(rows.get(type__nature="maternite").naissance)
+        moteur.calculer(timezone.localdate())
+        codes = ("LIMITE_MALADIE", "MALADIES_REPETEES", "RETOUR_MATERNITE")
+        alertes = Alerte.objects.filter(type__code__in=codes)
+        self.assertEqual(sorted(alertes.values_list("type__code", "agent__matricule")), [
+            ("LIMITE_MALADIE", "ARPTC/0005/2012"),
+            ("MALADIES_REPETEES", "ARPTC/0004/2011"),
+            ("RETOUR_MATERNITE", "ARPTC/0015/2017"),
+        ])  # fmt: skip
+        out = StringIO()
+        call_command("create_demo_maladies", stdout=out)
+        self.assertIn("0 créés", out.getvalue())
+
+
+class DemoRelevesTests(TestCase):
+    """The demo absence statement (days of absence for pay, group 5): last month validated, this
+    month with a correction up, a correction down and a pending absence."""
+
+    @override_settings(DEBUG=True)
+    def test_statement_and_corrections_once(self):
+        from . import releves
+        from .models import ReleveAbsences
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        # The demo exits and suspensions need the reference data of create_demo_sorties.
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_maladies", stdout=StringIO())
+        call_command("create_demo_releves", stdout=StringIO())
+        self.assertEqual(ReleveAbsences.objects.get().operation.statut, "validee")
+        ce_mois = timezone.localdate().replace(day=1)
+        self.assertEqual(releves.blocage(ce_mois), "")
+        self.assertEqual(len(releves.corrections(ce_mois)), 2)
+        out = StringIO()
+        call_command("create_demo_releves", stdout=out)
+        self.assertIn("0 créé", out.getvalue())
+
+    @override_settings(DEBUG=True)
+    def test_overtime_once(self):
+        from . import releves
+        from .models import HeuresSup
+
+        call_command("create_demo_users", password="demo-pass-2026", stdout=StringIO())
+        call_command("create_demo_sorties", stdout=StringIO())
+        call_command("create_demo_maladies", stdout=StringIO())
+        call_command("create_demo_heures_sup", stdout=StringIO())
+        rows = HeuresSup.objects.select_related("operation")
+        self.assertEqual(
+            sorted(row.statut for row in rows), ["a_approuver", "soumise", *["validee"] * 5]
+        )
+        motif = rows.get(operation__statut="a_approuver").operation.motif_approbation
+        self.assertEqual(motif, "Au-delà du plafond mensuel : 11 h sur 10 h.")
+        ce_mois = timezone.localdate().replace(day=1)
+        self.assertTrue(releves.corrections_heures(ce_mois))
+        call_command("create_demo_heures_sup", stdout=StringIO())
+        self.assertEqual(rows.count(), 7)

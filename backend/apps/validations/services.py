@@ -30,6 +30,9 @@ NON_SOUMISE = "Seule une saisie en brouillon ou rejetée peut être soumise."
 
 # Checks per operation: each returns the French reasons it cannot move on yet.
 verifications: list[Callable[[Operation], list[str]]] = []
+# Reasons an operation needs the Direction RH whatever its type's rule (annual leave D11):
+# each returns a French reason, or "" when it does not apply.
+approbations: list[Callable[[Operation], str]] = []
 
 
 def _verrouiller(operation: Operation) -> Operation:
@@ -95,9 +98,11 @@ def soumettre(operation: Operation, user) -> Operation:
     if not circuit.validateurs(user, timezone.localdate()):
         raise ValidationError(circuit.AUCUN_SUPERIEUR)
     _verifier(operation)
+    raisons = [r for hook in approbations if (r := hook(operation))]
     _decider(operation, user, Decision.Etape.SOUMISSION, Decision.Resultat.SOUMISE)
     _changer(operation, user, S.SOUMISE, date_soumission=timezone.now(),
-             approbation_requise=RegleApprobation.requise(operation.type_operation))  # fmt: skip
+             approbation_requise=RegleApprobation.requise(operation.type_operation)
+             or bool(raisons), motif_approbation=" ".join(raisons))  # fmt: skip
     return operation
 
 

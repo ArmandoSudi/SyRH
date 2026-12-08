@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/stores/auth'
 import * as editionApi from '@/features/referentiels/api/edition'
 import * as api from '@/features/referentiels/api/referentiels'
 import type {
+  JourFerie,
   Banque,
   Categorie,
   Echelon,
@@ -16,6 +17,7 @@ import type {
   MotifSortie,
   Parametre,
   PieceRequise,
+  TypeAbsence,
   TypeContrat,
   TypeDistinction,
   TypeDocument,
@@ -276,6 +278,74 @@ const DISTINCTIONS: TypeDistinction[] = [
   },
 ]
 
+const ABSENCES: TypeAbsence[] = [
+  {
+    id: 1,
+    code: 'CA',
+    nom: 'Congé annuel',
+    effet_paie: 'remuneree',
+    effet_paie_libelle: 'Rémunérée',
+    nature: 'ordinaire',
+    nature_libelle: 'Ordinaire',
+    type_document: null,
+    type_document_libelle: null,
+    duree_max: null,
+    unite_duree: '',
+    compte_conge: true,
+    avec_validation: true,
+    compte_absenteisme: false,
+    ...PERIODE,
+  },
+  {
+    id: 2,
+    code: 'MAL',
+    nom: 'Congé de maladie',
+    effet_paie: 'transport_retenu',
+    effet_paie_libelle: 'Transport non versé',
+    nature: 'maladie',
+    nature_libelle: 'Maladie',
+    type_document: 3,
+    type_document_libelle: 'CMD — Certificat médical',
+    duree_max: 6,
+    unite_duree: 'mois',
+    compte_conge: false,
+    avec_validation: true,
+    compte_absenteisme: true,
+    ...PERIODE,
+  },
+  {
+    id: 3,
+    code: 'INJ',
+    nom: 'Absence injustifiée',
+    effet_paie: 'non_remuneree',
+    effet_paie_libelle: 'Non rémunérée',
+    nature: 'ordinaire',
+    nature_libelle: 'Ordinaire',
+    type_document: null,
+    type_document_libelle: null,
+    duree_max: 3,
+    unite_duree: 'jours',
+    compte_conge: false,
+    avec_validation: false,
+    compte_absenteisme: true,
+    ...PERIODE,
+  },
+]
+
+const FERIES: JourFerie[] = [
+  { id: 1, nom: 'Nouvel an', jour: 1, mois: 1, mois_libelle: 'janvier', annee: null, ...PERIODE },
+  {
+    id: 2,
+    nom: 'Deuil national',
+    jour: 13,
+    mois: 4,
+    mois_libelle: 'avril',
+    annee: 2026,
+    ...PERIODE,
+  },
+  { id: 3, nom: 'Indépendance', jour: 30, mois: 6, mois_libelle: 'juin', annee: null, ...PERIODE },
+]
+
 const BANQUES: Banque[] = [
   { id: 1, code: 'BCF', nom: 'Banque Commerciale du Fleuve', swift: 'BCFLCDKI', ...PERIODE },
   { id: 2, code: 'TRC', nom: 'Trésor Crédit', swift: '', ...PERIODE },
@@ -366,6 +436,20 @@ describe('ReferentielsView', () => {
     vi.mocked(api.fetchTypesSuspension).mockResolvedValue(SUSPENSIONS)
     vi.mocked(api.fetchTypesSanction).mockResolvedValue(SANCTIONS)
     vi.mocked(api.fetchTypesDistinction).mockResolvedValue(DISTINCTIONS)
+    vi.mocked(api.fetchTypesAbsence).mockResolvedValue(ABSENCES)
+    vi.mocked(api.fetchTypesStage).mockResolvedValue([
+      {
+        id: 1,
+        code: 'ACA',
+        nom: 'Stage académique',
+        date_ouverture: '2015-01-01',
+        date_fermeture: null,
+      },
+    ])
+    vi.mocked(api.fetchJoursFeries).mockResolvedValue(FERIES)
+    vi.mocked(api.fetchMajorationsHeures).mockResolvedValue([
+      { id: 1, tranche: 'repos', tranche_libelle: 'Repos hebdomadaire', taux: 60, ...PERIODE },
+    ])
     vi.mocked(api.fetchBanques).mockResolvedValue(BANQUES)
     vi.mocked(api.fetchParametres).mockResolvedValue(PARAMETRES)
   })
@@ -699,7 +783,7 @@ describe('ReferentielsView', () => {
       expect(api.fetchTypesDocument).toHaveBeenCalledWith(today)
       expect(api.fetchPiecesRequises).toHaveBeenCalledWith(today)
       const rows = tree(wrapper)
-      expect(rows).toHaveLength(16)
+      expect(rows).toHaveLength(17)
       expect(rows[0]).toEqual(['Engagement', '', '1 pièce', '', ''])
       expect(rows.find((r) => r[0] === 'Sortie')).toEqual([
         'Sortie',
@@ -715,7 +799,7 @@ describe('ReferentielsView', () => {
       expect(expanded.find((r) => r[1] === 'DEC' && r[2] === 'Facultative')).toBeTruthy()
 
       await wrapper.get('[data-test="pieces-collapse-all"]').trigger('click')
-      expect(tree(wrapper)).toHaveLength(16)
+      expect(tree(wrapper)).toHaveLength(17)
     })
 
     it('filters on a document, keeping the events that require it', async () => {
@@ -919,6 +1003,145 @@ describe('ReferentielsView', () => {
     })
   })
 
+  describe('absences tab', () => {
+    function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
+      return wrapper
+        .findAll('[data-test="absences"] tbody tr')
+        .map((tr) => tr.findAll('td').map((td) => td.text()))
+    }
+
+    beforeEach(() => {
+      useReferentielsStore().onglet = 'absences'
+    })
+
+    it('comes between the sanction and distinction tab and the holidays', async () => {
+      const wrapper = await mountView()
+      const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
+      expect(tabs.slice(7, 10)).toEqual(['Sanctions et distinctions', 'Absences', 'Jours fériés'])
+    })
+
+    it('lists the types of today with their pay effect, piece, maximum duration and rules', async () => {
+      const wrapper = await mountView()
+
+      expect(api.fetchTypesAbsence).toHaveBeenCalledWith({ date: localDate(new Date()) })
+      expect(table(wrapper)).toEqual([
+        ['CA', 'Congé annuel Compte sur le congé', 'Rémunérée', '—', '—', '01/01/2015', '—'],
+        [
+          'MAL',
+          'Congé de maladie Nature : maladieAbsentéisme',
+          'Transport non versé',
+          'CMD — Certificat médical',
+          '6 mois',
+          '01/01/2015',
+          '—',
+        ],
+        [
+          'INJ',
+          'Absence injustifiée AbsentéismeSans validation',
+          'Non rémunérée',
+          '—',
+          '3 jours',
+          '01/01/2015',
+          '—',
+        ],
+      ])
+      const effets = wrapper.findAll('[data-test="absences-effet"]')
+      expect(effets[0]!.classes()).toContain('p-tag-success')
+      expect(effets[1]!.classes()).toContain('p-tag-warn')
+      expect(effets[2]!.classes()).toContain('p-tag-danger')
+    })
+
+    it('filters on code, name or piece', async () => {
+      const wrapper = await mountView()
+
+      await wrapper.get('[data-test="absences-search"]').setValue('certificat')
+      expect(table(wrapper).map((row) => row[0])).toEqual(['MAL'])
+      await wrapper.get('[data-test="absences-search"]').setValue('injustifiee')
+      expect(table(wrapper).map((row) => row[0])).toEqual(['INJ'])
+      await wrapper.get('[data-test="absences-search"]').setValue('mission')
+      expect(table(wrapper)).toEqual([['Aucun type ne correspond à cette recherche.']])
+    })
+
+    it('reloads at the chosen date, leaving the other dates alone', async () => {
+      await mountView()
+      const store = useReferentielsStore()
+
+      store.absences.date = new Date(2014, 11, 31)
+      await flushPromises()
+
+      expect(api.fetchTypesAbsence).toHaveBeenLastCalledWith({ date: '2014-12-31' })
+      expect(localDate(store.banques.date)).toBe(localDate(new Date()))
+    })
+
+    it('shows an error when the types cannot be loaded', async () => {
+      vi.mocked(api.fetchTypesAbsence).mockRejectedValue(new Error('HTTP 502'))
+      const wrapper = await mountView()
+
+      expect(wrapper.get('[data-test="absences-error"]').text()).toContain('HTTP 502')
+      expect(table(wrapper)).toEqual([["Aucun type d'absence à cette date."]])
+    })
+  })
+
+  describe('holidays tab', () => {
+    function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
+      return wrapper
+        .findAll('[data-test="feries"] tbody tr')
+        .map((tr) => tr.findAll('td').map((td) => td.text()))
+    }
+
+    beforeEach(() => {
+      useReferentielsStore().onglet = 'feries'
+    })
+
+    it('lists the holidays of today in calendar order, every year or one year only', async () => {
+      const wrapper = await mountView()
+
+      expect(api.fetchJoursFeries).toHaveBeenCalledWith({ date: localDate(new Date()) })
+      expect(table(wrapper)).toEqual([
+        ['1 janvier', 'Nouvel an', 'Chaque année', '01/01/2015', '—'],
+        ['13 avril', 'Deuil national', '2026', '01/01/2015', '—'],
+        ['30 juin', 'Indépendance', 'Chaque année', '01/01/2015', '—'],
+      ])
+    })
+
+    it('filters on name or month, ignoring accents', async () => {
+      const wrapper = await mountView()
+
+      await wrapper.get('[data-test="feries-search"]').setValue('independance')
+      expect(table(wrapper).map((row) => row[1])).toEqual(['Indépendance'])
+      await wrapper.get('[data-test="feries-search"]').setValue('avril')
+      expect(table(wrapper).map((row) => row[1])).toEqual(['Deuil national'])
+    })
+  })
+
+  describe('overtime tab', () => {
+    it('lists the four bands in order, with "Non renseigné" without a rate', async () => {
+      useReferentielsStore().onglet = 'majorations'
+      const wrapper = await mountView()
+
+      const rows = wrapper
+        .findAll('[data-test="majorations"] tbody tr')
+        .map((tr) => tr.findAll('td').map((td) => td.text()))
+      expect(rows.map((row) => [row[0], row[2]])).toEqual([
+        ['Jour ouvrable', 'Non renseigné'],
+        ['Nuit', 'Non renseigné'],
+        ['Repos hebdomadaire', '60 %'],
+        ['Jour férié', 'Non renseigné'],
+      ])
+    })
+  })
+
+  describe('internship types tab', () => {
+    it('lists the types open today', async () => {
+      useReferentielsStore().onglet = 'typesStage'
+      const wrapper = await mountView()
+
+      expect(api.fetchTypesStage).toHaveBeenCalledWith({ date: localDate(new Date()) })
+      const cells = wrapper.findAll('[data-test="types-stage"] tbody td').map((td) => td.text())
+      expect(cells).toEqual(['ACA', 'Stage académique', '01/01/2015', '—'])
+    })
+  })
+
   describe('banks tab', () => {
     function table(wrapper: Awaited<ReturnType<typeof mountView>>) {
       return wrapper
@@ -930,10 +1153,10 @@ describe('ReferentielsView', () => {
       useReferentielsStore().onglet = 'banques'
     })
 
-    it('comes after the sanction and distinction tab', async () => {
+    it('comes after the internship types tab', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs.slice(7, 9)).toEqual(['Sanctions et distinctions', 'Banques'])
+      expect(tabs.slice(10, 13)).toEqual(['Heures supplémentaires', 'Types de stage', 'Banques'])
     })
 
     it('lists the banks of today with their SWIFT/BIC, or a dash', async () => {
@@ -999,7 +1222,7 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(12)
+      expect(tabs).toHaveLength(16)
       expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
     })
 
@@ -1013,6 +1236,13 @@ describe('ReferentielsView', () => {
         ['Âge de la retraite', '65 ans', '01/01/2015', '—'],
         ['Durée de carrière avant la retraite', 'Non renseigné', '', ''],
         ["Taille maximale d'une pièce justificative", 'Non renseigné', '', ''],
+        ['Jours de congé acquis par mois de service', 'Non renseigné', '', ''],
+        ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
+        ['Congés de maladie en 12 mois avant une alerte', 'Non renseigné', '', ''],
+        ["Jours de paie d'un mois complet", 'Non renseigné', '', ''],
+        ['Début de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
+        ['Fin de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
+        ["Plafond mensuel d'heures supplémentaires", 'Non renseigné', '', ''],
       ])
     })
 
@@ -1053,6 +1283,7 @@ describe('ReferentielsView', () => {
         permissions,
         agent: null,
         recoit_alertes: false,
+        resume_quotidien: true,
       }
     }
 
@@ -1071,6 +1302,7 @@ describe('ReferentielsView', () => {
       'echelon',
       'typedocument',
       'piecerequise',
+      'typeabsence',
     ].flatMap((m) => [`referentiels.add_${m}`, `referentiels.change_${m}`])
     const REMUNERATION = ['referentiels.add_banque', 'referentiels.change_banque']
 
@@ -1085,6 +1317,7 @@ describe('ReferentielsView', () => {
         'pieces',
         'sorties',
         'sanctions',
+        'absences',
         'banques',
         'parametres',
       ]) {
@@ -1168,6 +1401,35 @@ describe('ReferentielsView', () => {
       expect(wrapper.findAll('[data-test="ligne-actions"]')).toHaveLength(
         SANCTIONS.length + DISTINCTIONS.length,
       )
+    })
+
+    it('adds an absence type with its pay effect, and no piece or duration', async () => {
+      signIn(...CARRIERE)
+      useReferentielsStore().onglet = 'absences'
+      vi.mocked(editionApi.creer).mockResolvedValue({ id: 99 })
+      const wrapper = await mountView()
+
+      expect(wrapper.findAll('[data-test="ligne-actions"]')).toHaveLength(ABSENCES.length)
+      await wrapper.get('[data-test="absences-ajouter"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).toContain("Ajouter un type d'absence")
+      await wrapper.get('[data-test="champ-code"]').setValue('FOR')
+      await wrapper.get('[data-test="champ-nom"]').setValue('Formation')
+      await wrapper.get('[data-test="edition-dialog"] form').trigger('submit')
+      await flushPromises()
+
+      expect(editionApi.creer).toHaveBeenCalledWith(
+        'types-absence',
+        expect.objectContaining({
+          code: 'FOR',
+          nom: 'Formation',
+          nature: 'ordinaire',
+          effet_paie: 'remuneree',
+          avec_validation: true,
+          compte_conge: false,
+        }),
+      )
+      expect(api.fetchTypesAbsence).toHaveBeenCalledTimes(2)
     })
 
     it('offers to add a value for a parameter with none at the date', async () => {
@@ -1304,7 +1566,7 @@ describe('ReferentielsView', () => {
       ).toHaveLength(2)
 
       const sous = wrapper.findAll('[data-test="ajouter-sous"]')
-      expect(sous).toHaveLength(16) // one per event kind
+      expect(sous).toHaveLength(17) // one per event kind
       const mariage = sous.find((b) => b.attributes('aria-label')?.endsWith('Mariage'))!
       await mariage.trigger('click')
       await flushPromises()

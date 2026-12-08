@@ -72,6 +72,25 @@ def taille_max(jour: date) -> int:
         raise ValidationError({"fichier": [LIMITE_ABSENTE]}) from error
 
 
+def lire_fichier(uploaded_file) -> tuple[bytes, str]:
+    """The content and the format of an uploaded file, or a refusal (D11, D12). The interns'
+    documents use it too (interns D11)."""
+    limit = taille_max(timezone.localdate())
+    size = getattr(uploaded_file, "size", None)
+    if size is not None and size > limit:  # before reading a too-large file
+        raise ValidationError({"fichier": [TROP_GROS.format(mo=limit // (1024 * 1024))]})
+    uploaded_file.seek(0)
+    content = uploaded_file.read()
+    if not content:
+        raise ValidationError({"fichier": [FICHIER_VIDE]})
+    if len(content) > limit:
+        raise ValidationError({"fichier": [TROP_GROS.format(mo=limit // (1024 * 1024))]})
+    mime = detect_mime(content[:16])
+    if mime is None:
+        raise ValidationError({"fichier": [FORMAT_REFUSE]})
+    return content, mime
+
+
 def create_document(
     agent: Agent,
     type_document,
@@ -86,20 +105,7 @@ def create_document(
     if auteur is not None and not type_document.lisible_par(auteur):
         raise ValidationError({"type_document": [TYPE_ILLISIBLE]})
 
-    limit = taille_max(timezone.localdate())
-    size = getattr(uploaded_file, "size", None)
-    if size is not None and size > limit:  # before reading a too-large file
-        raise ValidationError({"fichier": [TROP_GROS.format(mo=limit // (1024 * 1024))]})
-    uploaded_file.seek(0)
-    content = uploaded_file.read()
-    if not content:
-        raise ValidationError({"fichier": [FICHIER_VIDE]})
-    if len(content) > limit:
-        raise ValidationError({"fichier": [TROP_GROS.format(mo=limit // (1024 * 1024))]})
-    mime = detect_mime(content[:16])
-    if mime is None:
-        raise ValidationError({"fichier": [FORMAT_REFUSE]})
-
+    content, mime = lire_fichier(uploaded_file)
     empreinte = hashlib.sha256(content).hexdigest()
     document = Document(
         agent=agent,

@@ -5,6 +5,7 @@ import InputText from 'primevue/inputtext'
 
 import ThemeToggle from '@/shared/ui/ThemeToggle.vue'
 import UserMenu from '@/features/auth/components/UserMenu.vue'
+import AlertesCloche from '@/features/alertes/components/AlertesCloche.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import AccessDenied from '@/shared/layouts/AccessDenied.vue'
 import { MODULE_PERMISSIONS, RECOIT_ALERTES } from '@/shared/utils/modules'
@@ -30,9 +31,45 @@ const mainNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.agents,
   },
   {
+    to: '/agents/absences',
+    label: 'Absences',
+    icon: 'pi pi-calendar-minus',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
+    to: '/agents/heures-sup',
+    label: 'Heures supplémentaires',
+    icon: 'pi pi-clock',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
+    to: '/agents/conges',
+    label: 'Planning des congés',
+    icon: 'pi pi-sun',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
+    to: '/agents/absences-paie',
+    label: 'Relevé pour la paie',
+    icon: 'pi pi-file-check',
+    permission: 'agents.view_absences_paie',
+  },
+  {
     to: '/agents/retraites',
     label: 'Retraites',
     icon: 'pi pi-calendar-clock',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
+    to: '/stagiaires',
+    label: 'Stagiaires',
+    icon: 'pi pi-id-card',
+    permission: MODULE_PERMISSIONS.agents,
+  },
+  {
+    to: '/journaliers',
+    label: 'Journaliers',
+    icon: 'pi pi-hammer',
     permission: MODULE_PERMISSIONS.agents,
   },
   {
@@ -160,9 +197,7 @@ function rechercher() {
           />
         </label>
         <ThemeToggle />
-        <button type="button" class="round" aria-label="Notifications" title="Notifications">
-          <i class="pi pi-bell" aria-hidden="true" />
-        </button>
+        <AlertesCloche v-if="auth.can(RECOIT_ALERTES)" />
         <UserMenu />
       </header>
 
@@ -311,23 +346,6 @@ nav a .badge {
   width: 16rem;
   padding-left: 2.4rem;
   border-radius: var(--sy-radius-pill);
-}
-
-.round {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  border: 1px solid var(--sy-border);
-  background: var(--sy-surface);
-  color: var(--sy-text);
-  cursor: pointer;
-}
-
-.round:hover {
-  background: var(--sy-surface-2);
 }
 
 /* --- Narrow screens: the sidebar becomes an icon rail ------------------ */

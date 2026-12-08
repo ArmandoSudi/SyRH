@@ -150,6 +150,10 @@ export interface AgentDetail extends AgentResume {
   classement_actuel: (ClassementActuel & { categorie_code: string }) | null
   /** Absent unless the user reads contact details, the Direction RH only (Q35). */
   coordonnees?: Coordonnees | null
+  /** The intern they were, if any (interns D17). */
+  stagiaire?: number | null
+  /** The day labourer they were, if any (day labourers D15). */
+  journalier?: number | null
   date_engagement: string | null
   age: number
   anciennete: Anciennete | null
@@ -229,24 +233,6 @@ export function corrigerFin(
     method: 'PATCH',
     body: data,
   })
-}
-
-/** A child who reaches the age limit soon (end of dependant status D14). */
-export interface EcheanceEnfant {
-  id: number
-  nom: string
-  postnom: string
-  prenom: string
-  sexe: 'M' | 'F'
-  date_naissance: string
-  date_limite: string
-  jours_restants: number
-  agent: { id: number; matricule: string; nom: string }
-}
-
-/** The children in force who reach the age limit within `jours` days, soonest first. */
-export function fetchEcheancesEnfants(jours = 90): Promise<EcheanceEnfant[]> {
-  return request<EcheanceEnfant[]>(`/api/agents/echeances-enfants/?jours=${jours}`)
 }
 
 /** Adds the agent's wife; opens her Mariage operation in draft (wife D7). */

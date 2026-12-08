@@ -6,9 +6,8 @@ find your way around, and use the screens that are available today.
 > **Where the application stands (November 2026).** The foundations are in place: sign-in,
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent, and the validation of every entry. The
-> business modules (Agents, Carrière, Présences, Paie, Social, Formation) appear in the menu but
-> are not built yet. The dashboard shows demonstration figures only.
+> each agent, and the validation of every entry. The Carrière, Paie, Social and Formation modules
+> appear in the menu but are not built yet. The dashboard shows demonstration figures only.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -59,12 +58,13 @@ it, whatever their profile.
 
 ![The dashboard, with the side menu on the left and the top bar](./screenshots/03-dashboard.png)
 
-At the top, for every profile that opens Agents, **Enfants atteignant 25 ans** lists the
-children who reach 25 completed years within the next 90 days, soonest first, with their parent
-(a link to the agent's file) and the day. These are real data: a child stops being a dependant
-that day, without any entry (see [End a dependant's status](#end-a-dependants-status-mettre-fin-à-la-qualité-de-dépendant)).
+At the top, for every profile that receives alerts, **Mes alertes** shows how many of your
+open alerts are new (not seen yet) and the five soonest, each with its type, the agent (a link
+to their file), what it is about, the due date and how far off it is. **Voir toutes les
+alertes** opens the [Alertes](#9-alerts-alertes) page. These are real data; a child reaching 25
+is one of these alerts.
 
-![Children reaching 25 within 90 days](./screenshots/58-echeances-enfants.png)
+![The « Mes alertes » card for Gestion de carrière](./screenshots/93-mes-alertes.png)
 
 Below it, the **Données de démonstration** label means the figures are examples: they are not calculated
 from real data yet. The cards preview what the dashboard will show once the business modules are
@@ -92,7 +92,7 @@ in the HR department). Modules you have no access to are simply not shown.
 The menu has two parts:
 
 - the business modules: **Tableau de bord**, **Agents**, **Pièces des agents**, **Validations**,
-  **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
+  **Stagiaires**, **Journaliers**, **Carrière**, **Présences**, **Paie**, **Social**, **Formation**;
 - under **Administration**: **Référentiels**, **Journal d'audit**, **Système**, **Design**.
 
 The module you are in is highlighted in black. Click the **SyRH** logo to go back to the
@@ -102,8 +102,8 @@ For example, a user with the **Social** profile only sees Agents, Social and Ré
 
 ![The side menu of a Social user: Tableau de bord, Agents, Social, Référentiels](./screenshots/15-menu-social.png)
 
-Which profile sees which module (everyone who opens Agents also sees **Pièces des agents** and
-**Validations**):
+Which profile sees which module (everyone who opens Agents also sees **Pièces des agents**,
+**Stagiaires**, **Journaliers** and **Validations**):
 
 | Profile | Modules in the menu (besides Tableau de bord) |
 | --- | --- |
@@ -121,9 +121,10 @@ and Direction RH only.
 
 ### Modules that are not built yet
 
-Carrière, Présences, Paie, Social and Formation open a page that says
+Carrière, Paie, Social and Formation open a page that says
 **Ce module n'est pas encore développé** (this module is not built yet). **Agents** opens the
-[agent list](#6-agents) and **Pièces des agents** the agents' documents.
+[agent list](#6-agents), **Pièces des agents** the agents' documents and **Présences** the
+[monthly attendance report](#the-monthly-attendance-report-présences).
 
 ![The Carrière module: not built yet](./screenshots/06-module-upcoming.png)
 
@@ -143,7 +144,8 @@ From left to right, the top bar shows:
 - **Rechercher un agent…**, the agent search field. It is not active yet: it will work once the
   Agents module is built;
 - the **theme** switch (see below);
-- the **notifications** bell, not active yet;
+- the **notifications** bell, for the profiles that receive alerts, with the number of new
+  alerts (see [What is new](#what-is-new-the-bell-and-vue));
 - your **name and profile**, which opens your account menu (see
   [section 4](#4-your-account-password-and-signing-out)).
 
@@ -162,8 +164,8 @@ page.
 
 ## 4. Your account: password and signing out
 
-Click your name at the top right to open the account menu. It has two entries:
-**Changer le mot de passe** and **Se déconnecter**.
+Click your name at the top right to open the account menu. It has three entries:
+**Mes préférences**, **Changer le mot de passe** and **Se déconnecter**.
 
 ![The account menu, open](./screenshots/04-user-menu.png)
 
@@ -190,6 +192,17 @@ The new password must:
 If it does not meet these rules, or the two new passwords differ, a message under the field says
 why.
 
+### Your preferences (Mes préférences)
+
+Click your name, then **Mes préférences**. One setting for now:
+**Recevoir le résumé quotidien par courriel**, on by default. Turn it off to stop the morning
+email listing your new alerts (see [The daily email](#the-daily-email)); it is saved at once.
+
+![The Mes préférences page](./screenshots/95-preferences.png)
+
+The page shows the address the email goes to. Without one, ask the system administrator to add
+it to your account.
+
 ### Sign out
 
 Click your name, then **Se déconnecter**. You are back on the **Connexion** page. Sign out when
@@ -199,16 +212,18 @@ you leave a shared computer.
 
 **Référentiels** holds the reference data the other modules rely on: the organisation chart, the
 sites, the job classification, the job functions, the contract types, the supporting documents
-each event requires, the reasons a career stops or is suspended, the banks agents are paid
-through, and the general parameters (age limits, career length). Every profile can open it.
+each event requires, the reasons a career stops or is suspended, the sanction, distinction and
+absence types, the banks agents are paid through, and the general parameters (age limits, career
+length). Every profile can open it.
 
 Most people only read this screen. The editors of a list (see
 [Who changes the reference data](#who-changes-the-reference-data)) also change it here, on every
 tab (see [Change the reference data](#change-the-reference-data)).
 
-The screen has nine tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
-**Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Banques** and
-**Paramètres**. On a narrow window, use the arrows at either end of the tab bar to reach the last
+The screen has sixteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
+**Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Sanctions et
+distinctions**, **Absences**, **Jours fériés**, **Heures supplémentaires**, **Types de stage**, **Banques**,
+**Paramètres**, **Circuits de validation** and **Alertes**. On a narrow window, use the arrows at either end of the tab bar to reach the last
 ones.
 
 ### Organisation
@@ -405,6 +420,83 @@ a new one instead. One search box and one **Au** date serve both lists.
 
 ![The Sanctions et distinctions tab](./screenshots/88-referentiels-sanctions.png)
 
+### Absences
+
+The **Absences** tab lists the **types d'absence**: the kinds of leave and absence an agent can
+take, and what each one does to pay. SyRH starts with seven: congé annuel, congé de circonstance,
+maladie, maternité, mission, absence autorisée and absence injustifiée. For each type:
+
+- **Effet sur la paie**: **Rémunérée** (paid in full), **Transport non versé** (the transport
+  allowance is withheld for the days of absence), **Retenue sur salaire** (part of the salary is
+  withheld) or **Non rémunérée** (the days are not paid). The payroll applies it in a later
+  version;
+- **Pièce exigée**: the document an absence of this type must carry, such as the certificat
+  médical for maladie and maternité, or the ordre de mission for a mission. A dash means none;
+- **Durée maximale**: the longest absence of this type, in days or months (6 months for maladie,
+  3 for maternité). A dash means no limit;
+- the tag **Nature : maladie** or **Nature : maternité**: absences of this type follow the rules
+  of [sick and maternity leave](#sick-and-maternity-leave-maladie-et-maternité). Such a type needs a
+  **Durée maximale** and never counts against annual leave;
+- the tag **Compte sur le congé**: the days come off the agent's annual leave balance (the congé
+  annuel only);
+- the tag **Absentéisme**: the days count in the absenteeism rate of the
+  [Présences](#the-monthly-attendance-report-présences) page (at first maladie, absence autorisée
+  and absence injustifiée);
+- the tag **Sans validation**: absences of this type are recorded without going through the
+  validation circuit. By default, every type is validated.
+
+![The Absences tab](./screenshots/96-referentiels-absences.png)
+
+Search by code, name or piece. Change the **Types d'absence au** date to see the list as it was on
+that day. Once [absences](#record-an-absence-ajouter-une-absence) of a type have been recorded,
+its effect on pay and its rules can no longer change: close the type and open a new one instead.
+**Compte dans l'absentéisme** can always change: use **Corriger**. The rate of past months follows.
+
+### Jours fériés
+
+The **Jours fériés** tab lists the public holidays, in calendar order. They are not counted in
+[annual leave](#annual-leave-congé-annuel): a congé annuel counts working days, Monday to Friday,
+holidays left out. SyRH starts with the eleven holidays of the Democratic Republic of the Congo,
+from 1 January (Nouvel an) to 25 December (Noël).
+
+- A holiday without a **year** comes back every year on the same day and month;
+- a holiday with a year falls on that date only: a moveable holiday, or one declared for a single
+  occasion.
+
+![The Jours fériés tab](./screenshots/100-referentiels-feries.png)
+
+A holiday created by law is added with the day it starts; one that is abolished is closed, so
+the leave already counted keeps its days. Change the **Jours fériés au** date to see the list as
+it was. In the demonstration data, 6 April and 2 August are holidays from 2023.
+
+### Heures supplémentaires
+
+The **Heures supplémentaires** tab holds the **majoration** of each overtime band (tranche): the
+percentage added to the hourly rate.
+
+| Tranche | Hours |
+| --- | --- |
+| **Jour ouvrable** | Monday to Saturday, outside the night |
+| **Nuit** | The night, Monday to Saturday |
+| **Repos hebdomadaire** | Sunday, day and night |
+| **Jour férié** | A public holiday, day and night, even on a Sunday |
+
+![The Heures supplémentaires tab](./screenshots/110-referentiels-heures.png)
+
+SyRH starts without any rate: enter those of the ARPTC. The hours are sorted by band even before
+that. The payroll will apply the rates in a later version. Those in the demonstration data are
+invented.
+
+When a rate changes, use **Remplacer à une date**. The hours of the night and the monthly ceiling
+are on the **Paramètres** tab.
+
+### Types de stage
+
+The **Types de stage** tab lists the kinds of internship offered when an [intern](#interns-stagiaires)
+is entered. SyRH starts with two: stage académique and stage professionnel.
+
+![The Types de stage tab](./screenshots/116-types-stage.png)
+
 ### Banques
 
 The **Banques** tab lists the banks agents can be paid through, in alphabetical order, with their
@@ -432,7 +524,19 @@ The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
   allowances;
 - **Âge de la retraite**: the age at which an agent retires;
 - **Durée de carrière avant la retraite**: the years of career, from the hiring date, after which
-  an agent retires (whichever of the two comes first).
+  an agent retires (whichever of the two comes first);
+- **Jours de congé acquis par mois de service**: the days of annual leave an agent earns for
+  each month of service (1 by default);
+- **Années d'ancienneté pour un jour de congé en plus**: one more day of leave a year for
+  each such number of years of seniority (5 by default);
+- **Congés de maladie en 12 mois avant une alerte**: the number of separate sick leaves in 12
+  months that opens the « Congés de maladie répétés » alert (3 by default);
+- **Jours de paie d'un mois complet**: the days counted for an agent absent a whole month (26 by
+  default, as on the payslip);
+- **Début de la nuit** and **Fin de la nuit, pour les heures supplémentaires**: the hours counted
+  as night work (19 h to 5 h by default);
+- **Plafond mensuel d'heures supplémentaires**, per agent: past it, overtime needs the Direction
+  RH's approval. Without a value, there is no ceiling.
 
 These values will be used by the dependants, retirement and payroll features of later versions.
 A parameter shown as **Non renseigné** has no value at that date.
@@ -918,6 +1022,287 @@ an agent's file see the distinctions only: for them, the sanctions are simply ab
 
 ![The same card, read by the Social profile: the distinctions only](./screenshots/87-fiche-sanctions-lecteur.png)
 
+### Record an absence (Ajouter une absence)
+
+For **Administration du personnel** and its head of service. The **Absences** card on the agent's
+summary lists their absences, newest first: the type, the first and last day, the length in
+days, the status, the reason and the piece. Every profile that opens Agents reads it.
+
+![The Absences card: a maladie cut short and a congé annuel](./screenshots/98-fiche-absences.png)
+
+Click **Ajouter une absence**, choose the type, enter the first and last day and the reason, and
+click **Enregistrer**. Under the type, SyRH recalls what it does to pay and its longest length
+(set in Référentiels → [Absences](#absences)); under the dates, the length in days.
+
+![Recording a maladie with its certificat médical](./screenshots/99-absence-ajouter.png)
+
+- **The piece.** When the type needs one (the certificat médical for a maladie, the ordre de
+  mission for a mission), choose it in the agent's documents or upload it from the form. A draft
+  may wait for its piece; it is required to submit.
+- **The dates** fall within a contract in force, before any exit and outside a suspension. Two
+  absences of the same agent cannot share a day, and an absence cannot be longer than its type
+  allows: SyRH says so under the field.
+- **The circuit.** The absence is saved as a **Brouillon**. Click **Soumettre**: your superior
+  validates it. After a rejection, **Corriger** reopens the form, then submit it again. A type
+  marked **Sans validation** skips the circuit: the absence is **Validée** as soon as it is saved,
+  so its piece is needed at once.
+- A validated absence can no longer be corrected. Two actions remain:
+  - **Retour anticipé**: the agent came back early. Enter the last day actually absent; the
+    planned dates stay on the card (« fin prévue le … ») and the length is counted to the new last
+    day.
+  - **Annuler l'absence**, with a reason: the absence stays on the card, in the timeline and in
+    the audit log, marked **Annulée**, but no longer counts.
+
+Only validated absences count. Their effect on pay is recorded for the Paie module, which will
+apply it once it arrives.
+
+**For a congé annuel**, under the dates the form also counts the working days of the leave and
+the balance left after it: « 5 jours ouvrés · solde après : 3 jours ». When the leave goes beyond
+the balance, it says so in orange: the leave can still be recorded and submitted, but it will
+need the Direction RH's approval (see [Annual leave](#annual-leave-congé-annuel)).
+
+![A congé annuel beyond the balance](./screenshots/102-absence-solde.png)
+
+**Confidential pieces.** A certificat médical is read only by the profiles its type allows
+(Social, Administration du personnel and the Direction RH in the demo). The others see the
+absence with **Pièce confidentielle** in place of the file.
+
+### Annual leave (Congé annuel)
+
+The **Congé annuel** card on the agent's summary shows the agent's leave for a year, the current
+one by default; choose another year in the list at the top right. Every profile that opens Agents
+reads it.
+
+![The Congé annuel card](./screenshots/101-fiche-conge.png)
+
+- **Report**: the days carried in from the previous year (**Solde initial** in the year of the
+  opening balance). They must be taken by 31 December: what is left of them shows as **À
+  perdre** during the year, and as **Perdus** once the year is over;
+- **Acquis**: the days earned so far this year, and for the whole year. An agent earns 1 day per
+  month of service, plus 1 day a year for every 5 years of seniority (« dont 2 jours
+  d'ancienneté »). Both numbers are set in Référentiels → [Paramètres](#paramètres). A month of
+  suspension earns nothing;
+- **Pris**: the working days of validated congés annuels; **En attente**: those submitted and
+  not yet validated, which already count;
+- **Solde**: report + acquis − pris − en attente. A negative balance carries into the next year
+  and comes off its days.
+
+Below, the year's congés annuels with their working days, Monday to Friday, holidays left out (see
+[Jours fériés](#jours-fériés)).
+
+**Beyond the balance.** When a congé annuel is submitted for more working days than the balance
+on its first day, it goes on to the **Direction RH** after your superior, whatever the circuit of
+absences says. The **Validations** page shows why: « Au-delà du solde : 3 jours. » Nothing is
+refused for the balance.
+
+![A leave beyond the balance on the Validations page](./screenshots/103-validations-au-dela.png)
+
+**Solde initial.** When SyRH starts, **Administration du personnel** and its head of service
+record each agent's balance from the paper register: click **Solde initial**, enter the year, the
+days left on 1 January of that year (half days and negative balances allowed) and the reason, and
+click **Enregistrer**. Then **Soumettre**: your superior validates it. Once validated, it replaces
+the carry of that year and SyRH computes nothing before it. Without one, SyRH counts from the
+agent's first contract. An agent has one opening balance; it can be corrected while it is a draft
+or rejected, never deleted.
+
+### The leave planning (Planning des congés)
+
+**Planning des congés** in the menu shows a month of congés annuels for every profile that opens
+Agents: one row per agent in service, one column per day. Weekends and holidays are shaded;
+validated leave is filled, leave awaiting validation hatched (point at a day to read the leave's
+dates). Choose a **Service** (sub-units included) and move from month to month with the arrows.
+Click an agent to open their summary at the **Congé annuel** card.
+
+![The Planning des congés page](./screenshots/104-planning-conges.png)
+
+On a phone, the grid scrolls sideways; the agents' names stay in place.
+
+### Sick and maternity leave (Maladie et maternité)
+
+Both are recorded with **Ajouter une absence** and their certificat médical, like any absence
+(see [Record an absence](#record-an-absence-ajouter-une-absence)), with a few rules of their own.
+
+**Maladie.** Under the dates, the form shows the agent's sick leave over the 12 months ending on
+the last day: « Cumul de maladie sur 12 mois : 60 jours sur 184 ». It adds up every certificate,
+in calendar days, validated or awaiting validation. Six months are counted from the first day of
+the leave, so 181 to 184 days.
+
+- A single absence longer than six months is refused.
+- When several certificates together pass six months, the form says so in orange. The leave can
+  still be submitted: after your superior, it goes on to the Direction RH, with « Au-delà de six
+  mois de maladie : N jours » on the **Validations** page.
+- The **Absences** card shows the cumul today (**Maladie sur 12 mois**).
+
+![A sick leave past six months of cumul](./screenshots/105-absence-maladie.png)
+
+The reason (**Motif**) is read by every profile that opens Agents: do not write a diagnosis there.
+
+**Maternité.** Offered for female agents only. Enter the first day: SyRH sets the last day three
+months later, or the last day of the contract when it ends sooner. The expected and actual birth
+dates are optional and do not move the leave.
+
+![A maternity leave: SyRH sets the last day](./screenshots/106-absence-maternite.png)
+
+Once the leave is validated, **Date de naissance** on the card records or corrects the actual
+date, and **Retour anticipé** an early return. Only Administration du personnel, Social, their
+heads of service and the Direction RH see the birth dates.
+
+Their days for pay are on the **Relevé pour la paie** page, below.
+
+### Overtime (Heures supplémentaires)
+
+**Heures supplémentaires** in the menu lists every overtime entry, newest first, for every profile
+that opens Agents. Filter by **Matricule ou nom**, **Mois** (the month the work starts in),
+**Service** (sub-units included) and **Statut**. Click an agent to open their summary at the
+**Heures supplémentaires** card.
+
+![The Heures supplémentaires page](./screenshots/111-heures-sup.png)
+
+**Enter overtime.** For Administration du personnel and its head of service, once the work is done
+and with the authorisation signed beforehand. Click **Ajouter des heures**:
+
+1. choose one or more **Agents** who did the same work at the same time;
+2. enter the **Date**, the start (**De**) and the end (**À**), by quarters of an hour. An end at or
+   before the start is on the next day;
+3. describe the work (**Travail effectué**);
+4. under **Autorisation préalable**, enter its date, who signed it, and attach the signed document.
+   A copy goes into each agent's file;
+5. click **Enregistrer et soumettre**.
+
+![Two agents, with the bands and the ceiling warning](./screenshots/112-heures-dialog.png)
+
+SyRH shows how the hours split between the
+[bands](#heures-supplémentaires) before you save: here a Saturday from 18 h to 2 h gives 1 hour of
+working day, 5 of night and 2 of weekly rest.
+
+SyRH refuses:
+
+- work that has not ended yet, or longer than 12 hours;
+- an authorisation dated after the day of the work;
+- an agent out of contract, suspended or absent that day, or with other overtime at the same time.
+
+If one agent is refused, nothing is saved: SyRH names each one and says why. Remove them, or
+correct the entry, and save again. In the same way, an absence cannot be recorded over a day of
+overtime until the overtime is cancelled.
+
+**Who validates.** Your superior, on the **Validations** page. When the agent's hours of the month,
+validated or waiting, pass the ceiling, the dialog warns you and the entry then goes on to the
+Direction RH, with « Au-delà du plafond mensuel : 11 h sur 10 h. ».
+
+**On the agent's summary**, the card gives the month's total and every entry. Correct a rejected
+entry there, then submit it again. A validated entry does not change: click **Annuler les heures**,
+give the reason, and enter it again if needed.
+
+![The Heures supplémentaires card](./screenshots/113-fiche-heures.png)
+
+### The monthly statement for pay (Relevé pour la paie)
+
+**Relevé pour la paie** in the menu (formerly « Absences pour la paie ») shows, for a month, the
+days of absence that change each agent's pay, and the overtime. Administration du personnel,
+Rémunération, their heads of service and the Direction RH read it. Nothing is typed there: the
+figures come from the validated absences and overtime.
+
+![The Relevé pour la paie page](./screenshots/107-absences-paie.png)
+
+How the days of absence are counted:
+
+- only absences that change pay count: **Non rémunérée**, **Retenue sur salaire** and **Transport
+  non versé**. Paid absences are left out;
+- Monday to Saturday, without Sundays and public holidays. The calendar days are shown next to
+  them. An absence recorded Monday to Friday counts 5 days; run it to Saturday to count 6;
+- an agent absent the whole month counts 26 days, whatever the month's length. An agent who worked
+  at least one day never counts more than 25. The 26 is the parameter **Jours de paie d'un mois
+  complet**.
+
+**Heures supplémentaires du mois** gives each agent's overtime by band. Work that passes midnight
+on the last day of a month is split between the two months.
+
+Choose a **Service** (sub-units included) and move from month to month with the arrows.
+
+**Submit the statement.** Once the month is complete, Administration du personnel or its head of
+service clicks **Soumettre le relevé**. The statement covers the whole ARPTC, whatever service is
+shown. If some absences or overtime are not validated yet, SyRH lists them: they are not counted,
+but do not block the statement.
+
+![Submitting the statement, with entries not validated yet](./screenshots/108-releve-soumettre.png)
+
+The figures are then fixed. The author's superior validates or rejects the statement on the
+**Validations** page, where the month's name opens the figures.
+
+- **Validated**: the figures are those Rémunération uses.
+- **Rejected**: the reason shows on the page. Correct the entries, then click **Soumettre le
+  relevé** again; any colleague of the service can do it.
+
+The first statement can be for this month or any earlier one: choose it with care, since the
+months before it can no longer be submitted. Then one statement follows another, without a gap.
+
+**Corrections.** When an absence or overtime of a month already validated is recorded late, changed
+or cancelled, the fixed figures do not change. The difference appears under **Corrections des mois
+précédents** in the next statement, as plus or minus days or hours, once only.
+
+### Record a month's absences for a service (Saisie du mois)
+
+For Administration du personnel and its head of service. On **Relevé pour la paie**, click
+**Saisie du mois**, choose a service, then the type of absence. Click the days each agent was
+absent, then **Enregistrer et soumettre**.
+
+![The Saisie du mois grid, with four days chosen for two agents](./screenshots/109-saisie-mois.png)
+
+- Days that follow each other become one absence. A Sunday or a holiday between two days does not
+  separate them; a Saturday left out does.
+- Absences already recorded are in violet, hatched until validated. They cannot be clicked, nor can
+  Sundays and holidays.
+- All the absences are saved and submitted together. If one is refused, nothing is saved and SyRH
+  says which agent and why.
+- The grid offers the types that need no piece: **Absence autorisée** and **Absence injustifiée** by
+  default. Sick, maternity and annual leave are recorded on the agent's summary.
+- The service and the month are locked while days are chosen: save, or click **Tout effacer**.
+
+Your superior then validates each absence on the **Validations** page.
+
+### The monthly attendance report (Présences)
+
+**Présences** in the menu shows, for a month, the days each agent was expected at work, present and
+absent, and the absenteeism rate. Administration du personnel, its head of service, the Direction RH
+and the Auditeur open it. Nothing is typed there: an agent is present unless an absence says
+otherwise.
+
+![The Présences page, by agent](./screenshots/114-presences.png)
+
+Choose a **Service** (sub-units included), move from month to month with the arrows, and switch
+between **Par agent** and **Par service**. A unit's figures include those of the units below it.
+
+![The same month by service](./screenshots/115-presences-services.png)
+
+How the days are counted:
+
+- **Attendus**: Monday to Friday, without public holidays, while the agent is under contract and not
+  suspended. The current month stops today;
+- each type of absence has its column, paid or not. **Présents** is what remains. A mission is in its
+  own column, not in **Présents**;
+- **Absentéisme**: the days of the types marked *, divided by the days expected. The types are chosen
+  in [Référentiels → Absences](#absences);
+- an agent transferred during the month has their days split between the two services.
+
+The figures are always up to date: an absence entered or cancelled late changes a past month.
+Absences not validated yet are not counted; the page says how many there are.
+
+**Why it differs from the Relevé pour la paie.** The statement for pay counts Monday to Saturday, a
+full month as 26 days, and only the absences that change pay. Its figures are fixed once submitted.
+
+**Exporter (Excel)** gives a file with two sheets, by agent and by service. **Imprimer** prints the
+view on screen on A4 landscape; choose **Enregistrer au format PDF** as the printer to keep a PDF.
+
+### The absences of every agent (Absences)
+
+**Absences** in the menu lists every absence, newest first, 25 a page, for every profile that
+opens Agents. Filter by **Matricule ou nom**, **Type**, **Service** (the agent's unit on the
+absence's first day, sub-units included), period (**Du**, **Au**: the absences that touch it) and
+**Statut**. A shortened absence shows its planned end under its dates. Click an agent to open
+their summary at the **Absences** card, where absences are recorded.
+
+![The Absences page](./screenshots/97-absences.png)
+
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
 For **Gestion de carrière** and its head of service, on receipt of the signed decision. Open the
@@ -1055,6 +1440,127 @@ draft or after a rejection, **Corriger** next to the end reopens the form.
   marriage cannot precede the end of the previous one.
 
 ![A divorced wife, shown in grey; a new wife can be recorded](./screenshots/61-epouse-divorcee.png)
+
+### Interns (Stagiaires)
+
+**Stagiaires** in the menu is the register of interns. It is separate from the agents': an intern has
+no matricule and is in no agent list, count or pay. Every profile that opens Agents reads it;
+**Administration du personnel** and its head of service keep it.
+
+![The Stagiaires page](./screenshots/117-stagiaires.png)
+
+Filter by name, school (**Établissement**), host unit (sub-units included), type and status. Click a
+name to open the intern's page.
+
+#### Enter an intern
+
+Click **Ajouter un stagiaire** and fill in the person, then the internship: first and last day, type,
+school (the names already used are suggested), host unit, supervisor (**Encadreur**, an agent in
+service on the first day) and, if there is one, the monthly allowance in USD.
+
+![Entering an intern already registered](./screenshots/118-stagiaire-ajouter.png)
+
+If an intern with the same name and date of birth exists, SyRH shows them: open their page and use
+**Ajouter un stage** instead. One intern does one internship at a time.
+
+**Enregistrer et soumettre** sends the internship to your superior for [validation](#8-validations).
+Once submitted it no longer changes, unless it is rejected. The intern's name and birth details are
+then corrected by the head of service or the Direction RH only; the phone and email stay open.
+
+#### Extend, end early or cancel
+
+![An intern's page, with an extended internship](./screenshots/119-stagiaire.png)
+
+- **Prolonger ou terminer**: a new last day, later or earlier, with the reason. It counts once your
+  superior has validated it. The first date stays on the page.
+- **Annuler le stage**: for an internship that did not take place, with the reason. It stays on the
+  page but no longer counts.
+
+Neither is possible once the certificate is issued.
+
+**Documents** holds the scanned papers (PDF, JPEG or PNG), all optional. A wrong one is withdrawn with
+a reason, never deleted. Documents, phone and email are read by Administration du personnel, its head
+of service and the Direction RH.
+
+#### The certificate (Attestation de stage)
+
+From the last day of a validated internship, click **Établir l'attestation**. The certificate gets its
+number (`ATS/2026/0001`, starting again each year) and today's date, once: opening it again shows
+the same one. **Imprimer** prints it on A4, for the Direction RH to sign.
+
+![The certificate](./screenshots/120-attestation.png)
+
+Check the dates and the name first: after the certificate is issued, the dates no longer change.
+
+#### The month's allowances (Primes du mois)
+
+**Primes du mois**, at the top of the Stagiaires page, lists what each validated internship with an
+allowance gives in a month. A full month gives the full amount; a partial one, the amount × days of
+internship ÷ days of the month. The list is always up to date; **Exporter (Excel)** gives it as a
+file. Administration du personnel, Rémunération, their heads of service and the Direction RH read it.
+
+![The month's allowances](./screenshots/121-primes.png)
+
+#### Hire an intern
+
+For **Gestion de carrière** and its head of service: **Engager**, on the intern's page, opens
+[Engager un agent](#hire-an-agent-engager-un-agent) with the identity, phone and email filled in. If a
+phone or email is filled in, add the address and the town, or clear them. The contract starts after
+the last day of the internship. Once saved, the intern's page and the agent's summary link to each
+other, and the intern gets no new internship.
+
+### Day labourers (Journaliers)
+
+**Journaliers** in the menu is the register of people paid by the day. Like the interns', it is separate
+from the agents'. Every profile that opens Agents reads it; **Administration du personnel** and its head
+of service keep it. The rates, the amounts and the days worked are read by Administration du personnel,
+Rémunération, their heads of service and the Direction RH.
+
+![The Journaliers page](./screenshots/122-journaliers.png)
+
+#### Enter a day labourer
+
+Click **Ajouter un journalier** and fill in the person, then the engagement: first and last day, task
+(**Tâche**; the ones already used are suggested), service and daily rate in USD.
+
+![Entering a day labourer already registered](./screenshots/123-journalier-ajouter.png)
+
+If someone with the same name and date of birth exists, SyRH shows them: open their page and use
+**Ajouter un engagement** instead. A person has one engagement at a time; a new rate is a new engagement.
+
+**Enregistrer et soumettre** sends the engagement to your superior for [validation](#8-validations). Once
+submitted it no longer changes, unless it is rejected.
+
+![A day labourer's page](./screenshots/124-journalier.png)
+
+- **Prolonger ou terminer**: a new last day with the reason, which counts once validated. It cannot come
+  before a day already worked.
+- **Annuler l'engagement**: for an engagement without any day worked.
+- **Documents**: optional, withdrawn with a reason and never deleted, as for an intern.
+
+#### The days worked (Jours prestés)
+
+**Jours prestés**, at the top of the Journaliers page, has one row per person and one box per day. Click
+the days worked, then **Enregistrer**: the whole grid is saved at once, or nothing if a day is refused.
+Boxes are open within a validated engagement, up to today. Sundays and holidays are in grey; they can be
+ticked and are paid at the normal rate.
+
+![The month's days and the statement for pay](./screenshots/125-jours-prestes.png)
+
+#### The statement for pay (Relevé pour la paie)
+
+Below the grid is what the month gives: days × rate for each engagement. At the end of the month, click
+**Soumettre le relevé**. Your superior validates it, and its lines no longer change. Months are sent in
+order, one at a time, even a month without days; a rejected one is submitted again. **Exporter (Excel)**
+gives the same figures as a file.
+
+You can still change a day of a month already sent. The difference comes in the next statement, under
+**Corrections des mois précédents**. The months before your first statement are never sent.
+
+#### Hire a day labourer
+
+**Engager**, on their page, works as for [an intern](#hire-an-intern). The contract starts after the last
+day worked; from its first day, no day can be ticked any more. Earlier days can still be corrected.
 
 ### Import existing files (Importer les dossiers existants)
 
@@ -1219,7 +1725,7 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 ## 8. Validations
 
 Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
-advancement, wife, child and end of a dependant's status entered in SyRH is a **saisie** (an entry) that goes through these steps:
+advancement, wife, child, end of a dependant's status and internship entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.
@@ -1300,11 +1806,17 @@ a contract, suspension or interim waiting in the validation circuit opens nothin
 | Départ à la retraite | The last day in service of the retirement forecast (age or 30 years of career) | 365, 180, 90 days | The date moves (a suspension not counted, a corrected birth date) |
 | Fin de suspension | The planned end of the last period of a mise en disponibilité or a détachement | 30, 15 days | A renewal is validated (the alert moves to the new end), the reprise de service is validated |
 | Fin d'intérim | The last day of the interim | 30, 7 days | The date is corrected |
+| Limite de congé de maladie | For an agent on sick leave: the day their cumul passes six months if the leave goes on | 30 days | The agent comes back |
+| Retour de congé de maternité | The day after the leave's last day | 15 days | The leave is shortened (the alert moves) or cancelled |
+| Fin de stage | The last day of an intern's internship | 30, 7 days | The internship is extended or ended early (the alert moves) or cancelled |
+| Congés de maladie répétés | The day there are no longer 3 separate sick leaves within 12 months | Opens at once | The count falls below 3, or a further leave opens a new alert |
 
 For every type, an agent whose exit is validated on or before the due date gets no alert, and
 their open alerts are resolved. Child alerts go to Administration du personnel, its chef de
 service and the Direction RH; the five career alerts to Gestion de carrière, its chef de service
-and the Direction RH. The lead times and the profiles can be changed (see below).
+and the Direction RH; the sick leave limit and the end of an internship to Administration du personnel, its chef de service and
+the Direction RH; the return from maternity leave to the first two; repeated sick leave to the
+Direction RH only. Certificates with no working day between them count as one leave. The lead times and the profiles can be changed (see below).
 
 The **Alertes** entry of the side menu shows only for the profiles that receive at least one
 kind of alert.
@@ -1314,7 +1826,7 @@ kind of alert.
 ![The career alerts, as Gestion de carrière reads them](./screenshots/92-alertes-carriere.png)
 
 Each row shows the **Échéance** (the due date) with how far off it is, red within 30 days and
-orange within 90, the agent (a link to their file), what the alert is about (the child with
+orange within 90, the person (a link to the agent's file or the intern's page), what the alert is about (the child with
 their birth date, the contract, the suspension or the interim with its dates, or the reason of
 the retirement), the type of alert and the **Délai atteint**: the lead time that opened it. A
 deadline found 20 days ahead has two rows, one for 90 days and one for 30.
@@ -1325,13 +1837,40 @@ deadline found 20 days ahead has two rows, one for 90 days and one for 30.
   with the day they closed.
 - **Type d'alerte** keeps one kind of alert.
 
-Nothing is entered on this page: an alert closes by itself on the next morning's run once its
+Apart from marking alerts seen (see below), nothing is entered on this page: an alert closes by itself on the next morning's run once its
 deadline has passed or gone away.
 
 **Dernier calcul.** The line above the list says when the last run took place and what it
 opened, marked past due and resolved. It turns **orange** when no run has taken place today yet
 and **red** when the last run failed: tell the system administrator, who reads the error in
 Référentiels.
+
+### What is new: the bell and « vue »
+
+Each user keeps track of the alerts they have seen; seeing one does not change it for the other
+profiles who receive it. An alert you have not seen yet is **new**:
+
+- the **bell** in the top bar shows how many of your open alerts are new (« 9+ » past nine); it
+  shows no number when there are none, and no bell at all for a profile that receives no alert.
+  It updates on every page change and every five minutes;
+- a click on the bell opens the ten latest open alerts, new ones first with a red dot. Click one
+  to mark it seen and open the Alertes page; **Tout marquer comme vu** marks them all;
+  **Voir toutes les alertes** opens the page;
+- on the Alertes page, a new alert has the **Nouvelle** tag and a **Marquer comme vue** button;
+  **Tout marquer comme vu**, above the list, marks every alert you receive, open or closed.
+
+![The bell's panel, with the new alerts first](./screenshots/94-cloche.png)
+
+Opening the page marks nothing: an alert stays new until you click it or mark it. A past due or
+resolved alert no longer counts in the bell, seen or not.
+
+### The daily email
+
+After the morning run, each user who receives alerts gets one email listing the alerts that run
+opened for them, grouped by type, with the due date, the agent, what it is about and the lead
+time, and a link to the Alertes page. No email is sent on a morning without new alerts, nor to
+an account without an email address. Turn it off in
+[Mes préférences](#your-preferences-mes-préférences).
 
 ### Alert types (Référentiels → Alertes)
 

@@ -35,6 +35,7 @@ export type ModeleEvenement =
   | 'sortie'
   | 'sanction'
   | 'distinction'
+  | 'absence'
 
 /** What an event records (agent summary page D6). */
 export interface DetailsEvenement {
@@ -86,6 +87,10 @@ export interface DetailsEvenement {
   taux_retenue?: number | null
   mois_retenue?: number | null
   montant?: number | null
+  // absence (absences D1); also type_nom, date_debut, date_fin, motif
+  date_fin_reelle?: string | null
+  duree?: number
+  statut_libelle?: string
 }
 
 /** The operation an event belongs to; null for rows entered before the workflow

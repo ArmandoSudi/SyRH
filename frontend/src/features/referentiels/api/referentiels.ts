@@ -107,6 +107,7 @@ export type Evenement =
   | 'sanction'
   | 'distinction'
   | 'sortie'
+  | 'absence'
   | 'mariage'
   | 'naissance'
   | 'fin_dependance'
@@ -170,6 +171,59 @@ export interface TypeDistinction extends Periode {
   montant: boolean
 }
 
+/** What an absence does to pay (absence types D2); Milestone 6 applies it. */
+export type EffetPaie = 'remuneree' | 'transport_retenu' | 'retenue_salaire' | 'non_remuneree'
+
+/** A kind of absence or leave (absence types D1 to D6). */
+export type NatureAbsence = 'ordinaire' | 'maladie' | 'maternite'
+
+export interface TypeAbsence extends Periode {
+  code: string
+  nom: string
+  effet_paie: EffetPaie
+  effet_paie_libelle: string
+  /** Maternity and sick leave follow rules of their own (maternity and sickness D1). */
+  nature: NatureAbsence
+  nature_libelle: string
+  /** The piece an entry must carry; null when none. */
+  type_document: number | null
+  type_document_libelle: string | null
+  /** Longest absence, with its unit; both null/"" when there is no limit. */
+  duree_max: number | null
+  unite_duree: '' | 'jours' | 'mois'
+  /** The days come off the annual leave balance (phase 5.3). */
+  compte_conge: boolean
+  /** Entries go through the validation circuit (phase 5.2). */
+  avec_validation: boolean
+  /** The days count in the absenteeism rate (attendance report D6). */
+  compte_absenteisme: boolean
+}
+
+/** A public holiday (annual leave D1): every year when annee is null, else that year only. */
+export interface JourFerie extends Periode {
+  nom: string
+  jour: number
+  mois: number
+  mois_libelle: string
+  annee: number | null
+}
+
+/** An overtime band (overtime D1). */
+export type TrancheHeures = 'jour' | 'nuit' | 'repos' | 'ferie'
+
+/** The dated percentage added to the hours of one band (overtime D3). */
+export interface MajorationHeures extends Periode {
+  tranche: TrancheHeures
+  tranche_libelle: string
+  taux: number
+}
+
+/** A kind of internship (interns D3). */
+export interface TypeStage extends Periode {
+  code: string
+  nom: string
+}
+
 /** A bank agents are paid through (banks D17); swift is "" when unknown. */
 export interface Banque extends Periode {
   code: string
@@ -179,7 +233,18 @@ export interface Banque extends Periode {
 
 /** The general parameters later phases read (general parameters D2). */
 export type CleParametre =
-  'age_limite_enfant' | 'enfants_max' | 'age_retraite' | 'duree_carriere' | 'taille_max_piece'
+  | 'age_limite_enfant'
+  | 'enfants_max'
+  | 'age_retraite'
+  | 'duree_carriere'
+  | 'taille_max_piece'
+  | 'jours_conge_mois'
+  | 'anciennete_conge'
+  | 'maladies_repetees'
+  | 'jours_base_paie'
+  | 'nuit_debut'
+  | 'nuit_fin'
+  | 'plafond_heures_sup'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {
@@ -274,6 +339,24 @@ export function fetchTypesSanction(options: PeriodeOptions = {}): Promise<TypeSa
 /** Distinction types open on a date, by name, or all with toutes. */
 export function fetchTypesDistinction(options: PeriodeOptions = {}): Promise<TypeDistinction[]> {
   return request<TypeDistinction[]>(`/api/referentiels/types-distinction/${periode(options)}`)
+}
+
+/** Absence types open on a date, by name, or all with toutes. */
+export function fetchTypesAbsence(options: PeriodeOptions = {}): Promise<TypeAbsence[]> {
+  return request<TypeAbsence[]>(`/api/referentiels/types-absence/${periode(options)}`)
+}
+
+/** Public holidays open on a date (the API defaults to today), in calendar order, or all. */
+export function fetchMajorationsHeures(options: PeriodeOptions = {}): Promise<MajorationHeures[]> {
+  return request<MajorationHeures[]>(`/api/referentiels/majorations-heures/${periode(options)}`)
+}
+
+export function fetchTypesStage(options: PeriodeOptions = {}): Promise<TypeStage[]> {
+  return request<TypeStage[]>(`/api/referentiels/types-stage/${periode(options)}`)
+}
+
+export function fetchJoursFeries(options: PeriodeOptions = {}): Promise<JourFerie[]> {
+  return request<JourFerie[]>(`/api/referentiels/jours-feries/${periode(options)}`)
 }
 
 /** Banks open on a date (the API defaults to today), by name, or all with toutes. */
