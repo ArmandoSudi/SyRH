@@ -19,6 +19,7 @@ from .evenement_views import EvenementViewSet
 from .heures_sup_views import ApercuHeuresView, HeuresSupListeViewSet, HeuresSupViewSet
 from .import_views import HistoriqueView, ImporterView, ModeleView, VerifierView
 from .maladie_views import ApercuMaladieView, ApercuMaterniteView, MaladiesView
+from .presence_views import PresencesExportView, PresencesView
 from .releve_views import AbsencesPaieView, SoumettreReleveView
 from .saisie_mois import SaisieMoisView
 from .views import AgentViewSet
@@ -86,6 +87,8 @@ urlpatterns = [
     path("absences/saisie/", SaisieMoisView.as_view(), name="agents-absences-saisie"),
     path("absences/paie/", AbsencesPaieView.as_view(), name="agents-absences-paie"),
     path("absences/paie/soumettre/", SoumettreReleveView.as_view(), name="agents-releve-soumettre"),
+    path("presences/", PresencesView.as_view(), name="agents-presences"),
+    path("presences/export/", PresencesExportView.as_view(), name="agents-presences-export"),
     path("conges/planning/", PlanningCongesView.as_view(), name="agents-conges-planning"),
     path("<int:agent_pk>/documents/", documents, name="agents-documents"),
     path("<int:agent_pk>/documents/<int:pk>/fichier/", fichier, name="agents-document-fichier"),

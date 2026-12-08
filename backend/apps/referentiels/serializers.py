@@ -279,6 +279,7 @@ class TypeAbsenceSerializer(DocumentRowSerializer):
             "unite_duree",
             "compte_conge",
             "avec_validation",
+            "compte_absenteisme",
             "date_ouverture",
             "date_fermeture",
             *BASE_FIELDS,

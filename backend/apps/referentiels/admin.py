@@ -252,14 +252,16 @@ class TypeAbsenceAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Absence types (absence types D1 to D6)."""
 
     list_display = ["code", "nom", "nature", "effet_paie", "type_document", "duree_max",
-                    "unite_duree", "compte_conge", "avec_validation", "date_ouverture",
-                    "date_fermeture"]  # fmt: skip
-    list_filter = ["nature", "effet_paie", "compte_conge", "avec_validation", OuvertFilter]
+                    "unite_duree", "compte_conge", "avec_validation", "compte_absenteisme",
+                    "date_ouverture", "date_fermeture"]  # fmt: skip
+    list_filter = ["nature", "effet_paie", "compte_conge", "avec_validation",
+                   "compte_absenteisme", OuvertFilter]  # fmt: skip
     search_fields = ["code", "nom"]
     autocomplete_fields = ["type_document"]
     list_select_related = ["type_document"]
     fields = ["code", "nom", "nature", "effet_paie", "type_document", "duree_max", "unite_duree",
-              "compte_conge", "avec_validation", "date_ouverture", "date_fermeture"]  # fmt: skip
+              "compte_conge", "avec_validation", "compte_absenteisme", "date_ouverture",
+              "date_fermeture"]  # fmt: skip
 
 
 @admin.register(TypeSanction)
