@@ -35,7 +35,7 @@ the server.
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
 | Background tasks | Django's Tasks framework, queued in PostgreSQL by `django-tasks-db` and run by its `db_worker` (systemd unit `syrh-worker`); a systemd timer queues the daily alert run (roadmap 4.1) | In place |
-| Email | Django 6.1 `MAILERS`, from `EMAIL_URL` (SMTP, parsed by `django-environ`) and `DEFAULT_FROM_EMAIL`; the console backend without them (roadmap 4.4) | In place; ARPTC's SMTP server not configured yet |
+| Email | Django 6.1 `MAILERS`, from `EMAIL_URL` (SMTP, parsed by `django-environ`) and `DEFAULT_FROM_EMAIL`; the console backend without them (roadmap 4.4) | In place; ARPTC's SMTP server not configured yet. Payslips by email (roadmap 6.20) need the sending account and its password set in SyRH rather than in the environment, the password stored encrypted |
 | Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15; retirement forecast export, 3.7) | In place |
 | Version control | Git | In place |
 
