@@ -704,7 +704,8 @@ class SortiesAdminTests(TestCase):
         self.client.force_login(self.carriere)
 
     def motif(self, **values):
-        data = {"code": "X", "nom": "X", "type_document": self.adc.pk,
+        # « agents » is ticked on the empty form (exit reasons 3.9, D2).
+        data = {"code": "X", "nom": "X", "type_document": self.adc.pk, "agents": "on",
                 "date_ouverture": "2015-01-01", "date_fermeture": "", **values}  # fmt: skip
         return self.client.post(f"{self.MOTIFS}add/", data)
 
@@ -1487,10 +1488,12 @@ class SortiesApiTests(TestCase):
         row = self.get(MOTIFS).json()[1]
         self.assertEqual(
             {k: row[k] for k in ("id", "code", "nom", "type_document", "type_document_libelle",
-                                 "retraite", "deces", "date_ouverture", "date_fermeture")},
+                                 "retraite", "deces", "agents", "stagiaires", "consultants",
+                                 "date_ouverture", "date_fermeture")},
             {"id": self.ret.pk, "code": "RET", "nom": "Retraite pour ancienneté",
              "type_document": self.dec.pk, "type_document_libelle": "DEC — Décision",
-             "retraite": True, "deces": False, "date_ouverture": "2015-01-01",
+             "retraite": True, "deces": False, "agents": True, "stagiaires": False,
+             "consultants": False, "date_ouverture": "2015-01-01",
              "date_fermeture": None},
         )  # fmt: skip
         self.assertIn("cree_par", row)
@@ -1935,7 +1938,7 @@ class DemoSortiesTests(TestCase):
         output = self.run_command()
 
         self.assertIn("Pièces de démonstration prêtes", output)  # ran create_demo_pieces
-        self.assertIn("6 créés", output)  # 4 reasons, 2 suspension types
+        self.assertIn("13 créés", output)  # 11 reasons, 2 suspension types
         for model in (MotifSortie, TypeSuspension):
             for obj in model.objects.all():
                 obj.full_clean()  # every rule holds
@@ -1946,8 +1949,14 @@ class DemoSortiesTests(TestCase):
         self.assertFalse(motifs["DEM"].retraite or motifs["DEM"].deces)
         self.assertEqual(
             {c: m.type_document.code for c, m in motifs.items()},
-            {"RET-ANC": "DRT", "RET-AGE": "DRT", "DEM": "LDM", "DCD": "ADC"},
-        )
+            {"RET-ANC": "DRT", "RET-AGE": "DRT", "DEM": "LDM", "DCD": "ADC", "LIC": "DEC",
+             "REV": "DEC", "INA": "DEC", "RUP-CDD": "DEC", "RUP-ESS": "DEC", "FIN-STA": "DEC",
+             "FIN-CON": "DEC"},
+        )  # fmt: skip
+        # Exit reasons 3.9, D9: the interns' and consultants' ends apply to them alone.
+        self.assertEqual({c for c, m in motifs.items() if not m.agents}, {"FIN-STA", "FIN-CON"})
+        self.assertEqual({c for c, m in motifs.items() if m.stagiaires}, {"FIN-STA"})
+        self.assertEqual({c for c, m in motifs.items() if m.consultants}, {"FIN-CON"})
 
         dispo = TypeSuspension.objects.get(code="DISPO")
         deta = TypeSuspension.objects.get(code="DETA")

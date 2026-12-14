@@ -96,7 +96,7 @@ in SyRH.
 - [x] **3.8 Sanctions and distinctions** — dated types with their pay rule (deduction, period,
   amount), records on a decision under the workflow, sanctions read by Carrière, Direction RH
   and the Auditeur only (`CAR-11`).
-- [ ] **3.9 New exit reasons** — licenciement, end of a CDD, end of a contract during probation,
+- [x] **3.9 New exit reasons** — licenciement, end of a CDD, end of a contract during probation,
   end of internship, end of consultancy, next to retirement, death, révocation and inaptitude;
   each reason says whether it applies to agents, interns or consultants (Rémunération,
   2026-12-14).

@@ -14,6 +14,7 @@ from apps.validations.testing import D2015
 from .models import (
     DECISION_FUTURE,
     DECISION_REQUISE_SORTIE,
+    MOTIF_SORTIE_AUTRE_POPULATION,
     SORTIE_DEJA,
     SORTIE_HORS_CONTRAT,
     SORTIE_NEVER_DELETED,
@@ -116,6 +117,47 @@ class DateTests(Base):
     def test_past_and_future(self):
         self.assertEqual(errors_of(self.sortie(date(2020, 1, 31))), {})
         self.assertEqual(errors_of(self.sortie(date(2030, 1, 31))), {})
+
+
+class PopulationTests(Base):
+    """Only the reasons that apply to agents (specs/2026-12-14-exit-reasons D5, D6)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.fin_stage = MotifSortie.objects.create(code="FIN-STA", nom="Fin de stage",
+                                                   type_document=cls.drt, agents=False,
+                                                   stagiaires=True,
+                                                   date_ouverture=D2015)  # fmt: skip
+
+    def refus(self):
+        return [MOTIF_SORTIE_AUTRE_POPULATION.format(ref="FIN-STA")]
+
+    def test_a_reason_for_interns_only_is_refused_on_creation(self):
+        self.assertEqual(errors_of(self.sortie(motif=self.fin_stage))["motif"], self.refus())
+
+    def test_a_reason_for_interns_only_is_refused_on_correction(self):
+        row = self.sortir(statut=StatutOperation.BROUILLON)
+        row.motif = self.fin_stage
+        self.assertEqual(errors_of(row)["motif"], self.refus())
+        with self.assertRaises(ValidationError):
+            row.save()
+
+    def test_a_reason_also_for_interns_is_accepted(self):
+        self.retraite.stagiaires = True
+        self.retraite.save()
+        self.assertEqual(errors_of(self.sortie()), {})
+
+    def test_a_validated_exit_keeps_a_reason_no_longer_for_agents(self):
+        row = self.sortir()
+        self.retraite.agents = False
+        self.retraite.stagiaires = True
+        self.retraite.full_clean()
+        self.retraite.save()
+
+        row.refresh_from_db()
+        self.assertEqual((row.motif, row.operation.statut),
+                         (self.retraite, StatutOperation.VALIDEE))  # fmt: skip
 
 
 class DecisionTests(Base):

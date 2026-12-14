@@ -9,7 +9,15 @@ the work is merged.
   union dues, CNSS, family allowances, school bonus, loans, payslips by email) and new exit reasons.
 - Roadmap: consultants register (5.10), new exit reasons (3.9), bank loan deductions (6.19) and
   payslips by email (6.20); open questions Q40 to Q43 added.
-<!-- commits: 1cf6bde -->
+- Role matrix (`docs/matrice-roles.md` and its PDF): which modules and features each profile reads
+  or edits. The stakeholder PDFs and the scripts that build them and the test guides are now in git.
+- Exit reasons (roadmap 3.9): each reason says whether it applies to agents, interns or
+  consultants, at least one; « S'applique à » column and switches in Référentiels › Sorties et
+  suspensions. An agent's exit only takes the agents' reasons. Run `migrate`: existing reasons
+  apply to agents.
+- `create_demo_sorties` adds licenciement, révocation, inaptitude, the two contract ruptures, the
+  end of an internship and of a consultancy.
+<!-- commits: 1cf6bde 83ed5eb e5bdd90 608c892 f89537d 2b9e481 b572446 2e98228 -->
 
 ## 2026-12-08
 

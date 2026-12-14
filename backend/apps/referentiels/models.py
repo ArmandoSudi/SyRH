@@ -983,6 +983,7 @@ class PieceRequise(ClassificationRules, BaseModel):
 
 
 RETRAITE_ET_DECES = "Un motif ne peut pas être à la fois une retraite et un décès."
+AUCUNE_POPULATION = "Cochez au moins une population : agents, stagiaires ou consultants."
 
 
 DUREE_NULLE = (
@@ -1021,7 +1022,9 @@ class MotifSortie(DocumentRules, BaseModel):
 
     Phase 3.6 records an exit with one of these reasons and requires its document;
     the flags tell later phases which reasons are retirements and deaths. A reason
-    whose rules change is closed and a successor opened (D8).
+    whose rules change is closed and a successor opened (D8). The population flags say
+    who may leave for this reason from now on; they change nothing recorded, so they
+    are corrected in place (exit reasons 3.9, D1 to D3).
     """
 
     module = "referentiels"
@@ -1045,6 +1048,15 @@ class MotifSortie(DocumentRules, BaseModel):
         "décès",
         default=False,
         help_text="La sortie profite aux ayants droit, identifiés parmi les dépendants.",
+    )
+    agents = models.BooleanField(
+        "agents", default=True, help_text="Le motif s'applique à la sortie d'un agent."
+    )
+    stagiaires = models.BooleanField(
+        "stagiaires", default=False, help_text="Le motif s'applique à la fin d'un stagiaire."
+    )
+    consultants = models.BooleanField(
+        "consultants", default=False, help_text="Le motif s'applique à la fin d'un consultant."
     )
     date_ouverture = models.DateField("date d'ouverture")
     date_fermeture = models.DateField(
@@ -1075,11 +1087,21 @@ class MotifSortie(DocumentRules, BaseModel):
                 name="motifsortie_retraite_ou_deces",
                 violation_error_message=RETRAITE_ET_DECES,
             ),
+            models.CheckConstraint(
+                condition=Q(agents=True) | Q(stagiaires=True) | Q(consultants=True),
+                name="motifsortie_au_moins_une_population",
+                violation_error_message=AUCUNE_POPULATION,
+            ),
         ]
 
     def clean(self):
+        errors: dict[str, list[str]] = {}
         if self.retraite and self.deces:
-            raise ValidationError({"deces": [RETRAITE_ET_DECES]})
+            errors["deces"] = [RETRAITE_ET_DECES]
+        if not (self.agents or self.stagiaires or self.consultants):
+            errors["agents"] = [AUCUNE_POPULATION]
+        if errors:
+            raise ValidationError(errors)
         super().clean()
 
 

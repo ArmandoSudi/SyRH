@@ -194,6 +194,27 @@ describe('EditionDialog', () => {
     expect(vi.mocked(editionApi.creer).mock.calls[0]![1]).toMatchObject({ cle: 'enfants_max' })
   })
 
+  it('adds an exit reason for agents by default, the population refusal under « agents »', async () => {
+    vi.mocked(editionApi.creer).mockRejectedValue(
+      new ApiError(400, 'Requête invalide', {
+        agents: ['Cochez au moins une population : agents, stagiaires ou consultants.'],
+      }),
+    )
+    const wrapper = await open('motifs-sortie', 'ajouter')
+    expect(wrapper.text()).toContain('S’applique aux stagiaires')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(vi.mocked(editionApi.creer).mock.calls[0]![1]).toMatchObject({
+      agents: true,
+      stagiaires: false,
+      consultants: false,
+    })
+    expect(wrapper.get('[data-test="erreur-agents"]').text()).toContain(
+      'Cochez au moins une population',
+    )
+  })
+
   it('loads the open document types for the tables that need one', async () => {
     await open('motifs-sortie', 'ajouter')
     expect(api.fetchTypesDocument).toHaveBeenCalledWith({ date: localDate(new Date()) })

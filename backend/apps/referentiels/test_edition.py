@@ -294,6 +294,36 @@ class OtherListsEditionTests(EditionTestCase):
                          {"date_effet": "2020-01-01", "type_document": self.ldm.pk})  # fmt: skip
         self.assertEqual((succ.status_code, succ.json()["type_document"]), (201, self.ldm.pk))
 
+    def test_exit_reasons_and_their_populations(self):
+        url = "/api/referentiels/motifs-sortie/"
+        refused = self.post(self.carriere, url, {"code": "X", "nom": "X",
+                            "type_document": self.ldm.pk, "agents": False,
+                            "date_ouverture": "2015-01-01"})  # fmt: skip
+        self.assertEqual(refused.status_code, 400)
+        self.assertIn("Cochez au moins une population", refused.json()["agents"][0])
+
+        created = self.post(self.carriere, url, {"code": "FIN-STA", "nom": "Fin de stage",
+                            "type_document": self.dec.pk, "agents": False, "stagiaires": True,
+                            "date_ouverture": "2015-01-01"})  # fmt: skip
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(
+            {k: created.json()[k] for k in ("agents", "stagiaires", "consultants")},
+            {"agents": False, "stagiaires": True, "consultants": False},
+        )
+
+        detail = f"{url}{self.dem.pk}/"
+        for user in (self.remuneration, self.auditeur):
+            with self.subTest(user=user.username):
+                self.assertEqual(self.patch(user, detail, {"consultants": True}).status_code, 403)
+        for user in (self.carriere, self.admin):
+            with self.subTest(user=user.username):
+                changed = self.patch(user, detail, {"consultants": True})
+                self.assertEqual((changed.status_code, changed.json()["consultants"]), (200, True))
+        self.assertEqual(MotifSortie.objects.filter(code="DEM").count(), 1)
+
+        succ = self.post(self.carriere, f"{detail}successeur/", {"date_effet": "2020-01-01"})
+        self.assertEqual((succ.status_code, succ.json()["consultants"]), (201, True))
+
     def test_suspension_types_and_the_zero_months_rule(self):
         url = "/api/referentiels/types-suspension/"
         refused = self.post(

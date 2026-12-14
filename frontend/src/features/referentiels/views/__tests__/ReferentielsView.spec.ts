@@ -191,6 +191,9 @@ const MOTIFS: MotifSortie[] = [
     type_document_libelle: 'ADC — Acte de décès',
     retraite: false,
     deces: true,
+    agents: true,
+    stagiaires: false,
+    consultants: false,
     ...PERIODE,
   },
   {
@@ -201,6 +204,9 @@ const MOTIFS: MotifSortie[] = [
     type_document_libelle: 'LDM — Lettre de démission',
     retraite: false,
     deces: false,
+    agents: true,
+    stagiaires: true,
+    consultants: false,
     ...PERIODE,
   },
   {
@@ -211,6 +217,9 @@ const MOTIFS: MotifSortie[] = [
     type_document_libelle: 'DRT — Décision de retraite',
     retraite: true,
     deces: false,
+    agents: true,
+    stagiaires: false,
+    consultants: false,
     ...PERIODE,
   },
 ]
@@ -865,11 +874,13 @@ describe('ReferentielsView', () => {
       expect(api.fetchMotifsSortie).toHaveBeenCalledWith(today)
       expect(api.fetchTypesSuspension).toHaveBeenCalledWith(today)
       expect(table(wrapper, 'motifs')).toEqual([
-        ['DCD', 'Décès Décès', 'ADC — Acte de décès', '01/01/2015', '—'],
-        ['DEM', 'Démission', 'LDM — Lettre de démission', '01/01/2015', '—'],
+        ['DCD', 'Décès Décès', 'Agents', 'ADC — Acte de décès', '01/01/2015', '—'],
+        // One tag per population, spaced by CSS: the text runs together.
+        ['DEM', 'Démission', 'AgentsStagiaires', 'LDM — Lettre de démission', '01/01/2015', '—'],
         [
           'RET-ANC',
           'Retraite pour ancienneté Retraite',
+          'Agents',
           'DRT — Décision de retraite',
           '01/01/2015',
           '—',
