@@ -220,16 +220,17 @@ class PieceRequiseAdmin(ClassificationAdmin):
 @admin.register(MotifSortie)
 class MotifSortieAdmin(BaseModelAdmin, admin.ModelAdmin):
     """Exit reasons (exit reasons D16). Changing a rule closes the reason and opens a
-    successor, so an old exit keeps the reason it was recorded under (D8)."""
+    successor, so an old exit keeps the reason it was recorded under (D8); the population
+    flags are corrected in place (exit reasons 3.9, D3)."""
 
-    list_display = ["code", "nom", "type_document", "retraite", "deces", "date_ouverture",
-                    "date_fermeture"]  # fmt: skip
-    list_filter = ["retraite", "deces", OuvertFilter]
+    list_display = ["code", "nom", "type_document", "retraite", "deces", "agents", "stagiaires",
+                    "consultants", "date_ouverture", "date_fermeture"]  # fmt: skip
+    list_filter = ["retraite", "deces", "agents", "stagiaires", "consultants", OuvertFilter]
     search_fields = ["code", "nom"]
     autocomplete_fields = ["type_document"]
     list_select_related = ["type_document"]
-    fields = ["code", "nom", "type_document", "retraite", "deces", "date_ouverture",
-              "date_fermeture"]  # fmt: skip
+    fields = ["code", "nom", "type_document", "retraite", "deces", "agents", "stagiaires",
+              "consultants", "date_ouverture", "date_fermeture"]  # fmt: skip
 
 
 @admin.register(TypeSuspension)

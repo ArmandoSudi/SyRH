@@ -704,7 +704,8 @@ class SortiesAdminTests(TestCase):
         self.client.force_login(self.carriere)
 
     def motif(self, **values):
-        data = {"code": "X", "nom": "X", "type_document": self.adc.pk,
+        # « agents » is ticked on the empty form (exit reasons 3.9, D2).
+        data = {"code": "X", "nom": "X", "type_document": self.adc.pk, "agents": "on",
                 "date_ouverture": "2015-01-01", "date_fermeture": "", **values}  # fmt: skip
         return self.client.post(f"{self.MOTIFS}add/", data)
 
@@ -1487,10 +1488,12 @@ class SortiesApiTests(TestCase):
         row = self.get(MOTIFS).json()[1]
         self.assertEqual(
             {k: row[k] for k in ("id", "code", "nom", "type_document", "type_document_libelle",
-                                 "retraite", "deces", "date_ouverture", "date_fermeture")},
+                                 "retraite", "deces", "agents", "stagiaires", "consultants",
+                                 "date_ouverture", "date_fermeture")},
             {"id": self.ret.pk, "code": "RET", "nom": "Retraite pour ancienneté",
              "type_document": self.dec.pk, "type_document_libelle": "DEC — Décision",
-             "retraite": True, "deces": False, "date_ouverture": "2015-01-01",
+             "retraite": True, "deces": False, "agents": True, "stagiaires": False,
+             "consultants": False, "date_ouverture": "2015-01-01",
              "date_fermeture": None},
         )  # fmt: skip
         self.assertIn("cree_par", row)
