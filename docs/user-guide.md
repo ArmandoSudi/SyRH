@@ -6,8 +6,8 @@ find your way around, and use the screens that are available today.
 > **Where the application stands (November 2026).** The foundations are in place: sign-in,
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent, and the validation of every entry. The Carrière, Paie, Social and Formation modules
-> appear in the menu but are not built yet. The dashboard shows demonstration figures only.
+> each agent, and the validation of every entry. The Paie module holds the pay items so far. The
+> Carrière, Social and Formation modules appear in the menu but are not built yet. The dashboard shows demonstration figures only.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -23,10 +23,11 @@ in **bold**.
 7. [Agents' supporting documents (Pièces des agents)](#7-agents-supporting-documents-pièces-des-agents)
 8. [Validations](#8-validations)
 9. [Alerts (Alertes)](#9-alerts-alertes)
-10. [The audit log (Journal d'audit)](#10-the-audit-log-journal-daudit)
-11. [System status (Système)](#11-system-status-système)
-12. [Using SyRH on a smaller screen](#12-using-syrh-on-a-smaller-screen)
-13. [Common questions](#13-common-questions)
+10. [Pay (Paie)](#10-pay-paie)
+11. [The audit log (Journal d'audit)](#11-the-audit-log-journal-daudit)
+12. [System status (Système)](#12-system-status-système)
+13. [Using SyRH on a smaller screen](#13-using-syrh-on-a-smaller-screen)
+14. [Common questions](#14-common-questions)
 
 ---
 
@@ -121,10 +122,10 @@ and Direction RH only.
 
 ### Modules that are not built yet
 
-Carrière, Paie, Social and Formation open a page that says
-**Ce module n'est pas encore développé** (this module is not built yet). **Agents** opens the
-[agent list](#6-agents), **Pièces des agents** the agents' documents and **Présences** the
-[monthly attendance report](#the-monthly-attendance-report-présences).
+Carrière, Social and Formation open a page that says
+**Ce module n'est pas encore développé** (this module is not built yet). **Paie** opens the
+[pay items](#10-pay-paie), **Agents** the [agent list](#6-agents), **Pièces des agents** the
+agents' documents and **Présences** the [monthly attendance report](#the-monthly-attendance-report-présences).
 
 ![The Carrière module: not built yet](./screenshots/06-module-upcoming.png)
 
@@ -632,7 +633,7 @@ Gestion de carrière.
 A reorganisation, a reform, a rename or a merger is recorded by closing the old row on a date and
 opening the new one, never by deleting it, so the history stays readable. The administration site
 (`/admin/`) still offers the same lists to the administrator, as a fallback. Every change is recorded in the
-[audit log](#10-the-audit-log-journal-daudit).
+[audit log](#11-the-audit-log-journal-daudit).
 
 ## 6. Agents
 
@@ -1902,7 +1903,45 @@ The profiles that edit the reference data click the pencil at the end of a row t
 A change applies from the next morning's run; an alert already open stays open. Every change is
 recorded in the audit log.
 
-## 10. The audit log (Journal d'audit)
+## 10. Pay (Paie)
+
+The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
+compute the monthly pay; for now it holds the **pay items** (rubriques de paie) the payslip is
+made of. The amounts and rates come in a later version.
+
+### Pay items (Rubriques)
+
+The **Rubriques** tab lists every line a payslip can hold, in the order of the payslip: the gains
+first, then the deductions, the statutory benefits, and what ARPTC pays on top of the salary.
+Each item shows:
+
+- its **code** and **libellé**, with the English label below it, for the bilingual payslip;
+- its **nature**: **Gain**, **Retenue** (deduction), **Avantage légal** (housing and transport,
+  added to the net) or **Cotisation patronale** (paid by ARPTC, not taken from the agent);
+- how it is **computed** (**Calcul**):
+  - **Barème par grade**: an amount per grade;
+  - **Taux × base**: a rate times the base shown below it, the base salary or the gross total;
+  - **Quantité × taux**: days or hours times a rate;
+  - **Montant saisi**: an amount entered for the month, such as an advance;
+  - **Calculé par SyRH**: computed by SyRH itself; what it computes is shown below, such as the
+    IPR or the family allowances;
+- the **Imposable** tag when the item counts in the IPR base, and **Cotisable** when it counts in
+  the CNSS base. Only the base salary carries both.
+
+![The pay items](./screenshots/100-paie-rubriques.png)
+
+Search by code or label, in French or English, and pick a **Nature** to see only those items.
+Change the **Rubriques au** date to see the items as they were on another day.
+
+**Adding or changing an item (Rémunération).** **Ajouter** opens a form with the code, both
+labels, the nature, the calculation mode, the two tags and the **Ordre**, the item's place on the
+payslip among the items of the same nature. **Taux × base** asks for its **Base**, and **Calculé
+par SyRH** for its **Rôle**; only one open item may hold a role. The menu at the end of a row
+corrects an item, **replaces it at a date** (the old item stops on that date and the new one
+starts, with its values unless you change them) or closes it. An item is never deleted, and every change
+is recorded in the audit log. The Direction RH reads the list without these buttons.
+
+## 11. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,
 and the values before and after. Nobody can change or delete an entry.
@@ -1941,7 +1980,7 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 11. System status (Système)
+## 12. System status (Système)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
@@ -1952,7 +1991,7 @@ the state of the API and the database version. If SyRH cannot reach its server, 
 The **Design** entry, also for the system administrator, shows the colours and components SyRH is
 built with. End users do not need it.
 
-## 12. Using SyRH on a smaller screen
+## 13. Using SyRH on a smaller screen
 
 On a narrow window or a tablet, the side menu shrinks to icons. Hover over an icon to see the
 module's name. The agent search field is hidden, and the buttons of the Référentiels screen move
@@ -1960,7 +1999,7 @@ to their own line.
 
 ![Référentiels on a narrow screen: the side menu shows icons only](./screenshots/21-narrow-screen.png)
 
-## 13. Common questions
+## 14. Common questions
 
 **I forgot my password.**
 Ask the system administrator to set a new one, then change it from your account menu

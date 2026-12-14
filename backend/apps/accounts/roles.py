@@ -168,6 +168,12 @@ BANQUE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_banque" for action in ("view", "add", "change")
 )
 
+# Editing the pay items, never deleted: Rémunération and its chef (pay items D11). Whoever
+# opens Paie reads them in SyRH.
+RUBRIQUE_PAIE_EDIT_PERMISSIONS = tuple(
+    f"paie.{action}_rubriquepaie" for action in ("view", "add", "change")
+)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -355,6 +361,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "Rémunération": (
         BANQUE_EDIT_PERMISSIONS
+        + RUBRIQUE_PAIE_EDIT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -362,6 +369,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "Chef de service — Rémunération": (
         BANQUE_EDIT_PERMISSIONS
+        + RUBRIQUE_PAIE_EDIT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS

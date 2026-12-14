@@ -19,7 +19,11 @@ the work is merged.
   end of an internship and of a consultancy.
 - Roadmap: the consultants register (5.10) moves to a backlog section after Milestone 9, ARPTC
   rarely hiring consultants; Milestone 5 is complete.
-<!-- commits: 1cf6bde 83ed5eb e5bdd90 608c892 f89537d 2b9e481 b572446 2e98228 dde2fb3 -->
+- Pay items: a new Paie module whose « Rubriques » tab lists the items a payslip can hold, in
+  payslip order, with French and English labels, nature, calculation mode with its base or role,
+  taxable and contributable tags; the ARPTC's sixteen items are created by a migration, and
+  Rémunération edits them while the Direction RH reads them (roadmap 6.1).
+<!-- commits: 1cf6bde 83ed5eb e5bdd90 608c892 f89537d 2b9e481 b572446 2e98228 dde2fb3 d38a85b cc34e4b 0e594ec c2cc60d cb3bb8e -->
 
 ## 2026-12-08
 

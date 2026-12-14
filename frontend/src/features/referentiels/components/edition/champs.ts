@@ -1,3 +1,4 @@
+import { BASES, MODES_CALCUL, NATURES, ROLES } from '@/features/paie/api/rubriques'
 import type { TableEditable, Valeurs } from '@/features/referentiels/api/edition'
 import { EVENEMENTS } from '@/features/referentiels/components/pieces'
 import { PARAMETRES } from '@/features/referentiels/components/parametres'
@@ -28,10 +29,15 @@ export interface Champ {
   garde?: boolean
   /** The value of an empty form, when it is not the genre's (an exit reason's « agents »). */
   defaut?: unknown
+  /** Shown only when the form's values call for it (a pay item's base); hidden, it is sent
+   * empty (pay items D4). */
+  si?: (valeurs: Valeurs) => boolean
 }
 
 export interface Edition {
   table: TableEditable
+  /** The Django app of the model, for its permissions; 'referentiels' unless said. */
+  app?: string
   /** Django model name, for the add_… / change_… permissions (D10). */
   modele: string
   /** "une fonction", for the dialog titles. */
@@ -584,16 +590,81 @@ export const EDITIONS: Record<TableEditable, Edition> = {
       },
     ],
   },
+  // Pay items, edited by Rémunération and its chef (pay items D4, D10, D11).
+  'rubriques-paie': {
+    table: 'rubriques-paie',
+    app: 'paie',
+    modele: 'rubriquepaie',
+    un: 'une rubrique de paie',
+    confirmation: 'Rubrique de paie enregistrée.',
+    champs: [
+      CODE,
+      { nom: 'libelle', libelle: 'Libellé', genre: 'texte', requis: true },
+      {
+        nom: 'libelle_en',
+        libelle: 'Libellé anglais',
+        genre: 'texte',
+        requis: true,
+        aide: 'Pour le bulletin bilingue.',
+      },
+      { nom: 'nature', libelle: 'Nature', genre: 'choix', requis: true, choix: NATURES },
+      {
+        nom: 'mode_calcul',
+        libelle: 'Mode de calcul',
+        genre: 'choix',
+        requis: true,
+        choix: MODES_CALCUL,
+        defaut: 'montant_saisi',
+      },
+      {
+        nom: 'base',
+        libelle: 'Base',
+        genre: 'choix',
+        requis: true,
+        choix: BASES,
+        aide: 'Ce à quoi s’applique le taux.',
+        si: (v) => v.mode_calcul === 'taux_base',
+      },
+      {
+        nom: 'role',
+        libelle: 'Rôle',
+        genre: 'choix',
+        requis: true,
+        choix: ROLES,
+        aide: 'Ce que SyRH calcule. Une seule rubrique ouverte par rôle.',
+        si: (v) => v.mode_calcul === 'calcule',
+      },
+      {
+        nom: 'imposable',
+        libelle: 'Imposable',
+        genre: 'oui-non',
+        aide: 'Comptée dans la base de l’IPR.',
+      },
+      {
+        nom: 'cotisable',
+        libelle: 'Cotisable',
+        genre: 'oui-non',
+        aide: 'Comptée dans la base de la CNSS.',
+      },
+      {
+        nom: 'ordre',
+        libelle: 'Ordre',
+        genre: 'nombre',
+        requis: true,
+        aide: 'Place sur le bulletin, parmi les rubriques de même nature.',
+      },
+    ],
+  },
 }
 
 type Can = (permission: string) => boolean
 
 export function peutAjouter(can: Can, edition: Edition): boolean {
-  return can(`referentiels.add_${edition.modele}`)
+  return can(`${edition.app ?? 'referentiels'}.add_${edition.modele}`)
 }
 
 export function peutModifier(can: Can, edition: Edition): boolean {
-  return can(`referentiels.change_${edition.modele}`)
+  return can(`${edition.app ?? 'referentiels'}.change_${edition.modele}`)
 }
 
 /** Closing a row and opening its successor needs both (D6); sites have no successor. */

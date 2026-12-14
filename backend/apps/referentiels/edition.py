@@ -63,8 +63,9 @@ class ModelRulesSerializerMixin:
 
 
 class ModelPermission(BasePermission):
-    """Reading needs access to Référentiels; writing needs the model's Django
-    permission: add to create, change to correct, both to close and succeed (D6).
+    """Reading needs access to Référentiels (or the view's MODULE, such as Paie); writing
+    needs the model's Django permission: add to create, change to correct, both to close and
+    succeed (D6).
 
     Other methods are let through so that they answer 405, not 403.
     """
@@ -76,7 +77,7 @@ class ModelPermission(BasePermission):
         user = request.user
         if not (user and user.is_authenticated):
             return False
-        if not user.has_perm(module_permission("referentiels")):
+        if not user.has_perm(module_permission(getattr(view, "MODULE", "referentiels"))):
             return False
         action_name = getattr(view, "action", None)
         if request.method in SAFE_METHODS and action_name != "suite":

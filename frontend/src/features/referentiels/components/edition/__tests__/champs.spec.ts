@@ -15,8 +15,8 @@ describe('edit rights', () => {
     expect(peutAjouter(both, EDITIONS.fonctions)).toBe(false)
   })
 
-  it('describes the nineteen tables, each with what identifies a row', () => {
-    expect(Object.keys(EDITIONS)).toHaveLength(19)
+  it('describes the twenty tables, each with what identifies a row', () => {
+    expect(Object.keys(EDITIONS)).toHaveLength(20)
     for (const edition of Object.values(EDITIONS)) {
       const names = edition.champs.map((c) => c.nom)
       expect(
@@ -24,6 +24,13 @@ describe('edit rights', () => {
       ).toBe(true)
       expect(edition.confirmation).toMatch(/enregistrée?\.$/)
     }
+  })
+
+  it('reads the pay items rights from the paie app', () => {
+    const can = (p: string) => p === 'paie.add_rubriquepaie' || p === 'paie.change_rubriquepaie'
+    expect(peutAjouter(can, EDITIONS['rubriques-paie'])).toBe(true)
+    expect(peutRemplacer(can, EDITIONS['rubriques-paie'])).toBe(true)
+    expect(peutAjouter(can, EDITIONS.banques)).toBe(false)
   })
 
   it('offers no replacement on sites, which have no opening date', () => {

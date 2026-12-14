@@ -22,10 +22,16 @@ export type TableEditable =
   | 'echelons'
   | 'types-document'
   | 'pieces-requises'
+  | 'rubriques-paie'
 
 export type Valeurs = Record<string, unknown>
 
-const url = (table: TableEditable) => `/api/referentiels/${table}/`
+/** Tables served outside Référentiels: the pay items (pay items D10). */
+const AILLEURS: Partial<Record<TableEditable, string>> = {
+  'rubriques-paie': '/api/paie/rubriques/',
+}
+
+const url = (table: TableEditable) => AILLEURS[table] ?? `/api/referentiels/${table}/`
 
 /** Creates a row; the server answers with the saved row. */
 export function creer<T>(table: TableEditable, data: Valeurs): Promise<T> {
