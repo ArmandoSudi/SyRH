@@ -112,6 +112,7 @@ const explication = computed(
 )
 
 function vide(champ: Champ): unknown {
+  if (champ.defaut !== undefined) return champ.defaut
   if (champ.genre === 'oui-non') return false
   if (champ.genre === 'texte') return ''
   if (champ.genre === 'choix' && champ.requis) return champ.choix?.[0]?.value ?? null

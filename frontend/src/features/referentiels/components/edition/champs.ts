@@ -26,6 +26,8 @@ export interface Champ {
   fixe?: boolean
   /** Also kept when replacing: the successor is the same parameter or the same event. */
   garde?: boolean
+  /** The value of an empty form, when it is not the genre's (an exit reason's « agents »). */
+  defaut?: unknown
 }
 
 export interface Edition {
@@ -268,6 +270,25 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         libelle: 'Décès',
         genre: 'oui-non',
         aide: 'La sortie profite aux ayants droit.',
+      },
+      {
+        nom: 'agents',
+        libelle: 'S’applique aux agents',
+        genre: 'oui-non',
+        defaut: true,
+        aide: 'Proposé à la sortie d’un agent.',
+      },
+      {
+        nom: 'stagiaires',
+        libelle: 'S’applique aux stagiaires',
+        genre: 'oui-non',
+        aide: 'Pour la fin d’un stagiaire.',
+      },
+      {
+        nom: 'consultants',
+        libelle: 'S’applique aux consultants',
+        genre: 'oui-non',
+        aide: 'Pour la fin d’un consultant.',
       },
     ],
   },

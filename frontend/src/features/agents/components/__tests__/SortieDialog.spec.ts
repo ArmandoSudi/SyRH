@@ -35,7 +35,13 @@ describe('SortieDialog', () => {
         removeEventListener: vi.fn<MediaQueryList['removeEventListener']>(),
       })),
     )
-    const motif = (id: number, code: string, nom: string, fermeture: string | null = null) =>
+    const motif = (
+      id: number,
+      code: string,
+      nom: string,
+      fermeture: string | null = null,
+      agents = true,
+    ) =>
       ({
         id,
         code,
@@ -46,11 +52,15 @@ describe('SortieDialog', () => {
         deces: code === 'DCD',
         date_ouverture: '2015-01-01',
         date_fermeture: fermeture,
+        agents,
+        stagiaires: !agents,
+        consultants: false,
       }) as referentiels.MotifSortie
     vi.mocked(referentiels.fetchMotifsSortie).mockResolvedValue([
       motif(1, 'RET-AGE', 'Retraite pour limite d’âge'),
       motif(2, 'DCD', 'Décès'),
       motif(3, 'OLD', 'Ancien motif', '2020-01-01'),
+      motif(4, 'FIN-STA', 'Fin de stage', null, false),
     ])
   })
   afterEach(() => {
@@ -69,6 +79,28 @@ describe('SortieDialog', () => {
     await select.vm.$emit('update:modelValue', 2)
     await flushPromises()
     expect(el('so-piece').textContent).toContain('Pièce de Décès')
+  })
+
+  it('keeps showing the reason of an exit already recorded, even if no longer for agents', async () => {
+    const wrapper = await open({
+      id: 9,
+      motif: 4,
+      motif_code: 'FIN-STA',
+      motif_nom: 'Fin de stage',
+      retraite: false,
+      deces: false,
+      date_sortie: '2025-06-30',
+      reference_decision: 'DEC/1',
+      date_decision: '2025-05-15',
+      operation: null,
+      ayants_droit: [],
+    })
+    const select = wrapper.findComponent({ name: 'Select' })
+    expect((select.props('options') as { code: string }[]).map((m) => m.code)).toEqual([
+      'RET-AGE',
+      'DCD',
+      'FIN-STA',
+    ])
   })
 
   it('shows the server refusal under its field', async () => {

@@ -131,6 +131,10 @@ export interface MotifSortie extends Periode {
   retraite: boolean
   /** The exit goes to the heirs. */
   deces: boolean
+  /** Who may leave for this reason (exit reasons 3.9, D1). */
+  agents: boolean
+  stagiaires: boolean
+  consultants: boolean
 }
 
 /** A position that suspends a career without ending it (exit reasons D19). */

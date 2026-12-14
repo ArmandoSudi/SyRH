@@ -71,6 +71,15 @@ const {
 } = liste<TypeSuspension>(fetchTypesSuspension)
 
 const motifsVisibles = computed(() => filterByCodeAndName(motifsRows.value, state.texte))
+
+/** Who may leave for a reason, as the list shows it (exit reasons 3.9, D7). */
+function populations(motif: MotifSortie): string[] {
+  return [
+    motif.agents && 'Agents',
+    motif.stagiaires && 'Stagiaires',
+    motif.consultants && 'Consultants',
+  ].filter((p): p is string => Boolean(p))
+}
 const suspensionsVisibles = computed(() => filterByCodeAndName(suspensionsRows.value, state.texte))
 const filtering = computed(() => state.texte.trim() !== '')
 
@@ -167,6 +176,13 @@ const {
           {{ data.nom }}
           <Tag v-if="data.retraite" value="Retraite" severity="info" />
           <Tag v-if="data.deces" value="Décès" severity="secondary" />
+        </span>
+      </template>
+    </Column>
+    <Column header="S’applique à">
+      <template #body="{ data }">
+        <span class="populations" data-test="populations">
+          <Tag v-for="p in populations(data)" :key="p" :value="p" severity="secondary" />
         </span>
       </template>
     </Column>
@@ -333,7 +349,8 @@ const {
   font-weight: 600;
 }
 
-.nom {
+.nom,
+.populations {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;

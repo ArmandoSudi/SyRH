@@ -92,6 +92,9 @@ describe('filterByCodeAndName', () => {
       type_document_libelle: libelle,
       retraite: false,
       deces: false,
+      agents: true,
+      stagiaires: false,
+      consultants: false,
       ...PERIODE,
     })
     const motifs = [

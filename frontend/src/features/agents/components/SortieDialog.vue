@@ -47,7 +47,11 @@ const sending = ref(false)
 const jour = computed(() =>
   form.date_sortie ? localDate(form.date_sortie) : localDate(new Date()),
 )
-const motifsOfferts = computed(() => motifs.value.filter((m) => ouvertLe(m, jour.value)))
+// The reasons open on the day that apply to agents; an exit already recorded keeps showing
+// its own (exit reasons 3.9, D6).
+const motifsOfferts = computed(() =>
+  motifs.value.filter((m) => ouvertLe(m, jour.value) && (m.agents || m.id === props.sortie?.motif)),
+)
 const motifChoisi = computed(() => motifs.value.find((m) => m.id === form.motif) ?? null)
 
 async function charger() {
