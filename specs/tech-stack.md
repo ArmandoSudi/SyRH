@@ -177,7 +177,9 @@ specs/              this constitution
   `titulaire_du_poste()`. Entered through `/api/agents/<id>/suspensions/` (chains with their
   periods, reprise and state) and `/api/agents/<id>/reprises/`.
 - **Exit** (roadmap 3.6): `agents.Sortie`, one per agent, records the reason
-  (`referentiels.MotifSortie`, its document the required piece), the last day in service
+  (`referentiels.MotifSortie`, its document the required piece; only a reason whose `agents`
+  flag is on, roadmap 3.9, the `stagiaires` and `consultants` flags waiting for the registers
+  that read them), the last day in service
   (included) and the decision; it opens a Sortie operation the superior validates and the
   directeur approves (rule on). From the day after a validated exit the agent is « Sorti »
   (`Agent.sortie_au`, `AgentQuerySet.sortis()`); `hors_service()` (suspended or exited) keeps

@@ -98,4 +98,30 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-14
 
 ## Findings
 
-Filled in during the work.
+- **A column instead of tags (D7).** The populations get their own « S'applique à » column,
+  one tag each, rather than sitting next to « Retraite » and « Décès » in the name: a population
+  is not a kind of reason, and the column reads at a glance.
+- **Three labelled switches (D7).** The edit dialog has no field groups, so the switches read
+  « S'applique aux agents », « aux stagiaires », « aux consultants » instead of sitting under an
+  « S'applique à » heading. A field may now carry a `defaut`, so « agents » is on in a new form,
+  as in the database (D2).
+- **The admin form posts no unticked box.** Two admin tests posted a reason without « agents »,
+  which the new check refuses; on the real page the box is ticked by default, so the tests now
+  send it.
+- **The error and its help repeated each other.** Seen in the browser: the help under « agents »
+  said « Cochez au moins une population », like the error below it; the help now only says what
+  the switch does.
+- **The demo reasons rest on « Décision ».** The five new agents' reasons and the two ends use
+  the demo document « DEC » until `Q32` names the real documents.
+- **Migration on the scratch database (2026-12-14).** Its four reasons (DCD, DEM, RET-AGE,
+  RET-ANC) now apply to agents only; the validated exit of ARPTC/0009/2018 kept RET-ANC.
+- **The screenshot script stops on an audit shot.** Retaking 14j and 14k ran a later audit-log
+  shot that timed out on the scratch data; both pictures were taken before it, the audit shot is
+  not part of this phase.
+- **Walkthrough on the scratch servers (2026-12-14).** Every step passed. As `demo.carriere`:
+  Licenciement refused with no population, the message under « S'applique aux agents », then
+  saved for agents and interns; on Mutombo's Carrière card (ARPTC/0016/2026) the reason list
+  held the nine agents' reasons, neither « Fin de stage » nor « Fin de consultance », and a
+  Licenciement was saved as a draft on « DEC — Décision ». As `demo.auditeur`, the eleven
+  reasons with their tags, no « Ajouter » and no row action. No console error but the expected
+  `400`, none in the server log.

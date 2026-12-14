@@ -1938,7 +1938,7 @@ class DemoSortiesTests(TestCase):
         output = self.run_command()
 
         self.assertIn("Pièces de démonstration prêtes", output)  # ran create_demo_pieces
-        self.assertIn("6 créés", output)  # 4 reasons, 2 suspension types
+        self.assertIn("13 créés", output)  # 11 reasons, 2 suspension types
         for model in (MotifSortie, TypeSuspension):
             for obj in model.objects.all():
                 obj.full_clean()  # every rule holds
@@ -1949,8 +1949,14 @@ class DemoSortiesTests(TestCase):
         self.assertFalse(motifs["DEM"].retraite or motifs["DEM"].deces)
         self.assertEqual(
             {c: m.type_document.code for c, m in motifs.items()},
-            {"RET-ANC": "DRT", "RET-AGE": "DRT", "DEM": "LDM", "DCD": "ADC"},
-        )
+            {"RET-ANC": "DRT", "RET-AGE": "DRT", "DEM": "LDM", "DCD": "ADC", "LIC": "DEC",
+             "REV": "DEC", "INA": "DEC", "RUP-CDD": "DEC", "RUP-ESS": "DEC", "FIN-STA": "DEC",
+             "FIN-CON": "DEC"},
+        )  # fmt: skip
+        # Exit reasons 3.9, D9: the interns' and consultants' ends apply to them alone.
+        self.assertEqual({c for c, m in motifs.items() if not m.agents}, {"FIN-STA", "FIN-CON"})
+        self.assertEqual({c for c, m in motifs.items() if m.stagiaires}, {"FIN-STA"})
+        self.assertEqual({c for c, m in motifs.items() if m.consultants}, {"FIN-CON"})
 
         dispo = TypeSuspension.objects.get(code="DISPO")
         deta = TypeSuspension.objects.get(code="DETA")

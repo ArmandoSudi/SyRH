@@ -375,12 +375,21 @@ demonstration data, hiring required the criminal record extract until 1 January 
 
 The **Sorties et suspensions** tab shows two lists, one above the other.
 
-**Motifs de sortie** are the reasons an agent leaves for good: retirement, resignation, death.
-Each one names the **Pièce exigée**, the document the exit rests on (a retirement decision, a
-resignation letter, a death certificate). Two tags mark the reasons later steps treat apart:
+**Motifs de sortie** are the reasons someone leaves for good: retirement, resignation, death,
+licenciement, révocation, inaptitude, the end of a CDD or of a contract during probation, the end
+of an internship or of a consultancy. Each one names the **Pièce exigée**, the document the exit
+rests on (a retirement decision, a resignation letter, a death certificate). Two tags mark the
+reasons later steps treat apart:
 
 - **Retraite**: the reason is a retirement; it will count in the retirement forecast and alerts;
 - **Décès**: the reason is a death; the final settlement will go to the agent's heirs.
+
+The **S'applique à** column says who may leave for the reason: **Agents**, **Stagiaires**,
+**Consultants**, or several of them. An agent's exit only offers the reasons that apply to agents;
+« Fin de stage » and « Fin de consultance » apply to interns and consultants alone. In the edit
+form, the three switches **S'applique aux agents**, **aux stagiaires** and **aux consultants**
+set it; a new reason applies to agents, and at least one switch must stay on. Unlike the required
+document, they are corrected in place: an exit already recorded keeps its reason.
 
 **Positions de suspension** are the positions that pause a career without ending it, such as a
 **Mise en disponibilité** or a **Détachement**. For each one:
@@ -398,8 +407,8 @@ version.
 ![The Sorties et suspensions tab](./screenshots/14j-sorties.png)
 
 **Search and date.** One search box and one **Au** date serve both lists. The search matches a
-code, a name or the required document. Here, "décision" keeps the two retirements and both
-suspension positions:
+code, a name or the required document. Here, "décision" keeps the reasons and the suspension
+positions that rest on a decision:
 
 ![Searching for "décision"](./screenshots/14k-sorties-decision.png)
 
@@ -927,7 +936,8 @@ children who were dependants on that day.
 
 ![An agent who has retired: the header and the Sortie block](./screenshots/79-fiche-sortie.png)
 
-Click **Enregistrer la sortie**, choose the reason (the form names the piece it requires), enter
+Click **Enregistrer la sortie**, choose the reason (only those that apply to agents; the form
+names the piece it requires), enter
 the **last day in service** (included), the reference and date of the decision, and click
 **Enregistrer**.
 
