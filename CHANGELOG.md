@@ -3,6 +3,14 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-14
+
+- Constitution: the pay rules settled with Rémunération (prestation over 26 days, IPR brackets,
+  union dues, CNSS, family allowances, school bonus, loans, payslips by email) and new exit reasons.
+- Roadmap: consultants register (5.10), new exit reasons (3.9), bank loan deductions (6.19) and
+  payslips by email (6.20); open questions Q40 to Q43 added.
+<!-- commits: 1cf6bde -->
+
 ## 2026-12-08
 
 - Monthly attendance report (roadmap 5.7): « Présences » in the menu shows each month's expected,
