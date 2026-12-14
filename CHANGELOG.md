@@ -17,7 +17,9 @@ the work is merged.
   apply to agents.
 - `create_demo_sorties` adds licenciement, révocation, inaptitude, the two contract ruptures, the
   end of an internship and of a consultancy.
-<!-- commits: 1cf6bde 83ed5eb e5bdd90 608c892 f89537d 2b9e481 b572446 2e98228 -->
+- Roadmap: the consultants register (5.10) moves to a backlog section after Milestone 9, ARPTC
+  rarely hiring consultants; Milestone 5 is complete.
+<!-- commits: 1cf6bde 83ed5eb e5bdd90 608c892 f89537d 2b9e481 b572446 2e98228 dde2fb3 -->
 
 ## 2026-12-08
 
