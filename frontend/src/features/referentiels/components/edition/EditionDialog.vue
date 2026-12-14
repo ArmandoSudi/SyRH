@@ -67,9 +67,12 @@ const form = ref<HTMLFormElement | null>(null)
 
 const dates = computed(() => props.edition.dates ?? DATES)
 
+/** A field its condition hides (a pay item's base, D4). */
+const cache = (c: Champ) => c.si !== undefined && !c.si(valeurs)
+
 /** The fields this mode shows, in order. */
 const champs = computed<Champ[]>(() => {
-  const own = props.edition.champs
+  const own = props.edition.champs.filter((c) => !cache(c))
   switch (props.mode) {
     case 'ajouter':
     case 'corriger':
@@ -221,6 +224,10 @@ function payload(): Valeurs {
   for (const champ of champs.value) {
     if (props.mode === 'corriger' && champ.fixe) continue
     data[champ.nom] = versServeur(champ)
+  }
+  // A hidden field is sent empty, so that it does not keep a value its row no longer needs.
+  if (props.mode !== 'fermer') {
+    for (const champ of props.edition.champs.filter(cache)) data[champ.nom] = ''
   }
   return data
 }
