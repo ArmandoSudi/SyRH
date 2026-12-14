@@ -1,10 +1,11 @@
 # Questions ouvertes — SIRH ARPTC
 
-État au 26 novembre 2026. Ces questions complètent le
+État au 14 décembre 2026. Ces questions complètent le
 [cahier des charges](cahier-des-charges-sirh-arptc.md) (section 13). Cocher une question et noter la
 réponse sous elle quand elle est tranchée, puis reporter la règle dans le cahier des charges.
 
-Les réponses de l'ARPTC du 26 novembre 2026 sont notées sous leur question. Une question cochée est
+Les réponses de l'ARPTC du 26 novembre 2026, puis celles de la Rémunération du 14 décembre 2026,
+sont notées sous leur question. Une question cochée est
 tranchée ; une **réponse partielle** laisse la question ouverte, avec ce qui reste à préciser.
 
 En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'hypothèse indiquée.
@@ -27,6 +28,9 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     Appliquée par la roadmap 1.6 (motifs de sortie).
   - **Réponse partielle (26 novembre 2026) :** les motifs de sortie sont le licenciement, la
     révocation, l'inaptitude, le décès et la retraite.
+  - **Réponse de la Rémunération (14 décembre 2026) :** s'y ajoutent la rupture de contrat CDD et la
+    rupture de contrat pendant la période d'essai ; un stagiaire sort en fin de stage, un consultant
+    en fin de consultance.
   - Reste à préciser : la démission, prévue en section 2.2 du cahier des charges, n'est pas dans
     cette liste : reste-t-elle un motif de sortie ?
 - [x] **Q3 — Mise en disponibilité et 30 ans de carrière.** La période de mise en disponibilité
@@ -87,6 +91,45 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   supplémentaires, allocations familiales, cotisation syndicale, taux de CNSS et barème de l'IPR.
   - Concerne : REM-23. Ce sont des paramètres à renseigner dans le système, non à coder.
   - **Réponse (26 novembre 2026) :** les valeurs dépendent du grade.
+  - **Réponse de la Rémunération (14 décembre 2026) :**
+    - Prestation = salaire de base + transport, le transport étant une dépense engagée par l'agent.
+      Un mois compte 26 jours ; x jours d'absence non justifiée retirent
+      (salaire de base + transport) / 26 × x.
+    - IPR : sur le salaire de base seul, au taux de la tranche où il tombe, appliqué à tout le
+      salaire de base (par exemple 0 à 400 USD : 10 % ; 401 à 800 USD : 12 %). Les tranches et
+      leurs taux se paramètrent.
+    - Cotisation syndicale : 2 % du salaire de base.
+    - CNSS : 5 % du salaire de base à la charge de l'agent, le reste à la charge de l'ARPTC.
+    - Allocations familiales : 20 USD par enfant, 30 USD pour l'épouse.
+    - Prêt interne : accordé par l'ARPTC, retenu sur le salaire chaque mois pendant la durée
+      convenue jusqu'au remboursement complet.
+    - Prêt bancaire : pour un agent décédé avant d'avoir remboursé un prêt bancaire, ou qui change
+      de banque de paiement, le reste dû est retenu sur son salaire et l'ARPTC paie la banque
+      directement.
+    - Bulletins : générés après chaque paiement et envoyés à chaque agent à son adresse
+      électronique ; le compte de messagerie d'envoi (adresse et mot de passe) se paramètre dans
+      le système.
+
+- [ ] **Q40 — Périodicité des allocations familiales.** Les 20 USD par enfant et 30 USD pour
+  l'épouse sont-ils versés chaque mois ? Le nombre d'enfants qui y ouvrent droit est-il plafonné,
+  comme pour la prime de scolarité ?
+  - Concerne : REM-32, roadmap 6.7.
+  - Hypothèse en attendant : chaque mois, pour chaque enfant à charge, sans plafond ; montants
+    paramétrables.
+- [ ] **Q41 — Part patronale de la CNSS.** Quel est le taux de la part de l'ARPTC ?
+  - Concerne : REM-03, roadmap 6.8.
+  - Hypothèse en attendant : un paramètre que la Rémunération renseigne.
+- [ ] **Q42 — Retenue pour un prêt bancaire.** Pour un agent décédé, le reste dû est-il retenu sur
+  son décompte final ? Pour un changement de banque, est-il retenu en une fois ou par mensualités,
+  et sur quelle pièce (tableau d'amortissement, courrier de la banque) ?
+  - Concerne : REM-05, REM-08, roadmap 6.19.
+  - Hypothèse en attendant : décompte final pour un décès ; mensualités de la banque pour un
+    changement de banque, sur courrier de la banque.
+- [ ] **Q43 — Registre des consultants.** Quel service tient le registre des consultants, et qui
+  valide leurs engagements ?
+  - Concerne : roadmap 5.10.
+  - Hypothèse en attendant : l'Administration du personnel, comme pour les stagiaires et les
+    journaliers, validée par le supérieur de l'auteur.
 
 ## 4. Social
 
@@ -183,6 +226,9 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : les quatre types de la section 4.1, chacun avec deux règles
     (« durée déterminée », « période d'essai ») ; la durée de l'essai et les renouvellements ne
     sont pas modélisés. Les RH saisissent la liste réelle dans l'administration.
+  - **Réponse de la Rémunération (14 décembre 2026) :** l'ARPTC emploie des consultants, qui sortent
+    en fin de consultance. SyRH leur prévoit un registre à part, comme pour les stagiaires et les
+    journaliers (roadmap 5.10).
 - [ ] **Q31 — Pièces justificatives de l'ARPTC.** Quels types de pièces existent, et pour chaque
   événement (engagement, promotion, mutation, détachement, mise en disponibilité, reprise,
   intérim, sanction, distinction, sortie, mariage, naissance, fin de qualité de dépendant,
@@ -200,6 +246,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : les quatre motifs de la section 2.2 et les deux positions de la
     section 2.3 ; pas de paramètre de préavis. La Gestion de carrière et l'administrateur
     saisissent la liste réelle dans l'administration.
+  - **Réponse de la Rémunération (14 décembre 2026) :** motifs de sortie : licenciement, rupture de
+    contrat CDD, fin de stage, fin de consultance, rupture de contrat pendant la période d'essai,
+    en plus de la retraite, du décès, de la révocation et de l'inaptitude. Les sigles, les pièces
+    exigées et les positions de suspension restent à préciser.
 - [x] **Q33 — Banques de l'ARPTC.** Par quelles banques les agents sont-ils payés, avec quel sigle
   et quel code SWIFT/BIC ? La Gestion de carrière doit-elle pouvoir ajouter une banque quand elle
   enregistre le compte d'un nouvel agent ?
@@ -222,6 +272,9 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - **Réponse (26 novembre 2026) :** il n'y a pas de nombre maximal d'enfants enregistrés comme
     dépendants. En revanche, six enfants au plus bénéficient de la prime de scolarité, versée pour
     chaque enfant à la rentrée scolaire de septembre, dont le montant dépend du grade du parent.
+  - **Réponse de la Rémunération (14 décembre 2026) :** la prime de scolarité se verse une fois l'an,
+    généralement en septembre ou en octobre ; c'est un forfait par enfant selon le grade, à
+    paramétrer.
   - Reste à préciser : la date d'effet de chaque valeur, qui modifie les paramètres des dépendants,
     et si les délais d'alerte sont des paramètres.
 - [x] **Q35 — Coordonnées des agents.** L'Administration du personnel doit-elle aussi modifier
@@ -397,7 +450,14 @@ Pour mémoire, ces points ont reçu une réponse et sont intégrés au cahier de
 | Barèmes | Paramètres à renseigner dans le système |
 | Devise et paiement | USD uniquement, par virement bancaire |
 | Total brut du bulletin | Inclut la prime d'ancienneté |
-| Base de l'IPR | Salaire de base seul |
+| Base de l'IPR | Salaire de base seul, au taux de sa tranche, tranches paramétrables (14 décembre 2026) |
+| Prestation | Salaire de base + transport ; 26 jours par mois ; retenue de 1/26 par jour d'absence non justifiée (14 décembre 2026) |
+| Cotisation syndicale | 2 % du salaire de base (14 décembre 2026) |
+| CNSS, part de l'agent | 5 % du salaire de base (14 décembre 2026) |
+| Allocations familiales | 20 USD par enfant, 30 USD pour l'épouse (14 décembre 2026) |
+| Prime de scolarité | Une fois l'an, septembre ou octobre, forfait par grade paramétrable (14 décembre 2026) |
+| Prêts | Prêt interne retenu chaque mois jusqu'au remboursement ; reste d'un prêt bancaire retenu et payé à la banque par l'ARPTC (14 décembre 2026) |
+| Bulletins de paie | Envoyés par courriel à chaque agent après chaque paiement (14 décembre 2026) |
 | Pointeuse | Pas d'interface : l'Administration du personnel saisit les jours d'absence (Q14, 26 novembre 2026) |
 | Sites | Tous les sites |
 | Hébergement | Serveurs de l'ARPTC |

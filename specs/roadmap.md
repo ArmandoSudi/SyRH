@@ -96,6 +96,10 @@ in SyRH.
 - [x] **3.8 Sanctions and distinctions** — dated types with their pay rule (deduction, period,
   amount), records on a decision under the workflow, sanctions read by Carrière, Direction RH
   and the Auditeur only (`CAR-11`).
+- [ ] **3.9 New exit reasons** — licenciement, end of a CDD, end of a contract during probation,
+  end of internship, end of consultancy, next to retirement, death, révocation and inaptitude;
+  each reason says whether it applies to agents, interns or consultants (Rémunération,
+  2026-12-14).
 
 ## Milestone 4 — Alerts
 
@@ -137,6 +141,9 @@ in SyRH.
 - [x] **5.9 Day labourers** (`ADM-21`, `ADM-22`, `ADM-23`). A register apart from the agents', each
   engagement with its task and daily rate, validated by the superior; a monthly grid of days worked;
   a frozen statement for pay with late corrections and Excel; hiring without retyping.
+- [ ] **5.10 Consultants** — a register apart from the agents', like the interns' and day
+  labourers', each consultancy with its dates; it ends with the « fin de consultance » exit
+  reason (Rémunération, 2026-12-14). The service that keeps it is to confirm (`Q43`).
 
 ## Milestone 6 — Rémunération
 
@@ -144,15 +151,20 @@ in SyRH.
 - [ ] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
   `REM-24`, `Q7`, `Q11`).
 - [ ] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
-- [ ] **6.4 Base salary** — days worked × daily rate (`REM-25`).
+- [ ] **6.4 Base salary and prestation** — the prestation is base salary + transport over 26
+  days; each day of unjustified absence deducts (base salary + transport) / 26 (`REM-25`).
 - [ ] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
   `CAR-10`, `Q6`).
-- [ ] **6.6 Housing and transport** — with transport withheld during sickness and maternity
-  (`REM-27`).
-- [ ] **6.7 Family allowances and school bonus** — from validated dependants; the school bonus
-  in September for each child, at most 6 per agent, by grade (`ADM-17`, `REM-32`, `Q34`).
-- [ ] **6.8 Deductions** — CNSS (employee share zero while affiliation is pending, then
-  regularised), IPR on base salary only, union dues (`REM-03`, `Q9`).
+- [ ] **6.6 Housing and transport** — transport counts as an expense incurred by the agent; it
+  is withheld during sickness and maternity (`REM-27`).
+- [ ] **6.7 Family allowances and school bonus** — from validated dependants: 20 USD per child
+  and 30 USD for the wife, as parameters; the school bonus once a year, usually in September or
+  October, for each child, at most 6 per agent, a flat amount by grade that HR sets (`ADM-17`,
+  `REM-32`, `Q34`, `Q40`).
+- [ ] **6.8 Deductions** — CNSS, 5 % of the base salary for the agent and the employer share on
+  top (employee share zero while affiliation is pending, then regularised); IPR on the base
+  salary only, at the rate of the bracket it falls in, brackets and rates set by HR; union dues,
+  2 % of the base salary (`REM-03`, `Q9`, `Q41`).
 - [ ] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
   into the period (`REM-02`).
 - [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
@@ -163,9 +175,16 @@ in SyRH.
 - [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
   (`REM-20`, `Q16`).
 - [ ] **6.14 Retroactive adjustments** (`REM-06`).
-- [ ] **6.15 Advances and loans** (`REM-05`).
+- [ ] **6.15 Advances and internal loans** — a loan granted by ARPTC, deducted from the pay
+  each month over the agreed period until it is repaid (`REM-05`).
 - [ ] **6.16 Final settlement** on exit (`REM-08`).
 - [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
+- [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
+  changes the bank that receives their pay: what remains due is deducted from their pay and
+  ARPTC pays the bank directly (Rémunération, 2026-12-14, `Q42`).
+- [ ] **6.20 Payslips by email** — after each payment, every payslip generated and emailed to
+  the agent's address; the sending email account and its password are set in SyRH, the
+  password stored encrypted (Rémunération, 2026-12-14).
 - [ ] **6.18 Parallel run** — two months compared with the official payroll before switching
   over.
 
