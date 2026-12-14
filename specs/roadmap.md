@@ -141,9 +141,6 @@ in SyRH.
 - [x] **5.9 Day labourers** (`ADM-21`, `ADM-22`, `ADM-23`). A register apart from the agents', each
   engagement with its task and daily rate, validated by the superior; a monthly grid of days worked;
   a frozen statement for pay with late corrections and Excel; hiring without retyping.
-- [ ] **5.10 Consultants** — a register apart from the agents', like the interns' and day
-  labourers', each consultancy with its dates; it ends with the « fin de consultance » exit
-  reason (Rémunération, 2026-12-14). The service that keeps it is to confirm (`Q43`).
 
 ## Milestone 6 — Rémunération
 
@@ -224,6 +221,15 @@ in SyRH.
 - [ ] **9.5 Backups and restore test** (`NF-07`).
 - [ ] **9.6 Production deployment** on ARPTC servers.
 - [ ] **9.7 User training and manuals**.
+
+## Backlog — after Milestone 9
+
+Kept for the end of the version: ARPTC rarely hires consultants (product owner, 2026-12-14). The
+phase keeps its number, so the specs and open questions that cite it stay right.
+
+- [ ] **5.10 Consultants** — a register apart from the agents', like the interns' and day
+  labourers', each consultancy with its dates; it ends with the « fin de consultance » exit
+  reason (Rémunération, 2026-12-14). The service that keeps it is to confirm (`Q43`).
 
 ## Later
 
