@@ -99,7 +99,7 @@ const titre = computed(
 const sousTitre = computed(() => {
   const row = props.ligne
   if (!row) return ''
-  if (row.code) return `${String(row.code)} — ${String(row.nom ?? '')}`
+  if (row.code) return `${String(row.code)} — ${String(row.nom ?? row.libelle ?? '')}`
   return String(row.libelle ?? row.cle_libelle ?? row.evenement_libelle ?? '')
 })
 

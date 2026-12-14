@@ -127,6 +127,12 @@ with sync_playwright() as p:
     page.wait_for_load_state("networkidle")
     shot(page, "05-password")
 
+    # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
+    page.goto(f"{BASE}/paie")
+    page.locator("[data-test=rubriques] tbody tr", has_text="SAL-BASE").wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "100-paie-rubriques")
+
     page.goto(f"{BASE}/carriere")
     page.wait_for_load_state("networkidle")
     shot(page, "06-module-upcoming")

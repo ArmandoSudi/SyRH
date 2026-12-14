@@ -66,12 +66,15 @@ const visible = computed(() => {
 
 const filtering = computed(() => filtres.texte.trim() !== '' || filtres.nature !== null)
 
-/** How the item is computed, with its role or base when the mode has one (D4). */
+/** How the item is computed, then what SyRH computes or the base of the rate (D4). */
 function calcul(r: RubriquePaie): string {
-  const mode = libelleDe(MODES_CALCUL, r.mode_calcul)
-  if (r.role) return `${mode} : ${libelleDe(ROLES, r.role)}`
-  if (r.base) return `Taux × ${libelleDe(BASES, r.base).toLowerCase()}`
-  return mode
+  return libelleDe(MODES_CALCUL, r.mode_calcul)
+}
+
+function precision(r: RubriquePaie): string {
+  if (r.role) return libelleDe(ROLES, r.role)
+  if (r.base) return `Base : ${libelleDe(BASES, r.base).toLowerCase()}`
+  return ''
 }
 
 watch(
@@ -176,7 +179,10 @@ const {
     </Column>
     <Column header="Calcul">
       <template #body="{ data }">
-        <span data-test="calcul">{{ calcul(data) }}</span>
+        <div class="nowrap" data-test="calcul">{{ calcul(data) }}</div>
+        <div v-if="precision(data)" class="sy-muted petit" data-test="precision">
+          {{ precision(data) }}
+        </div>
       </template>
     </Column>
     <Column header="Assiettes">
@@ -261,7 +267,8 @@ const {
   overflow-x: auto;
 }
 
-.en {
+.en,
+.petit {
   font-size: 0.85rem;
 }
 

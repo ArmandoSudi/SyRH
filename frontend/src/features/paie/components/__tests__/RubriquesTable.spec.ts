@@ -108,11 +108,9 @@ describe('Paie › Rubriques', () => {
     const table = wrapper.get('[data-test="rubriques"]').text()
     expect(table).toContain('Basic salary')
     const calculs = wrapper.findAll('[data-test="calcul"]').map((c) => c.text())
-    expect(calculs).toEqual([
-      'Calculé par SyRH : Salaire de base',
-      'Taux × salaire de base',
-      'Montant saisi',
-    ])
+    expect(calculs).toEqual(['Calculé par SyRH', 'Taux × base', 'Montant saisi'])
+    const precisions = wrapper.findAll('[data-test="precision"]').map((c) => c.text())
+    expect(precisions).toEqual(['Salaire de base', 'Base : salaire de base'])
     expect(wrapper.findAll('[data-test="assiettes"]')[0]!.text()).toBe('ImposableCotisable')
     expect(wrapper.findAll('[data-test="assiettes"]')[1]!.text()).toBe('')
   })

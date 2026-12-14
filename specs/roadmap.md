@@ -144,7 +144,10 @@ in SyRH.
 
 ## Milestone 6 — Rémunération
 
-- [ ] **6.1 Pay items** — configurable gains, deductions, contributions (`REM-01`, `Q10`).
+- [x] **6.1 Pay items** — configurable gains, deductions, contributions (`REM-01`, `Q10`).
+  Dated items with French and English labels, a nature, a fixed calculation mode with its base
+  or role, taxable and contributable flags and an order; the ARPTC's sixteen items created by a
+  data migration; « Paie › Rubriques », edited by Rémunération.
 - [ ] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
   `REM-24`, `Q7`, `Q11`).
 - [ ] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).

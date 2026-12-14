@@ -127,4 +127,21 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-14
 
 ## Findings
 
-Filled in during the work.
+- **The natures sort in payslip order, not alphabetically**: gains, deductions, statutory
+  benefits, then employer contributions. The model's ordering ranks them; the frontend's list of
+  natures follows the same order.
+- **A role already held is reported under « Rôle »**, not at the top of the form: the database's
+  exclusion constraint has no field of its own.
+- **The reference lists' edition now serves another app.** `ModelPermission` reads the view's
+  `MODULE` (Référentiels by default); the edit dialog learns a table's app for its permissions,
+  its API path outside `/api/referentiels/`, and fields shown only for a mode. A hidden base or
+  role is sent empty, so a row that changes mode does not keep it.
+- **The first tab of « Paie »** is « Rubriques »; the scales of 6.2 will be the next tab.
+- **The development database was behind** its migrations when the work started (day labourers,
+  exit reasons); `migrate` brought it up to date before the new ones ran.
+- **From the walkthrough**: the edit dialog's subtitle read « AVA — » (it looked for a `nom`); it
+  now falls back on the `libelle`. The « Calcul » column shows the mode on one line and the role
+  or base below it, so that it stays readable at laptop width.
+- **A required base cannot be left empty when adding**: the dialog preselects « Salaire de base »
+  once « Taux × base » is picked. The refusal of a missing base is met when correcting an item
+  that had none, and shows under « Base ».

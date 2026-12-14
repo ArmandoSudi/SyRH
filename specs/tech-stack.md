@@ -99,6 +99,11 @@ specs/              this constitution
   `agents`, `validations`, `alertes`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
   them.
   An app owns its tables; other apps reference them by foreign key and never duplicate them.
+- **Pay** (`apps/paie`, roadmap 6.1): `RubriquePaie`, a dated list like the reference data,
+  audited under `paie`. Its `mode_calcul` is a fixed list, not a formula; the engine finds an
+  item it computes by its `role` (one open item per role, an exclusion constraint), never by its
+  code. The API reuses the reference lists' edition (`EditionMixin`; `ModelPermission` reads the
+  view's `MODULE`), and the frontend their edit dialog (`Edition.app`, `Champ.si`).
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

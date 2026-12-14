@@ -285,6 +285,7 @@ describe('EditionDialog', () => {
         }),
       )
       const wrapper = await open('rubriques-paie', 'corriger', AVA)
+      expect(wrapper.get('[data-test="edition-ligne"]').text()).toBe('AVA — Avance sur salaire')
       await selectOption(wrapper, 'mode_calcul', 'taux_base')
       await wrapper.get('form').trigger('submit')
       await flushPromises()
