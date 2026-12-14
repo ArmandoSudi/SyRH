@@ -1855,6 +1855,8 @@ class Reprise(AvecDecision, BaseModel):
 
 # Exit D1 to D5 (specs/2026-12-02-exit).
 MOTIF_SORTIE_FERME = "Le motif « {ref} » n'est pas ouvert le {jour}."
+# Exit reasons D5 (specs/2026-12-14-exit-reasons).
+MOTIF_SORTIE_AUTRE_POPULATION = "Le motif « {ref} » ne s'applique pas aux agents."
 SORTIE_HORS_CONTRAT = "L'agent n'est sous aucun contrat à cette date."
 SORTIE_AVANT_DERNIER = (
     "La sortie ne peut pas précéder la dernière saisie du dossier ({libelle} du {jour})."
@@ -1963,6 +1965,10 @@ class Sortie(AvecDecision, BaseModel):
         if self.motif_id and ferme_le(self.motif, jour):
             errors.setdefault("motif", []).append(
                 MOTIF_SORTIE_FERME.format(ref=self.motif.code, jour=fr(jour))
+            )
+        if self.motif_id and not self.motif.agents:
+            errors.setdefault("motif", []).append(
+                MOTIF_SORTIE_AUTRE_POPULATION.format(ref=self.motif.code)
             )
         if self.agent_id and not (
             Contrat.objects.filter(agent_id=self.agent_id, date_debut__lte=jour)
