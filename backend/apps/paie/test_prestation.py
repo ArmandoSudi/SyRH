@@ -1685,11 +1685,13 @@ class ApiTests(Base):
         self.assertEqual(lignes[agent.pk], {
             "agent": agent.pk, "matricule": agent.matricule, "agent_nom": "Paye", "grade": "GA",
             "jours_dus": 26, "jours_absence": 3, "jours_sans_transport": 1,
-            "salaire_base": "780.00", "prime_anciennete": "52.00", "allocations": "70.00",
+            "salaire_base": "780.00", "prime_anciennete": "52.00", "prime_interim": "0.00",
+            "heures_sup": "0.00", "allocations": "70.00",
             "prime_scolarite": "0.00", "total_brut": "902.00", "logement": "260.00",
             "transport": "125.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "800.00", "problemes": [],
-            "cnss_en_attente": False, "total_retenues": "236.10", "net": "1050.90",
+            "cnss_en_attente": False, "retenue_decision": "0.00", "total_retenues": "236.10",
+            "net": "1050.90",
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
         sans_grade = lignes[self.juriste.agent.pk]
@@ -1697,7 +1699,8 @@ class ApiTests(Base):
         self.assertEqual((corps["mois"], corps["etat"], corps["problemes"]),
                          ("2026-11", "ouverte", len(lignes) - 2))  # fmt: skip
         self.assertEqual(corps["total"], {
-            "salaire_base": "1780.00", "prime_anciennete": "52.00", "allocations": "70.00",
+            "salaire_base": "1780.00", "prime_anciennete": "52.00", "prime_interim": "0.00",
+            "heures_sup": "0.00", "allocations": "70.00", "retenue_decision": "0.00",
             "prime_scolarite": "0.00", "total_brut": "1902.00",
             "logement": "560.00", "transport": "225.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "1900.00", "total_retenues": "406.10",
@@ -1768,6 +1771,86 @@ class ApiTests(Base):
             reponse.json()["scolarite"], {"enfants": 6, "montant": "120.00", "grade": "GA"}
         )
         self.assertNotIn("Enfant", reponse.content.decode())
+
+    def test_the_variables_and_nothing_of_the_sanction(self):
+        """Variable items S1, S2, P1, P2."""
+        self.bareme("INT", a="130", b="200")
+        for tranche, taux in (("jour", 30), ("nuit", 60)):
+            MajorationHeures.objects.create(tranche=tranche, taux=taux, date_ouverture=D2015)
+        agent, parti = self.engager(debut=date(2026, 6, 1)), self.engager()
+        Interim.objects.create(
+            agent=agent, unite=self.baut, fonction=self.f_cb, date_debut=date(2026, 11, 16),
+            date_fin=date(2026, 12, 31), **self.DECISION,
+        )  # fmt: skip
+        type_sanction = TypeSanction.objects.create(
+            code="TSEC", nom="Faute confidentielle", type_document=self.dec, retenue=True,
+            date_ouverture=D2015,
+        )  # fmt: skip
+        Sanction.objects.create(
+            agent=agent, type=type_sanction, date_effet=DEC, motif="Motif confidentiel",
+            taux_retenue=10, mois_retenue=2, reference_decision="DEC/SECRET/7",
+            date_decision=date(2026, 10, 1),
+        )  # fmt: skip
+        transmettre(NOV, self.attache, self.chef_bureau)
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        self.heures(agent, date(2026, 11, 6), 17, 20)
+        self.heures(agent, date(2026, 12, 2), 17, 20)
+        self.heures(parti, date(2026, 11, 30), 22, 5)
+        self.sortir(parti, date(2026, 11, 30))
+        PeriodePaie.objects.create(mois=DEC)
+        user = self.compte("Rémunération")
+        corps = self.lire(user, "?mois=2026-12").json()
+        self.assertEqual(
+            (corps["source"], corps["corrections"], corps["heures_sans_service"]),
+            ("provisoire", 0,
+             [{"agent": parti.pk, "matricule": parti.matricule, "agent_nom": "Paye",
+               "minutes": 300}]),
+        )  # fmt: skip
+        self.assertEqual(self.lire(user).json()["source"], "valide")
+
+        transmettre(DEC, self.attache, self.chef_bureau)
+        reponse = self.lire(user, "?mois=2026-12")
+        corps = reponse.json()
+        ligne = next(li for li in corps["agents"] if li["agent"] == agent.pk)
+        self.assertEqual(
+            [ligne[c] for c in ("prime_interim", "heures_sup", "total_brut", "retenue_decision")],
+            ["130.00", "15.75", "925.75", "78.00"],
+        )
+        self.assertEqual(
+            [corps["total"][c] for c in ("prime_interim", "heures_sup", "retenue_decision")],
+            ["130.00", "15.75", "78.00"],
+        )
+        self.assertEqual((corps["source"], corps["corrections"]), ("valide", 2))
+
+        detail = self.lire(user, f"{agent.pk}/?mois=2026-12")
+        corps = detail.json()
+        self.assertEqual(
+            (corps["source"], corps["taux_horaire"], corps["heures"]),
+            ("valide", "3.7500", [
+                {"tranche": "Jour ouvrable", "minutes": 120, "majoration": 30, "montant": "9.75"},
+                {"tranche": "Nuit", "minutes": 60, "majoration": 60, "montant": "6.00"},
+            ]),
+        )  # fmt: skip
+        self.assertEqual(corps["interims"], [{
+            "du": "2026-12-01", "au": "2026-12-31", "mensuel": "130.00", "jours": 26,
+            "montant": "130.00",
+        }])  # fmt: skip
+        self.assertEqual(corps["decisions"], [{
+            "du": "2026-12-01", "au": "2027-01-31", "taux": 10, "jours": 26, "montant": "78.00",
+            "reduite": False,
+        }])  # fmt: skip
+        self.assertEqual(corps["corrections"], [{
+            "mois": "2026-11", "jours": [{"effet": "Non rémunérée", "jours": 3}],
+            "heures": [{"tranche": "Jour ouvrable", "minutes": 120},
+                       {"tranche": "Nuit", "minutes": 60}],
+        }])  # fmt: skip
+        for contenu in (reponse.content.decode(), detail.content.decode()):
+            for secret in ("confidentiel", "SECRET", "TSEC", "anction"):
+                self.assertNotIn(secret, contenu)
+        # Rémunération still reads no sanction.
+        for groupe in ("Rémunération", "Chef de service — Rémunération"):
+            lecteur = user if groupe == "Rémunération" else self.compte(groupe)
+            self.assertFalse(lecteur.has_perm("agents.view_sanction"), groupe)
 
     def test_the_months_refused(self):
         user = self.compte("Rémunération")

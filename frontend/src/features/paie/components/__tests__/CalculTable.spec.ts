@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import Select from 'primevue/select'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as api from '@/features/paie/api/calcul'
@@ -48,6 +49,8 @@ const KABEYA: LigneCalcul = {
   jours_sans_transport: 0,
   salaire_base: '1898.46',
   prime_anciennete: '67.08',
+  prime_interim: '0.00',
+  heures_sup: '0.00',
   allocations: '70.00',
   prime_scolarite: '0.00',
   total_brut: '2035.54',
@@ -57,6 +60,7 @@ const KABEYA: LigneCalcul = {
   retenue: '84.62',
   prestation: '1927.69',
   cnss_en_attente: false,
+  retenue_decision: '0.00',
   total_retenues: '430.00',
   net: '2000.93',
   problemes: [],
@@ -70,6 +74,8 @@ const NGOY: LigneCalcul = {
   jours_absence: 0,
   salaire_base: null,
   prime_anciennete: null,
+  prime_interim: null,
+  heures_sup: null,
   allocations: null,
   prime_scolarite: null,
   total_brut: null,
@@ -79,6 +85,7 @@ const NGOY: LigneCalcul = {
   retenue: null,
   prestation: null,
   cnss_en_attente: true,
+  retenue_decision: null,
   total_retenues: null,
   net: null,
   problemes: ['Aucun classement au 01/12/2026.'],
@@ -87,11 +94,16 @@ const CALCUL: Calcul = {
   mois: '2026-12',
   etat: 'en_cours',
   scolarite: false,
+  source: 'valide',
+  corrections: 0,
+  heures_sans_service: [],
   agents: [KABEYA, NGOY],
   problemes: 1,
   total: {
     salaire_base: '1898.46',
     prime_anciennete: '67.08',
+    prime_interim: '0.00',
+    heures_sup: '0.00',
     allocations: '70.00',
     prime_scolarite: '0.00',
     total_brut: '2035.54',
@@ -100,6 +112,7 @@ const CALCUL: Calcul = {
     transport_retenu: '0.00',
     retenue: '84.62',
     prestation: '1927.69',
+    retenue_decision: '0.00',
     total_retenues: '430.00',
     net: '2000.93',
   },
@@ -153,6 +166,12 @@ const DETAIL: CalculAgent = {
   patronales: [
     { ...COTISATION, code: 'CNSS-P', libelle: 'Part patronale', taux: null, montant: null },
   ],
+  source: 'valide',
+  taux_horaire: null,
+  heures: [],
+  interims: [],
+  decisions: [],
+  corrections: [],
   jours_service: 27,
   periodes: [PERIODE, { ...PERIODE, du: '2026-12-16', au: '2026-12-31', jours_absence: 0 }],
   absences: [
@@ -180,8 +199,16 @@ window.matchMedia ??= (query: string) =>
 const lisible = (texte: string) => texte.replace(/[  ]/g, ' ')
 
 async function mountTable() {
+  const vide = { template: '<div />' }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: vide },
+      { path: '/agents/absences-paie', name: 'agents-absences-paie', component: vide },
+    ],
+  })
   const wrapper = mount(CalculTable, {
-    global: { plugins: [PrimeVue], stubs: { teleport: true } },
+    global: { plugins: [PrimeVue, router], stubs: { teleport: true } },
     attachTo: document.body,
   })
   await flushPromises()
@@ -424,6 +451,107 @@ describe('CalculTable', () => {
     expect(texteDe(wrapper, 'calcul-cotisation')).toContain('nulle tant que')
     for (const attendu of ['13 % de 1 833,45', '238,35 USD']) {
       expect(texteDe(wrapper, 'calcul-patronale')).toContain(attendu)
+    }
+  })
+
+  it('says where the absences and the overtime come from', async () => {
+    let wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-source')).toContain('relevé validé')
+    expect(texteDe(wrapper, 'calcul-source')).not.toContain('corrige')
+    expect(wrapper.find('[data-test="calcul-lien-releve"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-sans-service"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    useAuthStore().user = { permissions: ['agents.view_absences_paie'] } as never
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      source: 'provisoire',
+      corrections: 2,
+      heures_sans_service: [
+        { agent: 9, matricule: 'ARPTC/0013/2022', agent_nom: 'Ilunga Rose', minutes: 150 },
+      ],
+    })
+    wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-source')).toContain('provisoires')
+    expect(texteDe(wrapper, 'calcul-source')).toContain('pour 2 agents')
+    expect(wrapper.get('[data-test="calcul-lien-releve"]').attributes('href')).toBe(
+      '/agents/absences-paie?mois=2026-12',
+    )
+    expect(texteDe(wrapper, 'calcul-sans-service')).toContain(
+      'Ilunga Rose (ARPTC/0013/2022), 2 h 30',
+    )
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalcul).mockResolvedValue({ ...CALCUL, source: 'anterieur' })
+    wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-source')).toContain('précède le premier relevé')
+  })
+
+  it('shows the overtime, the interims and the deductions by decision', async () => {
+    let wrapper = await mountTable()
+    for (const nom of ['calcul-interim', 'calcul-heures', 'calcul-retenue-decision']) {
+      expect(wrapper.find(`[data-test="${nom}"]`).exists()).toBe(false)
+    }
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    for (const nom of ['interims', 'heures-detail', 'decision', 'correction']) {
+      expect(wrapper.find(`[data-test="calcul-${nom}"]`).exists()).toBe(false)
+    }
+    expect(texteDe(wrapper, 'calcul-brut')).not.toContain('intérim')
+    wrapper.unmount()
+
+    const variables = { prime_interim: '65.00', heures_sup: '15.75', retenue_decision: '78.00' }
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      agents: [{ ...KABEYA, ...variables }, NGOY],
+      total: { ...CALCUL.total, ...variables },
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      ...variables,
+      taux_horaire: '3.7512',
+      heures: [{ tranche: 'Nuit', minutes: 90, majoration: 60, montant: '15.75' }],
+      interims: [
+        { du: '2026-12-16', au: '2026-12-31', mensuel: '130.00', jours: 13, montant: '65.00' },
+      ],
+      decisions: [
+        {
+          du: '2026-12-01',
+          au: '2027-01-31',
+          taux: 10,
+          jours: 26,
+          montant: '78.00',
+          reduite: true,
+        },
+      ],
+      corrections: [
+        {
+          mois: '2026-11',
+          jours: [{ effet: 'Non rémunérée', jours: 3 }],
+          heures: [{ tranche: 'Jour ouvrable', minutes: -90 }],
+        },
+      ],
+    })
+    wrapper = await mountTable()
+    expect(lisible(lignes(wrapper)[0]!)).toContain('80,75')
+    expect(texteDe(wrapper, 'calcul-interim')).toBe('65,00 intérim')
+    expect(texteDe(wrapper, 'calcul-heures')).toBe('15,75 heures sup.')
+    expect(texteDe(wrapper, 'calcul-retenue-decision')).toBe('dont 78,00 décision')
+    expect(texteDe(wrapper, 'total-prime_interim')).toBe('65,00 USD')
+    expect(texteDe(wrapper, 'total-heures_sup')).toBe('15,75 USD')
+    expect(texteDe(wrapper, 'total-retenue_decision')).toBe('78,00 USD')
+
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    for (const [nom, attendus] of Object.entries({
+      'calcul-taux-horaire': ["3,7512 USD l'heure"],
+      'calcul-heures-detail': ['Nuit', '1 h 30', '+ 60 %', '15,75'],
+      'calcul-interims': ['Du 16/12/2026 au 31/12/2026', '130,00', '13 / 26', '65,00'],
+      'calcul-decision': ['26 jours', '10 %', '78,00', 'réduite'],
+      'calcul-correction': ['+ 3 jours (non rémunérée)', '− 1 h 30 (jour ouvrable)'],
+      'calcul-brut': ['intérim + heures supplémentaires'],
+    })) {
+      for (const attendu of attendus) expect(texteDe(wrapper, nom)).toContain(attendu)
     }
   })
 

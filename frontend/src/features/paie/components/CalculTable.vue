@@ -11,15 +11,25 @@ import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 
+import { formatMinutes } from '@/features/agents/api/heuresSup'
+import { useAuthStore } from '@/features/auth/stores/auth'
 import CalculAgentDialog from '@/features/paie/components/CalculAgentDialog.vue'
-import { fetchCalcul, montant, type Calcul, type LigneCalcul } from '@/features/paie/api/calcul'
+import {
+  fetchCalcul,
+  montant,
+  type Calcul,
+  type LigneCalcul,
+  type SourceCalcul,
+} from '@/features/paie/api/calcul'
 import { fetchPeriodes } from '@/features/paie/api/periodes'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { nomMois } from '@/shared/utils/dates'
 
 // The month's gains, benefits, deductions and net pay, agent by agent, computed at each display
 // (base salary D11 to D13, seniority bonus D9, housing and transport D10, family D12,
-// deductions D14). A closed month is not offered: it has no stored figures.
+// deductions D14, variable items D6, D7, D24). A closed month is not offered: it has no stored
+// figures.
+const auth = useAuthStore()
 const mois = ref<string | null>(null)
 const choix = ref<{ value: string; label: string }[]>([])
 const calcul = ref<Calcul | null>(null)
@@ -70,6 +80,30 @@ watch(mois, () => {
   load()
 })
 
+/** Where the absences and the overtime come from (variable items D24). */
+const SOURCES: Record<SourceCalcul, { severity: string; texte: string }> = {
+  valide: {
+    severity: 'success',
+    texte:
+      'Absences et heures supplémentaires du relevé validé : ce mois ne bouge plus avec elles.',
+  },
+  provisoire: {
+    severity: 'warn',
+    texte:
+      "Chiffres provisoires : le relevé pour la paie de ce mois n'est pas encore validé. " +
+      'Les absences et les heures supplémentaires sont celles du jour.',
+  },
+  anterieur: {
+    severity: 'info',
+    texte:
+      'Ce mois précède le premier relevé pour la paie : ses absences et ses heures ' +
+      'supplémentaires sont celles du jour.',
+  },
+}
+
+const somme = (...montants: (string | null)[]) =>
+  montants.includes(null) ? null : String(montants.reduce((total, m) => total + Number(m), 0))
+
 const simplifie = (s: string) =>
   s
     .normalize('NFD')
@@ -94,6 +128,8 @@ const totaux = computed(() => {
   return [
     { cle: 'salaire_base', libelle: 'Salaires de base', montant: t.salaire_base },
     { cle: 'prime_anciennete', libelle: "Primes d'ancienneté", montant: t.prime_anciennete },
+    { cle: 'prime_interim', libelle: "Primes d'intérim", montant: t.prime_interim },
+    { cle: 'heures_sup', libelle: 'Heures supplémentaires', montant: t.heures_sup },
     { cle: 'allocations', libelle: 'Allocations familiales', montant: t.allocations },
     ...(c.scolarite
       ? [{ cle: 'prime_scolarite', libelle: 'Prime de scolarité', montant: t.prime_scolarite }]
@@ -103,6 +139,7 @@ const totaux = computed(() => {
     { cle: 'transport', libelle: 'Transport payé', montant: t.transport },
     { cle: 'retenue', libelle: 'Retenues pour absence', montant: t.retenue },
     ...c.retenues.map((r) => ({ ...r, cle: r.code })),
+    { cle: 'retenue_decision', libelle: 'Retenues sur décision', montant: t.retenue_decision },
     { cle: 'total_retenues', libelle: 'Total des retenues', montant: t.total_retenues },
     { cle: 'net', libelle: 'Net à payer', montant: t.net },
     ...c.patronales.map((r) => ({ ...r, cle: r.code })),
@@ -156,13 +193,50 @@ const totaux = computed(() => {
     </div>
 
     <p class="sy-muted note" data-test="calcul-note">
-      Calcul du jour, non enregistré : il suit les dossiers, les absences validées et les barèmes.
-      Le total brut réunit le salaire de base, la prime d'ancienneté, les allocations familiales et
-      la prime de scolarité, avant les retenues ; les heures supplémentaires et les intérims n'y
-      sont pas encore. Le transport n'est pas payé pendant la maladie et la maternité. La CNSS,
-      l'IPR et la cotisation syndicale se calculent sur le salaire de base moins les absences
-      injustifiées ; la CNSS est nulle tant que l'agent n'a pas de numéro.
+      Calcul du jour, non enregistré : il suit les dossiers, le relevé du mois et les barèmes. Le
+      total brut réunit le salaire de base, la prime d'ancienneté, les primes d'intérim, les heures
+      supplémentaires, les allocations familiales et la prime de scolarité, avant les retenues. Le
+      transport n'est pas payé pendant la maladie et la maternité. La CNSS, l'IPR et la cotisation
+      syndicale se calculent sur le salaire de base moins les absences injustifiées ; la CNSS est
+      nulle tant que l'agent n'a pas de numéro.
     </p>
+
+    <template v-if="calcul">
+      <Message
+        :severity="SOURCES[calcul.source].severity"
+        :closable="false"
+        class="source"
+        data-test="calcul-source"
+      >
+        {{ SOURCES[calcul.source].texte }}
+        <template v-if="calcul.corrections">
+          Il corrige aussi des mois passés pour {{ calcul.corrections }} agent{{
+            calcul.corrections > 1 ? 's' : ''
+          }}
+          : ces corrections ne sont pas encore payées.
+        </template>
+        <RouterLink
+          v-if="mois && auth.can('agents.view_absences_paie')"
+          :to="{ name: 'agents-absences-paie', query: { mois } }"
+          data-test="calcul-lien-releve"
+          >Voir le relevé</RouterLink
+        >
+      </Message>
+      <Message
+        v-if="calcul.heures_sans_service.length"
+        severity="warn"
+        :closable="false"
+        class="source"
+        data-test="calcul-sans-service"
+      >
+        Heures supplémentaires non payées, l'agent n'étant plus en service ce mois :
+        {{
+          calcul.heures_sans_service
+            .map((h) => `${h.agent_nom} (${h.matricule}), ${formatMinutes(h.minutes)}`)
+            .join(' ; ')
+        }}.
+      </Message>
+    </template>
 
     <dl v-if="calcul" class="totaux" data-test="calcul-totaux">
       <div v-for="t in totaux" :key="t.cle">
@@ -226,6 +300,17 @@ const totaux = computed(() => {
           <span class="sy-num">{{ montant(data.prime_anciennete) }}</span>
         </template>
       </Column>
+      <Column header="Variables" class="droite">
+        <template #body="{ data }">
+          <span class="sy-num">{{ montant(somme(data.prime_interim, data.heures_sup)) }}</span>
+          <div v-if="Number(data.prime_interim)" class="sy-muted petit" data-test="calcul-interim">
+            <span class="sy-num">{{ montant(data.prime_interim) }}</span> intérim
+          </div>
+          <div v-if="Number(data.heures_sup)" class="sy-muted petit" data-test="calcul-heures">
+            <span class="sy-num">{{ montant(data.heures_sup) }}</span> heures sup.
+          </div>
+        </template>
+      </Column>
       <Column header="Famille" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ montant(data.allocations) }}</span>
@@ -269,6 +354,13 @@ const totaux = computed(() => {
             data-test="calcul-retenue-absence"
           >
             dont <span class="sy-num">{{ montant(data.retenue) }}</span> absence
+          </div>
+          <div
+            v-if="Number(data.retenue_decision)"
+            class="sy-muted petit"
+            data-test="calcul-retenue-decision"
+          >
+            dont <span class="sy-num">{{ montant(data.retenue_decision) }}</span> décision
           </div>
         </template>
       </Column>
@@ -362,7 +454,11 @@ const totaux = computed(() => {
   overflow-x: auto;
 }
 
-/* Eleven columns: tighter cells keep them all on a laptop screen. */
+.source {
+  margin-top: var(--sy-space-3);
+}
+
+/* Twelve columns: tighter cells keep them all on a laptop screen. */
 .calcul :deep(.p-datatable-thead > tr > th),
 .calcul :deep(.p-datatable-tbody > tr > td) {
   padding-inline: var(--sy-space-2);

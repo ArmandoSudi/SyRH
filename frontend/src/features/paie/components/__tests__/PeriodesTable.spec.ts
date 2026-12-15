@@ -48,6 +48,7 @@ const NOVEMBRE: PeriodePaieDetail = {
   cloturee_le: '2026-11-30T09:00:00Z',
   blocage_demarrage: 'Le traitement de ce mois a déjà démarré.',
   blocage_cloture: 'Ce mois de paie est clôturé : il ne peut plus être modifié.',
+  releve_manquant: false,
   prime_scolarite: false,
   decisions: [decision(1, 'Soumise', 'Ilunga Rose'), decision(2, 'Approuvée', 'Mukendi Patrick')],
 }
@@ -109,7 +110,10 @@ async function mountTable(periodes: PeriodePaieDetail[], url = '/paie') {
   vi.mocked(api.fetchPeriode).mockImplementation(async (id) => periodes.find((p) => p.id === id)!)
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/paie', component: { template: '<div />' } }],
+    routes: [
+      { path: '/paie', component: { template: '<div />' } },
+      { path: '/releve', name: 'agents-absences-paie', component: { template: '<div />' } },
+    ],
   })
   await router.push(url)
   const wrapper = mount(PeriodesTable, {
@@ -199,6 +203,32 @@ describe('Paie › Périodes', () => {
       expect(boutons(wrapper)).toEqual([])
       wrapper.unmount()
     }
+  })
+
+  it('links to the statement the closing waits for, and leaves the school bonus free', async () => {
+    const attend: PeriodePaieDetail = {
+      ...DECEMBRE,
+      blocage_cloture: "Le relevé pour la paie de ce mois n'est pas validé.",
+      releve_manquant: true,
+    }
+    signIn(...EDITEUR, 'agents.view_absences_paie')
+    let wrapper = await mountTable([attend])
+    expect(boutons(wrapper)).not.toContain('soumettre')
+    expect(boutons(wrapper)).toContain('choisir-scolarite')
+    expect(wrapper.get('[data-test="periode-note"]').text()).toContain("n'est pas validé")
+    expect(wrapper.get('[data-test="periode-lien-releve"]').attributes('href')).toBe(
+      '/releve?mois=2026-12',
+    )
+    wrapper.unmount()
+
+    signIn(...EDITEUR)
+    wrapper = await mountTable([attend])
+    expect(wrapper.find('[data-test="periode-lien-releve"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    signIn(...EDITEUR, 'agents.view_absences_paie')
+    wrapper = await mountTable([SOUMIS])
+    expect(wrapper.find('[data-test="periode-lien-releve"]').exists()).toBe(false)
   })
 
   it('opens the month after the last', async () => {

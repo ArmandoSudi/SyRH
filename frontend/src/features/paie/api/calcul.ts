@@ -16,6 +16,8 @@ export interface LigneCalcul {
   jours_sans_transport: number
   salaire_base: string | null
   prime_anciennete: string | null
+  prime_interim: string | null
+  heures_sup: string | null
   /** Family allowances (family D4). */
   allocations: string | null
   /** Zero outside its month (family D7). */
@@ -30,6 +32,8 @@ export interface LigneCalcul {
   prestation: string | null
   /** No CNSS number yet on the first of the month: the agent's share is zero (deductions D3). */
   cnss_en_attente: boolean
+  /** Decided by a sanction, which Rémunération does not read (variable items D20). */
+  retenue_decision: string | null
   /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
   total_retenues: string | null
   net: string | null
@@ -51,18 +55,29 @@ export interface Cotisation extends TotalRubrique {
   en_attente: boolean
 }
 
+/** Where the month's absences and overtime come from (variable items D1, D2, D5): its validated
+ * statement, today's records, or today's records of a month that will never have a statement. */
+export type SourceCalcul = 'valide' | 'provisoire' | 'anterieur'
+
 export interface Calcul {
   /** YYYY-MM. */
   mois: string
   etat: EtatPeriode
   /** The year's school bonus is paid with this month. */
   scolarite: boolean
+  source: SourceCalcul
+  /** How many agents have corrections of earlier months in the statement: shown, not paid. */
+  corrections: number
+  /** Overtime of agents with no day in service in the month, which it does not pay. */
+  heures_sans_service: { agent: number; matricule: string; agent_nom: string; minutes: number }[]
   agents: LigneCalcul[]
   /** How many agents have a problem: they are left out of the totals. */
   problemes: number
   total: {
     salaire_base: string
     prime_anciennete: string
+    prime_interim: string
+    heures_sup: string
     allocations: string
     prime_scolarite: string
     total_brut: string
@@ -71,6 +86,7 @@ export interface Calcul {
     transport_retenu: string
     retenue: string
     prestation: string
+    retenue_decision: string
     total_retenues: string
     net: string
   }
@@ -123,6 +139,28 @@ export interface CalculAgent extends LigneCalcul {
   base_cotisations: string | null
   retenues: Cotisation[]
   patronales: Cotisation[]
+  source: SourceCalcul
+  /** In USD with four decimals; null without overtime. */
+  taux_horaire: string | null
+  /** The overtime by band; `majoration` is the percentage added to the hourly rate. */
+  heures: { tranche: string; minutes: number; majoration: number; montant: string }[]
+  /** The days of interim with the same monthly amount. */
+  interims: { du: string; au: string; mensuel: string; jours: number; montant: string }[]
+  /** `reduite`: brought down so that the net pay stays above zero. */
+  decisions: {
+    du: string
+    au: string
+    taux: number
+    jours: number
+    montant: string
+    reduite: boolean
+  }[]
+  /** What the statement changes to earlier months, plus or minus. */
+  corrections: {
+    mois: string
+    jours: { effet: string; jours: number }[]
+    heures: { tranche: string; minutes: number }[]
+  }[]
   jours_service: number
   periodes: PeriodeCalcul[]
   absences: {

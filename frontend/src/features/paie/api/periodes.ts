@@ -23,6 +23,8 @@ export interface PeriodePaie {
   /** Why its work cannot start, or its closing be submitted, now; "" when it can. */
   blocage_demarrage: string
   blocage_cloture: string
+  /** The closing waits for the month's statement for pay only (variable items D26). */
+  releve_manquant: boolean
   /** The year's school bonus is paid with this month. */
   prime_scolarite: boolean
 }
