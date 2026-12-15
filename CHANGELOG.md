@@ -37,7 +37,11 @@ the work is merged.
   Périodes »; it is paid per child by grade, six children at most (roadmap 6.7). Run `migrate`, and
   enter its scale first: without it, agents with a child are « À compléter » that month.
 - `create_demo_calcul` adds a fifth agent, with seven children.
-<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 -->
+- Deductions and net pay (roadmap 6.8): « Calcul » takes the CNSS, the IPR and the union dues from the
+  base salary really paid, and shows the net pay and the employer share; the catch-up comes with 6.10.
+- CNSS numbers, entered by Rémunération in Django admin. New migration: run `migrate`; an agent
+  without a number pays no CNSS.
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 a43be04 6c9c3e7 75c79af 8199f42 ce81f4d -->
 
 ## 2026-12-14
 
