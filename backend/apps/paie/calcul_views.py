@@ -21,7 +21,6 @@ MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il
 TOTAUX = (
     "salaire_base", "prime_anciennete", "total_brut", "transport", "retenue", "prestation",
 )  # fmt: skip
-TRANSPORT_SUSPENDU = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
 
 
 class CalculPermission(BasePermission):
@@ -49,8 +48,7 @@ def _ligne(p: Prestation) -> dict:
         "grade": p.grade.code if p.grade else None,
         "jours_dus": p.jours_dus,
         "jours_absence": p.jours_absence,
-        # Sickness and maternity: shown, not deducted until phase 6.6 (D12).
-        "jours_transport": sum(p.effets.get(effet, 0) for effet in TRANSPORT_SUSPENDU),
+        "jours_transport": p.jours_sans_transport,
         "salaire_base": _texte(p.salaire_base),
         "prime_anciennete": _texte(p.prime_anciennete),
         "total_brut": _texte(p.total_brut),

@@ -59,6 +59,7 @@ class RoleRubrique(models.TextChoices):
 
     SALAIRE_BASE = "salaire_base", "Salaire de base"
     TRANSPORT = "transport", "Transport"
+    LOGEMENT = "logement", "Logement"
     ANCIENNETE = "anciennete", "Prime d'ancienneté"
     ALLOCATIONS_FAMILIALES = "allocations_familiales", "Allocations familiales"
     PRIME_SCOLARITE = "prime_scolarite", "Prime de scolarité"
@@ -84,6 +85,7 @@ class GenreBareme(models.TextChoices):
 GENRE_PAR_ROLE = {
     RoleRubrique.SALAIRE_BASE: GenreBareme.PAR_GRADE,
     RoleRubrique.TRANSPORT: GenreBareme.PAR_GRADE,
+    RoleRubrique.LOGEMENT: GenreBareme.PAR_GRADE,
     RoleRubrique.ANCIENNETE: GenreBareme.PAR_GRADE,
     RoleRubrique.INTERIM: GenreBareme.PAR_GRADE,
     RoleRubrique.PRIME_SCOLARITE: GenreBareme.PAR_GRADE,

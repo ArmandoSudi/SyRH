@@ -1,8 +1,8 @@
-"""Base salary, transport, absence deduction and seniority bonus. See
-specs/2026-12-15-base-salary and specs/2026-12-15-seniority-bonus.
+"""Base salary, transport, absence deduction, seniority bonus and housing. See
+specs/2026-12-15-base-salary, 2026-12-15-seniority-bonus and 2026-12-15-housing-transport.
 
-The expected amounts of CasTests and AncienneteTests are the hand-worked ones of validation.md,
-written as they are there and never computed here."""
+The expected amounts of CasTests, AncienneteTests and LogementTransportTests are the hand-worked
+ones of validation.md, written as they are there and never computed here."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -55,6 +55,7 @@ from .prestation import Montants, calculer
 
 NOV, DEC, FEV = date(2026, 11, 1), date(2026, 12, 1), date(2027, 2, 1)
 migration = import_module("apps.paie.migrations.0007_transport_calcule")
+migration_logement = import_module("apps.paie.migrations.0009_logement_calcule")
 
 
 def rubrique(code) -> RubriquePaie:
@@ -62,8 +63,8 @@ def rubrique(code) -> RubriquePaie:
 
 
 class Base(Hierarchie):
-    """Two grades: A, 780 and 130 a month, 6.50 per year of seniority; B, 1 000, 100 and 10. No
-    public holiday."""
+    """Two grades: A, 780, 130 and housing 260 a month, 6.50 per year of seniority; B, 1 000, 100,
+    300 and 10. No public holiday."""
 
     @classmethod
     def setUpTestData(cls):
@@ -80,6 +81,7 @@ class Base(Hierarchie):
         cls.bareme("SAL-BASE", a="780", b="1000")
         cls.bareme("TRA", a="130", b="100")
         cls.bareme("ANC", a="6.50", b="10")
+        cls.bareme("LOG", a="260", b="300")
         cls.injustifiee = TypeAbsence.objects.create(
             code="TINJ", nom="Absence injustifiée", effet_paie="non_remuneree",
             date_ouverture=D2015,
@@ -336,6 +338,143 @@ class AncienneteTests(Base):
         self.verifier(neuf, NOV, 0, 26, "780.00", "0.00", "780.00")
 
 
+class LogementTransportTests(Base):
+    """Housing and transport: L1 to L13, B3 to B5."""
+
+    N30 = date(2026, 11, 30)
+
+    def verifier(self, agent, mois, jours, *montants):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual((p.jours_dus, p.jours_absence, p.jours_sans_transport), jours)
+        self.assertEqual(
+            [str(v) for v in (p.logement, p.transport, p.transport_retenu, p.retenue,
+                              p.prestation)],
+            list(montants),
+        )  # fmt: skip
+        # B3
+        self.assertEqual(sum(x.jours_absence for x in p.periodes), p.jours_absence)
+        self.assertEqual(sum(x.jours_sans_transport for x in p.periodes), p.jours_sans_transport)
+        for x in p.periodes:
+            self.assertGreaterEqual(x.jours_libres, 0)
+            self.assertEqual(x.transport + x.transport_retenu, x.transport_du)
+        return p
+
+    def malade(self, agent, debut, fin=None):
+        return self.absent(agent, debut, fin, self.maladie)
+
+    def j(self, n):
+        return date(2026, 11, n)
+
+    def test_l1_a_full_month(self):
+        self.verifier(self.engager(), NOV, (26, 0, 0), "260.00", "130.00", "0.00", "0.00", "910.00")
+
+    def test_l2_five_days_of_sickness(self):
+        agent = self.engager()
+        self.malade(agent, self.j(2), self.j(6))
+        self.verifier(agent, NOV, (26, 0, 5), "260.00", "105.00", "25.00", "0.00", "885.00")
+
+    def test_l3_l4_maternity(self):
+        maternite = TypeAbsence.objects.create(
+            code="TMAT", nom="Maternité", effet_paie="transport_retenu", date_ouverture=D2015
+        )
+        agent = self.engager()
+        self.absent(agent, date(2026, 9, 19), date(2026, 12, 18), maternite)
+        self.verifier(agent, NOV, (26, 0, 26), "260.00", "0.00", "130.00", "0.00", "780.00")
+        self.verifier(agent, DEC, (26, 0, 16), "260.00", "50.00", "80.00", "0.00", "830.00")
+
+    def test_l5_rounded_to_the_cent(self):
+        agent = self.engager(self.eb)
+        self.malade(agent, self.j(3))
+        self.verifier(agent, NOV, (26, 0, 1), "300.00", "96.15", "3.85", "0.00", "1096.15")
+
+    def test_l6_sickness_and_unjustified_days(self):
+        agent = self.engager()
+        self.absent(agent, self.j(3), self.j(5))
+        self.malade(agent, self.j(9), self.j(10))
+        self.verifier(agent, NOV, (26, 3, 2), "260.00", "120.00", "10.00", "105.00", "795.00")
+
+    def test_l7_no_day_worked(self):
+        agent = self.engager()
+        self.malade(agent, NOV, self.j(10))
+        self.absent(agent, self.j(11), self.N30)
+        self.verifier(agent, NOV, (26, 18, 8), "260.00", "90.00", "40.00", "630.00", "240.00")
+
+    def test_l8_hired_in_the_month(self):
+        agent = self.engager(debut=date(2027, 2, 15))
+        self.malade(agent, date(2027, 2, 15), date(2027, 2, 17))
+        self.verifier(agent, FEV, (14, 0, 3), "140.00", "55.00", "15.00", "0.00", "475.00")
+
+    def test_l9_sick_over_a_promotion(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, self.j(16))
+        self.malade(agent, self.j(12), self.j(18))
+        p = self.verifier(agent, NOV, (26, 0, 6), "281.54", "87.31", "26.54", "0.00", "985.77")
+        self.assertEqual(
+            [(x.jours_sans_transport, str(x.transport), str(x.logement)) for x in p.periodes],
+            [(3, "45.00", "120.00"), (3, "42.31", "161.54")],
+        )
+
+    def test_l10_unjustified_all_month_keeps_the_housing(self):
+        agent = self.engager()
+        self.absent(agent, NOV, self.N30)
+        self.verifier(agent, NOV, (26, 26, 0), "260.00", "130.00", "0.00", "910.00", "0.00")
+
+    def test_l11_a_new_housing_scale(self):
+        agent = self.engager()
+        self.bareme("LOG", self.j(16), a="520", b="600")
+        p = self.verifier(agent, NOV, (26, 0, 0), "400.00", "130.00", "0.00", "0.00", "910.00")
+        self.assertEqual(len(p.periodes), 2)
+
+    def test_l12_l13_sick_before_leaving(self):
+        en_partie, toujours = self.engager(), self.engager()
+        self.malade(en_partie, self.j(5), self.j(10))
+        self.malade(toujours, NOV, self.j(10))
+        for agent in (en_partie, toujours):
+            self.sortir(agent, self.j(10))
+        self.verifier(en_partie, NOV, (9, 0, 5), "90.00", "20.00", "25.00", "0.00", "290.00")
+        self.verifier(toujours, NOV, (9, 0, 9), "90.00", "0.00", "45.00", "0.00", "270.00")
+
+    def test_both_kinds_within_the_days_due_of_every_part(self):
+        """B3: 13 and 14 counted days for 13 and 13 due, no day worked."""
+        agent = self.engager()
+        self.classer(agent, self.eb, date(2026, 12, 16))
+        self.absent(agent, DEC, date(2026, 12, 19))
+        self.malade(agent, date(2026, 12, 20), date(2026, 12, 31))
+        p = self.un(agent, DEC)
+        self.assertEqual(p.jours_absence + p.jours_sans_transport, 26)
+        for x in p.periodes:
+            self.assertEqual(x.jours_libres, 0)
+
+    def test_sickness_withholds_the_transport_only(self):
+        """B4: the effect of the type « Maladie », then what withholds nothing."""
+        self.maladie.effet_paie = "retenue_salaire"
+        self.maladie.save()
+        agent = self.engager()
+        self.malade(agent, self.j(2), self.j(6))
+        self.absent(agent, self.j(9), type_=self.permise)
+        self.absent(agent, self.j(10), type_=self.maladie, date_annulation=timezone.now(),
+                    motif_annulation="Erreur")  # fmt: skip
+        self.absent(agent, self.j(11), type_=self.maladie,
+                    **self.operation_de(agent, TypeOperation.ABSENCE, S.SOUMISE))  # fmt: skip
+        self.verifier(agent, NOV, (26, 0, 5), "260.00", "105.00", "25.00", "0.00", "885.00")
+
+    def test_a_missing_housing_amount_or_item(self):
+        """B5."""
+        self.bareme("LOG", NOV, a="0", b="300")
+        agent = self.engager()
+        self.assertEqual(str(self.un(agent).logement), "0.00")
+        item = rubrique("LOG")
+        item.date_fermeture = NOV
+        item.save()
+        p = self.un(agent)
+        self.assertEqual(
+            p.problemes,
+            ["Aucune rubrique ouverte ne tient le rôle « Logement » au 02/11/2026."],
+        )
+        self.assertEqual((p.logement, p.transport, p.prestation), (None,) * 3)
+
+
 class ServiceTests(Base):
     """B1, B2: the same rule as Agent.statut_au()."""
 
@@ -484,6 +623,7 @@ class ManquesTests(Base):
             agent,
             "Pas de montant « Salaire de base » pour le grade GC au 02/11/2026.",
             "Pas de montant « Transport » pour le grade GC au 02/11/2026.",
+            "Pas de montant « Logement » pour le grade GC au 02/11/2026.",
             "Pas de montant « Prime d'ancienneté » pour le grade GC au 02/11/2026.",
         )
 
@@ -546,6 +686,31 @@ class MigrationTests(Base):
         self.assertEqual(rubrique("TRA").mode_calcul, "montant_saisi")
 
 
+class MigrationLogementTests(Base):
+    """Housing B6."""
+
+    def setUp(self):
+        self.apps = MigrationLoader(connection).project_state().apps
+
+    def test_housing_has_its_role_and_keeps_its_scales(self):
+        log = rubrique("LOG")
+        self.assertEqual((log.mode_calcul, log.role, log.genre_bareme),
+                         ("calcule", "logement", "par_grade"))  # fmt: skip
+        migration_logement.retirer_le_role(self.apps, None)
+        self.assertEqual(rubrique("LOG").mode_calcul, "bareme_grade")
+        self.assertEqual(rubrique("TRA").role, "transport")
+        migration_logement.donner_le_role(self.apps, None)
+        self.assertEqual(rubrique("LOG").role, "logement")
+        self.assertEqual(valeur_au(rubrique("LOG"), NOV, self.a), Decimal("260.00"))
+
+    def test_a_changed_item_is_left(self):
+        log = rubrique("LOG")
+        log.mode_calcul, log.role = "montant_saisi", ""
+        log.save()
+        migration_logement.donner_le_role(self.apps, None)
+        self.assertEqual(rubrique("LOG").mode_calcul, "montant_saisi")
+
+
 class ApiTests(Base):
     """D11 to D14, S4, P1 to P4."""
 
@@ -578,8 +743,8 @@ class ApiTests(Base):
         self.assertEqual(lignes[agent.pk], {
             "agent": agent.pk, "matricule": agent.matricule, "agent_nom": "Paye", "grade": "GA",
             "jours_dus": 26, "jours_absence": 3, "jours_transport": 1, "salaire_base": "780.00",
-            "prime_anciennete": "52.00", "total_brut": "832.00", "transport": "130.00",
-            "retenue": "105.00", "prestation": "805.00", "problemes": [],
+            "prime_anciennete": "52.00", "total_brut": "832.00", "transport": "125.00",
+            "retenue": "105.00", "prestation": "800.00", "problemes": [],
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
         sans_grade = lignes[self.juriste.agent.pk]
@@ -588,20 +753,20 @@ class ApiTests(Base):
                          ("2026-11", "ouverte", len(lignes) - 2))  # fmt: skip
         self.assertEqual(corps["total"], {
             "salaire_base": "1780.00", "prime_anciennete": "52.00", "total_brut": "1832.00",
-            "transport": "230.00", "retenue": "105.00", "prestation": "1905.00",
+            "transport": "225.00", "retenue": "105.00", "prestation": "1900.00",
         })  # fmt: skip
 
         detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
         self.assertEqual(
             (detail["base"], detail["annees"], detail["jours_service"], detail["prestation"]),
-            (26, 8, 25, "805.00"),
+            (26, 8, 25, "800.00"),
         )
         self.assertEqual(detail["periodes"], [{
             "du": "2026-11-02", "au": "2026-11-30", "grades": ["GA"],
             "salaire_mensuel": "780.00", "anciennete_annuelle": "6.50",
             "transport_mensuel": "130.00", "jours_service": 25, "jours_dus": 26,
             "jours_absence": 3, "salaire_base": "780.00", "prime_anciennete": "52.00",
-            "transport": "130.00", "retenue": "105.00",
+            "transport": "125.00", "retenue": "105.00",
         }])  # fmt: skip
         self.assertEqual(
             [(a["type_nom"], a["du"], a["jours"], a["effet"]) for a in detail["absences"]],
