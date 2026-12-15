@@ -18,7 +18,13 @@ the work is merged.
 - `create_demo_periodes` loads two closed months and one in progress; run `create_demo_agents`
   first, which links the demo accounts of Rémunération to agents.
 - « Mes saisies »: a rejected monthly statement is no longer tagged « Incomplet ».
-<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 -->
+- Base salary and prestation: « Paie › Calcul » shows, for an open month, each agent's days due on
+  26, base salary, transport and deduction for unjustified absence, split by days when the agent
+  is hired, leaves, is suspended or changes grade. Computed live, not stored (roadmap 6.4). Run
+  `migrate`: the transport item gets its role.
+- `create_demo_calcul` loads three agents for it; run `create_demo_baremes` and
+  `create_demo_periodes` too.
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 -->
 
 ## 2026-12-14
 
