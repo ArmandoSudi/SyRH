@@ -73,7 +73,7 @@ class GenreTests(ScaleTestCase):
                 "SCO": "par_grade", "LOG": "par_grade", "TRA": "par_grade",
                 "CNSS": "taux", "SYN": "taux", "CNSS-P": "taux",
                 "IPR": "tranches_ipr", "ALF": "allocations",
-                "HS": "", "ABS": "", "PRET": "", "PRET-BQ": "", "AVA": "",
+                "HS": "", "ABS": "", "DEC": "", "PRET": "", "PRET-BQ": "", "AVA": "",
             },
         )  # fmt: skip
 

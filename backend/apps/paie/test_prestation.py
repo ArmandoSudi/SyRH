@@ -10,6 +10,7 @@ from datetime import date, time, timedelta
 from decimal import Decimal
 from importlib import import_module
 from io import StringIO
+from itertools import product
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -36,7 +37,9 @@ from apps.agents.models import (
     Enfant,
     FinDependance,
     HeuresSup,
+    Interim,
     Reprise,
+    Sanction,
     Sortie,
     StatutAgent,
     Suspension,
@@ -52,16 +55,18 @@ from apps.referentiels.models import (
     TypeAbsence,
     TypeContrat,
     TypeDocument,
+    TypeSanction,
     TypeSuspension,
 )
 from apps.referentiels.test_classification import categorie, echelon, grade
 from apps.validations import services
 from apps.validations.models import StatutOperation as S
 from apps.validations.models import TypeOperation
-from apps.validations.testing import D2015, Hierarchie
+from apps.validations.testing import D2015, Hierarchie, unite
 
 from .baremes import enregistrer, valeur_au
 from .calcul_views import MOIS_CLOTURE
+from .cotisations import SANS_RUBRIQUE
 from .models import Bareme, EtatPeriode, PeriodePaie, RubriquePaie, VersementScolarite
 from .prestation import Montants, calculer
 from .testing import soumettre_releve, transmettre
@@ -199,6 +204,18 @@ class Base(Hierarchie):
             None,
         )
 
+    def heures(self, agent, jour, debut, fin, **extra) -> HeuresSup:
+        """Validated overtime; `debut` and `fin` are hours, or (hours, minutes)."""
+        extra.setdefault(
+            "operation", self.operation(self.attache, TypeOperation.HEURES_SUP, agent,
+                                        statut=S.VALIDEE)
+        )  # fmt: skip
+        debut, fin = ((h, 0) if isinstance(h, int) else h for h in (debut, fin))
+        return HeuresSup.objects.create(
+            agent=agent, date=jour, heure_debut=time(*debut), heure_fin=time(*fin),
+            travail="Clôture", date_autorisation=jour, autorise_par="Chef", **extra,
+        )  # fmt: skip
+
     def operation_de(self, agent, type_operation, statut):
         return {"operation": self.operation(self.attache, type_operation, agent, statut=statut)}
 
@@ -210,6 +227,7 @@ class Base(Hierarchie):
         for p in calculer(mois):
             if not p.problemes:
                 retenues = p.retenue + sum(c.montant for c in p.retenues)
+                retenues += sum(d.montant for d in p.decisions)
                 self.assertEqual(p.net, p.total_brut + p.logement + p.transport - retenues)
                 self.assertGreaterEqual(p.net, 0)
                 self.assertGreaterEqual(p.base_cotisations, 0)
@@ -787,18 +805,6 @@ class RetenuesBase(Base):
     def patronale(self, p) -> str:
         return str(p.patronales[0].montant)
 
-    def heures(self, agent, jour, debut, fin, **extra) -> HeuresSup:
-        """Validated overtime; `debut` and `fin` are hours, or (hours, minutes)."""
-        extra.setdefault(
-            "operation", self.operation(self.attache, TypeOperation.HEURES_SUP, agent,
-                                        statut=S.VALIDEE)
-        )  # fmt: skip
-        debut, fin = ((h, 0) if isinstance(h, int) else h for h in (debut, fin))
-        return HeuresSup.objects.create(
-            agent=agent, date=jour, heure_debut=time(*debut), heure_fin=time(*fin),
-            travail="Clôture", date_autorisation=jour, autorise_par="Chef", **extra,
-        )  # fmt: skip
-
 
 class HeuresTests(RetenuesBase):
     """Variable items: V1 to V4, B7 to B9, B11."""
@@ -1163,6 +1169,221 @@ class ReleveTests(RetenuesBase):
         self.assertEqual(Variables(NOV).minutes, {})
 
 
+class CarriereTests(RetenuesBase):
+    """Variable items: V5 to V16, B6, B7, B10."""
+
+    FIN = date(2026, 11, 30)
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.bareme("INT", a="130", b="200")
+        cls.type_sanction = TypeSanction.objects.create(
+            code="TRET", nom="Retenue sur traitement", type_document=cls.dec, retenue=True,
+            date_ouverture=D2015,
+        )  # fmt: skip
+
+    def interim(self, agent, debut=NOV, fin=FIN, unite=None, statut=None) -> Interim:
+        """Of a vacant post; validated unless a status is given."""
+        extra = self.operation_de(agent, TypeOperation.INTERIM, statut or S.VALIDEE)
+        return Interim.objects.create(
+            agent=agent, unite=unite or self.baut, fonction=self.f_cb, date_debut=debut,
+            date_fin=fin, **self.DECISION, **extra,
+        )  # fmt: skip
+
+    def sanction(self, agent, taux, mois=1, effet=NOV, statut=None) -> Sanction:
+        extra = self.operation_de(agent, TypeOperation.SANCTION, statut or S.VALIDEE)
+        return Sanction.objects.create(
+            agent=agent, type=self.type_sanction, date_effet=effet, motif="Retards répétés",
+            taux_retenue=taux, mois_retenue=mois, **self.DECISION, **extra,
+        )  # fmt: skip
+
+    def verifier(self, agent, net, mois=NOV, interims=(), decisions=()):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual([(i.jours, str(i.montant)) for i in p.interims], list(interims))
+        self.assertEqual([str(d.montant) for d in p.decisions], list(decisions))
+        self.assertEqual(str(p.net), net)
+        return p
+
+    def test_v5_interim_all_month(self):
+        agent = self.engager()
+        self.interim(agent, date(2026, 10, 12), date(2027, 1, 15))
+        p = self.verifier(agent, "1151.80", interims=[(26, "130.00")])
+        self.assertEqual((str(p.total_brut), str(p.base_cotisations)), ("910.00", "780.00"))
+
+    def test_v6_v7_part_of_the_month_then_all_of_it(self):
+        agent = self.engager()
+        self.interim(agent, self.N16, self.FIN)
+        self.verifier(agent, "1086.80", interims=[(13, "65.00")])
+        self.interim(agent, NOV, date(2026, 11, 14), self.drh)
+        self.verifier(agent, "1151.80", interims=[(26, "130.00")])
+
+    def test_v8_promoted_during_the_interim(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, self.N16)
+        self.interim(agent)
+        p = self.verifier(agent, "1263.88", interims=[(12, "60.00"), (14, "107.69")])
+        self.assertEqual(str(p.prime_interim), "167.69")
+
+    def test_v9_an_absence_leaves_it_whole(self):
+        agent = self.engager()
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        self.interim(agent)
+        self.verifier(agent, "1063.90", interims=[(26, "130.00")])
+
+    def test_v10_hired_in_the_month(self):
+        debut = date(2027, 2, 15)
+        agent = self.engager(debut=debut)
+        self.interim(agent, debut, date(2027, 2, 28))
+        self.verifier(agent, "620.20", FEV, interims=[(14, "70.00")])
+
+    def test_a_long_month_never_gives_more_than_its_days_due(self):
+        agent = self.engager()
+        self.interim(agent, date(2026, 12, 2), date(2026, 12, 31))
+        self.assertEqual(self.un(agent, DEC).interims[0].jours, 25)
+        self.classer(agent, self.eb, date(2026, 12, 31))
+        self.assertEqual(sum(i.jours for i in self.un(agent, DEC).interims), 25)
+
+    def test_v11_a_rate_all_month(self):
+        agent = self.engager()
+        self.sanction(agent, 10, mois=2)
+        p = self.verifier(agent, "943.80", decisions=["78.00"])
+        self.assertEqual((str(p.total_retenues), p.decisions[0].jours), ("226.20", 26))
+        self.assertEqual(p.decisions[0].au, date(2026, 12, 31))
+        self.verifier(agent, "943.80", DEC, decisions=["78.00"])
+        self.verifier(agent, "1021.80", date(2027, 1, 1))
+
+    def test_v12_shared_between_two_months(self):
+        agent = self.engager()
+        self.sanction(agent, 10, effet=self.N16)
+        for mois in (NOV, DEC):
+            self.verifier(agent, "982.80", mois, decisions=["39.00"])
+
+    def test_v13_the_days_of_absence_are_not_withheld_twice(self):
+        agent = self.engager()
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        self.sanction(agent, 10, mois=2)
+        self.verifier(agent, "864.90", decisions=["69.00"])
+
+    def test_v14_the_net_pay_stays_above_zero(self):
+        agent = self.engager()
+        self.sanction(agent, 100)
+        p = self.verifier(agent, "390.00", decisions=["631.80"])
+        self.assertTrue(p.decisions[0].reduite)
+        self.sanction(agent, 10)  # nothing is left for a second one
+        self.verifier(agent, "390.00", decisions=["631.80", "0.00"])
+
+    def test_v15_two_at_once(self):
+        agent = self.engager()
+        self.sanction(agent, 10)
+        self.sanction(agent, 20)
+        p = self.verifier(agent, "787.80", decisions=["78.00", "156.00"])
+        self.assertFalse(any(d.reduite for d in p.decisions))
+
+    def test_v16_over_a_promotion(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, self.N16)
+        self.sanction(agent, 10)
+        self.verifier(agent, "1006.34", decisions=["89.85"])
+        # With two days of absence after the 16th: 10 % of the salary really paid.
+        self.absent(agent, date(2026, 11, 17), date(2026, 11, 18))
+        p = self.un(agent)
+        self.assertEqual((str(p.base_cotisations), str(p.decisions[0].montant)),
+                         ("821.54", "82.15"))  # fmt: skip
+
+    def test_absent_all_month_nothing_is_left_to_withhold(self):
+        agent = self.engager()
+        self.absent(agent, NOV, self.FIN)
+        self.sanction(agent, 50)
+        self.verifier(agent, "260.00")
+
+    def test_only_the_validated_ones_count(self):
+        agent = self.engager()
+        for n, statut in enumerate((S.BROUILLON, S.SOUMISE, S.REJETEE)):
+            debut = NOV + timedelta(days=7 * n)
+            self.interim(agent, debut, debut + timedelta(days=6), statut=statut)
+            self.sanction(agent, 10, statut=statut)
+        self.verifier(agent, "1021.80")
+
+    def test_what_is_missing_stops_those_concerned_only(self):
+        interimaire, sanctionne, autre = (self.engager() for _ in range(3))
+        self.interim(interimaire)
+        self.sanction(sanctionne, 10)
+        neuf = grade("GC", self.a.categorie, 3)
+        for code in ("SAL-BASE", "TRA", "LOG"):
+            enregistrer(
+                rubrique(code),
+                {"date_effet": NOV, "montants": [
+                    {"grade": g.pk, "montant": "780"} for g in (self.a, self.b, neuf)
+                ]},
+                None,
+            )  # fmt: skip
+        self.classer(interimaire, echelon(neuf, 1), NOV)
+        item = rubrique("DEC")
+        item.date_fermeture = self.N16
+        item.save()
+        raisons = [self.un(agent).problemes for agent in (interimaire, sanctionne, autre)]
+        self.assertEqual(
+            raisons,
+            [
+                ["Pas de montant « Prime d'intérim » pour le grade GC au 02/11/2026."],
+                [SANS_RUBRIQUE.format(role="Retenue sur décision", jour="16/11/2026")],
+                [],
+            ],
+        )
+
+    def test_the_net_pay_over_every_mix(self):
+        """B10: un() checks the sum and that the net pay is never below zero."""
+        cas = product((0, 3, 25), (False, True), ("", "entree", "sortie", "grade"), (0, 60, 100))
+        for n, (absence, maladie, mouvement, taux) in enumerate(cas):
+            agent = self.engager(debut=date(2026, 11, 10) if mouvement == "entree" else D2015)
+            if mouvement == "grade":
+                self.classer(agent, self.eb, self.N16)
+            if mouvement == "sortie":
+                self.sortir(agent, date(2026, 11, 24))
+            if absence:
+                du = 10 if mouvement == "entree" else 2
+                au = min(du + absence - 1, 24 if mouvement == "sortie" else 30)
+                self.absent(agent, date(2026, 11, du), date(2026, 11, au))
+            if maladie and absence < 25:
+                self.absent(agent, date(2026, 11, 17), date(2026, 11, 20), self.maladie)
+            if taux:
+                self.sanction(agent, taux, effet=date(2026, 11, 10 + n % 12))
+                self.sanction(agent, 30, effet=date(2026, 11, 10))
+            if n % 5 == 0:  # each its own vacant post
+                self.interim(agent, date(2026, 11, 10), date(2026, 11, 20),
+                             unite(f"U{n}", "bureau", self.scar))  # fmt: skip
+        for p in calculer(NOV):
+            if p.problemes:
+                continue
+            self.assertEqual(p.net, p.total_brut + p.logement + p.transport - p.total_retenues)
+            self.assertGreaterEqual(p.net, p.logement + p.transport - p.retenue)
+            self.assertGreaterEqual(p.net, 0)
+            self.assertLessEqual(p.retenue_decision, p.base_cotisations)
+
+
+class MigrationDecisionTests(Base):
+    """Validation 5: the item, unless its code or its role is taken."""
+
+    def test_created_once_and_never_over_another(self):
+        from django.apps import apps
+
+        migration = import_module("apps.paie.migrations.0012_rubrique_decision")
+        item = rubrique("DEC")
+        self.assertEqual((item.role, item.nature, item.ordre), ("decision", "retenue", 35))
+        RubriquePaie._base_manager.filter(pk=item.pk).update(
+            libelle="Décharge", role="", mode_calcul="montant_saisi"
+        )
+        migration.creer(apps, None)
+        self.assertEqual(rubrique("DEC").libelle, "Décharge")
+        RubriquePaie._base_manager.filter(pk=item.pk).update(
+            code="RSD", role="decision", mode_calcul="calcule"
+        )
+        migration.creer(apps, None)
+        self.assertFalse(RubriquePaie.objects.filter(code="DEC").exists())
+
+
 class ServiceTests(Base):
     """B1, B2: the same rule as Agent.statut_au()."""
 
@@ -1343,16 +1564,40 @@ class RequetesTests(Base):
                 calculer(NOV)
             return len(requetes)
 
-        self.absent(self.famille(self.engager()), date(2026, 11, 3))
+        self.bareme("INT", a="130", b="200")
+        for tranche in ("jour", "nuit"):
+            MajorationHeures.objects.create(tranche=tranche, taux=30, date_ouverture=D2015)
+        type_sanction = TypeSanction.objects.create(
+            code="TRET", nom="Retenue", type_document=self.dec, retenue=True, date_ouverture=D2015
+        )
+
+        def varier(agent, n):
+            """Overtime, an interim and a sanction (variable items B12)."""
+            self.heures(agent, date(2026, 11, 5), 17, 21)
+            Interim.objects.create(
+                agent=agent, unite=unite(f"U{n}", "bureau", self.scar), fonction=self.f_cb,
+                date_debut=NOV, date_fin=DEC, **self.DECISION,
+            )  # fmt: skip
+            Sanction.objects.create(
+                agent=agent, type=type_sanction, date_effet=NOV, motif="Retards",
+                taux_retenue=10, mois_retenue=2, **self.DECISION,
+            )  # fmt: skip
+
+        premier = self.famille(self.engager())
+        self.absent(premier, date(2026, 11, 3))
+        varier(premier, 0)
         avant = compte()
-        for _ in range(18):
+        for n in range(1, 19):
             agent = self.famille(self.engager(self.eb))
+            varier(agent, n)
             AffiliationCNSS.objects.create(
                 agent=agent, numero=f"N {agent.pk}", date_affiliation=D2015
             )
             self.absent(agent, date(2026, 11, 3))
             self.finir(agent.conjoints.get(), date(2026, 10, 5), FinDependance.Motif.DECES)
         self.assertEqual(compte(), avant)
+        transmettre(NOV, self.attache, self.chef_bureau)
+        self.assertLessEqual(compte(), avant)
 
 
 class MigrationTests(Base):

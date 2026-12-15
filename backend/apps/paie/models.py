@@ -66,6 +66,7 @@ class RoleRubrique(models.TextChoices):
     INTERIM = "interim", "Prime d'intérim"
     HEURES_SUP = "heures_sup", "Heures supplémentaires"
     ABSENCE = "absence", "Retenue pour absence"
+    DECISION = "decision", "Retenue sur décision"  # variable items D19
     CNSS = "cnss", "CNSS"
     IPR = "ipr", "IPR"
     PRET = "pret", "Remboursement de prêt"
