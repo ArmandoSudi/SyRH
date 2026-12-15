@@ -1,0 +1,58 @@
+"""Demo months of pay (pay period plan 4.2): the two months before this one closed through the
+real circuit, and this one in progress. Refuses to run when DEBUG is off; does nothing once a
+month of pay exists, so running it twice changes nothing."""
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+
+from apps.paie import periodes
+from apps.paie.models import PeriodePaie
+from apps.validations import services
+
+COMPTES = ("demo.remuneration", "demo.chef-remuneration", "demo.direction")
+
+
+class Command(BaseCommand):
+    help = (
+        "Charge des mois de paie de démonstration. Développement uniquement : refuse de "
+        "s'exécuter quand DEBUG est désactivé. Demande create_demo_users et create_demo_agents."
+    )
+
+    def handle(self, *args, **options):
+        if not settings.DEBUG:
+            raise CommandError(
+                "Mois de paie de démonstration refusés : DEBUG est désactivé. "
+                "Cette commande est réservée au développement."
+            )
+        if PeriodePaie.objects.exists():
+            self.stdout.write(self.style.SUCCESS("Mois de paie de démonstration : 0 créés."))
+            return
+
+        comptes = {
+            user.username: user
+            for user in get_user_model().objects.filter(username__in=COMPTES, agent__isnull=False)
+        }
+        manquants = [nom for nom in COMPTES if nom not in comptes]
+        if manquants:
+            raise CommandError(
+                f"Comptes absents ou sans agent : {', '.join(manquants)}. Lancez d'abord "
+                "create_demo_users puis create_demo_agents."
+            )
+        auteur, chef, directeur = (comptes[nom] for nom in COMPTES)
+
+        mois = timezone.localdate().replace(day=1)
+        precedent = (mois - timedelta(days=1)).replace(day=1)
+        avant = (precedent - timedelta(days=1)).replace(day=1)
+        with transaction.atomic():
+            for clos in (avant, precedent):
+                periode = periodes.demarrer(periodes.ouvrir(clos, auteur), auteur)
+                operation = services.valider(periodes.soumettre(periode, auteur).operation, chef)
+                if operation.statut == services.S.A_APPROUVER:  # unless its rule is off
+                    services.valider(operation, directeur)
+            periodes.demarrer(periodes.ouvrir(mois, auteur), auteur)
+        self.stdout.write(self.style.SUCCESS("Mois de paie de démonstration : 3 créés."))

@@ -3,8 +3,8 @@
 Needs both dev servers running (backend on 8000, frontend on 5173), the demo data
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
-create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes) and
-Google Chrome.
+create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
+create_demo_periodes) and Google Chrome.
 From the repository root:
 
     uv run --no-project --with playwright python docs/capture_screenshots.py
@@ -128,8 +128,16 @@ with sync_playwright() as p:
     page.wait_for_load_state("networkidle")
     shot(page, "05-password")
 
-    # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
+    # --- Months of pay, read by the Direction RH (pay period, roadmap 6.3) -------------------
     page.goto(f"{BASE}/paie")
+    page.locator("[data-test=periodes] tbody tr", has_text="Clôturée").first.locator(
+        "[data-test=periode-voir]"
+    ).click()
+    page.locator("[data-test=periode-decision]").first.wait_for()
+    tall(page, "129-paie-periodes")
+
+    # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
+    page.locator("[data-test=tab-rubriques]").click()
     page.locator("[data-test=rubriques] tbody tr", has_text="SAL-BASE").wait_for()
     page.wait_for_load_state("networkidle")
     tall(page, "126-paie-rubriques")
@@ -153,6 +161,17 @@ with sync_playwright() as p:
         page.locator("[data-test=bareme-grades] input").first.wait_for()
         page.wait_for_load_state("networkidle")
         shot(page, "128-bareme-nouvelle-version")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    if not only or "130-paie-soumettre-cloture" in only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=periode-soumettre]").click()
+        page.locator("[data-test=periode-dialog]").wait_for()
+        shot(page, "130-paie-soumettre-cloture")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")

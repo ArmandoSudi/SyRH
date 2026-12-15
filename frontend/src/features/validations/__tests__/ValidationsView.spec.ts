@@ -79,6 +79,7 @@ async function mountView(component: object = ValidationsView) {
       { path: '/journaliers/:id', name: 'journaliers-fiche', component: { template: '<div />' } },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
       { path: '/paie', name: 'agents-absences-paie', component: { template: '<div />' } },
+      { path: '/paie-periodes', name: 'paie', component: { template: '<div />' } },
     ],
   })
   await router.push('/')
@@ -177,6 +178,35 @@ describe('ValidationsView', () => {
     await flushPromises()
     const dialog = document.querySelector('[data-test="validation-dialog"]')
     expect(dialog?.textContent).toContain('novembre 2026')
+  })
+
+  it('links a pay closing to its month for those who open Paie only', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'cloture_paie', agent: null, mois: '2026-11' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').element.tagName).toBe('SPAN')
+    wrapper.unmount()
+
+    signIn('accounts.access_paie')
+    wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').attributes('href')).toBe(
+      '/paie-periodes?mois=2026-11',
+    )
+  })
+
+  it('does not call a rejected month incomplete: it has no pieces', async () => {
+    const mois = { agent: null, mois: '2026-11', problemes: ['Soumettez depuis sa page.'] }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ ...mois, type_operation: 'cloture_paie', statut: 'rejetee' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.find('[data-test="validation-incomplet"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    vi.mocked(api.listOperations).mockResolvedValue([operation(mois)])
+    wrapper = await mountView()
+    expect(wrapper.find('[data-test="validation-incomplet"]').exists()).toBe(true)
   })
 
   it('hides Suivi outside the Direction RH', async () => {

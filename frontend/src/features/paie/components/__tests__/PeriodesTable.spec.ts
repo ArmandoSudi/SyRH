@@ -1,0 +1,262 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import ToastService from 'primevue/toastservice'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { useAuthStore } from '@/features/auth/stores/auth'
+import * as api from '@/features/paie/api/periodes'
+import type { PeriodePaieDetail } from '@/features/paie/api/periodes'
+import type { Decision } from '@/features/validations/api/validations'
+import { ApiError } from '@/shared/utils/http'
+
+import PeriodesTable from '../PeriodesTable.vue'
+
+vi.mock('@/features/paie/api/periodes')
+
+const EN_CIRCUIT = 'La clôture de ce mois est en cours de validation.'
+const PRECEDENT = "Le mois de décembre 2026 doit d'abord être clôturé."
+
+function decision(id: number, resultat: string, auteur: string, motif = ''): Decision {
+  return {
+    id,
+    etape: 'validation',
+    etape_libelle: 'Validation',
+    resultat: resultat.toLowerCase(),
+    resultat_libelle: resultat,
+    motif,
+    approbation_incluse: false,
+    auteur,
+    date_creation: '2026-12-10T09:00:00Z',
+  }
+}
+
+const NOVEMBRE: PeriodePaieDetail = {
+  id: 1,
+  mois: '2026-11',
+  etat: 'cloturee',
+  etat_libelle: 'Clôturée',
+  demarree_le: '2026-11-20T09:00:00Z',
+  demarree_par: 'Ilunga Rose',
+  cloture: {
+    statut: 'validee',
+    statut_libelle: 'Validée',
+    auteur: 'Ilunga Rose',
+    date_soumission: '2026-11-28T09:00:00Z',
+  },
+  cloturee_le: '2026-11-30T09:00:00Z',
+  blocage_demarrage: 'Le traitement de ce mois a déjà démarré.',
+  blocage_cloture: 'Ce mois de paie est clôturé : il ne peut plus être modifié.',
+  decisions: [decision(1, 'Soumise', 'Ilunga Rose'), decision(2, 'Approuvée', 'Mukendi Patrick')],
+}
+const DECEMBRE: PeriodePaieDetail = {
+  ...NOVEMBRE,
+  id: 2,
+  mois: '2026-12',
+  etat: 'en_cours',
+  etat_libelle: 'En cours',
+  cloture: null,
+  cloturee_le: null,
+  blocage_cloture: '',
+  decisions: [],
+}
+const SOUMIS: PeriodePaieDetail = {
+  ...DECEMBRE,
+  cloture: { ...NOVEMBRE.cloture!, statut: 'a_approuver', statut_libelle: 'À approuver' },
+  blocage_cloture: EN_CIRCUIT,
+}
+const REJETE: PeriodePaieDetail = {
+  ...DECEMBRE,
+  cloture: { ...NOVEMBRE.cloture!, statut: 'rejetee', statut_libelle: 'Rejetée' },
+  decisions: [
+    decision(3, 'Soumise', 'Ilunga Rose'),
+    decision(4, 'Rejetée', 'Kasa Jean', 'Le total ne correspond pas.'),
+  ],
+}
+const JANVIER: PeriodePaieDetail = {
+  ...DECEMBRE,
+  id: 3,
+  mois: '2027-01',
+  etat: 'ouverte',
+  etat_libelle: 'Ouverte',
+  demarree_le: null,
+  demarree_par: null,
+  blocage_demarrage: '',
+  blocage_cloture: "Le traitement de ce mois n'a pas démarré.",
+}
+
+const EDITEUR = ['paie.add_periodepaie', 'paie.change_periodepaie', 'paie.soumettre_cloture']
+
+function signIn(...permissions: string[]) {
+  useAuthStore().user = {
+    id: 1,
+    username: 'remuneration',
+    first_name: '',
+    last_name: '',
+    email: '',
+    groups: ['Rémunération'],
+    permissions: ['accounts.access_paie', ...permissions],
+    agent: null,
+    recoit_alertes: false,
+    resume_quotidien: true,
+  }
+}
+
+async function mountTable(periodes: PeriodePaieDetail[], url = '/paie') {
+  vi.mocked(api.fetchPeriodes).mockResolvedValue(periodes)
+  vi.mocked(api.fetchPeriode).mockImplementation(async (id) => periodes.find((p) => p.id === id)!)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/paie', component: { template: '<div />' } }],
+  })
+  await router.push(url)
+  const wrapper = mount(PeriodesTable, {
+    global: { plugins: [PrimeVue, ToastService, router], stubs: { teleport: true } },
+    attachTo: document.body,
+  })
+  await flushPromises()
+  return wrapper
+}
+
+type Wrapper = Awaited<ReturnType<typeof mountTable>>
+
+const boutons = (wrapper: Wrapper) =>
+  ['ouvrir', 'demarrer', 'soumettre'].filter((nom) =>
+    wrapper.find(`[data-test="periode-${nom}"]`).exists(),
+  )
+
+async function confirmer(wrapper: Wrapper, nom: string) {
+  await wrapper.get(`[data-test="periode-${nom}"]`).trigger('click')
+  await flushPromises()
+  await wrapper.get('[data-test="periode-dialog"] form').trigger('submit')
+  await flushPromises()
+}
+
+describe('Paie › Périodes', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.resetAllMocks()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn<() => Partial<MediaQueryList>>(() => ({
+        matches: false,
+        addEventListener: vi.fn<MediaQueryList['addEventListener']>(),
+        removeEventListener: vi.fn<MediaQueryList['removeEventListener']>(),
+      })),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('lists the months with their state and where the closing waits', async () => {
+    signIn()
+    const wrapper = await mountTable([SOUMIS, NOVEMBRE])
+    const rows = wrapper.findAll('[data-test="periodes"] tbody tr').map((tr) => tr.text())
+    expect(rows[0]).toContain('décembre 2026')
+    expect(rows[0]).toContain('En cours')
+    expect(rows[0]).toContain('À approuver')
+    expect(rows[1]).toContain('Clôturée')
+    expect(rows[1]).toContain('le 30/11/2026')
+    expect(wrapper.get('[data-test="periode-note"]').text()).toBe(EN_CIRCUIT)
+  })
+
+  it('shows the rejection reason, and opens the month of the address', async () => {
+    signIn()
+    const wrapper = await mountTable([JANVIER, REJETE], '/paie?mois=2026-12')
+    expect(wrapper.get('[data-test="periode-mois"]').text()).toBe('décembre 2026')
+    const decisions = wrapper.findAll('[data-test="periode-decision"]').map((li) => li.text())
+    expect(decisions[1]).toContain('Clôture rejetée par Kasa Jean')
+    expect(decisions[1]).toContain('Le total ne correspond pas.')
+  })
+
+  it('offers each action in the state that allows it only', async () => {
+    signIn(...EDITEUR)
+    const cas: [PeriodePaieDetail[], string[]][] = [
+      [[], ['ouvrir']],
+      [[DECEMBRE], ['ouvrir', 'soumettre']],
+      [[REJETE], ['ouvrir', 'soumettre']],
+      [[SOUMIS], ['ouvrir']],
+      [[NOVEMBRE], ['ouvrir']],
+      [[JANVIER], ['demarrer']],
+      [[{ ...JANVIER, blocage_demarrage: PRECEDENT }], []],
+    ]
+    for (const [periodes, attendus] of cas) {
+      const wrapper = await mountTable(periodes)
+      expect(boutons(wrapper)).toEqual(attendus)
+      wrapper.unmount()
+    }
+  })
+
+  it('offers no action without the rights', async () => {
+    signIn()
+    for (const periodes of [[], [DECEMBRE], [JANVIER]]) {
+      const wrapper = await mountTable(periodes)
+      expect(boutons(wrapper)).toEqual([])
+      wrapper.unmount()
+    }
+  })
+
+  it('opens the month after the last', async () => {
+    signIn(...EDITEUR)
+    vi.mocked(api.ouvrirPeriode).mockResolvedValue(JANVIER)
+    const wrapper = await mountTable([DECEMBRE])
+    await wrapper.get('[data-test="periode-ouvrir"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="periode-dialog"]').text()).toContain('janvier 2027')
+    expect(wrapper.find('[data-test="periode-premier"]').exists()).toBe(false)
+    await wrapper.get('[data-test="periode-dialog"] form').trigger('submit')
+    await flushPromises()
+    expect(api.ouvrirPeriode).toHaveBeenCalledWith('2027-01')
+    expect(wrapper.get('[data-test="periode-mois"]').text()).toBe('janvier 2027')
+  })
+
+  it('lets the first month be chosen', async () => {
+    signIn(...EDITEUR)
+    vi.mocked(api.ouvrirPeriode).mockResolvedValue(JANVIER)
+    const wrapper = await mountTable([])
+    await wrapper.get('[data-test="periode-ouvrir"]').trigger('click')
+    await flushPromises()
+    wrapper
+      .get('[data-test="periode-premier"]')
+      .findComponent({ name: 'DatePicker' })
+      .vm.$emit('update:modelValue', new Date(2027, 0, 1))
+    await flushPromises()
+    await wrapper.get('[data-test="periode-dialog"] form').trigger('submit')
+    await flushPromises()
+    expect(api.ouvrirPeriode).toHaveBeenCalledWith('2027-01')
+  })
+
+  it('starts a month, and submits the closing after a confirmation naming it', async () => {
+    signIn(...EDITEUR)
+    vi.mocked(api.demarrerPeriode).mockResolvedValue({ ...DECEMBRE, id: 3, mois: '2027-01' })
+    let wrapper = await mountTable([JANVIER])
+    await confirmer(wrapper, 'demarrer')
+    expect(api.demarrerPeriode).toHaveBeenCalledWith(3)
+    wrapper.unmount()
+
+    vi.mocked(api.soumettreCloture).mockResolvedValue(SOUMIS)
+    wrapper = await mountTable([DECEMBRE])
+    await wrapper.get('[data-test="periode-soumettre"]').trigger('click')
+    await flushPromises()
+    expect(api.soumettreCloture).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="periode-dialog"]').text()).toContain('décembre 2026')
+    await wrapper.get('[data-test="periode-dialog"] form').trigger('submit')
+    await flushPromises()
+    expect(api.soumettreCloture).toHaveBeenCalledWith(2)
+    expect(boutons(wrapper)).not.toContain('soumettre')
+  })
+
+  it("shows the server's refusal in the dialog, which stays open", async () => {
+    signIn(...EDITEUR)
+    vi.mocked(api.soumettreCloture).mockRejectedValue(
+      new ApiError(400, 'API responded 400', { non_field_errors: [EN_CIRCUIT] }),
+    )
+    const wrapper = await mountTable([DECEMBRE])
+    await confirmer(wrapper, 'soumettre')
+    expect(wrapper.get('[data-test="periode-refus"]').text()).toContain(EN_CIRCUIT)
+  })
+})

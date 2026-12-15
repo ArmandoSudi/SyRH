@@ -41,6 +41,7 @@ class TypeOperation(models.TextChoices):
     JOURNALIER = "journalier", "Engagement d'un journalier"  # day labourers D4
     CHANGEMENT_JOURNALIER = "changement_journalier", "Prolongation ou fin d'engagement"  # D5
     RELEVE_JOURNALIERS = "releve_journaliers", "Relevé des journaliers"  # D11
+    CLOTURE_PAIE = "cloture_paie", "Clôture de la paie"  # pay period D5
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -71,8 +72,12 @@ JOURNALIERS = (TypeOperation.JOURNALIER, TypeOperation.CHANGEMENT_JOURNALIER)
 # The month's statements, submitted from their page with fresh figures (days of absence for pay
 # D9, day labourers D12).
 RELEVES = (TypeOperation.RELEVE_ABSENCES, TypeOperation.RELEVE_JOURNALIERS)
+# Closing a month of pay (pay period D5).
+CLOTURES_PAIE = (TypeOperation.CLOTURE_PAIE,)
+# Submitted from their own page, never from « Validations ».
+DEPUIS_LEUR_PAGE = (*RELEVES, *CLOTURES_PAIE)
 # About a month, an intern or a day labourer, not an agent.
-SANS_AGENT = (*RELEVES, *STAGES, *JOURNALIERS)
+SANS_AGENT = (*DEPUIS_LEUR_PAGE, *STAGES, *JOURNALIERS)
 
 
 class StatutOperation(models.TextChoices):

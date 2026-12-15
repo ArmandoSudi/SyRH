@@ -1,0 +1,142 @@
+"""The months of pay: opening, starting, submitting for closing, and the lock later phases use
+(pay period D3 to D9, specs/2026-12-15-pay-period).
+
+A month is closed when its closing's operation is validated, so nothing here closes one: the
+circuit does. Refusals are French ValidationErrors, keyed by field when there is one.
+"""
+
+from datetime import date
+
+from django.core.exceptions import ValidationError
+from django.db import connection, transaction
+from django.utils import timezone
+
+from apps.agents.jours_paie import mois_suivant
+from apps.agents.releves import du_mois
+from apps.validations import services
+from apps.validations.models import EN_COURS, Operation, StatutOperation, TypeOperation
+
+from .models import (
+    PERIODE_CLOTUREE,
+    PERIODE_EXISTE,
+    PERIODE_PREMIER_JOUR,
+    CloturePaie,
+    EtatPeriode,
+    PeriodePaie,
+)
+
+VERROU = 0x53795248_0603  # pg_advisory_xact_lock key: "SyRH" + 6.3
+
+MOIS_SUIVANT = "Le prochain mois à ouvrir est celui {mois}."
+DEJA_OUVERTE = "Le mois {mois} est déjà ouvert et son traitement n'a pas démarré."
+DEJA_DEMARREE = "Le traitement de ce mois a déjà démarré."
+PRECEDENT_NON_CLOS = "Le mois {mois} doit d'abord être clôturé."
+NON_DEMARREE = "Le traitement de ce mois n'a pas démarré."
+EN_CIRCUIT = "La clôture de ce mois est en cours de validation."
+REJETEE = "Cette demande rejetée est conservée : soumettez la clôture depuis « Paie › Périodes »."
+
+
+def _un_a_la_fois() -> None:
+    """Opening and starting look at the other months: one at a time."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU])
+
+
+def _verrouiller(periode: PeriodePaie) -> PeriodePaie:
+    """The period read again under its lock; its closing is then read after the lock."""
+    return PeriodePaie.objects.select_for_update().get(pk=periode.pk)
+
+
+def prochain_mois() -> date | None:
+    """The only month that can be opened next; None when any can, before the first (D3)."""
+    dernier = PeriodePaie.objects.order_by("-mois").first()
+    return mois_suivant(dernier.mois) if dernier else None
+
+
+@transaction.atomic
+def ouvrir(mois: date, auteur) -> PeriodePaie:
+    _un_a_la_fois()
+    if mois.day != 1:
+        raise ValidationError({"mois": [PERIODE_PREMIER_JOUR]})
+    if PeriodePaie.objects.filter(mois=mois).exists():
+        raise ValidationError({"mois": [PERIODE_EXISTE]})
+    attendu = prochain_mois()
+    if attendu is not None and mois != attendu:
+        raise ValidationError({"mois": [MOIS_SUIVANT.format(mois=du_mois(attendu))]})
+    ouverte = PeriodePaie.objects.filter(demarree_le=None).first()
+    if ouverte is not None:
+        raise ValidationError({"mois": [DEJA_OUVERTE.format(mois=du_mois(ouverte.mois))]})
+    return PeriodePaie.objects.create(mois=mois, cree_par=auteur, modifie_par=auteur)
+
+
+def blocage_demarrage(periode: PeriodePaie, precedente: PeriodePaie | None) -> str:
+    """Why the month's work cannot start now; empty when it can (D4)."""
+    if periode.demarree_le is not None:
+        return DEJA_DEMARREE
+    if precedente is not None and precedente.etat != EtatPeriode.CLOTUREE:
+        return PRECEDENT_NON_CLOS.format(mois=du_mois(precedente.mois))
+    return ""
+
+
+@transaction.atomic
+def demarrer(periode: PeriodePaie, auteur) -> PeriodePaie:
+    _un_a_la_fois()
+    periode = _verrouiller(periode)
+    precedente = PeriodePaie.objects.filter(mois__lt=periode.mois).order_by("-mois").first()
+    motif = blocage_demarrage(periode, precedente)
+    if motif:
+        raise ValidationError(motif)
+    periode.demarree_le = timezone.now()
+    periode.modifie_par = auteur
+    periode.save()
+    return periode
+
+
+def blocage(periode: PeriodePaie) -> str:
+    """Why the month takes no change and no closing request; empty when it does (D7, D9)."""
+    if periode.etat == EtatPeriode.CLOTUREE:
+        return PERIODE_CLOTUREE
+    if periode.etat == EtatPeriode.OUVERTE:
+        return NON_DEMARREE
+    cloture = periode.cloture
+    if cloture is not None and cloture.operation.statut in EN_COURS:
+        return EN_CIRCUIT
+    return ""
+
+
+def verifier_modifiable(periode: PeriodePaie) -> PeriodePaie:
+    """Call it, in a transaction, before writing anything that belongs to the month (D9): it holds
+    the period's lock, so the closing cannot be submitted before that transaction ends."""
+    periode = _verrouiller(periode)
+    motif = blocage(periode)
+    if motif:
+        raise ValidationError(motif)
+    return periode
+
+
+@transaction.atomic
+def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
+    """Send the month's closing to the author's superior (D5, D6)."""
+    periode = verifier_modifiable(periode)
+    rejetee = periode.cloture
+    if rejetee is not None:
+        rejetee.remplace = True
+        rejetee.modifie_par = auteur
+        rejetee.save(update_fields=["remplace"])
+    qui = {"cree_par": auteur, "modifie_par": auteur}
+    operation = Operation.objects.create(
+        type_operation=TypeOperation.CLOTURE_PAIE, auteur=auteur, **qui
+    )
+    cloture = CloturePaie.objects.create(periode=periode, operation=operation, **qui)
+    cloture.operation = services.soumettre(operation, auteur)
+    return cloture
+
+
+def verifier_cloture(operation: Operation) -> list[str]:
+    """What stops a closing at its submission, validation and approval (D7)."""
+    if operation.type_operation != TypeOperation.CLOTURE_PAIE:
+        return []
+    if operation.statut == StatutOperation.REJETEE:
+        return [REJETEE]
+    periode = operation.cloture_paie.periode
+    return [] if periode.demarree_le else [NON_DEMARREE]

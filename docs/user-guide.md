@@ -1799,7 +1799,8 @@ The directeur sees the entries to approve in the same tab, with **Approuver**.
 
 In **Référentiels → Circuits de validation**, the Direction RH chooses, for each type of entry,
 whether the directeur must approve it after the superior. Everyone can read it. A change applies
-to the entries submitted afterwards. At first, the hiring and the promotion need it.
+to the entries submitted afterwards. At first, the hiring, the promotion, the sanction, the exit
+and the closing of the pay need it.
 
 ![The approval rule of each type of entry](./screenshots/43-circuits-validation.png)
 
@@ -1906,8 +1907,41 @@ recorded in the audit log.
 ## 10. Pay (Paie)
 
 The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
-compute the monthly pay; for now it holds the **pay items** (rubriques de paie) the payslip is
-made of, and their **scales** (barèmes): the amounts and rates each item takes, by date.
+compute the monthly pay; for now it holds the **months of pay** (périodes), from their opening to
+their closing, the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
+(barèmes): the amounts and rates each item takes, by date.
+
+### Months of pay (Périodes)
+
+The **Périodes** tab lists the months of pay, newest first. A month is:
+
+- **Ouverte**: it exists, and work on its pay has not started;
+- **En cours**: Rémunération works on it, or its closing waits for validation;
+- **Clôturée**: its closing is approved, and nothing in it changes any more.
+
+**Voir** shows a month's history: who started it, submitted, validated, rejected or approved its
+closing, when, and the reason of a rejection.
+
+![A closed month and its history](./screenshots/129-paie-periodes.png)
+
+**From opening to closing (Rémunération).**
+
+1. **Ouvrir un mois** opens the month after the last one. Only the very first month is chosen: the
+   first one paid with SyRH. One month at a time can be **Ouverte**.
+2. **Démarrer le traitement** starts the work, once the month before is closed. The next month can
+   be opened while the current one waits for validation, but not started.
+3. **Soumettre la clôture** sends the month to the validation circuit, after a confirmation. The
+   month is then locked.
+
+![Submitting the closing of a month](./screenshots/130-paie-soumettre-cloture.png)
+
+The Chef de service — Rémunération validates the closing in **Validations**, then the directeur
+approves it for the Direction RH, which closes the month. A rejection, with its reason, makes the
+month editable again: correct it, then submit it again from **Périodes**. The account that submits
+must be linked to an agent, as for every entry to validate.
+
+A closed month cannot be reopened by anyone: a correction goes through the next month. SyRH does
+not compute the pay yet, so closing a month does not check any amount.
 
 ### Pay items (Rubriques)
 

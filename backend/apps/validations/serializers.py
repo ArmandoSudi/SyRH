@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from . import circuit
-from .models import EN_COURS, RELEVES, Decision, Operation, RegleApprobation
+from .models import DEPUIS_LEUR_PAGE, EN_COURS, Decision, Operation, RegleApprobation
 from .models import StatutOperation as S
 
 
@@ -69,7 +69,11 @@ class OperationSerializer(serializers.ModelSerializer):
         return {"id": agent.pk, "matricule": agent.matricule, "nom": nom_agent(agent)}
 
     def get_mois(self, operation) -> str | None:
-        """The month of an absence statement, which has no agent (days of absence for pay D8)."""
+        """The month of a statement or of a pay closing, which have no agent (days of absence for
+        pay D8, pay period D13)."""
+        cloture = getattr(operation, "cloture_paie", None)
+        if cloture is not None:
+            return cloture.periode.mois.strftime("%Y-%m")
         releve = getattr(operation, "releve_absences", None) or getattr(
             operation, "releve_journaliers", None
         )
@@ -140,7 +144,7 @@ class OperationSerializer(serializers.ModelSerializer):
             and operation.auteur_id == request.user.pk
             and operation.statut in (S.BROUILLON, S.REJETEE)
             # A statement is submitted from its page, with fresh figures (D9).
-            and operation.type_operation not in RELEVES
+            and operation.type_operation not in DEPUIS_LEUR_PAGE
         )
 
 

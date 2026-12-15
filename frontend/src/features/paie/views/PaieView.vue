@@ -7,11 +7,13 @@ import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 
 import BaremesTable from '@/features/paie/components/BaremesTable.vue'
+import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
 import RubriquesTable from '@/features/paie/components/RubriquesTable.vue'
 
-// One tab per pay table: the items, then their scales (pay items D10, pay scales D10).
+// The months of pay, then one tab per pay table: the items and their scales (pay period D10, pay
+// items D10, pay scales D10).
 
-const onglet = ref('rubriques')
+const onglet = ref('periodes')
 </script>
 
 <template>
@@ -25,10 +27,14 @@ const onglet = ref('rubriques')
 
     <Tabs v-model:value="onglet" lazy>
       <TabList>
+        <Tab value="periodes" data-test="tab-periodes">Périodes</Tab>
         <Tab value="rubriques" data-test="tab-rubriques">Rubriques</Tab>
         <Tab value="baremes" data-test="tab-baremes">Barèmes</Tab>
       </TabList>
       <TabPanels class="panels">
+        <TabPanel value="periodes">
+          <PeriodesTable />
+        </TabPanel>
         <TabPanel value="rubriques">
           <RubriquesTable />
         </TabPanel>

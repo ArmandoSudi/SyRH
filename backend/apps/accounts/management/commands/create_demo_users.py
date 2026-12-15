@@ -23,6 +23,9 @@ COMPTES_AGENTS = {
     # Service Administration du personnel (wife): an assistant and the chef de service.
     "demo.personnel": "ARPTC/0007/2015",
     "demo.chef-personnel": "ARPTC/0015/2017",
+    # Service Rémunération (pay period): an accountant of its bureau and the chef de service.
+    "demo.remuneration": "ARPTC/0011/2022",
+    "demo.chef-remuneration": "ARPTC/0017/2016",
 }
 
 

@@ -37,6 +37,13 @@ const RUBRIQUES: RubriquePaie[] = [
   },
 ] // prettier-ignore
 
+// PrimeVue's tabs ask for it on a timer, which may fire after a test has removed its stubs.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1,
@@ -58,6 +65,8 @@ async function mountView() {
     attachTo: document.body,
   })
   await flushPromises()
+  await wrapper.get('[data-test="tab-rubriques"]').trigger('click')
+  await flushPromises()
   return wrapper
 }
 
@@ -67,6 +76,10 @@ function codes(wrapper: Awaited<ReturnType<typeof mountView>>) {
     .map((tr) => tr.find('td').text())
     .filter(Boolean)
 }
+
+vi.mock('@/features/paie/components/PeriodesTable.vue', () => ({
+  default: { template: '<div />' },
+}))
 
 describe('Paie › Rubriques', () => {
   beforeEach(() => {
