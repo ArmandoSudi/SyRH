@@ -1,6 +1,6 @@
-"""Base salary, transport, absence deduction, seniority bonus, housing and family allowances. See
-specs/2026-12-15-base-salary, 2026-12-15-seniority-bonus, 2026-12-15-housing-transport and
-2026-12-15-family-allowances.
+"""Base salary, transport, absence deduction, seniority bonus, housing, family allowances and
+deductions. See specs/2026-12-15-base-salary, 2026-12-15-seniority-bonus,
+2026-12-15-housing-transport, 2026-12-15-family-allowances and 2026-12-15-deductions.
 
 The expected amounts of CasTests, AncienneteTests, LogementTransportTests, FamilleTests and
 ScolariteTests are the hand-worked ones of validation.md, written as they are there and
@@ -27,6 +27,7 @@ from apps.agents.durees import anciennete_au
 from apps.agents.jours_paie import decompte
 from apps.agents.models import (
     Absence,
+    AffiliationCNSS,
     Agent,
     Classement,
     Conjoint,
@@ -94,6 +95,7 @@ class Base(Hierarchie):
         cls.bareme("TRA", a="130", b="100")
         cls.bareme("ANC", a="6.50", b="10")
         cls.bareme("LOG", a="260", b="300")
+        cls.taux("IPR", tranches=[("400", "10"), ("800", "12"), (None, "15")])
         if not Parametre.objects.filter(cle=Cle.AGE_LIMITE_ENFANT).exists():
             Parametre.objects.create(cle=Cle.AGE_LIMITE_ENFANT, valeur=25, date_ouverture=D2015)
         cls.injustifiee = TypeAbsence.objects.create(
@@ -111,6 +113,13 @@ class Base(Hierarchie):
     def bareme(cls, code, jour=D2015, *, a, b) -> Bareme:
         montants = [{"grade": cls.a.pk, "montant": a}, {"grade": cls.b.pk, "montant": b}]
         return enregistrer(rubrique(code), {"date_effet": jour, "montants": montants}, None)
+
+    @classmethod
+    def taux(cls, code, taux=None, jour=D2015, tranches=()) -> Bareme:
+        lignes = [{"plafond": plafond, "taux": t} for plafond, t in tranches]
+        return enregistrer(
+            rubrique(code), {"date_effet": jour, "taux": taux, "tranches": lignes}, None
+        )
 
     def engager(self, ech=None, debut=D2015, fin=None) -> Agent:
         agent = self.agent("Paye")
@@ -190,7 +199,17 @@ class Base(Hierarchie):
     DECISION = {"reference_decision": "DEC/1", "date_decision": date(2026, 10, 1)}
 
     def un(self, agent, mois=NOV):
-        return next((p for p in calculer(mois) if p.agent == agent), None)
+        """Every month computed by these tests keeps the rule of the net pay (deductions B6)."""
+        trouve = None
+        for p in calculer(mois):
+            if not p.problemes:
+                retenues = p.retenue + sum(c.montant for c in p.retenues)
+                self.assertEqual(p.net, p.total_brut + p.logement + p.transport - retenues)
+                self.assertGreaterEqual(p.net, 0)
+                self.assertGreaterEqual(p.base_cotisations, 0)
+            if p.agent == agent:
+                trouve = p
+        return trouve
 
 
 class CasTests(Base):
@@ -727,6 +746,178 @@ class ScolariteTests(Base):
         self.assertEqual(self.un(parent).problemes, ["Aucun classement au 02/11/2026."])
 
 
+class RetenuesTests(Base):
+    """Deductions: N1 to N14, B4, B5."""
+
+    N16 = date(2026, 11, 16)
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.taux("CNSS-P", "13")
+
+    def engager(self, ech=None, debut=date(2026, 6, 1), fin=None, affilie=True) -> Agent:
+        agent = super().engager(ech, debut, fin)
+        if affilie:
+            self.affilier(agent)
+        return agent
+
+    def affilier(self, agent, jour=date(2020, 1, 1)) -> AffiliationCNSS:
+        return AffiliationCNSS.objects.create(
+            agent=agent, numero=f"N {agent.pk}", date_affiliation=jour
+        )
+
+    def verifier(self, agent, mois, base, cnss, ipr, syndicat, retenues, net):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual([c.rubrique.code for c in p.retenues], ["CNSS", "IPR", "SYN"])
+        self.assertEqual(
+            [str(v) for v in (p.base_cotisations, *(c.montant for c in p.retenues),
+                              p.total_retenues, p.net)],
+            [base, cnss, ipr, syndicat, retenues, net],
+        )  # fmt: skip
+        return p
+
+    def patronale(self, p) -> str:
+        return str(p.patronales[0].montant)
+
+    def test_n1_n2_a_full_month(self):
+        p = self.verifier(
+            self.engager(), NOV, "780.00", "39.00", "93.60", "15.60", "148.20", "1021.80"
+        )
+        self.assertEqual(self.patronale(p), "101.40")
+        self.verifier(
+            self.engager(self.eb), NOV, "1000.00", "50.00", "150.00", "20.00", "220.00", "1180.00"
+        )
+
+    def test_n3_affiliation_pending(self):
+        agent = self.engager(affilie=False)
+        p = self.verifier(agent, NOV, "780.00", "0.00", "93.60", "15.60", "109.20", "1060.80")
+        self.assertEqual((p.numero_cnss, p.retenues[0].en_attente), ("", True))
+        self.assertEqual(self.patronale(p), "101.40")
+
+    def test_n4_three_unjustified_days(self):
+        agent = self.engager()
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        p = self.verifier(agent, NOV, "690.00", "34.50", "82.80", "13.80", "236.10", "933.90")
+        self.assertEqual(self.patronale(p), "89.70")
+
+    def test_n5_unjustified_all_month(self):
+        agent = self.engager()
+        self.absent(agent, NOV, date(2026, 11, 30))
+        self.verifier(agent, NOV, "0.00", "0.00", "0.00", "0.00", "910.00", "260.00")
+
+    def test_n6_hired_in_the_month(self):
+        agent = self.engager(debut=date(2027, 2, 15))
+        self.verifier(agent, FEV, "420.00", "21.00", "50.40", "8.40", "79.80", "550.20")
+
+    def test_n7_gone_in_the_month(self):
+        agent = self.engager()
+        self.sortir(agent, date(2026, 11, 10))
+        self.verifier(agent, NOV, "270.00", "13.50", "27.00", "5.40", "45.90", "359.10")
+
+    def test_n8_n11_promoted_then_absent(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, self.N16)
+        self.verifier(agent, NOV, "898.46", "44.92", "134.77", "17.97", "197.66", "1096.19")
+        self.absent(agent, date(2026, 11, 17), date(2026, 11, 18))
+        self.verifier(agent, NOV, "821.54", "41.08", "123.23", "16.43", "265.36", "1028.49")
+
+    def test_n9_sickness_leaves_the_base_whole(self):
+        agent = self.engager()
+        self.absent(agent, date(2026, 11, 2), date(2026, 11, 6), self.maladie)
+        self.verifier(agent, NOV, "780.00", "39.00", "93.60", "15.60", "148.20", "996.80")
+
+    def test_n10_the_allowances_are_not_in_the_base(self):
+        agent = self.famille(self.engager())
+        self.verifier(agent, NOV, "780.00", "39.00", "93.60", "15.60", "148.20", "1091.80")
+
+    def test_n12_the_limits_of_the_brackets(self):
+        agent = self.engager()
+        version = rubrique("SAL-BASE").baremes.get()
+        for salaire, ipr in (("400.00", "40.00"), ("400.01", "48.00"),
+                             ("800.00", "96.00"), ("800.01", "120.00")):  # fmt: skip
+            montants = [{"grade": self.a.pk, "montant": salaire},
+                        {"grade": self.b.pk, "montant": "1000"}]  # fmt: skip
+            donnees = {"date_effet": D2015, "montants": montants}
+            enregistrer(rubrique("SAL-BASE"), donnees, None, version)
+            with self.subTest(salaire=salaire):
+                self.assertEqual(str(self.un(agent).retenues[1].montant), ipr)
+
+    def test_n13_the_start_of_the_affiliation(self):
+        le_premier, le_deux = (self.engager(affilie=False) for _ in range(2))
+        self.affilier(le_premier, NOV)
+        self.affilier(le_deux, date(2026, 11, 2))
+        self.assertEqual(str(self.un(le_premier).retenues[0].montant), "39.00")
+        self.assertEqual(str(self.un(le_deux).retenues[0].montant), "0.00")
+        self.assertEqual(str(self.un(le_deux, DEC).retenues[0].montant), "39.00")
+
+    def test_n14_a_new_rate_in_the_month(self):
+        agent = self.engager()
+        self.taux("CNSS", "6", self.N16)
+        self.assertEqual(len(self.un(agent).periodes), 1)
+        self.assertEqual(str(self.un(agent).retenues[0].montant), "39.00")
+        self.assertEqual(str(self.un(agent, DEC).retenues[0].montant), "46.80")
+
+    def ajouter(self, code, base, ordre, jour=D2015) -> RubriquePaie:
+        item = RubriquePaie.objects.create(
+            code=code, libelle=code, nature="retenue", mode_calcul="taux_base", base=base,
+            ordre=ordre, date_ouverture=jour,
+        )  # fmt: skip
+        self.taux(code, "1", jour)
+        return item
+
+    def test_an_added_deduction(self):
+        """B4: on the gross total less the unpaid absence, in the order of the items."""
+        agent = self.famille(self.engager())
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        item = self.ajouter("MUT", "brut", 15)
+        self.ajouter("TARD", "salaire_base", 16, self.N16)
+        p = self.un(agent)
+        self.assertEqual(
+            [(c.rubrique.code, str(c.base), str(c.montant)) for c in p.retenues],
+            [("CNSS", "690.00", "34.50"), ("MUT", "760.00", "7.60"), ("IPR", "690.00", "82.80"),
+             ("SYN", "690.00", "13.80")],
+        )  # fmt: skip
+        self.assertEqual(
+            [c.rubrique.code for c in self.un(agent, DEC).retenues],
+            ["CNSS", "MUT", "TARD", "IPR", "SYN"],
+        )
+        item.date_fermeture = NOV
+        item.save()
+        self.assertEqual(len(self.un(agent).retenues), 3)
+
+    def test_what_is_missing(self):
+        """B5."""
+        agent = self.engager()
+        rubrique("CNSS-P").baremes.all()._raw_delete("default")
+        p = self.verifier(agent, NOV, "780.00", "39.00", "93.60", "15.60", "148.20", "1021.80")
+        self.assertEqual((p.patronales[0].taux, p.patronales[0].montant), (None, None))
+        rubrique("IPR").baremes.get().tranches.all()._raw_delete("default")
+        for code in ("SYN", "CNSS", "IPR"):
+            rubrique(code).baremes.all()._raw_delete("default")
+        p = self.un(agent)
+        self.assertEqual(
+            p.problemes,
+            [
+                "Pas de taux « Cotisation CNSS » au 01/11/2026.",
+                "Pas de tranches « Impôt professionnel sur les rémunérations » au 01/11/2026.",
+                "Pas de taux « Cotisation syndicale » au 01/11/2026.",
+            ],
+        )
+        self.assertEqual((p.net, p.total_retenues, p.base_cotisations, p.retenues),
+                         (None, None, None, []))  # fmt: skip
+        for code in ("SYN", "CNSS", "IPR"):
+            item = rubrique(code)
+            item.date_fermeture = NOV
+            item.save()
+        self.assertEqual(
+            self.un(agent).problemes,
+            ["Aucune rubrique ouverte ne tient le rôle « CNSS » au 01/11/2026.",
+             "Aucune rubrique ouverte ne tient le rôle « IPR » au 01/11/2026."],
+        )  # fmt: skip
+
+
 class ServiceTests(Base):
     """B1, B2: the same rule as Agent.statut_au()."""
 
@@ -911,6 +1102,9 @@ class RequetesTests(Base):
         avant = compte()
         for _ in range(18):
             agent = self.famille(self.engager(self.eb))
+            AffiliationCNSS.objects.create(
+                agent=agent, numero=f"N {agent.pk}", date_affiliation=D2015
+            )
             self.absent(agent, date(2026, 11, 3))
             self.finir(agent.conjoints.get(), date(2026, 10, 5), FinDependance.Motif.DECES)
         self.assertEqual(compte(), avant)
