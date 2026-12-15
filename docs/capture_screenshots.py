@@ -4,7 +4,7 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
-create_demo_periodes) and Google Chrome.
+create_demo_periodes, create_demo_calcul) and Google Chrome.
 From the repository root:
 
     uv run --no-project --with playwright python docs/capture_screenshots.py
@@ -135,6 +135,17 @@ with sync_playwright() as p:
     ).click()
     page.locator("[data-test=periode-decision]").first.wait_for()
     tall(page, "129-paie-periodes")
+
+    # --- The month's calculation (base salary, roadmap 6.4) ----------------------------------
+    page.locator("[data-test=tab-calcul]").click()
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Lukusa")
+    row.wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "131-paie-calcul")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-periode]").first.wait_for()
+    shot(page, "132-paie-calcul-agent")
+    page.keyboard.press("Escape")
 
     # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
     page.locator("[data-test=tab-rubriques]").click()

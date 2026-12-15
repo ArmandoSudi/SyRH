@@ -300,6 +300,7 @@ const TOTAUX = [
   justify-content: flex-end;
 }
 
+.calcul :deep(.droite .p-tag),
 .calcul :deep(.droite .sy-num) {
   white-space: nowrap;
 }

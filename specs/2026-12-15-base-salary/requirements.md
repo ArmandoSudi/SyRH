@@ -112,14 +112,26 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 
 None of these blocks the phase; each is one rule in one place.
 
-- **Days due for a partial month (D3).** Days out of service are deducted, as absences are. In a
+- **Days due for a partial month (D3, `Q44`).** Days out of service are deducted, as absences are. In a
   month of 24 counted days, an agent who serves 12 is due 14, not 12.
-- **The base of CNSS, IPR and union dues** when days are deducted: the base salary before or after
+- **The base of CNSS, IPR and union dues** (`Q45`) when days are deducted: the base salary before or after
   the absence deduction? To settle for 6.8.
-- **A mise à pied**: is it unpaid? Today it changes no status (sanctions D10) and no pay. To settle
+- **A mise à pied** (`Q46`): is it unpaid? Today it changes no status (sanctions D10) and no pay. To settle
   for 6.9.
 - **`Q8`**: the extent of the deduction during sick leave. To settle for 6.6.
 
 ## Findings
 
-Filled in during the work.
+- **The days in service already existed** in the attendance report (5.7). They moved to
+  `agents/service.py`, so the two pages cannot disagree.
+- **Agents on a closed grade.** A demo agent still holds the AT2 of the 2015 grid, closed in 2025,
+  so the scales have no amount for that grade and the agent is « À compléter ». Real agents may be
+  in the same case after a change of grid: the filter lists them.
+- **The monthly statement and a partial month.** For an agent in service only part of the month
+  and absent on all of it, the statement counts the days of the whole month (5.5 D4) while the pay
+  counts the agent's own days due (D5). Phase 6.9 must keep the second when it reads the
+  statements.
+- **Multiplied before divided.** 780 / 26 × 26 is exact in any order, but 100 / 26 × 26 is not:
+  the monthly amount is multiplied by the days first, then divided by 26, and rounded once.
+- **Demo agents.** `create_demo_calcul` adds three: a hire, an exit, and a promotion with two days
+  of unjustified absence.

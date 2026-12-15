@@ -130,6 +130,17 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : roadmap 5.10.
   - Hypothèse en attendant : l'Administration du personnel, comme pour les stagiaires et les
     journaliers, validée par le supérieur de l'auteur.
+- [ ] **Q44 — Mois incomplet.** Pour un agent engagé, sorti ou suspendu en cours de mois, retire-t-on
+  de 26 ses jours hors service, ou paie-t-on ses jours de service ? Dans un mois de 24 jours
+  ouvrables, 12 jours de service donnent 14 jours dans le premier cas et 12 dans le second.
+  - Concerne : REM-25, roadmap 6.4.
+  - Hypothèse en attendant : les jours hors service sont retirés de 26, comme les absences.
+- [ ] **Q45 — Base des retenues en cas d'absence.** La CNSS, l'IPR et la cotisation syndicale se
+  calculent-ils sur le salaire de base avant ou après la retenue pour absence ?
+  - Concerne : REM-03, roadmap 6.8.
+- [ ] **Q46 — Mise à pied.** Les jours de mise à pied sont-ils payés ?
+  - Concerne : roadmap 6.9.
+  - État du SIRH (15 décembre 2026) : la mise à pied ne change ni le statut ni la paie.
 
 ## 4. Social
 

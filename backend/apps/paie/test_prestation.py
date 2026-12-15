@@ -6,12 +6,15 @@ there and never computed here."""
 from datetime import date, timedelta
 from decimal import Decimal
 from importlib import import_module
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.management import CommandError, call_command
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -29,6 +32,7 @@ from apps.agents.models import (
     Suspension,
 )
 from apps.agents.service import JoursDeService
+from apps.audit.models import EntreeAudit
 from apps.referentiels.models import (
     JourFerie,
     MotifSortie,
@@ -510,3 +514,37 @@ class ApiTests(Base):
         self.assertEqual(
             [q["sql"] for q in requetes if not q["sql"].lstrip().startswith("SELECT")], []
         )
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Validation 5.3: the demo agents of the calculation, twice, whatever the day."""
+
+    def test_refused_without_debug(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            call_command("create_demo_calcul", stdout=StringIO())
+
+    def test_a_hire_an_exit_and_a_promotion_with_absences(self):
+        call_command("create_demo_users", password="demo-test", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        call_command("create_demo_baremes", stdout=StringIO())
+        out = StringIO()
+        # On the first of the month, everything is still to come.
+        premier = timezone.localdate().replace(day=1)
+        with patch("apps.paie.management.commands.create_demo_calcul.timezone") as horloge:
+            horloge.localdate.return_value = premier
+            call_command("create_demo_calcul", stdout=out)
+        self.assertIn("calcul : 3 créés", out.getvalue())
+        mois = {p.agent.matricule[6:10]: p for p in calculer(premier)}
+        entree, sortie, promue = (mois[n] for n in ("0018", "0019", "0020"))
+        for p in (entree, sortie, promue):
+            self.assertEqual(p.problemes, [])
+        self.assertLess(entree.jours_dus, 26)
+        self.assertLess(sortie.jours_dus, 26)
+        self.assertEqual((promue.jours_dus, len(promue.periodes)), (26, 2))
+        self.assertEqual(promue.effets, {"non_remuneree": promue.jours_absence})
+        self.assertGreater(promue.retenue, 0)
+        avant = EntreeAudit.objects.count()
+        call_command("create_demo_calcul", stdout=out)
+        self.assertIn("calcul : 0 créés", out.getvalue())
+        self.assertEqual(EntreeAudit.objects.count(), avant)

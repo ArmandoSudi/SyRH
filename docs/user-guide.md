@@ -1908,7 +1908,7 @@ recorded in the audit log.
 
 The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
 compute the monthly pay; for now it holds the **months of pay** (périodes), from their opening to
-their closing, the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
+their closing, the **calculation** of the base salary and transport, the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
 (barèmes): the amounts and rates each item takes, by date.
 
 ### Months of pay (Périodes)
@@ -1941,7 +1941,45 @@ month editable again: correct it, then submit it again from **Périodes**. The a
 must be linked to an agent, as for every entry to validate.
 
 A closed month cannot be reopened by anyone: a correction goes through the next month. SyRH does
-not compute the pay yet, so closing a month does not check any amount.
+not store the computed pay yet, so closing a month does not check any amount.
+
+### The month's calculation (Calcul)
+
+The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
+service is due: the base salary, the transport, the deduction for unjustified absence and the
+**prestation**, which is the first two less the third. It opens on the month in progress.
+Rémunération, its Chef de service and the Direction RH read it.
+
+![The calculation of a month](./screenshots/131-paie-calcul.png)
+
+Nothing here is typed, and nothing is stored: the figures are computed when the page opens, from
+the agents' files, the validated absences and the scales. To change a figure, correct its source.
+A closed month is not offered, since its figures were not stored.
+
+**How the days are counted.** A full month is 26 days, whatever its length. The days that count run
+from Monday to Saturday, without public holidays.
+
+- Each of these days out of service (before a hire, after an exit, during a mise en disponibilité
+  or a détachement) removes one day of 26.
+- Each of these days of unjustified absence deducts 1/26 of base salary + transport.
+- When the agent's grade or a scale changes during the month, each part of the month is paid at its
+  own amounts.
+
+**Voir** shows how an agent's figures are reached: the parts of the month, the monthly amounts, the
+days and the absences.
+
+![An agent promoted in the month, with two days of absence](./screenshots/132-paie-calcul-agent.png)
+
+In this example, Lukusa is an AT1 until 15 December, then an ATP. The AT1 base salary is 990 USD:
+990 / 26 × 13 days = 495.00. The ATP one is 1 210 USD: 1 210 / 26 × 13 days = 605.00. Two days of
+absence as an AT1 deduct (990 + 150) / 26 × 2 = 87.69.
+
+**Agents to complete.** An agent whose grade is not recorded, or whose grade has no amount in the
+scales, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
+them, and open one to read what is missing.
+
+For now, transport is still counted in full during sickness and maternity; the page says so when an
+agent is concerned.
 
 ### Pay items (Rubriques)
 
