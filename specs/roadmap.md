@@ -171,14 +171,16 @@ in SyRH.
   October, for each child, at most 6 per agent, a flat amount by grade that HR sets (`ADM-17`,
   `REM-32`, `Q34`, `Q40`). Dependants counted on the 1st; allowances by days due; the bonus in full,
   in the month marked in « Périodes » (`Q49`).
-- [ ] **6.8 Deductions** — CNSS, 5 % of the base salary for the agent and the employer share on
+- [x] **6.8 Deductions** — CNSS, 5 % of the base salary for the agent and the employer share on
   top (employee share zero while affiliation is pending, then regularised); IPR on the base
   salary only, at the rate of the bracket it falls in, brackets and rates set by HR; union dues,
-  2 % of the base salary (`REM-03`, `Q9`, `Q41`).
+  2 % of the base salary (`REM-03`, `Q9`, `Q41`). On the base salary really paid (`Q45`), at the
+  values in force on the 1st; CNSS number entered by Rémunération; « Calcul » shows the net pay.
+  The catch-up is in 6.10 (`Q50`, `Q51`).
 - [ ] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
   into the period (`REM-02`).
 - [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
-  (`REM-09`).
+  (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`).
 - [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
 - [ ] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
   unexplained variances block closing (`REM-12` to `REM-17`).

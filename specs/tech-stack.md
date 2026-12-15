@@ -126,6 +126,10 @@ specs/              this constitution
   the first of the month; load the agents with `durees.avec_famille()`. `VersementScolarite` marks the
   month that carries the year's school bonus, set and taken off by `periodes.verser_scolarite()` and
   `retirer_scolarite()`.
+  Deductions and net pay (roadmap 6.8): `cotisations.py` reads once the items, rates and brackets of
+  the first of the month; the IPR and the CNSS are found by their role, the rest by their mode
+  « Taux × base ». `agents.AffiliationCNSS` holds the agent's number; none on the 1st is a pending
+  affiliation, whose CNSS is zero.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

@@ -235,7 +235,13 @@ SUSPENSION_EDIT_PERMISSIONS = tuple(
 COMPTE_BANCAIRE_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_comptebancaire" for action in ("view", "add", "change")
 )
-PAIE_RECORD_EDIT_PERMISSIONS = COMPTE_BANCAIRE_EDIT_PERMISSIONS + ("agents.view_agent",)
+# The CNSS numbers, the same way (deductions D2).
+AFFILIATION_CNSS_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_affiliationcnss" for action in ("view", "add", "change")
+)
+PAIE_RECORD_EDIT_PERMISSIONS = (
+    COMPTE_BANCAIRE_EDIT_PERMISSIONS + AFFILIATION_CNSS_EDIT_PERMISSIONS + ("agents.view_agent",)
+)
 
 # Uploading and retiring the agents' scanned documents through the API, never
 # deleted (document storage D15); view also opens the read-only admin page.

@@ -1,9 +1,9 @@
 """Demo agents for « Paie › Calcul » (base salary plan 4.1, seniority bonus plan 3.1, family
-allowances plan 4.1): in the current month, one is hired on the 10th, one leaves on the 10th, one is
-promoted on the 16th and has two days of unjustified absence, one reaches six years of seniority on
-the 20th, and one has seven children. The other cases (sickness, maternity, a wife, a missing
-amount) are in the demo agents already. Refuses to run when DEBUG is off; running it twice changes
-nothing."""
+allowances plan 4.1, deductions plan 4.1): in the current month, one is hired on the 10th, one
+leaves on the 10th, one is promoted on the 16th and has two days of unjustified absence, one
+reaches six years of seniority on the 20th, and one has seven children. Every demo agent has a CNSS
+number but the one just hired. The other cases (sickness, maternity, a wife, a missing amount) are
+in the demo agents already. Refuses to run when DEBUG is off; running it twice changes nothing."""
 
 from datetime import date, timedelta
 
@@ -15,7 +15,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.agents import absences
-from apps.agents.models import Affectation, Agent, Classement, Contrat, Enfant, Sortie
+from apps.agents.management.commands.create_demo_agents import AGENTS as AUTRES_AGENTS
+from apps.agents.models import (
+    Affectation,
+    AffiliationCNSS,
+    Agent,
+    Classement,
+    Contrat,
+    Enfant,
+    Sortie,
+)
 from apps.referentiels.models import (
     Echelon,
     Fonction,
@@ -51,7 +60,7 @@ class Command(BaseCommand):
     help = (
         "Charge cinq agents fictifs pour la paie du mois : une entrée, une sortie, une "
         "promotion avec deux jours d'absence injustifiée, un anniversaire d'engagement, une mère "
-        "de sept enfants. Exécute "
+        "de sept enfants. Donne un numéro CNSS aux agents fictifs, sauf au dernier engagé. Exécute "
         "d'abord create_demo_absences. Développement uniquement : refuse de s'exécuter quand "
         "DEBUG est désactivé."
     )
@@ -88,9 +97,35 @@ class Command(BaseCommand):
                         sexe=sexe_enfant, date_naissance=ne_le, lieu_naissance="Kinshasa",
                     )  # fmt: skip
             crees += 1
+        numeros = self.affilier()
         self.stdout.write(
-            self.style.SUCCESS(f"Agents de démonstration pour le calcul : {crees} créés.")
+            self.style.SUCCESS(
+                f"Agents de démonstration pour le calcul : {crees} créés, {numeros} numéros CNSS."
+            )
         )
+
+    def affilier(self) -> int:
+        """A number from the hiring date to every demo agent with a contract, never to another:
+        the one hired this month (the first of AGENTS) stays pending."""
+        anciens = [ligne[0] for ligne in AUTRES_AGENTS]
+        nouveaux = [ligne[0] for ligne in (*AGENTS[1:], ANNIVERSAIRE, PARENT)]
+        agents = [
+            *Agent.objects.filter(matricule__in=anciens, affiliation_cnss=None),
+            *(a for numero in nouveaux for a in Agent.objects.filter(
+                matricule__startswith=f"ARPTC/{numero}/", affiliation_cnss=None)),
+        ]  # fmt: skip
+        numeros = 0
+        with transaction.atomic():
+            for agent in agents:
+                if agent.date_engagement is None:
+                    continue
+                _, numero, annee = agent.matricule.split("/")
+                AffiliationCNSS.objects.create(
+                    agent=agent, numero=f"01-{annee}-{numero}",
+                    date_affiliation=agent.date_engagement,
+                )  # fmt: skip
+                numeros += 1
+        return numeros
 
     def echelon(self, code: str, jour: date) -> Echelon:
         return Echelon.objects.ouvertes(jour).get(grade__code=code, numero=1)

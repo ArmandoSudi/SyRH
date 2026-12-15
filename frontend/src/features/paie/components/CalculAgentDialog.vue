@@ -47,6 +47,8 @@ const famille = computed(() => {
   return qui.join(' et ') || 'aucun dépendant'
 })
 
+const pourcent = (taux: string) => `${Number(taux).toLocaleString('fr-FR')} %`
+
 /** « 2 × 20,00 + 30,00 » */
 const calculFamille = (p: PeriodeCalcul) => {
   const f = detail.value!.famille
@@ -79,6 +81,10 @@ const calculFamille = (p: PeriodeCalcul) => {
         {{ detail.matricule }} · {{ nomMois(mois) }} · {{ jours(detail.jours_dus) }} dus sur
         {{ detail.base }} · ancienneté au {{ formatDate(`${mois}-01`) }} :
         {{ detail.annees ? ans(detail.annees) : "moins d'un an" }} ·
+        <span data-test="calcul-cnss">{{
+          detail.numero_cnss ? `CNSS ${detail.numero_cnss}` : 'affiliation à la CNSS en cours'
+        }}</span>
+        ·
         <span data-test="calcul-famille"
           >famille au {{ formatDate(detail.famille.au) }} : {{ famille }}</span
         >
@@ -198,14 +204,76 @@ const calculFamille = (p: PeriodeCalcul) => {
           </span>
           <strong class="sy-num">{{ montant(detail.total_brut) }} USD</strong>
         </p>
+        <p class="total">
+          <span>Logement et transport</span>
+          <span class="sy-num" data-test="calcul-avantages">
+            {{ montant(String(Number(detail.logement) + Number(detail.transport))) }} USD
+          </span>
+        </p>
+      </div>
+
+      <section v-if="detail.net !== null" class="periode">
+        <h3>Retenues</h3>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rubrique</th>
+              <th scope="col" class="droite">Base</th>
+              <th scope="col" class="droite">Taux</th>
+              <th scope="col" class="droite">Montant (USD)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="Number(detail.retenue)" data-test="calcul-retenue">
+              <td colspan="3">Retenue pour absence</td>
+              <td class="droite sy-num">{{ montant(detail.retenue) }}</td>
+            </tr>
+            <tr v-for="c in detail.retenues" :key="c.code" data-test="calcul-cotisation">
+              <td>
+                {{ c.libelle }}
+                <div v-if="c.en_attente" class="sy-muted petit">
+                  nulle tant que l'affiliation est en cours
+                </div>
+              </td>
+              <td class="droite sy-num">{{ montant(c.base) }}</td>
+              <td class="droite sy-num">{{ c.taux === null ? '—' : pourcent(c.taux) }}</td>
+              <td class="droite sy-num">{{ montant(c.montant) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="total net" data-test="calcul-total-retenues">
+          <span>Total des retenues</span>
+          <strong class="sy-num">{{ montant(detail.total_retenues) }} USD</strong>
+        </p>
+        <p class="total" data-test="calcul-net">
+          <span>
+            Net à payer
+            <span class="sy-muted petit">total brut + logement + transport − retenues</span>
+          </span>
+          <strong class="sy-num">{{ montant(detail.net) }} USD</strong>
+        </p>
         <p class="total" data-test="calcul-prestation">
           <span>
             Prestation
-            <span class="sy-muted petit">salaire de base + transport − retenue</span>
+            <span class="sy-muted petit">salaire de base + transport − retenue pour absence</span>
           </span>
-          <strong class="sy-num">{{ montant(detail.prestation) }} USD</strong>
+          <span class="sy-num">{{ montant(detail.prestation) }} USD</span>
         </p>
-      </div>
+      </section>
+
+      <section v-if="detail.patronales.length">
+        <h3>À la charge de l'ARPTC, non retenu</h3>
+        <p v-for="c in detail.patronales" :key="c.code" class="total" data-test="calcul-patronale">
+          <span>
+            {{ c.libelle }}
+            <span v-if="c.taux !== null" class="sy-muted petit">
+              {{ pourcent(c.taux) }} de {{ montant(c.base) }}
+            </span>
+          </span>
+          <span v-if="c.montant !== null" class="sy-num">{{ montant(c.montant) }} USD</span>
+          <span v-else class="sy-muted">taux à renseigner</span>
+        </p>
+      </section>
 
       <section v-if="detail.absences.length">
         <h3>Absences qui comptent pour la paie</h3>
@@ -271,6 +339,10 @@ th {
   display: flex;
   justify-content: space-between;
   padding: 0 var(--sy-space-2);
+}
+
+.contenu .net {
+  margin-top: var(--sy-space-3);
 }
 
 .absences {

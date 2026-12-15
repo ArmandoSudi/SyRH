@@ -3,7 +3,8 @@ Rémunération, its chef and the Direction RH. A closed month has no figures her
 stored for it (D13). The seniority bonus and the gross total follow
 specs/2026-12-15-seniority-bonus (D7, D9); the housing and the transport withheld,
 specs/2026-12-15-housing-transport (D10, D11); the family allowances and the school bonus,
-specs/2026-12-15-family-allowances (D10, D12): how many dependants, never their names."""
+specs/2026-12-15-family-allowances (D10, D12): how many dependants, never their names; the
+deductions, the net pay and the employer shares, specs/2026-12-15-deductions (D12 to D15)."""
 
 from django.http import Http404
 from rest_framework import serializers
@@ -15,6 +16,7 @@ from apps.accounts.roles import module_permission
 from apps.referentiels.models import EffetPaie, ParametreManquant
 from apps.validations.serializers import nom_agent
 
+from .cotisations import Cotisation
 from .models import EtatPeriode, PeriodePaie
 from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, calculer
 from .views import MoisSerializer
@@ -23,6 +25,7 @@ MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il
 TOTAUX = (
     "salaire_base", "prime_anciennete", "allocations", "prime_scolarite", "total_brut",
     "logement", "transport", "transport_retenu", "retenue", "prestation",
+    "total_retenues", "net",
 )  # fmt: skip
 
 
@@ -67,6 +70,9 @@ def _ligne(p: Prestation) -> dict:
         "transport_retenu": _texte(p.transport_retenu),
         "retenue": _texte(p.retenue),
         "prestation": _texte(p.prestation),
+        "cnss_en_attente": not p.numero_cnss,
+        "total_retenues": _texte(p.total_retenues),
+        "net": _texte(p.net),
         "problemes": p.problemes,
     }
 
@@ -95,6 +101,30 @@ def _periode(p: Periode) -> dict:
         "transport_retenu": _texte(p.transport_retenu),
         "retenue": _texte(p.retenue),
     }
+
+
+def _cotisation(c: Cotisation) -> dict:
+    return {
+        "code": c.rubrique.code,
+        "libelle": c.rubrique.libelle,
+        "base": _texte(c.base),
+        "taux": _texte(c.taux),
+        "montant": _texte(c.montant),
+        "en_attente": c.en_attente,
+    }
+
+
+def _par_rubrique(lignes: list[Prestation], champ: str) -> list[dict]:
+    """The total of each item, in their order; no total for a share without a rate (D13)."""
+    colonnes = zip(*(getattr(p, champ) for p in lignes), strict=True)
+    return [
+        {
+            "code": c[0].rubrique.code,
+            "libelle": c[0].rubrique.libelle,
+            "montant": None if c[0].montant is None else f"{sum(x.montant for x in c):.2f}",
+        }
+        for c in colonnes
+    ]
 
 
 def _scolarite(s: Scolarite | None) -> dict | None:
@@ -143,6 +173,9 @@ class CalculView(APIView):
                 champ: f"{sum(getattr(p, champ) for p in calculees):.2f}"
                 for champ in TOTAUX
             },
+            "affiliations_en_attente": sum(not p.numero_cnss for p in lignes),
+            "retenues": _par_rubrique(calculees, "retenues"),
+            "patronales": _par_rubrique(calculees, "patronales"),
         })  # fmt: skip
 
 
@@ -162,6 +195,10 @@ class CalculAgentView(CalculView):
                 "au": p.famille.au, "enfants": p.famille.enfants, "epouse": p.famille.epouse,
             },
             "scolarite": _scolarite(p.scolarite),
+            "numero_cnss": p.numero_cnss,
+            "base_cotisations": _texte(p.base_cotisations),
+            "retenues": [_cotisation(c) for c in p.retenues],
+            "patronales": [_cotisation(c) for c in p.patronales],
             "jours_service": p.jours_service,
             "periodes": [_periode(periode) for periode in p.periodes],
             "absences": [

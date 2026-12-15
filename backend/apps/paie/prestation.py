@@ -1,8 +1,9 @@
-"""The base salary, the transport, the absence deduction, the seniority bonus, the housing and the
-family allowances of a month. calculer() reads and returns; it stores nothing. Decisions:
+"""The gains, the statutory benefits, the deductions and the net pay of a month. calculer() reads
+and returns; it stores nothing. Decisions:
 base salary D1 to D9 (specs/2026-12-15-base-salary), bonus D1 to D8
 (specs/2026-12-15-seniority-bonus), housing and transport D1 to D9
-(specs/2026-12-15-housing-transport), family D1 to D11 (specs/2026-12-15-family-allowances).
+(specs/2026-12-15-housing-transport), family D1 to D11 (specs/2026-12-15-family-allowances),
+deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
 
 - Counted days run from Monday to Saturday without public holidays; a full month in service is
   26 days due, and each counted day out of service removes one (D2, D3).
@@ -16,6 +17,8 @@ base salary D1 to D9 (specs/2026-12-15-base-salary), bonus D1 to D8
   service; their allowances follow the days due, and no absence reduces them (family D1 to D5).
 - In the month that carries it, the school bonus is the amount per child of the grade held on that
   day × the children, up to the maximum of the parameters, in full (family D6 to D8).
+- CNSS, IPR and the « Taux × base » items apply once to the month's base salary less the unpaid
+  absence; the net pay is the gains + housing + transport − every deduction (deductions D4, D12).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -23,7 +26,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from django.db.models import Prefetch
 
@@ -42,9 +45,8 @@ from apps.referentiels.models import (
 )
 
 from .baremes import Allocations
+from .cotisations import SANS_RUBRIQUE, Cotisation, Cotisations, arrondi
 from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie, VersementScolarite
-
-CENT = Decimal("0.01")
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
 # the effect of sickness, is here until the ARPTC answers Q8.
@@ -53,11 +55,6 @@ SANS_TRANSPORT = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
 SANS_CLASSEMENT = "Aucun classement au {jour}."
 SANS_MONTANT = "Pas de montant « {rubrique} » pour le grade {grade} au {jour}."
 SANS_ALLOCATIONS = "Pas de montant « {rubrique} » au {jour}."
-SANS_RUBRIQUE = "Aucune rubrique ouverte ne tient le rôle « {role} » au {jour}."
-
-
-def arrondi(montant: Decimal) -> Decimal:
-    return montant.quantize(CENT, ROUND_HALF_UP)
 
 
 @dataclass(frozen=True)
@@ -122,6 +119,11 @@ class Periode:
         return self.part(self.salaire_mensuel, self.jours_dus)
 
     @property
+    def salaire_absence(self) -> Decimal:
+        """The part of the base salary lost to unpaid absence (deductions D4)."""
+        return self.part(self.salaire_mensuel, self.jours_absence)
+
+    @property
     def transport_du(self) -> Decimal:
         return self.part(self.transport_mensuel, self.jours_dus)
 
@@ -173,6 +175,9 @@ class Prestation:
     scolarite: Scolarite | None = None  # None outside its month
     periodes: list[Periode] = field(default_factory=list)
     problemes: list[str] = field(default_factory=list)
+    numero_cnss: str = ""  # empty while the affiliation is pending (deductions D3)
+    retenues: list[Cotisation] = field(default_factory=list)  # without the absence
+    patronales: list[Cotisation] = field(default_factory=list)
 
     @property
     def jours_absence(self) -> int:
@@ -236,6 +241,25 @@ class Prestation:
         if self.problemes:
             return None
         return self.salaire_base + self.transport - self.retenue
+
+    @property
+    def base_cotisations(self) -> Decimal | None:
+        """The base salary really paid (deductions D4)."""
+        if self.problemes:
+            return None
+        return self.salaire_base - self._total("salaire_absence")
+
+    @property
+    def total_retenues(self) -> Decimal | None:
+        if self.problemes:
+            return None
+        return self.retenue + sum(c.montant for c in self.retenues)
+
+    @property
+    def net(self) -> Decimal | None:
+        if self.problemes:
+            return None
+        return self.total_brut + self.logement + self.transport - self.total_retenues
 
 
 class Montants:
@@ -423,6 +447,7 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
     )
     absences = par_agent(absences_paie(mois, fin).filter(agent_id__in=presents))
 
+    cotisations = Cotisations(mois)
     limite = limite_enfant(mois)
     mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
     maximum, sans_maximum = None, ""
@@ -433,7 +458,8 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             sans_maximum = str(error)
 
     resultat = []
-    for agent in avec_famille(avec_anciennete(Agent.objects.filter(pk__in=presents))):
+    agents_du_mois = Agent.objects.filter(pk__in=presents).select_related("affiliation_cnss")
+    for agent in avec_famille(avec_anciennete(agents_du_mois)):
         jours = presents[agent.pk]
         dus = base - min(len(comptables) - len(jours), base - 1)
 
@@ -496,6 +522,10 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             ligne.problemes.append(
                 SANS_RUBRIQUE.format(role=RoleRubrique.ABSENCE.label, jour=fr(sans_retenue))
             )
+        ligne.problemes.extend(cotisations.problemes)
+        affiliation = getattr(agent, "affiliation_cnss", None)
+        if affiliation and affiliation.date_affiliation <= famille.au:
+            ligne.numero_cnss = affiliation.numero
         if ligne.problemes:
             ligne.periodes = []
         else:
@@ -504,6 +534,11 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             retenus = [j for j, effet in effet_du_jour.items() if effet in SANS_TRANSPORT]
             _repartir_absences(
                 ligne.periodes, "jours_sans_transport", retenus, ligne.jours_sans_transport
+            )
+            salaire = ligne.base_cotisations
+            brut = ligne.total_brut - (ligne.salaire_base - salaire)
+            ligne.retenues, ligne.patronales = cotisations.calculer(
+                salaire, brut, affilie=bool(ligne.numero_cnss)
             )
         resultat.append(ligne)
     return resultat
