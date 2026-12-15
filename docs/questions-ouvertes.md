@@ -117,7 +117,7 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   comme pour la prime de scolarité ?
   - Concerne : REM-32, roadmap 6.7.
   - Hypothèse en attendant : chaque mois, pour chaque enfant à charge, sans plafond ; montants
-    paramétrables.
+    paramétrables. SyRH compte les dépendants au 1er du mois et suit les jours dus (phase 6.7).
 - [ ] **Q41 — Part patronale de la CNSS.** Quel est le taux de la part de l'ARPTC ?
   - Concerne : REM-03, roadmap 6.8.
   - Hypothèse en attendant : un paramètre que la Rémunération renseigne.
@@ -152,6 +152,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   Un agent absent sans justification tout le mois le garde-t-il ?
   - Concerne : REM-24, section 7.6, roadmap 6.6.
   - Hypothèse en attendant : oui dans les deux cas.
+- [ ] **Q49 — Prime de scolarité.** Est-elle versée pour chaque enfant à charge, même s'il n'a pas
+  l'âge d'aller à l'école ? Un agent engagé ou parti pendant le mois du versement la reçoit-il en
+  entier ? Un agent suspendu tout ce mois la perd-il ?
+  - Concerne : REM-32, roadmap 6.7.
+  - Hypothèse en attendant : oui dans les trois cas.
 
 ## 4. Social
 

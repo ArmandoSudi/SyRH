@@ -449,7 +449,7 @@ async function confirmer() {
 }
 
 .detail-entete h3 {
-  margin: 0;
+  margin: 0 auto 0 0;
   font-size: 1rem;
 }
 

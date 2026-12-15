@@ -1121,10 +1121,12 @@ class DemoTests(TestCase):
         with patch("apps.paie.management.commands.create_demo_calcul.timezone") as horloge:
             horloge.localdate.return_value = premier
             call_command("create_demo_calcul", stdout=out)
-        self.assertIn("calcul : 4 créés", out.getvalue())
+        self.assertIn("calcul : 5 créés", out.getvalue())
         mois = {p.agent.matricule[6:10]: p for p in calculer(premier)}
-        entree, sortie, promue, fete = (mois[n] for n in ("0018", "0019", "0020", "0021"))
-        for p in (entree, sortie, promue, fete):
+        entree, sortie, promue, fete, mere = (
+            mois[n] for n in ("0018", "0019", "0020", "0021", "0022")
+        )
+        for p in (entree, sortie, promue, fete, mere):
             self.assertEqual(p.problemes, [])
         self.assertLess(entree.jours_dus, 26)
         self.assertLess(sortie.jours_dus, 26)
@@ -1134,6 +1136,7 @@ class DemoTests(TestCase):
         # The sixth year, reached on the 20th, counts from the next month.
         self.assertEqual((entree.annees, fete.annees), (0, 5))
         self.assertGreater(promue.prime_anciennete, 0)
+        self.assertEqual((mere.famille.enfants, str(mere.allocations)), (7, "140.00"))
         avant = EntreeAudit.objects.count()
         call_command("create_demo_calcul", stdout=out)
         self.assertIn("calcul : 0 créés", out.getvalue())

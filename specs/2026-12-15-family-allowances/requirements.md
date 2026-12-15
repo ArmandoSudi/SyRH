@@ -117,4 +117,12 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 
 ## Findings
 
-Filled in during the work.
+- **The parameter `enfants_max` was described as a cap of the family allowances** in the user guide.
+  It is the cap of the school bonus (`Q34`); the guide is corrected.
+- **A missing age limit.** As for the agent's file, every child then counts: the pay follows
+  `enfants_a_charge()` and gives no reason. The parameter cannot be deleted, only closed.
+- **A new scale cuts the month of any agent with a dependant**, even when only the amount per child
+  changes and the agent has a wife only: the two parts then have the same amount.
+- **Demo data**: the agents had a wife and up to two children; one with seven children is added.
+- **Migration on the scratch database**: one new table; the months, the items and the scales
+  unchanged; a second run had nothing to apply.

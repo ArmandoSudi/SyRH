@@ -177,9 +177,9 @@ const totaux = computed(() =>
       <Column header="Agent">
         <template #body="{ data }">
           <div>{{ data.agent_nom }}</div>
-          <div class="sy-muted petit">
-            <span class="sy-num">{{ data.matricule }}</span> ·
-            <span data-test="calcul-grade">{{ data.grade ?? 'sans grade' }}</span>
+          <div class="sy-muted sy-num petit">{{ data.matricule }}</div>
+          <div class="sy-muted petit" data-test="calcul-grade">
+            {{ data.grade ?? 'sans grade' }}
           </div>
         </template>
       </Column>
@@ -212,7 +212,7 @@ const totaux = computed(() =>
             class="sy-muted petit"
             data-test="calcul-scolarite"
           >
-            + {{ montant(data.prime_scolarite) }} scolarité
+            <span class="sy-num">+ {{ montant(data.prime_scolarite) }}</span> scolarité
           </div>
         </template>
       </Column>
