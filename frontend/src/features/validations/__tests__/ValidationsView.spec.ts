@@ -195,6 +195,20 @@ describe('ValidationsView', () => {
     )
   })
 
+  it('does not call a rejected month incomplete: it has no pieces', async () => {
+    const mois = { agent: null, mois: '2026-11', problemes: ['Soumettez depuis sa page.'] }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ ...mois, type_operation: 'cloture_paie', statut: 'rejetee' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.find('[data-test="validation-incomplet"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    vi.mocked(api.listOperations).mockResolvedValue([operation(mois)])
+    wrapper = await mountView()
+    expect(wrapper.find('[data-test="validation-incomplet"]').exists()).toBe(true)
+  })
+
   it('hides Suivi outside the Direction RH', async () => {
     const wrapper = await mountView()
     expect(wrapper.find('[data-test="tab-suivi"]').exists()).toBe(false)

@@ -37,6 +37,13 @@ const RUBRIQUES: RubriquePaie[] = [
   },
 ] // prettier-ignore
 
+// PrimeVue's tabs ask for it on a timer, which may fire after a test has removed its stubs.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1,

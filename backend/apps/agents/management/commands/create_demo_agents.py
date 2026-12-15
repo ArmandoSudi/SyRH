@@ -71,6 +71,8 @@ AGENTS = [
     ("ARPTC/0015/2017", "Mwamba", "Ilunga", "Agnès", "F", date(1981, 6, 30), "Likasi"),
     # A recent hire on probation (career alerts): her dates follow today.
     ("ARPTC/0016/2026", "Mutombo", "Kasa", "Ruth", "F", date(1998, 4, 12), "Lubumbashi"),
+    # The chef of Service Rémunération, who validates the pay closing (pay period).
+    ("ARPTC/0017/2016", "Matondo", "Luzolo", "Célestin", "M", date(1982, 5, 21), "Matadi"),
 ]
 
 # Fictional contact details by matricule (contact details D19): phones that
@@ -156,6 +158,10 @@ COORDONNEES = {
         "adresse": "Avenue Tombalbaye 4", "commune": "Gombe", "ville": "Kinshasa",
         "telephone": "+243 81 000 1501",
     },
+    "ARPTC/0017/2016": {
+        "adresse": "Avenue Kasa-Vubu 31", "commune": "Kalamu", "ville": "Kinshasa",
+        "telephone": "+243 81 000 1701",
+    },
 }  # fmt: skip
 
 # Contracts by matricule (contract D20): type code, first day, last day, last day of
@@ -193,6 +199,7 @@ CONTRATS = {
     "ARPTC/0015/2017": [("CDI", date(2017, 5, 2), None, None)],
     # Hired 60 days ago on a one-year CDD, probation ending in 20 days (career alerts).
     "ARPTC/0016/2026": [("CDD", -60, 304, 20)],
+    "ARPTC/0017/2016": [("CDI", date(2016, 3, 1), None, None)],
 }  # fmt: skip
 
 # A whole number in CONTRATS, AFFECTATIONS, CLASSEMENTS or COMPTES_BANCAIRES is a day counted
@@ -237,6 +244,7 @@ AFFECTATIONS = {
     "ARPTC/0014/2021": [(date(2021, 10, 1), "DRH-CAR-GES", "ATB")],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "DRH-ADM", "CS")],
     "ARPTC/0016/2026": [(-60, "DRH-REM-PAI", "CPT")],
+    "ARPTC/0017/2016": [(date(2016, 3, 1), "DRH-REM", "CS")],
 }
 
 # Classifications by matricule (position history D22): effective date, grade code,
@@ -279,6 +287,7 @@ CLASSEMENTS = {
     "ARPTC/0014/2021": [(date(2021, 10, 1), "AT2", 1)],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "CDP", 1)],
     "ARPTC/0016/2026": [(-60, "AGM", 1)],
+    "ARPTC/0017/2016": [(date(2016, 3, 1), "CDP", 1)],
 }
 
 # A transfer entered through the workflow (transfers, group 5): demo.carriere enters it
@@ -443,6 +452,7 @@ COMPTES_BANCAIRES = {
     "ARPTC/0014/2021": [(date(2021, 10, 1), "BCF", "05100 0001014")],
     "ARPTC/0015/2017": [(date(2017, 5, 2), "BCF", "05100 0001015")],
     "ARPTC/0016/2026": [(-60, "BCF", "05100 0001016")],
+    "ARPTC/0017/2016": [(date(2016, 3, 1), "BCF", "05100 0001017")],
     # A change of bank already announced, effective in 2027: not current yet.
     "ARPTC/0002/2008": [
         (date(2015, 1, 1), "BCF", "05100 0001002"),

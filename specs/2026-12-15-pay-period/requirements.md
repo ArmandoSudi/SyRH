@@ -118,4 +118,17 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 
 ## Findings
 
-Filled in during the work.
+- **The state is never stored.** A month is closed when the operation of its current closing is
+  validated, so the circuit needed no new hook and the two cannot disagree.
+- **One author for the start.** Starting is the only change a period takes, so the period's last
+  author is the one who started it; there is no separate column.
+- **Two submissions at the same time** were tested on two database connections: the period's lock
+  lets one through, and the other is told that the closing is being validated.
+- **The demo accounts of Rémunération** had no agent, so the circuit refused them.
+  `demo.remuneration` is now Kabeya Olivier, accountant in the Bureau Paie; a new demo agent,
+  Matondo Célestin (`ARPTC/0017/2016`), heads the service for `demo.chef-remuneration`. Run
+  `create_demo_agents` again to link them.
+- **The walkthrough** showed a rejected closing as « Incomplet » under « Pièces » in « Mes
+  saisies », though it has none to add. The column now shows a dash, for the monthly statements
+  too.
+- **« Paie » now opens on « Périodes »**, no longer on « Rubriques ».

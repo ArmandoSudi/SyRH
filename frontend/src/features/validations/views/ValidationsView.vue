@@ -239,7 +239,15 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
       </Column>
       <Column header="Pièces">
         <template #body="{ data }">
-          <span v-if="!data.agent && !data.problemes.length" class="sy-muted">—</span>
+          <!-- A rejected statement or pay closing has no piece to add: it is submitted again from
+               its own page. -->
+          <span
+            v-if="
+              !data.agent && (!data.problemes.length || (data.mois && data.statut === 'rejetee'))
+            "
+            class="sy-muted"
+            >—</span
+          >
           <Tag
             v-else-if="data.problemes.length"
             value="Incomplet"

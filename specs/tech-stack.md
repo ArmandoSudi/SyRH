@@ -108,6 +108,11 @@ specs/              this constitution
   next one, with `MontantGrade` and `TrancheIPR` lines; `RubriquePaie.genre_bareme` says which
   kind an item takes. `apps/paie/baremes.py` saves a version with its lines at once
   (`enregistrer()`) and is what the pay engine reads (`valeur_au(rubrique, jour, grade)`).
+  Pay periods (roadmap 6.3): `PeriodePaie`, one per month, stores only the start of the work; it
+  is closed when the operation of its current `CloturePaie` is validated, and then refuses any
+  save. Whatever writes to a month calls `apps/paie/periodes.py` `verifier_modifiable(periode)`
+  first, in the same transaction: it takes the period's lock and refuses a month not started,
+  submitted or closed.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

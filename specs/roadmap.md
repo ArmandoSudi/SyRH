@@ -152,7 +152,10 @@ in SyRH.
   `REM-24`, `Q7`, `Q11`). Versions per pay item from an effective date: amounts per grade,
   rates, IPR brackets, family allowance amounts; the fixed rules by migration; « Paie ›
   Barèmes », entered by Rémunération; `valeur_au()` for the pay engine.
-- [ ] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
+- [x] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
+  One period per month, in order; closing through the validation circuit (Rémunération, its chef,
+  the Direction RH); « Paie › Périodes »; `verifier_modifiable()` locks a submitted or closed
+  month for the next phases.
 - [ ] **6.4 Base salary and prestation** — the prestation is base salary + transport over 26
   days; each day of unjustified absence deducts (base salary + transport) / 26 (`REM-25`).
 - [ ] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,

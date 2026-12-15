@@ -1,15 +1,18 @@
 """Pay periods and their closing. See specs/2026-12-15-pay-period."""
 
 from datetime import date
+from io import StringIO
 from threading import Barrier, Thread
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
-from django.test import TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
@@ -408,3 +411,28 @@ class ApiTests(PaieHierarchie):
         pages = {"": 200, f"{periode.pk}/change/": 200, "add/": 403, f"{periode.pk}/delete/": 403}
         for page, attendu in pages.items():
             self.assertEqual(self.client.get(base + page).status_code, attendu, page)
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Validation 4.3: the demo months, twice."""
+
+    def test_refused_without_debug_or_linked_accounts(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            call_command("create_demo_periodes", stdout=StringIO())
+        with self.assertRaisesMessage(CommandError, "demo.chef-remuneration"):
+            call_command("create_demo_periodes", stdout=StringIO())
+
+    def test_two_closed_months_and_one_in_progress(self):
+        call_command("create_demo_users", password="demo-test", stdout=StringIO())
+        call_command("create_demo_agents", stdout=StringIO())
+        out = StringIO()
+        call_command("create_demo_periodes", stdout=out)
+        self.assertIn("3 créés", out.getvalue())
+        mois = [p.etat for p in PeriodePaie.objects.all()]
+        self.assertEqual(mois, [E.EN_COURS, E.CLOTUREE, E.CLOTUREE])
+        premier = PeriodePaie.objects.first().mois
+        self.assertEqual(premier, timezone.localdate().replace(day=1))
+        call_command("create_demo_periodes", stdout=out)
+        self.assertIn("0 créés", out.getvalue())
+        self.assertEqual(PeriodePaie.objects.count(), 3)
