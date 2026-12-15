@@ -31,6 +31,8 @@ from .models import (
     PeriodePaie,
     VersementScolarite,
 )
+from .testing import soumettre_releve, transmettre
+from .variables import mois_transmis
 
 NOV = date(2026, 11, 1)
 DEC = date(2026, 12, 1)
@@ -60,7 +62,13 @@ class PaieHierarchie(Hierarchie):
         )
         cls.agent_rem = cls.personne("agent_rem", cls.srem, cls.f_atb, "Rémunération")
 
+    def transmettre(self, mois=NOV) -> None:
+        """The month's statement, which the closing waits for (variable items D4)."""
+        if mois not in mois_transmis():
+            transmettre(mois, self.attache, self.chef_bureau)
+
     def en_cours(self, mois=NOV) -> PeriodePaie:
+        self.transmettre(mois)
         return periodes.demarrer(periodes.ouvrir(mois, self.agent_rem), self.agent_rem)
 
     def clore(self, periode) -> PeriodePaie:
@@ -184,6 +192,7 @@ class ClosingTests(PaieHierarchie):
         self.assertEqual(premiere.operation.decisions.latest("pk").motif, MOTIF)
 
     def test_what_cannot_be_submitted_cannot_be_changed_either(self):
+        self.transmettre()
         periode = periodes.ouvrir(NOV, self.agent_rem)
 
         def refuse(attendu):
@@ -201,7 +210,8 @@ class ClosingTests(PaieHierarchie):
         refuse(periodes.EN_CIRCUIT)
         services.valider(operation, self.directeur)
         refuse(PERIODE_CLOTUREE)
-        self.assertEqual(Operation.objects.count(), 1)
+        clotures = Operation.objects.filter(type_operation=TypeOperation.CLOTURE_PAIE)
+        self.assertEqual(clotures.count(), 1)
 
     def test_a_closed_month_is_never_saved_nor_deleted(self):
         ancien = self.en_cours()  # read before the closing
@@ -230,6 +240,54 @@ class ClosingTests(PaieHierarchie):
         with self.assertNumQueries(3):  # periods, closings, operations
             etats = [p.etat for p in PeriodePaie.objects.prefetch_related("clotures__operation")[:]]
         self.assertEqual(etats, [E.OUVERTE, E.EN_COURS, E.CLOTUREE])
+
+
+class StatementTests(PaieHierarchie):
+    """Variable items B4, B5: the closing waits for the month's statement."""
+
+    def demarrer(self, mois) -> PeriodePaie:
+        """In progress, without the statement en_cours() gives."""
+        return periodes.demarrer(periodes.ouvrir(mois, self.agent_rem), self.agent_rem)
+
+    def test_not_before_the_statement_is_validated(self):
+        periode = self.demarrer(NOV)
+        attendu = periodes.SANS_RELEVE.format(mois="de novembre 2026")
+
+        def refuse():
+            self.assertEqual(message(lambda: periodes.soumettre(periode, self.agent_rem)), attendu)
+            self.assertIsNone(self.lire(periode).cloture)
+
+        refuse()
+        # The other writes of the month do not wait.
+        periodes.verser_scolarite(periode, self.agent_rem)
+        self.assertEqual(periodes.verifier_modifiable(periode), periode)
+        releve = soumettre_releve(NOV, self.attache)
+        refuse()
+        services.rejeter(releve.operation, self.chef_bureau, MOTIF)
+        refuse()
+        self.transmettre()
+        self.assertEqual(self.clore(periode).etat, E.CLOTUREE)
+
+    def test_each_step_of_the_circuit_checks_it(self):
+        periode = self.en_cours()
+        operation = periodes.soumettre(periode, self.agent_rem).operation
+        attendu = periodes.SANS_RELEVE.format(mois="de novembre 2026")
+        with patch.object(periodes, "mois_transmis", return_value=set()):
+            self.assertEqual(message(lambda: services.valider(operation, self.chef_rem)), attendu)
+        services.valider(operation, self.chef_rem)
+        with patch.object(periodes, "mois_transmis", return_value=set()):
+            self.assertEqual(message(lambda: services.valider(operation, self.directeur)), attendu)
+
+    def test_a_month_before_the_first_statement_does_not_wait(self):
+        self.transmettre(DEC)
+        novembre = self.demarrer(NOV)
+        self.assertEqual(self.clore(novembre).etat, E.CLOTUREE)
+        janvier_attend = periodes.SANS_RELEVE.format(mois="de janvier 2027")
+        self.clore(self.demarrer(DEC))
+        janvier = self.demarrer(JAN)
+        self.assertEqual(
+            message(lambda: periodes.soumettre(janvier, self.agent_rem)), janvier_attend
+        )
 
 
 class SchoolBonusMonthTests(PaieHierarchie):
@@ -281,6 +339,7 @@ class SchoolBonusMonthTests(PaieHierarchie):
         self.assertEqual(message(lambda: self.verser(novembre)), periodes.NON_DEMARREE)
         periodes.demarrer(novembre, self.agent_rem)
         self.verser(novembre)
+        self.transmettre()
         operation = periodes.soumettre(novembre, self.agent_rem).operation
         for faire in (self.verser, self.retirer):
             self.assertEqual(message(lambda faire=faire: faire(novembre)), periodes.EN_CIRCUIT)
@@ -381,6 +440,7 @@ class ApiTests(PaieHierarchie):
         return self.api(user).post(f"{self.URL}{suite}", corps or {}, format="json")
 
     def test_from_opening_to_closing(self):
+        self.transmettre()
         response = self.post(self.agent_rem, corps={"mois": "2026-11"})
         self.assertEqual(response.status_code, 201, response.content)
         corps = response.json()
@@ -474,6 +534,24 @@ class ApiTests(PaieHierarchie):
         self.assertIn("de novembre 2026", decembre["blocage_demarrage"])
         self.assertEqual(novembre["blocage_demarrage"], periodes.DEJA_DEMARREE)
         self.assertNotIn("decisions", novembre)
+
+    def test_the_missing_statement_is_told(self):
+        """Variable items S3."""
+        periode = periodes.ouvrir(NOV, self.agent_rem)
+
+        def lire():
+            corps = self.api(self.agent_rem).get(self.URL).json()[0]
+            return corps["blocage_cloture"], corps["releve_manquant"]
+
+        self.assertEqual(lire(), (periodes.NON_DEMARREE, False))
+        periodes.demarrer(periode, self.agent_rem)
+        self.assertEqual(lire(), (periodes.SANS_RELEVE.format(mois="de novembre 2026"), True))
+        response = self.post(self.agent_rem, f"{periode.pk}/soumettre/")
+        self.assertEqual(
+            (response.status_code, response.json()["non_field_errors"]), (400, [lire()[0]])
+        )
+        self.transmettre()
+        self.assertEqual(lire(), ("", False))
 
     def test_the_list_takes_no_query_per_month(self):
         client = self.api(self.directeur)

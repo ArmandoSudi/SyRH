@@ -6,7 +6,7 @@ The expected amounts of CasTests, AncienneteTests, LogementTransportTests, Famil
 ScolariteTests are the hand-worked ones of validation.md, written as they are there and
 never computed here."""
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 from importlib import import_module
 from io import StringIO
@@ -23,6 +23,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.roles import GROUPS
+from apps.agents import absences
 from apps.agents.durees import anciennete_au
 from apps.agents.jours_paie import decompte
 from apps.agents.models import (
@@ -34,6 +35,7 @@ from apps.agents.models import (
     Contrat,
     Enfant,
     FinDependance,
+    HeuresSup,
     Reprise,
     Sortie,
     StatutAgent,
@@ -52,6 +54,7 @@ from apps.referentiels.models import (
     TypeSuspension,
 )
 from apps.referentiels.test_classification import categorie, echelon, grade
+from apps.validations import services
 from apps.validations.models import StatutOperation as S
 from apps.validations.models import TypeOperation
 from apps.validations.testing import D2015, Hierarchie
@@ -60,6 +63,8 @@ from .baremes import enregistrer, valeur_au
 from .calcul_views import MOIS_CLOTURE
 from .models import Bareme, EtatPeriode, PeriodePaie, RubriquePaie, VersementScolarite
 from .prestation import Montants, calculer
+from .testing import soumettre_releve, transmettre
+from .variables import Source, Variables
 
 NOV, DEC, FEV = date(2026, 11, 1), date(2026, 12, 1), date(2027, 2, 1)
 migration = import_module("apps.paie.migrations.0007_transport_calcule")
@@ -746,8 +751,8 @@ class ScolariteTests(Base):
         self.assertEqual(self.un(parent).problemes, ["Aucun classement au 02/11/2026."])
 
 
-class RetenuesTests(Base):
-    """Deductions: N1 to N14, B4, B5."""
+class RetenuesBase(Base):
+    """Agents hired less than a year ago, with a CNSS number."""
 
     N16 = date(2026, 11, 16)
 
@@ -780,6 +785,10 @@ class RetenuesTests(Base):
 
     def patronale(self, p) -> str:
         return str(p.patronales[0].montant)
+
+
+class RetenuesTests(RetenuesBase):
+    """Deductions: N1 to N14, B4, B5."""
 
     def test_n1_n2_a_full_month(self):
         p = self.verifier(
@@ -916,6 +925,110 @@ class RetenuesTests(Base):
             ["Aucune rubrique ouverte ne tient le rôle « CNSS » au 01/11/2026.",
              "Aucune rubrique ouverte ne tient le rôle « IPR » au 01/11/2026."],
         )  # fmt: skip
+
+
+class ReleveTests(RetenuesBase):
+    """Variable items: V17 to V20, B2, B3."""
+
+    N3, N5 = date(2026, 11, 3), date(2026, 11, 5)
+
+    def transmettre(self, mois=NOV):
+        return transmettre(mois, self.attache, self.chef_bureau)
+
+    def net(self, agent, mois=NOV) -> str:
+        return str(self.un(agent, mois).net)
+
+    def annuler(self, absence):
+        absences.annuler(absence, "Saisie par erreur.", self.attache)
+
+    def heures(self, agent, jour, debut, fin, **extra) -> HeuresSup:
+        extra.setdefault(
+            "operation", self.operation(self.attache, TypeOperation.HEURES_SUP, agent,
+                                        statut=S.VALIDEE)
+        )  # fmt: skip
+        return HeuresSup.objects.create(
+            agent=agent, date=jour, heure_debut=time(debut), heure_fin=time(fin),
+            travail="Clôture", date_autorisation=jour, autorise_par="Chef", **extra,
+        )  # fmt: skip
+
+    def test_v17_a_cancelled_absence_no_longer_moves_the_month(self):
+        agent, provisoire = self.engager(), self.engager()
+        absence = self.absent(agent, self.N3, self.N5)
+        self.annuler(self.absent(provisoire, self.N3, self.N5))
+        self.assertEqual((self.net(agent), self.net(provisoire)), ("933.90", "1021.80"))
+        self.transmettre()
+        self.annuler(absence)
+        self.assertEqual((self.net(agent), self.net(provisoire)), ("933.90", "1021.80"))
+        p = self.un(agent)
+        self.assertEqual([(a["type_nom"], a["jours"]) for a in p.absences],
+                         [("Absence injustifiée", 3)])  # fmt: skip
+
+    def test_v18_v19_what_is_late_is_shown_with_the_next_month(self):
+        agent = self.engager()
+        self.transmettre()
+        self.absent(agent, self.N3, self.N5)
+        self.heures(agent, date(2026, 11, 12), 14, 18)
+        self.assertEqual(self.net(agent), "1021.80")
+        self.assertEqual(Variables(NOV).minutes, {})
+        self.assertEqual(self.un(agent, DEC).corrections, [])
+        self.transmettre(DEC)
+        p = self.un(agent, DEC)
+        self.assertEqual(str(p.net), "1021.80")
+        self.assertEqual(
+            [(c.mois, c.jours, c.minutes) for c in p.corrections],
+            [(NOV, {"non_remuneree": 3}, {"jour": 240})],
+        )
+
+    def test_v20_gone_in_the_month_and_absent_on_every_day(self):
+        agent = self.engager()
+        self.sortir(agent, date(2026, 11, 10))
+        self.absent(agent, NOV, date(2026, 11, 10))
+        for transmis in (False, True):
+            if transmis:
+                self.transmettre()
+            p = self.un(agent)
+            self.assertEqual((p.jours_dus, p.jours_absence, str(p.net)), (9, 9, "90.00"))
+
+    def test_the_source_of_the_month(self):
+        self.assertEqual(Variables(NOV).source, Source.PROVISOIRE)
+        releve = soumettre_releve(NOV, self.attache)
+        self.assertEqual(Variables(NOV).source, Source.PROVISOIRE)
+        services.rejeter(releve.operation, self.chef_bureau, "À refaire avec les absences.")
+        self.assertEqual(Variables(NOV).source, Source.PROVISOIRE)
+        self.transmettre()
+        sources = [Variables(mois).source for mois in (date(2026, 10, 1), NOV, DEC)]
+        self.assertEqual(sources, [Source.ANTERIEUR, Source.VALIDE, Source.PROVISOIRE])
+
+    def test_the_statement_changes_no_figure(self):
+        """B2: over a full month, a promotion, a hire and an exit, with both kinds of absence."""
+        agents = [self.engager() for _ in range(3)]
+        agents.append(self.engager(debut=date(2026, 11, 10)))
+        self.classer(agents[1], self.eb, self.N16)
+        self.sortir(agents[2], date(2026, 11, 24))
+        for agent in agents:
+            self.absent(agent, date(2026, 11, 11), date(2026, 11, 13))
+            self.absent(agent, date(2026, 11, 17), date(2026, 11, 19), self.maladie)
+            self.heures(agent, date(2026, 11, 20), 16, 22)
+
+        def lire():
+            return [
+                (p.agent.pk, p.effets, p.absences, p.periodes, p.problemes, p.net)
+                for p in calculer(NOV)
+            ], Variables(NOV).minutes
+
+        avant = lire()
+        self.assertEqual(avant[1][agents[0].pk], {"jour": 180, "nuit": 180})
+        self.transmettre()
+        self.assertEqual(lire(), avant)
+
+    def test_only_validated_overtime_counts(self):
+        agent = self.engager()
+        for debut, statut in ((10, S.BROUILLON), (14, S.SOUMISE), (18, S.REJETEE)):
+            self.heures(agent, self.N3, debut, debut + 4,
+                        **self.operation_de(agent, TypeOperation.HEURES_SUP, statut))  # fmt: skip
+        self.heures(agent, self.N5, 14, 18, date_annulation=timezone.now(),
+                    motif_annulation="Erreur")  # fmt: skip
+        self.assertEqual(Variables(NOV).minutes, {})
 
 
 class ServiceTests(Base):

@@ -1,0 +1,134 @@
+"""The month's variable items, read once for every agent (variable items D1 to D7,
+specs/2026-12-15-variable-items).
+
+- Once the month's statement is validated, the absences and the overtime are its frozen lines (D1).
+- Before that, they are today's validated records: the figures are provisional (D2).
+- A month before the first statement will never have one: its figures stay live (D5).
+- The corrections of earlier months, in the month's statement, are shown and not paid (D6).
+"""
+
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date
+
+from django.db import models
+
+from apps.agents.heures_sup import decompte
+from apps.agents.jours_paie import absences_paie, fin_du_mois
+from apps.agents.releves import valides
+from apps.agents.service import par_agent
+
+
+class Source(models.TextChoices):
+    """Where the month's absences and overtime come from."""
+
+    VALIDE = "valide", "Relevé validé"
+    PROVISOIRE = "provisoire", "Provisoire"
+    ANTERIEUR = "anterieur", "Avant le premier relevé"
+
+
+def mois_transmis() -> set[date]:
+    """The months whose statement is validated."""
+    return set(valides().values_list("mois", flat=True))
+
+
+def source(mois: date, transmis: set[date]) -> Source:
+    if mois in transmis:
+        return Source.VALIDE
+    if transmis and mois < min(transmis):
+        return Source.ANTERIEUR
+    return Source.PROVISOIRE
+
+
+@dataclass(frozen=True)
+class AbsencePaie:
+    """An absence that changes pay, within the month."""
+
+    type_nom: str
+    effet: str
+    du: date
+    au: date
+
+
+@dataclass
+class Correction:
+    """What the month's statement changes to an earlier month, plus or minus (D6)."""
+
+    mois: date
+    jours: dict[str, int] = field(default_factory=dict)  # by effect on pay
+    minutes: dict[str, int] = field(default_factory=dict)  # by overtime band
+
+
+class Variables:
+    """The absences, the overtime and the corrections of the month starting on `mois`."""
+
+    def __init__(self, mois: date, agents: Iterable[int] | None = None):
+        self.source = source(mois, mois_transmis())
+        self.absences: dict[int, list[AbsencePaie]] = defaultdict(list)
+        # The days of the statement by effect, for an agent in service all month (D3).
+        self.jours: dict[int, dict[str, int]] = defaultdict(dict)
+        self.minutes: dict[int, dict[str, int]] = defaultdict(dict)
+        self.corrections: dict[int, list[Correction]] = {}
+        self._agents = None if agents is None else set(agents)
+        if self.source == Source.VALIDE:
+            self._lire_releve(mois)
+        else:
+            self._lire_dossiers(mois)
+
+    def _garder(self, agent_id: int) -> bool:
+        return self._agents is None or agent_id in self._agents
+
+    def _lire_releve(self, mois: date) -> None:
+        releve = valides().get(mois=mois)
+        corrections: dict[int, dict[date, Correction]] = defaultdict(dict)
+
+        def correction(ligne) -> Correction:
+            return corrections[ligne.agent_id].setdefault(ligne.mois, Correction(ligne.mois))
+
+        for ligne in releve.lignes.all():
+            if not self._garder(ligne.agent_id):
+                continue
+            if ligne.mois != mois:
+                correction(ligne).jours[ligne.effet_paie] = ligne.jours
+                continue
+            self.jours[ligne.agent_id][ligne.effet_paie] = ligne.jours
+            self.absences[ligne.agent_id] += [
+                AbsencePaie(
+                    a["type_nom"],
+                    ligne.effet_paie,
+                    date.fromisoformat(a["du"]),
+                    date.fromisoformat(a["au"]),
+                )
+                for a in ligne.absences
+            ]
+        for absences in self.absences.values():
+            absences.sort(key=lambda a: a.du)
+        for ligne in releve.heures.all():
+            if not self._garder(ligne.agent_id):
+                continue
+            if ligne.mois != mois:
+                correction(ligne).minutes[ligne.tranche] = ligne.minutes
+            else:
+                self.minutes[ligne.agent_id][ligne.tranche] = ligne.minutes
+        self.corrections = {
+            agent_id: [par_mois[m] for m in sorted(par_mois)]
+            for agent_id, par_mois in corrections.items()
+        }
+
+    def _lire_dossiers(self, mois: date) -> None:
+        fin = fin_du_mois(mois)
+        for agent_id, rows in par_agent(absences_paie(mois, fin)).items():
+            if self._garder(agent_id):
+                self.absences[agent_id] = [
+                    AbsencePaie(
+                        row.type.nom,
+                        row.type.effet_paie,
+                        max(row.date_debut, mois),
+                        min(row.fin_absence, fin),
+                    )
+                    for row in rows
+                ]
+        for (agent_id, tranche), minutes in decompte(mois, mois)[mois].items():
+            if self._garder(agent_id) and minutes:
+                self.minutes[agent_id][tranche] = minutes

@@ -19,6 +19,8 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
   day × the children, up to the maximum of the parameters, in full (family D6 to D8).
 - CNSS, IPR and the « Taux × base » items apply once to the month's base salary less the unpaid
   absence; the net pay is the gains + housing + transport − every deduction (deductions D4, D12).
+- The absences are those of the month's validated statement, else today's (variable items D1 to D3,
+  specs/2026-12-15-variable-items, in variables.py).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -31,7 +33,7 @@ from decimal import Decimal
 from django.db.models import Prefetch
 
 from apps.agents.durees import anciennete_au, avec_anciennete, avec_famille, limite_enfant
-from apps.agents.jours_paie import Compte, absences_paie, ajuster, fin_du_mois
+from apps.agents.jours_paie import Compte, ajuster, fin_du_mois
 from apps.agents.models import VALIDEE, Agent, Classement
 from apps.agents.service import JoursDeService, dernier, par_agent
 from apps.referentiels.models import (
@@ -47,6 +49,7 @@ from apps.referentiels.models import (
 from .baremes import Allocations
 from .cotisations import SANS_RUBRIQUE, Cotisation, Cotisations, arrondi
 from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie, VersementScolarite
+from .variables import Correction, Variables
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
 # the effect of sickness, is here until the ARPTC answers Q8.
@@ -178,6 +181,7 @@ class Prestation:
     numero_cnss: str = ""  # empty while the affiliation is pending (deductions D3)
     retenues: list[Cotisation] = field(default_factory=list)  # without the absence
     patronales: list[Cotisation] = field(default_factory=list)
+    corrections: list[Correction] = field(default_factory=list)  # shown, not paid (variables D6)
 
     @property
     def jours_absence(self) -> int:
@@ -414,8 +418,11 @@ def _repartir_absences(periodes: list[Periode], champ: str, absents: list[date],
         reste -= ajout
 
 
-def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation]:
+def calculer(
+    mois: date, agents: Iterable[int] | None = None, variables: Variables | None = None
+) -> list[Prestation]:
     """The month starting on `mois`, for every agent in service or those given, by name."""
+    variables = variables or Variables(mois, agents)
     fin = fin_du_mois(mois)
     feries = JourFerie.objects.dates(mois, fin)
     tous = [mois + timedelta(days=n) for n in range((fin - mois).days + 1)]
@@ -445,7 +452,6 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
         .select_related("echelon__grade")
         .order_by("date_effet", "pk")
     )
-    absences = par_agent(absences_paie(mois, fin).filter(agent_id__in=presents))
 
     cotisations = Cotisations(mois)
     limite = limite_enfant(mois)
@@ -465,21 +471,24 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
 
         effet_du_jour: dict[date, str] = {}
         lignes = []
-        for absence in absences.get(agent.pk, []):
-            couverts = [j for j in jours if absence.date_debut <= j <= absence.fin_absence]
+        for absence in variables.absences.get(agent.pk, []):
+            couverts = [j for j in jours if absence.du <= j <= absence.au]
             if couverts:
-                effet = absence.type.effet_paie
-                effet_du_jour.update(dict.fromkeys(couverts, effet))
+                effet_du_jour.update(dict.fromkeys(couverts, absence.effet))
                 lignes.append({
-                    "type_nom": absence.type.nom,
-                    "effet_paie": effet,
-                    "du": max(absence.date_debut, mois),
-                    "au": min(absence.fin_absence, fin),
+                    "type_nom": absence.type_nom,
+                    "effet_paie": absence.effet,
+                    "du": absence.du,
+                    "au": absence.au,
                     "jours": len(couverts),
                 })  # fmt: skip
-        comptes = {e: Compte(jours=n) for e, n in Counter(effet_du_jour.values()).items()}
-        if comptes:
-            ajuster(comptes, len(jours), dus)
+        if agent.pk in variables.jours and len(jours) == len(comptables):
+            effets = variables.jours[agent.pk]  # as frozen (variables D3)
+        else:
+            comptes = {e: Compte(jours=n) for e, n in Counter(effet_du_jour.values()).items()}
+            if comptes:
+                ajuster(comptes, len(jours), dus)
+            effets = {effet: compte.jours for effet, compte in comptes.items()}
 
         anciennete = anciennete_au(agent, mois)  # none before the hiring date
         annees = anciennete.annees if anciennete else 0
@@ -496,10 +505,11 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             grade=dernier_classement.echelon.grade if dernier_classement else None,
             jours_service=len(jours),
             jours_dus=dus,
-            effets={effet: compte.jours for effet, compte in comptes.items()},
+            effets=effets,
             absences=lignes,
             annees=annees,
             famille=famille,
+            corrections=variables.corrections.get(agent.pk, []),
         )
         ligne.periodes, ligne.problemes = _decouper(
             jours, classements.get(agent.pk, []), montants, base, annees, famille
