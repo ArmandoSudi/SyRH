@@ -494,7 +494,7 @@ percentage added to the hourly rate.
 ![The Heures supplémentaires tab](./screenshots/110-referentiels-heures.png)
 
 SyRH starts without any rate: enter those of the ARPTC. The hours are sorted by band even before
-that. The payroll will apply the rates in a later version. Those in the demonstration data are
+that. [Calcul](#the-months-calculation-calcul) applies them. Those in the demonstration data are
 invented.
 
 When a rate changes, use **Remplacer à une date**. The hours of the night and the monthly ceiling
@@ -542,6 +542,8 @@ The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
   months that opens the « Congés de maladie répétés » alert (3 by default);
 - **Jours de paie d'un mois complet**: the days counted for an agent absent a whole month (26 by
   default, as on the payslip);
+- **Heures de travail d'un jour de paie**: the hours that turn a day's pay into the hourly rate of
+  overtime (8 by default);
 - **Début de la nuit** and **Fin de la nuit, pour les heures supplémentaires**: the hours counted
   as night work (19 h to 5 h by default);
 - **Plafond mensuel d'heures supplémentaires**, per agent: past it, overtime needs the Direction
@@ -1934,7 +1936,11 @@ closing, when, and the reason of a rejection.
    a second month in the same calendar year. **Retirer la prime de scolarité** takes it off, until
    the closing is submitted.
 4. **Soumettre la clôture** sends the month to the validation circuit, after a confirmation. The
-   month is then locked.
+   month is then locked. The month's
+   [statement for pay](#the-monthly-statement-for-pay-relevé-pour-la-paie) must be validated first:
+   until then, the page says so, with a link to it, and the button is not shown.
+
+![The closing waits for the statement for pay](./screenshots/137-paie-cloture-releve.png)
 
 ![Choosing the month of the school bonus](./screenshots/135-paie-prime-scolarite.png)
 
@@ -1951,16 +1957,16 @@ not store the computed pay yet, so closing a month does not check any amount.
 ### The month's calculation (Calcul)
 
 The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
-service is due: the base salary, the seniority bonus, the family allowances, the school bonus in its
-month, the housing, the transport, the deductions and the net pay. It opens on the month in
+service is due: the base salary, the seniority bonus, the interims and overtime, the family
+allowances, the school bonus in its month, the housing, the transport, the deductions and the net pay. It opens on the month in
 progress. Rémunération, its Chef de service and the Direction RH read it.
 
 Three sums are shown:
 
-- **Total brut**: base salary + seniority bonus + family allowances + school bonus, before any
-  deduction. Housing and transport are statutory benefits and are not in it. Overtime and interims
-  are not in it yet.
-- **Retenues**: the deduction for unjustified absence, the CNSS, the IPR and the union dues.
+- **Total brut**: base salary + seniority bonus + interims + overtime + family allowances + school
+  bonus, before any deduction. Housing and transport are statutory benefits and are not in it.
+- **Retenues**: the deduction for unjustified absence, the CNSS, the IPR, the union dues and the
+  deductions by decision.
 - **Net à payer**: total brut + housing + transport paid − deductions.
 
 **Voir** also gives the **Prestation**: base salary + transport paid − deduction for absence.
@@ -1968,8 +1974,21 @@ Three sums are shown:
 ![The calculation of a month](./screenshots/131-paie-calcul.png)
 
 Nothing here is typed, and nothing is stored: the figures are computed when the page opens, from
-the agents' files, the validated absences and the scales. To change a figure, correct its source.
+the agents' files, the month's statement and the scales. To change a figure, correct its source.
 A closed month is not offered, since its figures were not stored.
+
+**Where the absences and the overtime come from.** A message above the totals says it:
+
+- **Chiffres provisoires**: the month's
+  [statement for pay](#the-monthly-statement-for-pay-relevé-pour-la-paie) is not validated yet. The page
+  reads the absences and overtime validated so far, so the figures can still change.
+- **Relevé validé**: the page reads the statement. An absence or overtime entered, changed or cancelled
+  afterwards no longer moves this month: it comes as a correction in the next statement.
+- **Ce mois précède le premier relevé**: the month came before the statements and will not have one.
+
+The message also gives the number of agents whose statement corrects earlier months. **Voir** lists these
+corrections, which SyRH **does not pay yet**. A second message names the agents whose overtime cannot be
+paid because they have no day in service in the month, with their hours.
 
 **How the days are counted.** A full month is 26 days, whatever its length. The days that count run
 from Monday to Saturday, without public holidays.
@@ -1989,6 +2008,23 @@ the amount per year of the agent's grade × their completed years of seniority.
 - It follows the days due, like the base salary, when the agent is hired, leaves, is suspended or
   changes grade in the month.
 - Absences, sickness and maternity do not reduce it.
+
+**The variables** column adds the interim bonus and the overtime, each shown below the sum.
+
+- **Interim bonus (Prime d'intérim)**: the amount of the agent's own grade, not of the post they hold by
+  interim, for the days of the interim. A full month gives the whole amount. Absences do not reduce it.
+- **Overtime (Heures supplémentaires)**: the hourly rate is the base salary / 26 days / 8 hours. Each band
+  adds its rate, set in [Référentiels](#5-reference-data-référentiels): hourly rate × hours × (100 % + rate).
+  The salary is that of the first day of work in the month: a promotion raises the hourly rate from the next
+  month.
+
+Neither changes the CNSS, the IPR or the union dues.
+
+![Overtime, an interim and a deduction by decision](./screenshots/138-paie-calcul-variables.png)
+
+In this example, Ilunga is an AT1, at 990 USD: 990 / 26 / 8 = 4.7596 an hour. Two hours on a working day
+at + 30 % give 12.38, and one hour at night at + 60 % gives 7.62. The interim from 10 to 24 December has 13
+counted days: 200 / 26 × 13 = 100.00. The 10 % withheld by decision is 99.00.
 
 **The family allowances (Allocations familiales)** are paid every month: an amount for each dependent
 child, without a maximum, and one for the wife.
@@ -2034,6 +2070,13 @@ allowances, the housing and the transport are not in it.
   the month applies from the next one.
 - Any other open pay item of nature **Retenue** computed as **Taux × base** is deducted too.
 
+**The deduction by decision (Retenue sur décision)** comes from a validated sanction that carries one: its
+rate × the base salary of the days it covers, without the days already lost to an unjustified absence.
+
+- It is taken after the CNSS, the IPR and the union dues, which it does not reduce.
+- It stops before the net pay falls below zero; the detail then says **réduite**.
+- Rémunération sees its dates, rate and amount only, never the sanction or its reason.
+
 **Part patronale** is what the ARPTC pays on top. It is never deducted from the agent. It shows
 **taux à renseigner** until its rate is entered in [Barèmes](#pay-scales-barèmes).
 
@@ -2051,7 +2094,7 @@ In this example, Kitenge was hired on 10 December and has no CNSS number yet. Th
 is 394.62 + 117.69 of housing + 58.85 of transport − 47.35 = 523.81.
 
 **Agents to complete.** An agent whose grade is not recorded, or whose grade has no amount in the
-scales, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
+scales, or whose overtime has no band rate, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
 them, and open one to read what is missing.
 
 **Housing and transport.** Both are amounts per grade, paid by days due. No absence reduces the

@@ -130,6 +130,11 @@ specs/              this constitution
   the first of the month; the IPR and the CNSS are found by their role, the rest by their mode
   « Taux × base ». `agents.AffiliationCNSS` holds the agent's number; none on the 1st is a pending
   affiliation, whose CNSS is zero.
+  Variable items (roadmap 6.9): `variables.py` `Variables(mois, agents)` gives the month's absences and
+  overtime, from its validated statement (`agents.releves.valides()`) or, until then, from today's
+  validated records; pay reads them nowhere else. `heures.py` prices the overtime, `carriere.py` the
+  interims and the deductions decided by a sanction; the pay API never gives the sanction itself.
+  `periodes.verifier_cloture()` refuses the closing of a month whose statement is not validated.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

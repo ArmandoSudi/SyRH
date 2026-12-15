@@ -177,8 +177,13 @@ in SyRH.
   2 % of the base salary (`REM-03`, `Q9`, `Q41`). On the base salary really paid (`Q45`), at the
   values in force on the 1st; CNSS number entered by Rémunération; « Calcul » shows the net pay.
   The catch-up is in 6.10 (`Q50`, `Q51`).
-- [ ] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
-  into the period (`REM-02`).
+- [x] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
+  into the period (`REM-02`). Absences and overtime come from the month's validated statement, which
+  the closing waits for; overtime at base salary / 26 / 8 (`Q52`), interims on the holder's grade
+  (`Q53`), and deductions decided by a sanction (`Q54`); corrections shown, paid from 6.14.
+- [ ] **6.21 Typed items and bonuses** — items Rémunération types each month, « Quantité × taux »,
+  « Taux × base » gains and benefits, items per grade added by Rémunération, and the bonus of a
+  distinction (`Q55`). Left out of 6.9; before 6.10.
 - [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
   (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`).
 - [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
@@ -186,7 +191,8 @@ in SyRH.
   unexplained variances block closing (`REM-12` to `REM-17`).
 - [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
   (`REM-20`, `Q16`).
-- [ ] **6.14 Retroactive adjustments** (`REM-06`).
+- [ ] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the
+  monthly statements (6.9), and a promotion entered late.
 - [ ] **6.15 Advances and internal loans** — a loan granted by ARPTC, deducted from the pay
   each month over the agreed period until it is repaid (`REM-05`).
 - [ ] **6.16 Final settlement** on exit (`REM-08`).

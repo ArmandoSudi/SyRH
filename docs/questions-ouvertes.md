@@ -144,7 +144,8 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : après. La base est le salaire de base réellement payé (phase 6.8).
 - [ ] **Q46 — Mise à pied.** Les jours de mise à pied sont-ils payés ?
   - Concerne : roadmap 6.9.
-  - État du SIRH (15 décembre 2026) : la mise à pied ne change ni le statut ni la paie.
+  - État du SIRH (15 décembre 2026) : la mise à pied ne change pas le statut. Elle ne réduit la paie
+    que si la sanction porte un taux de retenue (phase 6.9) ; ses jours ne sont pas retirés.
 - [ ] **Q47 — Prime d'ancienneté : absence et détachement.** Un agent absent sans justification tout
   le mois touche-t-il quand même la prime ? Les années de détachement, qui comptent dans
   l'ancienneté, augmentent-elles la prime au retour de l'agent ?
@@ -168,6 +169,26 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : REM-03, roadmap 6.8 et 6.10.
   - Hypothèse en attendant : la part de l'ARPTC est calculée pour tous ; le rattrapage viendra avec
     le traitement de la paie (phase 6.10).
+- [ ] **Q52 — Taux horaire des heures supplémentaires.** Combien d'heures compte un jour de paie ? Le
+  taux horaire se calcule-t-il sur le seul salaire de base ? Les directeurs et les autres cadres
+  sont-ils payés pour leurs heures supplémentaires ?
+  - Concerne : ADM-10, REM-23, roadmap 6.9.
+  - Hypothèse en attendant : salaire de base du mois / 26 / 8, pour tous les agents. Les 8 heures
+    sont un paramètre.
+- [ ] **Q53 — Prime d'intérim.** Est-ce le montant du grade de l'intérimaire ou celui du poste
+  remplacé ? Les absences la réduisent-elles ? Y a-t-il une durée minimale ?
+  - Concerne : CAR-09, Q11, roadmap 6.9.
+  - Hypothèse en attendant : le grade de l'intérimaire, au prorata des jours d'intérim, sans
+    réduction pour absence ni durée minimale.
+- [ ] **Q54 — Retenue sur décision.** La retenue fixée par une sanction porte-t-elle sur le seul salaire
+  de base ? Se calcule-t-elle avant ou après la CNSS et l'IPR ? La loi fixe-t-elle un maximum ?
+  - Concerne : CAR-11, roadmap 6.9.
+  - Hypothèse en attendant : le taux s'applique au salaire de base des jours payés ; la CNSS et l'IPR
+    ne changent pas ; la retenue s'arrête avant que le net devienne négatif.
+- [ ] **Q55 — Prime d'une distinction.** Enregistrée en francs congolais, est-elle payée avec le
+  salaire, et à quel taux de change ?
+  - Concerne : CAR-11, roadmap 6.21.
+  - État du SIRH (15 décembre 2026) : elle n'entre pas dans la paie.
 
 ## 4. Social
 

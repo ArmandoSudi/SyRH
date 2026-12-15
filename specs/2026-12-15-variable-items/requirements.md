@@ -99,16 +99,18 @@ working rules, each in one place in the code.
   agent's days due, so a full month gives exactly the amount of the scale. Otherwise the days counted, at
   most the days due minus one, and at least one. Several interims in a month count together.
 - **D13 — Read directly** from the validated interims, since the statement does not hold them.
-- **D14 — Split by periods.** Each day takes the amount of its period, and the month is also cut where the
-  interim scale changes, for those who hold one. The difference in days goes to the period with the most
-  days of interim. Absences do not reduce the bonus, as for the seniority bonus.
+- **D14 — Split by amount.** Each day of interim takes the scale's amount for the grade held that day. The
+  days with the same amount form one line, apart from the salary's periods: a change of the interim scale
+  does not cut them. The difference in days goes to the line with the most days of interim. Absences do
+  not reduce the bonus, as for the seniority bonus.
 
 ### Deductions decided by a sanction
 
 - **D15 — The amount** is the sanction's rate × the base salary of the days it covers, from its date of
   effect for its number of months. Only validated sanctions count.
 - **D16 — The days.** The counted days in service that are covered and not already lost to an unjustified
-  absence. All of those: the days due minus the days of absence. Otherwise as in D12. A deduction that
+  absence, counted in each salary period, at most its days due minus its days of absence. A sanction that
+  covers the whole period takes exactly those. A deduction that
   starts on the 16th for one month is thus shared between two months.
 - **D17 — One line per sanction**, rounded once. Several add up. Together they never exceed the base salary
   really paid less CNSS, IPR and the « Taux × base » deductions, the latest reduced first: the net pay
@@ -136,8 +138,8 @@ working rules, each in one place in the code.
 - **D24 — « Paie › Calcul ».** A message says whether the figures come from the validated statement, are
   provisional, or precede the first statement. A column « Variables » shows overtime + interim, with each
   below it; « Retenues » tells the part by decision. The totals add the three.
-- **D25 — The detail** gives the hourly rate, then the hours, rate and amount of each band; the days and
-  the amount of the interim by period, with its dates; each deduction by decision; the corrections.
+- **D25 — The detail** gives the hourly rate, then the hours, rate and amount of each band; the days,
+  the dates and the amount of the interim; each deduction by decision; the corrections.
 - **D26 — « Paie › Périodes »** says why the closing cannot be submitted, with a link to « Relevé pour la
   paie ».
 - **D27 — Who.** Reading follows 6.4 D14. No new right, nothing stored, and the number of queries stays
@@ -162,3 +164,18 @@ working rules, each in one place in the code.
   come before the first real payroll.
 - **A closing already awaiting validation** when this phase is installed is refused until its statement is
   validated (D4). No real month is closed in SyRH yet.
+
+## Findings
+
+Noted while building, 2026-12-15:
+
+- **Setting the school bonus** had to stop following `blocage_cloture`, which now also waits for the
+  statement: the API adds `releve_manquant` so the page can tell the two apart (D4).
+- **An overtime night across two months** is split by the statement, so an agent who left on the 30th can have
+  minutes in a month with no day in service: this is the case of D7, checked by a test.
+- **The demo overtime** cannot be dated in the future: run before the first Thursday of the month is over,
+  `create_demo_calcul` leaves it out and adds it the next time.
+- **At 1280 pixels** the twelfth column pushed « Voir » out of sight: « Prime d'ancienneté » became
+  « Ancienneté » in the table's header, and the cells are tighter.
+- **The screenshots** 137 and 130 need the month's statement before and after its validation: the capture script
+  takes the one that the database allows.

@@ -1251,6 +1251,7 @@ describe('ReferentielsView', () => {
         ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
         ['Congés de maladie en 12 mois avant une alerte', 'Non renseigné', '', ''],
         ["Jours de paie d'un mois complet", 'Non renseigné', '', ''],
+        ["Heures de travail d'un jour de paie", 'Non renseigné', '', ''],
         ['Début de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
         ['Fin de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
         ["Plafond mensuel d'heures supplémentaires", 'Non renseigné', '', ''],

@@ -295,7 +295,7 @@ const totaux = computed(() => {
           <span class="sy-num">{{ montant(data.salaire_base) }}</span>
         </template>
       </Column>
-      <Column header="Prime d'ancienneté" class="droite">
+      <Column header="Ancienneté" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ montant(data.prime_anciennete) }}</span>
         </template>
@@ -303,11 +303,19 @@ const totaux = computed(() => {
       <Column header="Variables" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ montant(somme(data.prime_interim, data.heures_sup)) }}</span>
-          <div v-if="Number(data.prime_interim)" class="sy-muted petit" data-test="calcul-interim">
+          <div
+            v-if="Number(data.prime_interim)"
+            class="sy-muted petit ligne"
+            data-test="calcul-interim"
+          >
             <span class="sy-num">{{ montant(data.prime_interim) }}</span> intérim
           </div>
-          <div v-if="Number(data.heures_sup)" class="sy-muted petit" data-test="calcul-heures">
-            <span class="sy-num">{{ montant(data.heures_sup) }}</span> heures sup.
+          <div
+            v-if="Number(data.heures_sup)"
+            class="sy-muted petit ligne"
+            data-test="calcul-heures"
+          >
+            <span class="sy-num">{{ montant(data.heures_sup) }}</span> h. sup.
           </div>
         </template>
       </Column>
@@ -454,6 +462,10 @@ const totaux = computed(() => {
   overflow-x: auto;
 }
 
+.ligne {
+  white-space: nowrap;
+}
+
 .source {
   margin-top: var(--sy-space-3);
 }
@@ -461,7 +473,7 @@ const totaux = computed(() => {
 /* Twelve columns: tighter cells keep them all on a laptop screen. */
 .calcul :deep(.p-datatable-thead > tr > th),
 .calcul :deep(.p-datatable-tbody > tr > td) {
-  padding-inline: var(--sy-space-2);
+  padding-inline: 0.3rem;
 }
 
 .calcul :deep(.p-datatable-tbody > tr > td),

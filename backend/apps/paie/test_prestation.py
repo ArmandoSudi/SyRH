@@ -1907,12 +1907,12 @@ class DemoTests(TestCase):
         with patch("apps.paie.management.commands.create_demo_calcul.timezone") as horloge:
             horloge.localdate.return_value = premier
             call_command("create_demo_calcul", stdout=out)
-        self.assertIn("calcul : 5 créés", out.getvalue())
+        self.assertIn("calcul : 6 créés", out.getvalue())
         mois = {p.agent.matricule[6:10]: p for p in calculer(premier)}
-        entree, sortie, promue, fete, mere = (
-            mois[n] for n in ("0018", "0019", "0020", "0021", "0022")
+        entree, sortie, promue, fete, mere, variables = (
+            mois[n] for n in ("0018", "0019", "0020", "0021", "0022", "0023")
         )
-        for p in (entree, sortie, promue, fete, mere):
+        for p in (entree, sortie, promue, fete, mere, variables):
             self.assertEqual(p.problemes, [])
         self.assertLess(entree.jours_dus, 26)
         self.assertLess(sortie.jours_dus, 26)
@@ -1924,6 +1924,18 @@ class DemoTests(TestCase):
         self.assertGreater(promue.prime_anciennete, 0)
         self.assertEqual((mere.famille.enfants, str(mere.allocations)), (7, "140.00"))
         self.assertEqual([m for m, p in mois.items() if not p.numero_cnss], ["0018"])
+        # The interim covers part of the month, the deduction all of it.
+        self.assertLess(variables.interims[0].jours, 20)
+        self.assertGreater(variables.prime_interim, 0)
+        self.assertEqual((variables.decisions[0].jours, variables.decisions[0].taux), (26, 10))
+        # Overtime cannot be in the future: it comes once the first Thursday is over.
+        self.assertEqual(variables.heures, [])
+        call_command("create_demo_calcul", stdout=out)
+        jeudi = premier + timedelta(days=(3 - premier.weekday()) % 7)
+        if jeudi < timezone.localdate():
+            p = calculer(premier, [variables.agent.pk])[0]
+            self.assertEqual(p.problemes, [])
+            self.assertGreater(p.heures_sup, 0)
         avant = EntreeAudit.objects.count()
         call_command("create_demo_calcul", stdout=out)
         self.assertIn("calcul : 0 créés, 0 numéros CNSS", out.getvalue())

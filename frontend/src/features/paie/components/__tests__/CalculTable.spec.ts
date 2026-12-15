@@ -535,7 +535,7 @@ describe('CalculTable', () => {
     wrapper = await mountTable()
     expect(lisible(lignes(wrapper)[0]!)).toContain('80,75')
     expect(texteDe(wrapper, 'calcul-interim')).toBe('65,00 intérim')
-    expect(texteDe(wrapper, 'calcul-heures')).toBe('15,75 heures sup.')
+    expect(texteDe(wrapper, 'calcul-heures')).toBe('15,75 h. sup.')
     expect(texteDe(wrapper, 'calcul-retenue-decision')).toBe('dont 78,00 décision')
     expect(texteDe(wrapper, 'total-prime_interim')).toBe('65,00 USD')
     expect(texteDe(wrapper, 'total-heures_sup')).toBe('15,75 USD')
