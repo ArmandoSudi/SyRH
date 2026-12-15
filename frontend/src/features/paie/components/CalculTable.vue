@@ -17,9 +17,9 @@ import { fetchPeriodes } from '@/features/paie/api/periodes'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { nomMois } from '@/shared/utils/dates'
 
-// The month's base salary, seniority bonus, family allowances, school bonus, housing, transport
-// and absence deduction, agent by agent, computed at each display (base salary D11 to D13,
-// seniority bonus D9, housing and transport D10, family D12). A closed month is not offered: it has no stored figures.
+// The month's gains, benefits, deductions and net pay, agent by agent, computed at each display
+// (base salary D11 to D13, seniority bonus D9, housing and transport D10, family D12,
+// deductions D14). A closed month is not offered: it has no stored figures.
 const mois = ref<string | null>(null)
 const choix = ref<{ value: string; label: string }[]>([])
 const calcul = ref<Calcul | null>(null)
@@ -27,6 +27,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const texte = ref('')
 const problemesSeuls = ref(false)
+const attentesSeules = ref(false)
 const ouvert = ref<{ id: number; nom: string } | null>(null)
 
 function capitale(nom: string) {
@@ -65,6 +66,7 @@ async function load() {
 
 watch(mois, () => {
   problemesSeuls.value = false
+  attentesSeules.value = false
   load()
 })
 
@@ -78,25 +80,34 @@ const visibles = computed<LigneCalcul[]>(() => {
   const mots = simplifie(texte.value).split(/\s+/).filter(Boolean)
   return (calcul.value?.agents ?? []).filter((li) => {
     if (problemesSeuls.value && !li.problemes.length) return false
+    if (attentesSeules.value && !li.cnss_en_attente) return false
     const contenu = simplifie(`${li.matricule} ${li.agent_nom}`)
     return mots.every((mot) => contenu.includes(mot))
   })
 })
 
-const TOTAUX = [
-  ['salaire_base', 'Salaires de base'],
-  ['prime_anciennete', "Primes d'ancienneté"],
-  ['allocations', 'Allocations familiales'],
-  ['prime_scolarite', 'Prime de scolarité'],
-  ['total_brut', 'Total brut'],
-  ['logement', 'Logement'],
-  ['transport', 'Transport payé'],
-  ['retenue', 'Retenues pour absence'],
-  ['prestation', 'Prestation'],
-] as const
-const totaux = computed(() =>
-  TOTAUX.filter(([champ]) => champ !== 'prime_scolarite' || calcul.value?.scolarite),
-)
+/** The totals in the order of the payslip; an employer share without a rate has none. */
+const totaux = computed(() => {
+  const c = calcul.value
+  if (!c) return []
+  const t = c.total
+  return [
+    { cle: 'salaire_base', libelle: 'Salaires de base', montant: t.salaire_base },
+    { cle: 'prime_anciennete', libelle: "Primes d'ancienneté", montant: t.prime_anciennete },
+    { cle: 'allocations', libelle: 'Allocations familiales', montant: t.allocations },
+    ...(c.scolarite
+      ? [{ cle: 'prime_scolarite', libelle: 'Prime de scolarité', montant: t.prime_scolarite }]
+      : []),
+    { cle: 'total_brut', libelle: 'Total brut', montant: t.total_brut },
+    { cle: 'logement', libelle: 'Logement', montant: t.logement },
+    { cle: 'transport', libelle: 'Transport payé', montant: t.transport },
+    { cle: 'retenue', libelle: 'Retenues pour absence', montant: t.retenue },
+    ...c.retenues.map((r) => ({ ...r, cle: r.code })),
+    { cle: 'total_retenues', libelle: 'Total des retenues', montant: t.total_retenues },
+    { cle: 'net', libelle: 'Net à payer', montant: t.net },
+    ...c.patronales.map((r) => ({ ...r, cle: r.code })),
+  ]
+})
 </script>
 
 <template>
@@ -136,19 +147,30 @@ const totaux = computed(() =>
           {{ calcul.problemes }} agent{{ calcul.problemes > 1 ? 's' : '' }} à compléter
         </span>
       </label>
+      <label v-if="calcul?.affiliations_en_attente" class="problemes">
+        <Checkbox v-model="attentesSeules" binary data-test="calcul-filtre-cnss" />
+        <span data-test="calcul-nombre-cnss">
+          {{ calcul.affiliations_en_attente }} sans numéro CNSS
+        </span>
+      </label>
     </div>
 
     <p class="sy-muted note" data-test="calcul-note">
       Calcul du jour, non enregistré : il suit les dossiers, les absences validées et les barèmes.
       Le total brut réunit le salaire de base, la prime d'ancienneté, les allocations familiales et
       la prime de scolarité, avant les retenues ; les heures supplémentaires et les intérims n'y
-      sont pas encore. Le transport n'est pas payé pendant la maladie et la maternité.
+      sont pas encore. Le transport n'est pas payé pendant la maladie et la maternité. La CNSS,
+      l'IPR et la cotisation syndicale se calculent sur le salaire de base moins les absences
+      injustifiées ; la CNSS est nulle tant que l'agent n'a pas de numéro.
     </p>
 
     <dl v-if="calcul" class="totaux" data-test="calcul-totaux">
-      <div v-for="[champ, libelle] in totaux" :key="champ">
-        <dt class="sy-muted">{{ libelle }}</dt>
-        <dd class="sy-num" :data-test="`total-${champ}`">{{ montant(calcul.total[champ]) }} USD</dd>
+      <div v-for="t in totaux" :key="t.cle">
+        <dt class="sy-muted">{{ t.libelle }}</dt>
+        <dd class="sy-num" :data-test="`total-${t.cle}`">
+          <template v-if="t.montant !== null">{{ montant(t.montant) }} USD</template>
+          <span v-else class="sy-muted">taux à renseigner</span>
+        </dd>
       </div>
       <p v-if="calcul.problemes" class="sy-muted hors-total" data-test="calcul-hors-total">
         Sans les agents à compléter.
@@ -238,12 +260,19 @@ const totaux = computed(() =>
           </div>
         </template>
       </Column>
-      <Column header="Retenue" class="droite">
+      <Column header="Retenues" class="droite">
         <template #body="{ data }">
-          <span class="sy-num">{{ montant(data.retenue) }}</span>
+          <span class="sy-num">{{ montant(data.total_retenues) }}</span>
+          <div
+            v-if="Number(data.retenue)"
+            class="sy-muted petit"
+            data-test="calcul-retenue-absence"
+          >
+            dont <span class="sy-num">{{ montant(data.retenue) }}</span> absence
+          </div>
         </template>
       </Column>
-      <Column header="Prestation" class="droite">
+      <Column header="Net à payer" class="droite">
         <template #body="{ data }">
           <Tag
             v-if="data.problemes.length"
@@ -252,7 +281,7 @@ const totaux = computed(() =>
             :title="data.problemes.join('\n')"
             data-test="calcul-a-completer"
           />
-          <strong v-else class="sy-num">{{ montant(data.prestation) }}</strong>
+          <strong v-else class="sy-num">{{ montant(data.net) }}</strong>
         </template>
       </Column>
       <Column class="actions-col">

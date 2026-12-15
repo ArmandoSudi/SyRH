@@ -1184,6 +1184,7 @@ class ApiTests(Base):
         agent = self.engager(debut=date(2018, 11, 1))
         autre = self.engager(self.eb, debut=date(2026, 6, 1))
         self.famille(agent)
+        AffiliationCNSS.objects.create(agent=agent, numero="01-234", date_affiliation=D2015)
         self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
         self.maladie.effet_paie = "retenue_salaire"  # as the type « Maladie »
         self.maladie.save()
@@ -1198,6 +1199,7 @@ class ApiTests(Base):
             "prime_scolarite": "0.00", "total_brut": "902.00", "logement": "260.00",
             "transport": "125.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "800.00", "problemes": [],
+            "cnss_en_attente": False, "total_retenues": "236.10", "net": "1050.90",
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
         sans_grade = lignes[self.juriste.agent.pk]
@@ -1208,8 +1210,16 @@ class ApiTests(Base):
             "salaire_base": "1780.00", "prime_anciennete": "52.00", "allocations": "70.00",
             "prime_scolarite": "0.00", "total_brut": "1902.00",
             "logement": "560.00", "transport": "225.00", "transport_retenu": "5.00",
-            "retenue": "105.00", "prestation": "1900.00",
+            "retenue": "105.00", "prestation": "1900.00", "total_retenues": "406.10",
+            "net": "2280.90",
         })  # fmt: skip
+        # The other agent's affiliation is pending, and the employer share has no rate (D13).
+        self.assertTrue(lignes[autre.pk]["cnss_en_attente"])
+        self.assertEqual(corps["affiliations_en_attente"], len(lignes) - 1)
+        self.assertEqual(
+            [(r["code"], r["montant"]) for r in corps["retenues"] + corps["patronales"]],
+            [("CNSS", "34.50"), ("IPR", "232.80"), ("SYN", "33.80"), ("CNSS-P", None)],
+        )
 
         detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
         self.assertEqual(
@@ -1226,6 +1236,15 @@ class ApiTests(Base):
             "logement": "260.00",
             "transport": "125.00", "transport_retenu": "5.00", "retenue": "105.00",
         }])  # fmt: skip
+        self.assertEqual((detail["numero_cnss"], detail["base_cotisations"]), ("01-234", "690.00"))
+        self.assertEqual(detail["retenues"][0], {
+            "code": "CNSS", "libelle": "Cotisation CNSS", "base": "690.00", "taux": "5.00",
+            "montant": "34.50", "en_attente": False,
+        })  # fmt: skip
+        self.assertEqual(
+            [(r["taux"], r["montant"]) for r in detail["retenues"][1:] + detail["patronales"]],
+            [("12.00", "82.80"), ("2.00", "13.80"), (None, None)],
+        )
         self.assertEqual(
             [(a["type_nom"], a["du"], a["jours"], a["effet"]) for a in detail["absences"]],
             [("Absence injustifiée", "2026-11-03", 3, "Non rémunérée"),

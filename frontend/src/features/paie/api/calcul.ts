@@ -28,7 +28,27 @@ export interface LigneCalcul {
   transport_retenu: string | null
   retenue: string | null
   prestation: string | null
+  /** No CNSS number yet on the first of the month: the agent's share is zero (deductions D3). */
+  cnss_en_attente: boolean
+  /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
+  total_retenues: string | null
+  net: string | null
   problemes: string[]
+}
+
+/** The month's total of a pay item; null for an employer share whose rate is not entered. */
+export interface TotalRubrique {
+  code: string
+  libelle: string
+  montant: string | null
+}
+
+/** What an item takes from the agent, or costs the ARPTC (deductions D6 to D11). */
+export interface Cotisation extends TotalRubrique {
+  base: string
+  taux: string | null
+  /** The CNSS of an agent whose affiliation is pending. */
+  en_attente: boolean
 }
 
 export interface Calcul {
@@ -51,7 +71,13 @@ export interface Calcul {
     transport_retenu: string
     retenue: string
     prestation: string
+    total_retenues: string
+    net: string
   }
+  affiliations_en_attente: number
+  /** In the order of the items; the absence is in `total.retenue`. */
+  retenues: TotalRubrique[]
+  patronales: TotalRubrique[]
 }
 
 /** Days in service in a row with the same amounts (D4). */
@@ -91,6 +117,12 @@ export interface CalculAgent extends LigneCalcul {
   /** The children paid for, the amount per child and the grade it comes from; null outside the
    * month of the school bonus. */
   scolarite: { enfants: number; montant: string; grade: string | null } | null
+  /** "" while the affiliation is pending. */
+  numero_cnss: string
+  /** The base salary less the unpaid absence (deductions D4). */
+  base_cotisations: string | null
+  retenues: Cotisation[]
+  patronales: Cotisation[]
   jours_service: number
   periodes: PeriodeCalcul[]
   absences: {

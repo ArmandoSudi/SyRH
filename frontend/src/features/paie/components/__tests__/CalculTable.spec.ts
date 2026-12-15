@@ -56,6 +56,9 @@ const KABEYA: LigneCalcul = {
   transport_retenu: '0.00',
   retenue: '84.62',
   prestation: '1927.69',
+  cnss_en_attente: false,
+  total_retenues: '430.00',
+  net: '2000.93',
   problemes: [],
 }
 const NGOY: LigneCalcul = {
@@ -75,6 +78,9 @@ const NGOY: LigneCalcul = {
   transport_retenu: null,
   retenue: null,
   prestation: null,
+  cnss_en_attente: true,
+  total_retenues: null,
+  net: null,
   problemes: ['Aucun classement au 01/12/2026.'],
 }
 const CALCUL: Calcul = {
@@ -94,7 +100,15 @@ const CALCUL: Calcul = {
     transport_retenu: '0.00',
     retenue: '84.62',
     prestation: '1927.69',
+    total_retenues: '430.00',
+    net: '2000.93',
   },
+  affiliations_en_attente: 1,
+  retenues: [
+    { code: 'CNSS', libelle: 'Cotisation CNSS', montant: '91.67' },
+    { code: 'IPR', libelle: 'Impôt professionnel', montant: '217.04' },
+  ],
+  patronales: [{ code: 'CNSS-P', libelle: 'CNSS, part patronale', montant: null }],
 }
 const PERIODE = {
   du: '2026-12-01',
@@ -119,12 +133,26 @@ const PERIODE = {
   transport_retenu: '0.00',
   retenue: '70.00',
 }
+const COTISATION = {
+  code: 'CNSS',
+  libelle: 'Cotisation CNSS',
+  base: '1833.45',
+  taux: '5.00',
+  montant: '91.67',
+  en_attente: false,
+}
 const DETAIL: CalculAgent = {
   ...KABEYA,
   base: 26,
   annees: 8,
   famille: { au: '2026-12-01', enfants: 2, epouse: true },
   scolarite: null,
+  numero_cnss: '01-234',
+  base_cotisations: '1833.45',
+  retenues: [COTISATION],
+  patronales: [
+    { ...COTISATION, code: 'CNSS-P', libelle: 'Part patronale', taux: null, montant: null },
+  ],
   jours_service: 27,
   periodes: [PERIODE, { ...PERIODE, du: '2026-12-16', au: '2026-12-31', jours_absence: 0 }],
   absences: [
@@ -183,7 +211,7 @@ describe('CalculTable', () => {
 
   it('lists the agents, the totals and who is left out', async () => {
     const wrapper = await mountTable()
-    expect(lisible(lignes(wrapper)[0]!)).toContain('1 927,69')
+    expect(lisible(lignes(wrapper)[0]!)).toContain('2 000,93')
     expect(lignes(wrapper)[1]).toContain('À compléter')
     expect(wrapper.get('[data-test="calcul-a-completer"]').attributes('title')).toBe(
       'Aucun classement au 01/12/2026.',
@@ -259,6 +287,7 @@ describe('CalculTable', () => {
     await flushPromises()
     expect(texteDe(wrapper, 'calcul-problemes')).toBe('Aucun classement au 01/12/2026.')
     expect(wrapper.find('[data-test="calcul-prestation"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-net"]').exists()).toBe(false)
   })
 
   it('shows the housing, the transport paid and what sickness withholds', async () => {
@@ -352,6 +381,50 @@ describe('CalculTable', () => {
     expect(texteDe(wrapper, 'calcul-famille')).toContain('aucun dépendant')
     expect(wrapper.find('[data-test="calcul-allocations"]').exists()).toBe(false)
     expect(texteDe(wrapper, 'calcul-scolarite-detail')).toContain('aucun enfant à charge')
+  })
+
+  it('shows the deductions, the net pay and the pending affiliations', async () => {
+    let wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-retenue-absence')).toBe('dont 84,62 absence')
+    expect(texteDe(wrapper, 'total-CNSS')).toBe('91,67 USD')
+    expect(texteDe(wrapper, 'total-total_retenues')).toBe('430,00 USD')
+    expect(texteDe(wrapper, 'total-net')).toBe('2 000,93 USD')
+    expect(texteDe(wrapper, 'total-CNSS-P')).toBe('taux à renseigner')
+    expect(texteDe(wrapper, 'calcul-nombre-cnss')).toBe('1 sans numéro CNSS')
+    await wrapper.get('[data-test="calcul-filtre-cnss"] input').setValue(true)
+    expect(lignes(wrapper)).toHaveLength(1)
+    expect(lignes(wrapper)[0]).toContain('Ngoy')
+    await wrapper.get('[data-test="calcul-filtre-cnss"] input').setValue(false)
+
+    const ouvrir = async () => {
+      await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+      await flushPromises()
+    }
+    await ouvrir()
+    expect(texteDe(wrapper, 'calcul-cnss')).toBe('CNSS 01-234')
+    for (const attendu of ['1 833,45', '5 %', '91,67']) {
+      expect(texteDe(wrapper, 'calcul-cotisation')).toContain(attendu)
+    }
+    expect(texteDe(wrapper, 'calcul-retenue')).toContain('84,62')
+    expect(texteDe(wrapper, 'calcul-avantages')).toBe('395,39 USD')
+    expect(texteDe(wrapper, 'calcul-total-retenues')).toContain('430,00 USD')
+    expect(texteDe(wrapper, 'calcul-net')).toContain('2 000,93 USD')
+    expect(texteDe(wrapper, 'calcul-patronale')).toContain('taux à renseigner')
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      numero_cnss: '',
+      retenues: [{ ...COTISATION, montant: '0.00', en_attente: true }],
+      patronales: [{ ...COTISATION, taux: '13.00', montant: '238.35' }],
+    })
+    wrapper = await mountTable()
+    await ouvrir()
+    expect(texteDe(wrapper, 'calcul-cnss')).toBe('affiliation à la CNSS en cours')
+    expect(texteDe(wrapper, 'calcul-cotisation')).toContain('nulle tant que')
+    for (const attendu of ['13 % de 1 833,45', '238,35 USD']) {
+      expect(texteDe(wrapper, 'calcul-patronale')).toContain(attendu)
+    }
   })
 
   it('keeps the last month chosen when an earlier answer comes late', async () => {
