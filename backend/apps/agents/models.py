@@ -3486,6 +3486,91 @@ class CompteBancaire(BaseModel):
         raise PermissionError(COMPTE_NEVER_DELETED)
 
 
+CNSS_PATTERN = r"^(?=.*[0-9])[A-Z0-9][A-Z0-9 ./-]{1,28}[A-Z0-9]$"
+CNSS_HELP = (
+    "Lettres, chiffres, espaces, points, barres et tirets, de 3 à 30 caractères, dont un chiffre."
+)
+CNSS_PRIS = "Ce numéro CNSS appartient déjà à un autre agent."
+CNSS_UNIQUE = "Cet agent a déjà un numéro CNSS : corrigez-le."
+CNSS_AGENT_FIXED = "Un numéro CNSS ne peut pas passer à un autre agent."
+CNSS_FUTURE = "La date d'affiliation ne peut pas être dans le futur."
+CNSS_NEVER_DELETED = "Un numéro CNSS n'est jamais supprimé : corrigez-le."
+
+
+class AffiliationCNSS(BaseModel):
+    """An agent's affiliation to the social security (deductions D1 to D3,
+    specs/2026-12-15-deductions). Without one, the affiliation is pending and the agent's
+    share is zero. Pay data, as the bank accounts."""
+
+    module = "paie"
+
+    agent = models.OneToOneField(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="affiliation_cnss",
+        error_messages={"unique": CNSS_UNIQUE},
+    )  # fmt: skip
+    # Wider than the 30 allowed, so that the format rule alone reports a long number.
+    numero = models.CharField(
+        "numéro CNSS", max_length=40, unique=True, help_text=CNSS_HELP,
+        error_messages={"unique": CNSS_PRIS},
+    )  # fmt: skip
+    date_affiliation = models.DateField(
+        "date d'affiliation",
+        help_text="La cotisation est retenue à partir du mois qui commence ce jour-là ou après.",
+    )
+
+    class Meta:
+        verbose_name = "affiliation à la CNSS"
+        verbose_name_plural = "affiliations à la CNSS"
+        ordering = ["agent__matricule"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(numero__regex=CNSS_PATTERN),
+                name="affiliation_cnss_numero_valide",
+                violation_error_message=CNSS_HELP,
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        debut = fr(self.date_affiliation) if self.date_affiliation else "?"
+        return f"CNSS {self.numero or '?'} depuis le {debut} — {matricule}"
+
+    def normalise(self) -> None:
+        self.numero = " ".join((self.numero or "").split()).upper()
+
+    def check_rules(self) -> None:
+        errors: dict[str, list[str]] = {}
+        autres = type(self)._base_manager.exclude(pk=self.pk)
+        if self.numero:
+            if not re.fullmatch(CNSS_PATTERN, self.numero):
+                errors["numero"] = [CNSS_HELP]
+            elif autres.filter(numero=self.numero).exists():
+                errors["numero"] = [CNSS_PRIS]
+        if self.agent_id and autres.filter(agent_id=self.agent_id).exists():
+            errors["agent"] = [CNSS_UNIQUE]
+        elif agent_change(self):
+            errors["agent"] = [CNSS_AGENT_FIXED]
+        if isinstance(self.date_affiliation, date) and self.date_affiliation > timezone.localdate():
+            errors["date_affiliation"] = [CNSS_FUTURE]
+        check_apres_sortie(self, self.date_affiliation, "date_affiliation", errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.normalise()
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(CNSS_NEVER_DELETED)
+
+
 # Scanned supporting documents (document storage D1 to D6, D11, D17).
 DOCUMENT_TYPES_MIME = (
     ("application/pdf", "PDF"),
