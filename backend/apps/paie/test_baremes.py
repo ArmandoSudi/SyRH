@@ -6,9 +6,11 @@ from importlib import import_module
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
 from apps.referentiels.test_classification import categorie, grade
@@ -260,3 +262,135 @@ class ReglesFixesTests(TestCase):
     def test_run_twice(self):
         regles_fixes.creer(django_apps, None)
         self.assertEqual(Bareme.objects.count(), 3)
+
+
+# The API, the admin and the roles (validation S1 backend, P1 to P3).
+
+BAREMES = "/api/paie/baremes/"
+
+
+def member(username, *groups):
+    user = get_user_model().objects.create_user(username, password="x")
+    user.groups.set(Group.objects.filter(name__in=groups))
+    return user
+
+
+class ApiTests(ScaleTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.remuneration = member("remu", "Rémunération")
+        cls.chef = member("chef", "Chef de service — Rémunération")
+        cls.direction = member("direction", "Direction RH")
+        cls.admin = member("admin", "Administrateur système")
+        cls.auditeur = member("auditeur", "Auditeur")
+
+    def api(self, user):
+        client = APIClient()
+        if user is not None:
+            client.force_authenticate(user)
+        return client
+
+    def corps(self, **autres):
+        return {
+            "rubrique": rubrique("SAL-BASE").pk,
+            "date_effet": "2015-01-01",
+            "montants": [
+                {"grade": self.dir.pk, "montant": "1500"},
+                {"grade": self.cs.pk, "montant": "1000"},
+            ],
+            **autres,
+        }
+
+    def test_create_and_read_with_lines(self):
+        response = self.api(self.remuneration).post(BAREMES, self.corps(), format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual(body["rubrique_code"], "SAL-BASE")
+        self.assertEqual(
+            [(m["grade_code"], m["montant"]) for m in body["montants"]],
+            [("CS", "1000.00"), ("DIR", "1500.00")],
+        )
+        version = Bareme.objects.get(pk=body["id"])
+        self.assertEqual(version.cree_par, self.remuneration)
+
+        listed = self.api(self.direction).get(f"{BAREMES}?rubrique={version.rubrique_id}").json()
+        self.assertEqual([v["id"] for v in listed], [version.pk])
+
+    def test_errors_under_their_field(self):
+        api = self.api(self.chef)
+        response = api.post(BAREMES, self.corps(montants=[]), format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("il manque CS, DIR", response.json()["montants"][0])
+
+        response = api.post(BAREMES, self.corps(date_effet="31/12"), format="json")
+        self.assertIn("date_effet", response.json())
+
+        data = {"rubrique": rubrique("AVA").pk, "date_effet": "2015-01-01"}
+        self.assertIn("rubrique", api.post(BAREMES, data, format="json").json())
+        self.assertIn("rubrique", api.post(BAREMES, {"date_effet": "2015-01-01"}).json())
+
+    def test_correct_a_version(self):
+        api = self.api(self.chef)
+        version_id = api.post(BAREMES, self.corps(), format="json").json()["id"]
+        response = api.patch(
+            f"{BAREMES}{version_id}/",
+            {"date_effet": "2016-01-01", "montants": self.corps()["montants"][:1]
+             + [{"grade": self.cs.pk, "montant": "1100"}]},
+            format="json",
+        )  # fmt: skip
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["date_effet"], "2016-01-01")
+        self.assertEqual(response.json()["montants"][0]["montant"], "1100.00")
+        self.assertEqual(api.delete(f"{BAREMES}{version_id}/").status_code, 405)
+
+    def test_items_tell_their_kind_and_version_in_force(self):
+        rows = {r["code"]: r for r in self.api(self.direction).get("/api/paie/rubriques/").json()}
+        self.assertEqual(rows["IPR"]["genre_bareme"], "tranches_ipr")
+        self.assertEqual(rows["AVA"]["genre_bareme"], "")
+        self.assertEqual(rows["SYN"]["bareme_en_vigueur"]["taux"], "2.00")
+        self.assertIsNone(rows["CNSS-P"]["bareme_en_vigueur"])
+        self.assertIsNone(rows["AVA"]["bareme_en_vigueur"])
+
+    def test_access(self):
+        self.assertEqual(self.api(self.direction).get(BAREMES).status_code, 200)
+        self.assertEqual(
+            self.api(self.direction).post(BAREMES, self.corps(), format="json").status_code, 403
+        )
+        for user in (self.admin, self.auditeur):
+            with self.subTest(user.username):
+                self.assertEqual(self.api(user).get(BAREMES).status_code, 403)
+                self.assertEqual(
+                    self.api(user).post(BAREMES, self.corps(), format="json").status_code, 403
+                )
+        self.assertIn(self.api(None).get(BAREMES).status_code, (401, 403))
+        holders = set(
+            Group.objects.filter(permissions__codename="add_bareme").values_list("name", flat=True)
+        )
+        self.assertEqual(holders, {"Rémunération", "Chef de service — Rémunération"})
+
+    def test_audit_shown_to_those_who_open_paie(self):
+        self.api(self.remuneration).post(BAREMES, self.corps(), format="json")
+
+        def libelles(user):
+            response = self.api(user).get("/api/audit/entrees/?module=paie")
+            if response.status_code != 200:
+                return []
+            data = response.json()
+            return [row["objet_libelle"] for row in data.get("results", data)]
+
+        self.assertIn("SAL-BASE au 01/01/2015", libelles(self.direction))
+        self.assertEqual(libelles(self.auditeur), [])
+
+    def test_admin_reads_only(self):
+        self.remuneration.is_staff = True
+        self.remuneration.save()
+        self.client.force_login(self.remuneration)
+        version_id = (
+            self.api(self.remuneration).post(BAREMES, self.corps(), format="json").json()["id"]
+        )
+        self.assertEqual(self.client.get("/admin/paie/bareme/").status_code, 200)
+        self.assertEqual(
+            self.client.get(f"/admin/paie/bareme/{version_id}/change/").status_code, 200
+        )
+        self.assertEqual(self.client.get("/admin/paie/bareme/add/").status_code, 403)

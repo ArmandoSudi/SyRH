@@ -3,7 +3,7 @@ from django.contrib import admin
 from apps.core.admin import BaseModelAdmin
 from apps.referentiels.admin import OuvertFilter
 
-from .models import RubriquePaie
+from .models import Bareme, MontantGrade, RubriquePaie, TrancheIPR
 
 
 @admin.register(RubriquePaie)
@@ -21,3 +21,40 @@ class RubriquePaieAdmin(BaseModelAdmin, admin.ModelAdmin):
         "code", "libelle", "libelle_en", "nature", "mode_calcul", "role", "base", "imposable",
         "cotisable", "ordre", "date_ouverture", "date_fermeture",
     ]  # fmt: skip
+
+
+class MontantGradeInline(admin.TabularInline):
+    model = MontantGrade
+    fields = ["grade", "montant"]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+
+
+class TrancheIPRInline(admin.TabularInline):
+    model = TrancheIPR
+    fields = ["plafond", "taux"]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+
+
+@admin.register(Bareme)
+class BaremeAdmin(BaseModelAdmin, admin.ModelAdmin):
+    """Pay scale versions, read here: they are entered in SyRH, « Paie › Barèmes », so that a
+    version and its lines are checked and saved together (pay scales D10)."""
+
+    list_display = ["rubrique", "date_effet", "taux", "montant_enfant", "montant_epouse"]
+    list_filter = ["rubrique"]
+    fields = ["rubrique", "date_effet", "taux", "montant_enfant", "montant_epouse"]
+    readonly_fields = fields
+    inlines = [MontantGradeInline, TrancheIPRInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

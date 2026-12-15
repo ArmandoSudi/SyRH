@@ -171,7 +171,9 @@ BANQUE_EDIT_PERMISSIONS = tuple(
 # Editing the pay items, never deleted: Rémunération and its chef (pay items D11). Whoever
 # opens Paie reads them in SyRH.
 RUBRIQUE_PAIE_EDIT_PERMISSIONS = tuple(
-    f"paie.{action}_rubriquepaie" for action in ("view", "add", "change")
+    f"paie.{action}_{model}"
+    for model in ("rubriquepaie", "bareme")  # and the pay scales (pay scales D11)
+    for action in ("view", "add", "change")
 )
 
 # Editing the agents in Django admin until the creation form of phase 2.9, never
