@@ -1907,7 +1907,7 @@ recorded in the audit log.
 
 The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
 compute the monthly pay; for now it holds the **pay items** (rubriques de paie) the payslip is
-made of. The amounts and rates come in a later version.
+made of, and their **scales** (barèmes): the amounts and rates each item takes, by date.
 
 ### Pay items (Rubriques)
 
@@ -1928,7 +1928,7 @@ Each item shows:
 - the **Imposable** tag when the item counts in the IPR base, and **Cotisable** when it counts in
   the CNSS base. Only the base salary carries both.
 
-![The pay items](./screenshots/100-paie-rubriques.png)
+![The pay items](./screenshots/126-paie-rubriques.png)
 
 Search by code or label, in French or English, and pick a **Nature** to see only those items.
 Change the **Rubriques au** date to see the items as they were on another day.
@@ -1940,6 +1940,40 @@ par SyRH** for its **Rôle**; only one open item may hold a role. The menu at th
 corrects an item, **replaces it at a date** (the old item stops on that date and the new one
 starts, with its values unless you change them) or closes it. An item is never deleted, and every change
 is recorded in the audit log. The Direction RH reads the list without these buttons.
+
+### Pay scales (Barèmes)
+
+The **Barèmes** tab lists the items that take values, with the values in force today and the
+date they apply from. An item without values yet shows **À renseigner**. Depending on the item,
+its values are:
+
+- an **amount per grade**, in USD: base salary, housing, transport, interim bonus, school bonus
+  (per child), and seniority bonus (per year of seniority);
+- a **rate**: union dues, the CNSS share of the agent, the CNSS share of ARPTC;
+- the **IPR brackets**: the rate of the bracket the base salary falls in applies to the whole
+  base salary;
+- the **family allowances**: an amount per dependent child and one for the wife.
+
+The other items (advances, loans, absences, overtime) take no scale here.
+
+**Voir** shows an item's versions, newest first, and the values of the one chosen: the version
+**En vigueur** applies today. A version applies from its date until the next one, so a raise
+recorded today for 1 January keeps the current values until 31 December.
+
+![The base salary by grade](./screenshots/127-paie-baremes.png)
+
+**A new version (Rémunération).** **Nouvelle version** opens a form filled with the values in
+force: choose the **Date d'effet** and change what changes. For an amount per grade, the form
+lists the grades open on that date, each one required (zero is allowed). For the IPR, **Ajouter
+une tranche** adds a bracket before the last one, which has no upper limit; each bracket's
+**Plafond** must be above the previous one. The pencil at the end of a version corrects it. A
+version is never deleted, and every change is in the audit log.
+
+![A new version of the base salary](./screenshots/128-bareme-nouvelle-version.png)
+
+The CNSS (5 %), union dues (2 %) and family allowances (20 USD per child, 30 USD for the wife)
+come with SyRH, from 1 January 2015. The share ARPTC pays to the CNSS, the grade amounts and the
+IPR brackets are Rémunération's to enter.
 
 ## 11. The audit log (Journal d'audit)
 

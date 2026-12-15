@@ -3,6 +3,16 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-15
+
+- Pay scales: each pay item that takes values gets dated versions — an amount per grade, a rate,
+  the IPR brackets or the family allowance amounts — shown in a new « Paie › Barèmes » tab, where
+  Rémunération adds a version from an effective date or corrects one, and the Direction RH reads
+  them (roadmap 6.2). Run `migrate`: it creates CNSS 5 %, union dues 2 % and family allowances
+  20/30 USD from 1 January 2015.
+- `create_demo_baremes` loads fictional grade amounts and the example IPR brackets.
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 -->
+
 ## 2026-12-14
 
 - Constitution: the pay rules settled with Rémunération (prestation over 26 days, IPR brackets,

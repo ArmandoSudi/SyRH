@@ -1,3 +1,4 @@
+import type { Bareme, GenreBareme } from '@/features/paie/api/baremes'
 import { request } from '@/shared/utils/http'
 
 /** What can appear on a payslip and how SyRH computes it (pay items D2 to D7). */
@@ -17,6 +18,10 @@ export interface RubriquePaie {
   ordre: number
   date_ouverture: string
   date_fermeture: string | null
+  /** The kind of scale the item takes, '' for none (pay scales D2). */
+  genre_bareme: '' | GenreBareme
+  /** Its version in force today, null when none (pay scales D10). */
+  bareme_en_vigueur: Bareme | null
 }
 
 type Choix = { value: string; label: string }[]
