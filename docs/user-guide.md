@@ -437,9 +437,9 @@ take, and what each one does to pay. SyRH starts with seven: congé annuel, cong
 maladie, maternité, mission, absence autorisée and absence injustifiée. For each type:
 
 - **Effet sur la paie**: **Rémunérée** (paid in full), **Transport non versé** (the transport
-  allowance is withheld for the days of absence), **Retenue sur salaire** (part of the salary is
-  withheld) or **Non rémunérée** (the days are not paid). The payroll applies it in a later
-  version;
+  allowance is withheld for the days of absence), **Retenue sur salaire** (for now, the
+  transport allowance is withheld as well, until the ARPTC says what sick leave deducts) or **Non
+  rémunérée** (the days are not paid). [Calcul](#the-months-calculation-calcul) applies it;
 - **Pièce exigée**: the document an absence of this type must carry, such as the certificat
   médical for maladie and maternité, or the ordre de mission for a mission. A dash means none;
 - **Durée maximale**: the longest absence of this type, in days or months (6 months for maladie,
@@ -1908,7 +1908,7 @@ recorded in the audit log.
 
 The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
 compute the monthly pay; for now it holds the **months of pay** (périodes), from their opening to
-their closing, the **calculation** of the base salary and transport, the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
+their closing, the **calculation** of the month's pay, the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
 (barèmes): the amounts and rates each item takes, by date.
 
 ### Months of pay (Périodes)
@@ -1946,15 +1946,16 @@ not store the computed pay yet, so closing a month does not check any amount.
 ### The month's calculation (Calcul)
 
 The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
-service is due: the base salary, the seniority bonus, the transport and the deduction for
-unjustified absence. It opens on the month in progress. Rémunération, its Chef de service and the
+service is due: the base salary, the seniority bonus, the housing, the transport and the deduction
+for unjustified absence. It opens on the month in progress. Rémunération, its Chef de service and the
 Direction RH read it.
 
 Two sums are shown:
 
-- **Total brut**: base salary + seniority bonus, before any deduction. Transport is a statutory
-  benefit and is not in it. The other gains (overtime, family allowances...) are not in it yet.
-- **Prestation**: base salary + transport − deduction for absence, without the bonus.
+- **Total brut**: base salary + seniority bonus, before any deduction. Housing and
+  transport are statutory benefits and are not in it. The other gains (overtime, family allowances...) are not in it yet.
+- **Prestation**: base salary + transport paid − deduction for absence, without the bonus or the
+  housing.
 
 ![The calculation of a month](./screenshots/131-paie-calcul.png)
 
@@ -1968,6 +1969,7 @@ from Monday to Saturday, without public holidays.
 - Each of these days out of service (before a hire, after an exit, during a mise en disponibilité
   or a détachement) removes one day of 26.
 - Each of these days of unjustified absence deducts 1/26 of base salary + transport.
+- Each of these days of sickness or maternity withholds 1/26 of the transport, and nothing else.
 - When the agent's grade or a scale changes during the month, each part of the month is paid at its
   own amounts.
 
@@ -1994,8 +1996,15 @@ give 10 USD a year: the bonus is 10 × 7 = 70.00, half of it in each part of the
 scales, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
 them, and open one to read what is missing.
 
-For now, transport is still counted in full during sickness and maternity; the page says so when an
-agent is concerned.
+**Housing and transport.** Both are amounts per grade, paid by days due. No absence reduces the
+housing. The **Transport** column shows what is paid, with what sickness or maternity withholds
+below it; **Jours dus** gives the days of absence below the days due.
+
+![An agent on sick leave during the month](./screenshots/133-paie-calcul-maladie.png)
+
+In this example, Bahati is sick from 1 to 23 December, 20 counted days. Six days of transport are
+paid: 180 / 26 × 6 = 41.54, and 138.46 is withheld. The base salary, the bonus and the housing are
+whole. The ARPTC still has to confirm that sick leave withholds the transport only.
 
 ### Pay items (Rubriques)
 

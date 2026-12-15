@@ -120,6 +120,8 @@ specs/              this constitution
   in service each day in a fixed number of queries; the attendance report reads it too.
   Seniority bonus (roadmap 6.5): the same function adds it from `anciennete_au()` on the first of
   the month, and gives the gross total so far; load the agents with `durees.avec_anciennete()`.
+  Housing and transport (roadmap 6.6): `SANS_TRANSPORT` in `prestation.py` lists the effects on pay
+  that withhold the transport; the answer to `Q8` changes it there.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

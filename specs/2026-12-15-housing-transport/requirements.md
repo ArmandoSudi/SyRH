@@ -90,7 +90,7 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 
 - **D10 — In the list**: a « Logement » column and total. « Transport » shows what is paid, with the
   amount withheld below it when there is one. « Jours dus » and « Absence » become one column,
-  « Jours »: the days due, then below them the days of unjustified absence and those of sickness or
+  « Jours dus »: the days due, then below them the days of unjustified absence and those of sickness or
   maternity. The table still fits a 1280-pixel screen.
 - **D11 — In the detail**: a « Logement » line and, in a period with sickness or maternity, the days of
   transport paid and the amount withheld. The absences of both kinds read « transport non versé »,
@@ -108,3 +108,10 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 - **A statement of 6.4 was wrong.** Its scope says that no type uses « Retenue sur salaire »;
   « Maladie » does since 5.2. Its figures were right: those days were counted and shown with the
   maternity ones.
+- **Two kinds of days in one period.** Days of unjustified absence are placed first, as in 6.4, then
+  those without transport in the days left, so that no part of a month has more days of absence than
+  days due.
+- **Demo data**: nothing to add. `create_demo_absences` holds a sick leave and a maternity leave over
+  the current month.
+- **Migration on the scratch database**: only LOG changed, its mode and role, with its two scales
+  kept; a second run had nothing to apply.

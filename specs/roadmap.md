@@ -163,8 +163,9 @@ in SyRH.
 - [x] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
   `CAR-10`, `Q6`). Paid every month: the grade's amount per year × the completed years on the 1st,
   by days due, not reduced by absences; « Calcul » shows it with the gross total so far.
-- [ ] **6.6 Housing and transport** — transport counts as an expense incurred by the agent; it
-  is withheld during sickness and maternity (`REM-27`).
+- [x] **6.6 Housing and transport** — transport counts as an expense incurred by the agent; it
+  is withheld during sickness and maternity (`REM-27`). 1/26 per counted day, for sickness until
+  `Q8` is answered; housing per grade, by days due, whole whatever the absences (`Q48`).
 - [ ] **6.7 Family allowances and school bonus** — from validated dependants: 20 USD per child
   and 30 USD for the wife, as parameters; the school bonus once a year, usually in September or
   October, for each child, at most 6 per agent, a flat amount by grade that HR sets (`ADM-17`,

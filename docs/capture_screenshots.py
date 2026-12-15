@@ -146,6 +146,14 @@ with sync_playwright() as p:
     page.locator("[data-test=calcul-periode]").first.wait_for()
     shot(page, "132-paie-calcul-agent")
     page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    row = page.locator("[data-test=calcul] tbody tr").filter(
+        has=page.locator("[data-test=calcul-maladie]")
+    )
+    row.first.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-periode]").first.wait_for()
+    shot(page, "133-paie-calcul-maladie")
+    page.keyboard.press("Escape")
 
     # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
     page.locator("[data-test=tab-rubriques]").click()
