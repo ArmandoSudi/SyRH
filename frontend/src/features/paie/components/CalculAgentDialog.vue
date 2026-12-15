@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 
-import { fetchCalculAgent, montant, type CalculAgent } from '@/features/paie/api/calcul'
+import {
+  fetchCalculAgent,
+  montant,
+  type CalculAgent,
+  type PeriodeCalcul,
+} from '@/features/paie/api/calcul'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, nomMois } from '@/shared/utils/dates'
 
@@ -32,6 +37,26 @@ watch(
 
 const ans = (n: number) => `${n} an${n > 1 ? 's' : ''}`
 const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
+const enfants = (n: number) => `${n} enfant${n > 1 ? 's' : ''}`
+
+/** The dependants counted, never named (family D12). */
+const famille = computed(() => {
+  const f = detail.value?.famille
+  if (!f) return ''
+  const qui = [f.enfants ? enfants(f.enfants) : '', f.epouse ? 'épouse' : ''].filter(Boolean)
+  return qui.join(' et ') || 'aucun dépendant'
+})
+
+/** « 2 × 20,00 + 30,00 » */
+const calculFamille = (p: PeriodeCalcul) => {
+  const f = detail.value!.famille
+  return [
+    f.enfants ? `${f.enfants} × ${montant(p.montant_enfant)}` : '',
+    f.epouse ? montant(p.montant_epouse) : '',
+  ]
+    .filter(Boolean)
+    .join(' + ')
+}
 </script>
 
 <template>
@@ -53,7 +78,10 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
       <p class="sy-muted intro">
         {{ detail.matricule }} · {{ nomMois(mois) }} · {{ jours(detail.jours_dus) }} dus sur
         {{ detail.base }} · ancienneté au {{ formatDate(`${mois}-01`) }} :
-        {{ detail.annees ? ans(detail.annees) : "moins d'un an" }}
+        {{ detail.annees ? ans(detail.annees) : "moins d'un an" }} ·
+        <span data-test="calcul-famille"
+          >famille au {{ formatDate(detail.famille.au) }} : {{ famille }}</span
+        >
       </p>
 
       <Message
@@ -99,6 +127,18 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
               <td class="droite sy-num">{{ p.jours_dus }} / {{ detail.base }}</td>
               <td class="droite sy-num">{{ montant(p.prime_anciennete) }}</td>
             </tr>
+            <tr
+              v-if="detail.famille.enfants || detail.famille.epouse"
+              data-test="calcul-allocations"
+            >
+              <td>
+                Allocations familiales
+                <div class="sy-muted petit">{{ calculFamille(p) }}</div>
+              </td>
+              <td class="droite sy-num">{{ montant(p.famille_mensuelle) }}</td>
+              <td class="droite sy-num">{{ p.jours_dus }} / {{ detail.base }}</td>
+              <td class="droite sy-num">{{ montant(p.allocations) }}</td>
+            </tr>
             <tr data-test="calcul-logement">
               <td>Logement</td>
               <td class="droite sy-num">{{ montant(p.logement_mensuel) }}</td>
@@ -136,10 +176,25 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
       </section>
 
       <div v-if="detail.prestation !== null">
+        <p v-if="detail.scolarite" class="total" data-test="calcul-scolarite-detail">
+          <span>
+            Prime de scolarité
+            <span class="sy-muted petit">
+              <template v-if="detail.scolarite.enfants">
+                {{ enfants(detail.scolarite.enfants) }} × {{ montant(detail.scolarite.montant) }},
+                grade {{ detail.scolarite.grade }}, en entier
+              </template>
+              <template v-else>aucun enfant à charge</template>
+            </span>
+          </span>
+          <span class="sy-num">{{ montant(detail.prime_scolarite) }} USD</span>
+        </p>
         <p class="total" data-test="calcul-brut">
           <span>
             Total brut
-            <span class="sy-muted petit">salaire de base + prime d'ancienneté</span>
+            <span class="sy-muted petit">
+              salaire de base + ancienneté + allocations{{ detail.scolarite ? ' + scolarité' : '' }}
+            </span>
           </span>
           <strong class="sy-num">{{ montant(detail.total_brut) }} USD</strong>
         </p>

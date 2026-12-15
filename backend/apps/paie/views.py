@@ -108,7 +108,11 @@ class PeriodePermission(ModelPermission):
     """Opening needs add, starting change, submitting its own right (pay period D12)."""
 
     message = "Vous ne pouvez pas modifier les périodes de paie."
-    ACTIONS = {"demarrer": "paie.change_periodepaie", "soumettre": "paie.soumettre_cloture"}
+    ACTIONS = {
+        "demarrer": "paie.change_periodepaie",
+        "soumettre": "paie.soumettre_cloture",
+        "scolarite": "paie.change_periodepaie",  # family D14
+    }
 
     def has_permission(self, request, view):
         droit = self.ACTIONS.get(view.action)
@@ -122,12 +126,15 @@ class PeriodePermission(ModelPermission):
 
 class PeriodePaieViewSet(viewsets.ReadOnlyModelViewSet):
     """The months of pay, newest first (pay period D10). POST opens one; demarrer/ starts its
-    work and soumettre/ sends its closing to the circuit, which alone closes it. Every answer to a
-    write is the month with its decisions."""
+    work and soumettre/ sends its closing to the circuit, which alone closes it. POST scolarite/
+    pays the year's school bonus with the month, DELETE takes it off (family D6). Every answer to
+    a write is the month with its decisions."""
 
     MODULE = "paie"
     permission_classes = [PeriodePermission]
-    queryset = PeriodePaie.objects.select_related("modifie_par__agent").prefetch_related(
+    queryset = PeriodePaie.objects.select_related(
+        "modifie_par__agent", "scolarite"
+    ).prefetch_related(
         "clotures__operation__auteur__agent", "clotures__operation__decisions__cree_par__agent"
     )
 
@@ -164,3 +171,10 @@ class PeriodePaieViewSet(viewsets.ReadOnlyModelViewSet):
         return self.ecrire(
             lambda periode, auteur: periodes.soumettre(periode, auteur).periode, self.get_object()
         )
+
+    @action(detail=True, methods=["post", "delete"])
+    def scolarite(self, request, pk=None):
+        faire = (
+            periodes.verser_scolarite if request.method == "POST" else periodes.retirer_scolarite
+        )
+        return self.ecrire(faire, self.get_object())

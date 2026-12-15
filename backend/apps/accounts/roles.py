@@ -183,6 +183,7 @@ PERIODE_PAIE_PERMISSIONS = (
     "paie.add_periodepaie",
     "paie.change_periodepaie",
     "paie.view_cloturepaie",
+    "paie.view_versementscolarite",
     "paie.soumettre_cloture",
 )
 

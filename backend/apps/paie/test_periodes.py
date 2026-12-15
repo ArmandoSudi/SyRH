@@ -1,4 +1,5 @@
-"""Pay periods and their closing. See specs/2026-12-15-pay-period."""
+"""Pay periods, their closing and the month of the school bonus. See specs/2026-12-15-pay-period
+and specs/2026-12-15-family-allowances."""
 
 from datetime import date
 from io import StringIO
@@ -28,6 +29,7 @@ from .models import (
     CloturePaie,
     EtatPeriode,
     PeriodePaie,
+    VersementScolarite,
 )
 
 NOV = date(2026, 11, 1)
@@ -230,6 +232,101 @@ class ClosingTests(PaieHierarchie):
         self.assertEqual(etats, [E.OUVERTE, E.EN_COURS, E.CLOTUREE])
 
 
+class SchoolBonusMonthTests(PaieHierarchie):
+    """Family allowances B7, B8."""
+
+    def verser(self, periode):
+        return periodes.verser_scolarite(periode, self.agent_rem)
+
+    def retirer(self, periode):
+        return periodes.retirer_scolarite(periode, self.agent_rem)
+
+    def test_one_month_a_year(self):
+        novembre = self.en_cours(NOV)
+        self.verser(novembre)
+        self.assertEqual(message(lambda: self.verser(novembre)), periodes.SCOLARITE_DEJA)
+        self.clore(novembre)
+        decembre = self.en_cours(DEC)
+        self.assertEqual(
+            message(lambda: self.verser(decembre)),
+            "La prime de scolarité de 2026 est déjà versée avec la paie de novembre 2026.",
+        )
+        self.clore(decembre)
+        self.verser(self.en_cours(JAN))
+        self.assertEqual(
+            list(VersementScolarite.objects.values_list("annee", "periode__mois")),
+            [(2027, JAN), (2026, NOV)],
+        )
+
+    def test_taken_off_then_set_on_another_month(self):
+        novembre = self.en_cours(NOV)
+        self.assertEqual(message(lambda: self.retirer(novembre)), periodes.SCOLARITE_ABSENTE)
+        self.verser(novembre)
+        self.retirer(novembre)
+        self.clore(novembre)
+        self.verser(self.en_cours(DEC))
+        self.assertEqual(VersementScolarite.objects.get().periode.mois, DEC)
+        entrees = EntreeAudit.objects.filter(objet_libelle__startswith="Prime de scolarité")
+        self.assertEqual(
+            list(entrees.order_by("pk").values_list("action", "objet_libelle", "auteur")),
+            [
+                ("creation", "Prime de scolarité 2026, paie 11/2026", self.agent_rem.pk),
+                ("suppression", "Prime de scolarité 2026, paie 11/2026", self.agent_rem.pk),
+                ("creation", "Prime de scolarité 2026, paie 12/2026", self.agent_rem.pk),
+            ],
+        )
+
+    def test_locked_with_the_month(self):
+        novembre = periodes.ouvrir(NOV, self.agent_rem)
+        self.assertEqual(message(lambda: self.verser(novembre)), periodes.NON_DEMARREE)
+        periodes.demarrer(novembre, self.agent_rem)
+        self.verser(novembre)
+        operation = periodes.soumettre(novembre, self.agent_rem).operation
+        for faire in (self.verser, self.retirer):
+            self.assertEqual(message(lambda faire=faire: faire(novembre)), periodes.EN_CIRCUIT)
+        services.rejeter(operation, self.chef_rem, MOTIF)
+        self.retirer(novembre)
+        self.verser(novembre)
+        self.clore(novembre)
+        for faire in (self.verser, self.retirer):
+            self.assertEqual(message(lambda faire=faire: faire(novembre)), PERIODE_CLOTUREE)
+        versement = VersementScolarite.objects.get()
+        with self.assertRaises(PermissionError):
+            versement.delete()
+        with self.assertRaises(PermissionError):
+            versement.save()
+        with self.assertRaises(PermissionError):
+            VersementScolarite.objects.create(periode=self.lire(novembre))
+
+
+class ConcurrentSchoolBonusTests(TransactionTestCase):
+    """Family allowances P3: one of two requests at the same time is refused."""
+
+    def test_one_of_two_is_refused(self):
+        auteur = get_user_model().objects.create_user("remuneration", password="x")
+        periode = periodes.demarrer(periodes.ouvrir(NOV, auteur), auteur)
+        depart = Barrier(2, timeout=10)
+        resultats = []
+
+        def verser():
+            try:
+                depart.wait()
+                periodes.verser_scolarite(periode, auteur)
+                resultats.append("versée")
+            except ValidationError as error:
+                resultats.append(error.messages[0])
+            finally:
+                connection.close()
+
+        fils = [Thread(target=verser) for _ in range(2)]
+        for fil in fils:
+            fil.start()
+        for fil in fils:
+            fil.join(timeout=20)
+        self.assertCountEqual(resultats, ["versée", periodes.SCOLARITE_DEJA])
+        self.assertEqual(VersementScolarite.objects.count(), 1)
+
+
 class ConcurrentSubmissionTests(TransactionTestCase):
     """B7: of two submissions at the same time, one is refused."""
 
@@ -344,6 +441,31 @@ class ApiTests(PaieHierarchie):
         response = self.post(sans_agent, f"{periode.pk}/soumettre/")
         self.assertEqual(response.status_code, 400)
         self.assertIsNone(self.lire(periode).cloture)  # the whole submission is undone
+
+    def test_the_month_of_the_school_bonus(self):
+        periode = self.en_cours()
+        url = f"{self.URL}{periode.pk}/scolarite/"
+        lire = self.api(self.directeur)
+        self.assertFalse(lire.get(self.URL).json()[0]["prime_scolarite"])
+        for user in (self.agent_rem, self.chef_rem):
+            response = self.api(user).post(url)
+            self.assertEqual(
+                (response.status_code, response.json()["prime_scolarite"]), (200, True)
+            )
+            self.assertTrue(lire.get(self.URL).json()[0]["prime_scolarite"])
+            response = self.api(user).post(url)
+            self.assertEqual(response.json(), {"non_field_errors": [periodes.SCOLARITE_DEJA]})
+            response = self.api(user).delete(url)
+            self.assertEqual(
+                (response.status_code, response.json()["prime_scolarite"]), (200, False)
+            )
+        self.assertEqual(self.api(self.agent_rem).get(url).status_code, 405)
+        for groupe in ("Direction RH", "Administrateur système", "Auditeur", "Social",
+                       "Gestion de carrière"):  # fmt: skip
+            client = self.api(self.compte(groupe))
+            for methode in ("post", "delete"):
+                self.assertEqual(getattr(client, methode)(url).status_code, 403, groupe)
+        self.assertEqual(self.api().post(url).status_code, 401)
 
     def test_the_list_says_what_blocks_each_month(self):
         self.en_cours(NOV)

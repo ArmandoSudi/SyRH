@@ -3,7 +3,15 @@ from django.contrib import admin
 from apps.core.admin import BaseModelAdmin
 from apps.referentiels.admin import OuvertFilter
 
-from .models import Bareme, CloturePaie, MontantGrade, PeriodePaie, RubriquePaie, TrancheIPR
+from .models import (
+    Bareme,
+    CloturePaie,
+    MontantGrade,
+    PeriodePaie,
+    RubriquePaie,
+    TrancheIPR,
+    VersementScolarite,
+)
 
 
 @admin.register(RubriquePaie)
@@ -69,6 +77,13 @@ class CloturePaieInline(LectureSeule, admin.TabularInline):
     extra = 0
 
 
+class VersementScolariteInline(LectureSeule, admin.TabularInline):
+    model = VersementScolarite
+    fields = ["annee", "cree_par", "date_creation"]
+    readonly_fields = fields
+    extra = 0
+
+
 @admin.register(PeriodePaie)
 class PeriodePaieAdmin(LectureSeule, BaseModelAdmin, admin.ModelAdmin):
     """The months of pay, read here: « Paie › Périodes » opens and starts them, and the circuit
@@ -77,4 +92,4 @@ class PeriodePaieAdmin(LectureSeule, BaseModelAdmin, admin.ModelAdmin):
     list_display = ["mois", "etat", "demarree_le"]
     fields = ["mois", "etat", "demarree_le"]
     readonly_fields = fields
-    inlines = [CloturePaieInline]
+    inlines = [CloturePaieInline, VersementScolariteInline]

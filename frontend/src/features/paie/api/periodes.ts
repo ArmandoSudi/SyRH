@@ -23,6 +23,8 @@ export interface PeriodePaie {
   /** Why its work cannot start, or its closing be submitted, now; "" when it can. */
   blocage_demarrage: string
   blocage_cloture: string
+  /** The year's school bonus is paid with this month. */
+  prime_scolarite: boolean
 }
 
 export interface PeriodePaieDetail extends PeriodePaie {
@@ -51,4 +53,13 @@ export function demarrerPeriode(id: number): Promise<PeriodePaieDetail> {
 
 export function soumettreCloture(id: number): Promise<PeriodePaieDetail> {
   return request<PeriodePaieDetail>(`${BASE}${id}/soumettre/`, { method: 'POST' })
+}
+
+/** Pays the year's school bonus with the month; refused when another month has it. */
+export function verserScolarite(id: number): Promise<PeriodePaieDetail> {
+  return request<PeriodePaieDetail>(`${BASE}${id}/scolarite/`, { method: 'POST' })
+}
+
+export function retirerScolarite(id: number): Promise<PeriodePaieDetail> {
+  return request<PeriodePaieDetail>(`${BASE}${id}/scolarite/`, { method: 'DELETE' })
 }

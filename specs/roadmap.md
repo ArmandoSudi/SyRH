@@ -166,10 +166,11 @@ in SyRH.
 - [x] **6.6 Housing and transport** — transport counts as an expense incurred by the agent; it
   is withheld during sickness and maternity (`REM-27`). 1/26 per counted day, for sickness until
   `Q8` is answered; housing per grade, by days due, whole whatever the absences (`Q48`).
-- [ ] **6.7 Family allowances and school bonus** — from validated dependants: 20 USD per child
+- [x] **6.7 Family allowances and school bonus** — from validated dependants: 20 USD per child
   and 30 USD for the wife, as parameters; the school bonus once a year, usually in September or
   October, for each child, at most 6 per agent, a flat amount by grade that HR sets (`ADM-17`,
-  `REM-32`, `Q34`, `Q40`).
+  `REM-32`, `Q34`, `Q40`). Dependants counted on the 1st; allowances by days due; the bonus in full,
+  in the month marked in « Périodes » (`Q49`).
 - [ ] **6.8 Deductions** — CNSS, 5 % of the base salary for the agent and the employer share on
   top (employee share zero while affiliation is pending, then regularised); IPR on the base
   salary only, at the rate of the bracket it falls in, brackets and rates set by HR; union dues,

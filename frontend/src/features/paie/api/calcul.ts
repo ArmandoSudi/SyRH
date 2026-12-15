@@ -16,7 +16,11 @@ export interface LigneCalcul {
   jours_sans_transport: number
   salaire_base: string | null
   prime_anciennete: string | null
-  /** Base salary and seniority bonus, before deductions and without transport (bonus D7). */
+  /** Family allowances (family D4). */
+  allocations: string | null
+  /** Zero outside its month (family D7). */
+  prime_scolarite: string | null
+  /** The gains above, before deductions and without transport (bonus D7, family D10). */
   total_brut: string | null
   logement: string | null
   /** What is paid, without the days of sickness and maternity. */
@@ -31,12 +35,16 @@ export interface Calcul {
   /** YYYY-MM. */
   mois: string
   etat: EtatPeriode
+  /** The year's school bonus is paid with this month. */
+  scolarite: boolean
   agents: LigneCalcul[]
   /** How many agents have a problem: they are left out of the totals. */
   problemes: number
   total: {
     salaire_base: string
     prime_anciennete: string
+    allocations: string
+    prime_scolarite: string
     total_brut: string
     logement: string
     transport: string
@@ -54,6 +62,10 @@ export interface PeriodeCalcul {
   salaire_mensuel: string
   /** Per completed year of seniority; zero without one. */
   anciennete_annuelle: string
+  /** Per child and for the wife; zeros without a dependant. */
+  montant_enfant: string
+  montant_epouse: string
+  famille_mensuelle: string
   logement_mensuel: string
   transport_mensuel: string
   jours_service: number
@@ -62,6 +74,7 @@ export interface PeriodeCalcul {
   jours_sans_transport: number
   salaire_base: string
   prime_anciennete: string
+  allocations: string
   logement: string
   transport: string
   transport_retenu: string
@@ -73,6 +86,11 @@ export interface CalculAgent extends LigneCalcul {
   base: number
   /** Completed years of seniority on the first of the month. */
   annees: number
+  /** The dependants counted for the month, and on which day (family D1). */
+  famille: { au: string; enfants: number; epouse: boolean }
+  /** The children paid for, the amount per child and the grade it comes from; null outside the
+   * month of the school bonus. */
+  scolarite: { enfants: number; montant: string; grade: string | null } | null
   jours_service: number
   periodes: PeriodeCalcul[]
   absences: {

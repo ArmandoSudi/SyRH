@@ -122,6 +122,10 @@ specs/              this constitution
   the month, and gives the gross total so far; load the agents with `durees.avec_anciennete()`.
   Housing and transport (roadmap 6.6): `SANS_TRANSPORT` in `prestation.py` lists the effects on pay
   that withhold the transport; the answer to `Q8` changes it there.
+  Family allowances and school bonus (roadmap 6.7): the same function counts the dependants once, on
+  the first of the month; load the agents with `durees.avec_famille()`. `VersementScolarite` marks the
+  month that carries the year's school bonus, set and taken off by `periodes.verser_scolarite()` and
+  `retirer_scolarite()`.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

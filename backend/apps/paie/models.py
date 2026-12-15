@@ -387,6 +387,8 @@ PERIODE_EXISTE = "Ce mois de paie est déjà ouvert."
 PERIODE_CLOTUREE = "Ce mois de paie est clôturé : il ne peut plus être modifié."
 PERIODE_JAMAIS_SUPPRIMEE = "Une période de paie n'est jamais supprimée."
 PERIODE_FIGEE = "Seul le démarrage du traitement modifie une période de paie."
+SCOLARITE_EN_DOUBLE = "La prime de scolarité est déjà versée cette année-là."
+SCOLARITE_FIGEE = "Le mois de la prime de scolarité se choisit ou se retire, il ne se modifie pas."
 CLOTURE_FIGEE = "Une demande de clôture ne se modifie pas et n'est jamais supprimée."
 CLOTURE_EN_DOUBLE = "Ce mois a déjà une demande de clôture."
 
@@ -492,3 +494,41 @@ class CloturePaie(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(CLOTURE_FIGEE)
+
+
+class VersementScolarite(BaseModel):
+    """The month of pay that carries the school bonus, one per calendar year (family D6, D9,
+    specs/2026-12-15-family-allowances). Set and taken off through apps.paie.periodes."""
+
+    module = "paie"
+
+    periode = models.OneToOneField(
+        PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="scolarite"
+    )
+    annee = models.PositiveSmallIntegerField(
+        "année", unique=True, editable=False, error_messages={"unique": SCOLARITE_EN_DOUBLE}
+    )
+
+    class Meta:
+        verbose_name = "versement de la prime de scolarité"
+        verbose_name_plural = "versements de la prime de scolarité"
+        ordering = ["-annee"]
+        default_permissions = ("view",)
+
+    def __str__(self):
+        return f"Prime de scolarité {self.annee}, paie {self.periode.mois:%m/%Y}"
+
+    def _verifier_ouvert(self) -> None:
+        if PeriodePaie.objects.get(pk=self.periode_id).etat == EtatPeriode.CLOTUREE:
+            raise PermissionError(PERIODE_CLOTUREE)
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(SCOLARITE_FIGEE)
+        self._verifier_ouvert()
+        self.annee = self.periode.mois.year
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._verifier_ouvert()
+        return super().delete(*args, **kwargs)

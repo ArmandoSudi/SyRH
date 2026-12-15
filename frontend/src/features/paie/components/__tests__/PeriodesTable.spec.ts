@@ -48,6 +48,7 @@ const NOVEMBRE: PeriodePaieDetail = {
   cloturee_le: '2026-11-30T09:00:00Z',
   blocage_demarrage: 'Le traitement de ce mois a déjà démarré.',
   blocage_cloture: 'Ce mois de paie est clôturé : il ne peut plus être modifié.',
+  prime_scolarite: false,
   decisions: [decision(1, 'Soumise', 'Ilunga Rose'), decision(2, 'Approuvée', 'Mukendi Patrick')],
 }
 const DECEMBRE: PeriodePaieDetail = {
@@ -122,7 +123,7 @@ async function mountTable(periodes: PeriodePaieDetail[], url = '/paie') {
 type Wrapper = Awaited<ReturnType<typeof mountTable>>
 
 const boutons = (wrapper: Wrapper) =>
-  ['ouvrir', 'demarrer', 'soumettre'].filter((nom) =>
+  ['ouvrir', 'demarrer', 'choisir-scolarite', 'soumettre'].filter((nom) =>
     wrapper.find(`[data-test="periode-${nom}"]`).exists(),
   )
 
@@ -177,8 +178,8 @@ describe('Paie › Périodes', () => {
     signIn(...EDITEUR)
     const cas: [PeriodePaieDetail[], string[]][] = [
       [[], ['ouvrir']],
-      [[DECEMBRE], ['ouvrir', 'soumettre']],
-      [[REJETE], ['ouvrir', 'soumettre']],
+      [[DECEMBRE], ['ouvrir', 'choisir-scolarite', 'soumettre']],
+      [[REJETE], ['ouvrir', 'choisir-scolarite', 'soumettre']],
       [[SOUMIS], ['ouvrir']],
       [[NOVEMBRE], ['ouvrir']],
       [[JANVIER], ['demarrer']],
@@ -258,5 +259,46 @@ describe('Paie › Périodes', () => {
     const wrapper = await mountTable([DECEMBRE])
     await confirmer(wrapper, 'soumettre')
     expect(wrapper.get('[data-test="periode-refus"]').text()).toContain(EN_CIRCUIT)
+  })
+
+  it('sets the month of the school bonus, shows its mark and takes it off', async () => {
+    signIn(...EDITEUR)
+    const VERSE = { ...DECEMBRE, prime_scolarite: true }
+    vi.mocked(api.verserScolarite).mockResolvedValue(VERSE)
+    vi.mocked(api.retirerScolarite).mockResolvedValue(DECEMBRE)
+    const wrapper = await mountTable([DECEMBRE, NOVEMBRE])
+    expect(wrapper.find('[data-test="periode-scolarite"]').exists()).toBe(false)
+    const bouton = () => wrapper.get('[data-test="periode-choisir-scolarite"]')
+    expect(bouton().text()).toBe('Verser la prime de scolarité')
+    vi.mocked(api.fetchPeriodes).mockResolvedValue([VERSE, NOVEMBRE])
+    await bouton().trigger('click')
+    await flushPromises()
+    expect(api.verserScolarite).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="periode-dialog"]').text()).toContain('décembre 2026')
+    await wrapper.get('[data-test="periode-dialog"] form').trigger('submit')
+    await flushPromises()
+    expect(api.verserScolarite).toHaveBeenCalledWith(2)
+    expect(wrapper.findAll('[data-test="periode-scolarite"]')).toHaveLength(1)
+    expect(wrapper.get('[data-test="periode-note-scolarite"]').text()).toContain('2026')
+    expect(bouton().text()).toBe('Retirer la prime de scolarité')
+    await confirmer(wrapper, 'choisir-scolarite')
+    expect(api.retirerScolarite).toHaveBeenCalledWith(2)
+  })
+
+  it('shows the mark without the button to who only reads, and a refusal in the dialog', async () => {
+    signIn()
+    let wrapper = await mountTable([{ ...DECEMBRE, prime_scolarite: true }])
+    expect(wrapper.find('[data-test="periode-scolarite"]').exists()).toBe(true)
+    expect(boutons(wrapper)).toEqual([])
+    wrapper.unmount()
+
+    const AUTRE = 'La prime de scolarité de 2026 est déjà versée avec la paie de novembre 2026.'
+    signIn(...EDITEUR)
+    vi.mocked(api.verserScolarite).mockRejectedValue(
+      new ApiError(400, 'API responded 400', { non_field_errors: [AUTRE] }),
+    )
+    wrapper = await mountTable([DECEMBRE])
+    await confirmer(wrapper, 'choisir-scolarite')
+    expect(wrapper.get('[data-test="periode-refus"]').text()).toContain(AUTRE)
   })
 })

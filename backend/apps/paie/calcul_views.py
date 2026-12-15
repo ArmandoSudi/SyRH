@@ -2,7 +2,8 @@
 Rémunération, its chef and the Direction RH. A closed month has no figures here, since none were
 stored for it (D13). The seniority bonus and the gross total follow
 specs/2026-12-15-seniority-bonus (D7, D9); the housing and the transport withheld,
-specs/2026-12-15-housing-transport (D10, D11)."""
+specs/2026-12-15-housing-transport (D10, D11); the family allowances and the school bonus,
+specs/2026-12-15-family-allowances (D10, D12): how many dependants, never their names."""
 
 from django.http import Http404
 from rest_framework import serializers
@@ -15,13 +16,13 @@ from apps.referentiels.models import EffetPaie, ParametreManquant
 from apps.validations.serializers import nom_agent
 
 from .models import EtatPeriode, PeriodePaie
-from .prestation import SANS_TRANSPORT, Periode, Prestation, calculer
+from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, calculer
 from .views import MoisSerializer
 
 MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il n'est plus affiché."
 TOTAUX = (
-    "salaire_base", "prime_anciennete", "total_brut", "logement", "transport", "transport_retenu",
-    "retenue", "prestation",
+    "salaire_base", "prime_anciennete", "allocations", "prime_scolarite", "total_brut",
+    "logement", "transport", "transport_retenu", "retenue", "prestation",
 )  # fmt: skip
 
 
@@ -58,6 +59,8 @@ def _ligne(p: Prestation) -> dict:
         "jours_sans_transport": p.jours_sans_transport,
         "salaire_base": _texte(p.salaire_base),
         "prime_anciennete": _texte(p.prime_anciennete),
+        "allocations": _texte(p.allocations),
+        "prime_scolarite": _texte(p.prime_scolarite),
         "total_brut": _texte(p.total_brut),
         "logement": _texte(p.logement),
         "transport": _texte(p.transport),
@@ -75,6 +78,9 @@ def _periode(p: Periode) -> dict:
         "grades": [grade.code for grade in p.grades],
         "salaire_mensuel": _texte(p.salaire_mensuel),
         "anciennete_annuelle": _texte(p.anciennete_annuelle),
+        "montant_enfant": _texte(p.tarif_famille.enfant),
+        "montant_epouse": _texte(p.tarif_famille.epouse),
+        "famille_mensuelle": _texte(p.famille_mensuelle),
         "logement_mensuel": _texte(p.logement_mensuel),
         "transport_mensuel": _texte(p.transport_mensuel),
         "jours_service": p.jours_service,
@@ -83,10 +89,21 @@ def _periode(p: Periode) -> dict:
         "jours_sans_transport": p.jours_sans_transport,
         "salaire_base": _texte(p.salaire_base),
         "prime_anciennete": _texte(p.prime_anciennete),
+        "allocations": _texte(p.allocations),
         "logement": _texte(p.logement),
         "transport": _texte(p.transport),
         "transport_retenu": _texte(p.transport_retenu),
         "retenue": _texte(p.retenue),
+    }
+
+
+def _scolarite(s: Scolarite | None) -> dict | None:
+    if s is None:
+        return None
+    return {
+        "enfants": s.enfants,
+        "montant": _texte(s.montant),
+        "grade": s.grade.code if s.grade else None,
     }
 
 
@@ -99,7 +116,8 @@ class CalculView(APIView):
         filtre = MoisSerializer(data=request.query_params)
         filtre.is_valid(raise_exception=True)
         periode = (
-            PeriodePaie.objects.prefetch_related("clotures__operation")
+            PeriodePaie.objects.select_related("scolarite")
+            .prefetch_related("clotures__operation")
             .filter(mois=filtre.validated_data["mois"])
             .first()
         )
@@ -118,6 +136,7 @@ class CalculView(APIView):
         return Response({
             "mois": periode.mois.strftime("%Y-%m"),
             "etat": periode.etat,
+            "scolarite": hasattr(periode, "scolarite"),
             "agents": [_ligne(p) for p in lignes],
             "problemes": len(lignes) - len(calculees),
             "total": {
@@ -139,6 +158,10 @@ class CalculAgentView(CalculView):
             **_ligne(p),
             "base": p.base,
             "annees": p.annees,
+            "famille": {
+                "au": p.famille.au, "enfants": p.famille.enfants, "epouse": p.famille.epouse,
+            },
+            "scolarite": _scolarite(p.scolarite),
             "jours_service": p.jours_service,
             "periodes": [_periode(periode) for periode in p.periodes],
             "absences": [

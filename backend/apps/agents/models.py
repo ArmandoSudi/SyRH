@@ -340,22 +340,18 @@ class Agent(BaseModel):
             None,
         )
 
-    def enfants_a_charge(self, jour: date) -> list["Enfant"]:
+    def enfants_a_charge(self, jour: date, lire_limite=None) -> list["Enfant"]:
         """The children who are dependants on a day, oldest first: validated, without a
         validated end on or before it, born on or before it, under the age limit read on
-        that day (D8, D9)."""
-        from apps.referentiels.models import Cle, Parametre, ParametreManquant
-
-        from .durees import age_au
+        that day (D8, D9). lire_limite: gives the limit of a day to a caller with many
+        agents, who reads it once."""
+        from .durees import age_au, limite_enfant
 
         rows = [
             e for e in self.validees("enfants") if e.date_naissance <= jour and not fin_au(e, jour)
         ]
         if rows:
-            try:
-                limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
-            except ParametreManquant:
-                limite = None
+            limite = (lire_limite or limite_enfant)(jour)
             if limite is not None:
                 rows = [e for e in rows if age_au(e.date_naissance, jour) < limite]
         return sorted(rows, key=lambda e: (e.date_naissance, e.pk))

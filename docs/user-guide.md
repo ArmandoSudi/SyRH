@@ -530,8 +530,7 @@ demonstration data, the **Union des Banques du Kasaï** became the **Union Bank 
 The **Paramètres** tab shows the numbers SyRH's rules rely on, with their unit:
 
 - **Âge limite des enfants à charge**: the age at which a child stops being a dependant;
-- **Nombre maximal d'enfants pris en charge**: how many children at most count for the family
-  allowances;
+- **Nombre maximal d'enfants pris en charge**: how many children at most the school bonus is paid for;
 - **Âge de la retraite**: the age at which an agent retires;
 - **Durée de carrière avant la retraite**: the years of career, from the hiring date, after which
   an agent retires (whichever of the two comes first);
@@ -1930,8 +1929,14 @@ closing, when, and the reason of a rejection.
    first one paid with SyRH. One month at a time can be **Ouverte**.
 2. **Démarrer le traitement** starts the work, once the month before is closed. The next month can
    be opened while the current one waits for validation, but not started.
-3. **Soumettre la clôture** sends the month to the validation circuit, after a confirmation. The
+3. **Verser la prime de scolarité**, once a year, adds the school bonus to the month in progress,
+   usually September or October. The month then carries the mark **Prime de scolarité**. SyRH refuses
+   a second month in the same calendar year. **Retirer la prime de scolarité** takes it off, until
+   the closing is submitted.
+4. **Soumettre la clôture** sends the month to the validation circuit, after a confirmation. The
    month is then locked.
+
+![Choosing the month of the school bonus](./screenshots/135-paie-prime-scolarite.png)
 
 ![Submitting the closing of a month](./screenshots/130-paie-soumettre-cloture.png)
 
@@ -1946,14 +1951,15 @@ not store the computed pay yet, so closing a month does not check any amount.
 ### The month's calculation (Calcul)
 
 The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
-service is due: the base salary, the seniority bonus, the housing, the transport and the deduction
-for unjustified absence. It opens on the month in progress. Rémunération, its Chef de service and the
+service is due: the base salary, the seniority bonus, the family allowances, the school bonus in its
+month, the housing, the transport and the deduction for unjustified absence. It opens on the month in progress. Rémunération, its Chef de service and the
 Direction RH read it.
 
 Two sums are shown:
 
-- **Total brut**: base salary + seniority bonus, before any deduction. Housing and
-  transport are statutory benefits and are not in it. The other gains (overtime, family allowances...) are not in it yet.
+- **Total brut**: base salary + seniority bonus + family allowances + school bonus, before any
+  deduction. Housing and transport are statutory benefits and are not in it. Overtime and interims
+  are not in it yet.
 - **Prestation**: base salary + transport paid − deduction for absence, without the bonus or the
   housing.
 
@@ -1982,8 +1988,31 @@ the amount per year of the agent's grade × their completed years of seniority.
   changes grade in the month.
 - Absences, sickness and maternity do not reduce it.
 
-**Voir** shows how an agent's figures are reached: the years of seniority, the parts of the month,
-the monthly amounts, the days and the absences.
+**The family allowances (Allocations familiales)** are paid every month: an amount for each dependent
+child, without a maximum, and one for the wife.
+
+- The dependants are counted on the 1st of the month, or on the first counted day in service of an
+  agent hired later. A birth, a marriage, a divorce or a death on the 1st counts that month; on any
+  later day, it counts from the next month. So does a child's 25th birthday, the age limit set in the
+  general parameters.
+- Only validated events count.
+- They follow the days due. Absences, sickness and maternity do not reduce them.
+
+**The school bonus (Prime de scolarité)** is paid once a year, with the month chosen in
+[Périodes](#months-of-pay-périodes): the amount per child of the agent's grade × their dependent
+children, up to **Nombre maximal d'enfants pris en charge** (6). It is paid in full, whatever the
+days due. It shows below the family allowances, in the **Famille** column.
+
+**Voir** shows how an agent's figures are reached: the years of seniority, the number of dependants,
+the parts of the month, the monthly amounts, the days and the absences. It names no dependant.
+
+![An agent with seven children, in the month of the school bonus](./screenshots/134-paie-calcul-famille.png)
+
+In this example, Mbala has seven children: the family allowances are 7 × 20 = 140.00. The school
+bonus is paid for six of them, at 100 USD for an AT1: 6 × 100 = 600.00.
+
+Before choosing the month of the school bonus, check that its scale is entered: without it, every
+agent with a child becomes **À compléter**.
 
 ![An agent promoted in the month, with two days of absence](./screenshots/132-paie-calcul-agent.png)
 

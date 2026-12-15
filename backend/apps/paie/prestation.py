@@ -1,7 +1,8 @@
-"""The base salary, the transport, the absence deduction, the seniority bonus and the housing of a
-month (base salary D1 to D9, specs/2026-12-15-base-salary; seniority bonus D1 to D8,
-specs/2026-12-15-seniority-bonus; housing and transport D1 to D9,
-specs/2026-12-15-housing-transport). calculer() reads and returns; it stores nothing.
+"""The base salary, the transport, the absence deduction, the seniority bonus, the housing and the
+family allowances of a month. calculer() reads and returns; it stores nothing. Decisions:
+base salary D1 to D9 (specs/2026-12-15-base-salary), bonus D1 to D8
+(specs/2026-12-15-seniority-bonus), housing and transport D1 to D9
+(specs/2026-12-15-housing-transport), family D1 to D11 (specs/2026-12-15-family-allowances).
 
 - Counted days run from Monday to Saturday without public holidays; a full month in service is
   26 days due, and each counted day out of service removes one (D2, D3).
@@ -11,6 +12,10 @@ specs/2026-12-15-housing-transport). calculer() reads and returns; it stores not
   days due; an absence does not reduce it (bonus D2, D3, D6).
 - The housing follows the days due; no absence reduces it (housing D1, D2).
 - A day of sickness or maternity is a day without transport (transport D6, D8).
+- The wife and the children are counted once, on the first of the month or the first counted day in
+  service; their allowances follow the days due, and no absence reduces them (family D1 to D5).
+- In the month that carries it, the school bonus is the amount per child of the grade held on that
+  day × the children, up to the maximum of the parameters, in full (family D6 to D8).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -22,13 +27,22 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Prefetch
 
-from apps.agents.durees import anciennete_au, avec_anciennete
+from apps.agents.durees import anciennete_au, avec_anciennete, avec_famille, limite_enfant
 from apps.agents.jours_paie import Compte, absences_paie, ajuster, fin_du_mois
 from apps.agents.models import VALIDEE, Agent, Classement
 from apps.agents.service import JoursDeService, dernier, par_agent
-from apps.referentiels.models import Cle, EffetPaie, Grade, JourFerie, Parametre, fr
+from apps.referentiels.models import (
+    Cle,
+    EffetPaie,
+    Grade,
+    JourFerie,
+    Parametre,
+    ParametreManquant,
+    fr,
+)
 
-from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie
+from .baremes import Allocations
+from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie, VersementScolarite
 
 CENT = Decimal("0.01")
 
@@ -38,11 +52,40 @@ SANS_TRANSPORT = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
 
 SANS_CLASSEMENT = "Aucun classement au {jour}."
 SANS_MONTANT = "Pas de montant « {rubrique} » pour le grade {grade} au {jour}."
+SANS_ALLOCATIONS = "Pas de montant « {rubrique} » au {jour}."
 SANS_RUBRIQUE = "Aucune rubrique ouverte ne tient le rôle « {role} » au {jour}."
 
 
 def arrondi(montant: Decimal) -> Decimal:
     return montant.quantize(CENT, ROUND_HALF_UP)
+
+
+@dataclass(frozen=True)
+class Famille:
+    """The dependants of an agent, as counted for the month (family D1, D2)."""
+
+    au: date
+    enfants: int
+    epouse: bool
+
+    def __bool__(self) -> bool:
+        return bool(self.enfants or self.epouse)
+
+    def mensuel(self, montants: Allocations) -> Decimal:
+        return self.enfants * montants.enfant + (montants.epouse if self.epouse else 0)
+
+
+@dataclass(frozen=True)
+class Scolarite:
+    """The school bonus of an agent, in the month that carries it (family D7)."""
+
+    enfants: int = 0  # those paid for, up to the maximum
+    montant: Decimal = Decimal("0.00")  # per child
+    grade: Grade | None = None
+
+    @property
+    def total(self) -> Decimal:
+        return self.enfants * self.montant
 
 
 @dataclass
@@ -56,8 +99,10 @@ class Periode:
     transport_mensuel: Decimal
     logement_mensuel: Decimal
     anciennete_annuelle: Decimal  # per completed year; zero without one (bonus D8)
+    tarif_famille: Allocations  # per child and for the wife; zeros without a dependant
     annees: int
     base: int
+    famille: Famille
     jours_service: int = 0
     jours_dus: int = 0
     jours_absence: int = 0  # unpaid
@@ -98,6 +143,14 @@ class Periode:
         return self.part(self.anciennete_annuelle * self.annees, self.jours_dus)
 
     @property
+    def famille_mensuelle(self) -> Decimal:
+        return self.famille.mensuel(self.tarif_famille)
+
+    @property
+    def allocations(self) -> Decimal:
+        return self.part(self.famille_mensuelle, self.jours_dus)
+
+    @property
     def retenue(self) -> Decimal:
         if self.jours_absence == self.jours_dus:
             return self.salaire_base + self.transport  # nothing left over (D7)
@@ -116,6 +169,8 @@ class Prestation:
     effets: dict[str, int]  # days of absence by effect on pay
     absences: list[dict]
     annees: int  # completed years of seniority on the first of the month (bonus D2)
+    famille: Famille
+    scolarite: Scolarite | None = None  # None outside its month
     periodes: list[Periode] = field(default_factory=list)
     problemes: list[str] = field(default_factory=list)
 
@@ -159,11 +214,22 @@ class Prestation:
         return self._total("prime_anciennete")
 
     @property
-    def total_brut(self) -> Decimal | None:
-        """The gains before deductions, without transport, a statutory benefit (bonus D7)."""
+    def allocations(self) -> Decimal | None:
+        return self._total("allocations")
+
+    @property
+    def prime_scolarite(self) -> Decimal | None:
         if self.problemes:
             return None
-        return self.salaire_base + self.prime_anciennete
+        return self.scolarite.total if self.scolarite else Decimal("0.00")
+
+    @property
+    def total_brut(self) -> Decimal | None:
+        """The gains before deductions, without transport, a statutory benefit (bonus D7,
+        family D10)."""
+        if self.problemes:
+            return None
+        return self.salaire_base + self.prime_anciennete + self.allocations + self.prime_scolarite
 
     @property
     def prestation(self) -> Decimal | None:
@@ -173,8 +239,8 @@ class Prestation:
 
 
 class Montants:
-    """The amounts per grade of the items the engine finds by role, read in one go; the same
-    answer as baremes.valeur_au()."""
+    """The amounts of the items the engine finds by role, read in one go: per grade, or for the
+    family; the same answer as baremes.valeur_au()."""
 
     def __init__(self, roles: Iterable[str], fin: date):
         versions = Bareme.objects.filter(date_effet__lte=fin).order_by("date_effet")
@@ -215,6 +281,17 @@ class Montants:
             )
         return montant, ""
 
+    def allocations(self, jour: date) -> tuple[Allocations | None, str]:
+        """The two family amounts, or None and the reason (family D11)."""
+        role = RoleRubrique.ALLOCATIONS_FAMILIALES
+        rubrique = self.rubrique(role, jour)
+        if rubrique is None:
+            return None, SANS_RUBRIQUE.format(role=role.label, jour=fr(jour))
+        version = dernier(list(rubrique.baremes.all()), jour)
+        if version is None:
+            return None, SANS_ALLOCATIONS.format(rubrique=rubrique.libelle, jour=fr(jour))
+        return Allocations(version.montant_enfant, version.montant_epouse), ""
+
 
 def _decouper(
     jours: list[date],
@@ -222,9 +299,11 @@ def _decouper(
     montants: Montants,
     base: int,
     annees: int,
+    famille: Famille,
 ) -> tuple[list[Periode], list[str]]:
     """D4, D9: the periods of the days in service, and what is missing, each gap told once, on
-    its first day. The seniority scale is read only with a completed year (bonus D4, D8)."""
+    its first day. The seniority scale is read only with a completed year (bonus D4, D8),
+    that of the allowances only with a dependant (family D11)."""
     roles = [RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT, RoleRubrique.LOGEMENT]
     if annees:
         roles.append(RoleRubrique.ANCIENNETE)
@@ -243,24 +322,47 @@ def _decouper(
                 sans_rubrique = montants.rubrique(role, jour) is None
                 manques.setdefault((role, None if sans_rubrique else grade.pk), manque)
             valeurs.append(montant)
-        if None in valeurs:
-            continue
         if not annees:
             valeurs.append(Decimal("0.00"))
+        allocations = Allocations(Decimal("0.00"), Decimal("0.00"))
+        if famille:
+            allocations, manque = montants.allocations(jour)
+            if manque:
+                manques.setdefault((RoleRubrique.ALLOCATIONS_FAMILIALES,), manque)
+        valeurs.append(allocations)
+        if None in valeurs:
+            continue
         courante = periodes[-1] if periodes else None
         if courante is None or valeurs != [
             courante.salaire_mensuel,
             courante.transport_mensuel,
             courante.logement_mensuel,
             courante.anciennete_annuelle,
+            courante.tarif_famille,
         ]:
-            courante = Periode(jour, jour, [], *valeurs, annees, base)
+            courante = Periode(jour, jour, [], *valeurs, annees, base, famille)
             periodes.append(courante)
         if grade not in courante.grades:
             courante.grades.append(grade)
         courante.au = jour
         courante.jours_service += 1
     return periodes, list(manques.values())
+
+
+def _scolarite(
+    famille: Famille, classements: list[Classement], montants: Montants, maximum: int | None
+) -> tuple[Scolarite | None, str]:
+    """D7, D11: what the agent gets, or None and the reason; nothing is read without a child."""
+    if not famille.enfants:
+        return Scolarite(), ""
+    classement = dernier(classements, famille.au)
+    if classement is None:
+        return None, SANS_CLASSEMENT.format(jour=fr(famille.au))
+    grade = classement.echelon.grade
+    montant, manque = montants.lire(RoleRubrique.PRIME_SCOLARITE, famille.au, grade)
+    if manque:
+        return None, manque
+    return Scolarite(min(famille.enfants, maximum), montant, grade), ""
 
 
 def _repartir_dus(periodes: list[Periode], dus: int) -> None:
@@ -309,6 +411,8 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             RoleRubrique.LOGEMENT,
             RoleRubrique.ANCIENNETE,
             RoleRubrique.ABSENCE,
+            RoleRubrique.ALLOCATIONS_FAMILIALES,
+            RoleRubrique.PRIME_SCOLARITE,
         ),
         fin,
     )
@@ -319,8 +423,17 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
     )
     absences = par_agent(absences_paie(mois, fin).filter(agent_id__in=presents))
 
+    limite = limite_enfant(mois)
+    mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
+    maximum, sans_maximum = None, ""
+    if mois_scolarite:
+        try:
+            maximum = Parametre.valeur_au(Cle.ENFANTS_MAX, mois)
+        except ParametreManquant as error:
+            sans_maximum = str(error)
+
     resultat = []
-    for agent in avec_anciennete(Agent.objects.filter(pk__in=presents)):
+    for agent in avec_famille(avec_anciennete(Agent.objects.filter(pk__in=presents))):
         jours = presents[agent.pk]
         dus = base - min(len(comptables) - len(jours), base - 1)
 
@@ -344,6 +457,12 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
 
         anciennete = anciennete_au(agent, mois)  # none before the hiring date
         annees = anciennete.annees if anciennete else 0
+        jour_famille = mois if service.en_service(agent.pk, mois) else jours[0]
+        famille = Famille(
+            au=jour_famille,
+            enfants=len(agent.enfants_a_charge(jour_famille, lambda _: limite)),
+            epouse=agent.conjoint_a_charge(jour_famille) is not None,
+        )
         dernier_classement = dernier(classements.get(agent.pk, []), jours[-1])
         ligne = Prestation(
             agent=agent,
@@ -354,10 +473,21 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             effets={effet: compte.jours for effet, compte in comptes.items()},
             absences=lignes,
             annees=annees,
+            famille=famille,
         )
         ligne.periodes, ligne.problemes = _decouper(
-            jours, classements.get(agent.pk, []), montants, base, annees
+            jours, classements.get(agent.pk, []), montants, base, annees, famille
         )
+        if mois_scolarite:
+            if famille.enfants and sans_maximum:
+                ligne.problemes.append(sans_maximum)
+            else:
+                ligne.scolarite, manque = _scolarite(
+                    famille, classements.get(agent.pk, []), montants, maximum
+                )
+                # No grade from the first counted day: already told.
+                if manque and dernier(classements.get(agent.pk, []), jours[0]):
+                    ligne.problemes.append(manque)
         absents = [j for j, effet in effet_du_jour.items() if effet == EffetPaie.NON_REMUNEREE]
         sans_retenue = next(
             (j for j in absents if montants.rubrique(RoleRubrique.ABSENCE, j) is None), None

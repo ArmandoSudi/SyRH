@@ -1,8 +1,9 @@
-"""Demo agents for « Paie › Calcul » (base salary plan 4.1, seniority bonus plan 3.1): in the
-current month, one is hired on the 10th, one leaves on the 10th, one is promoted on the 16th and has
-two days of unjustified absence, and one reaches six years of seniority on the 20th. The other cases
-(sickness, maternity, a grade without an amount) are in the demo agents already. Refuses to run when
-DEBUG is off; running it twice changes nothing."""
+"""Demo agents for « Paie › Calcul » (base salary plan 4.1, seniority bonus plan 3.1, family
+allowances plan 4.1): in the current month, one is hired on the 10th, one leaves on the 10th, one is
+promoted on the 16th and has two days of unjustified absence, one reaches six years of seniority on
+the 20th, and one has seven children. The other cases (sickness, maternity, a wife, a missing
+amount) are in the demo agents already. Refuses to run when DEBUG is off; running it twice changes
+nothing."""
 
 from datetime import date, timedelta
 
@@ -14,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.agents import absences
-from apps.agents.models import Affectation, Agent, Classement, Contrat, Sortie
+from apps.agents.models import Affectation, Agent, Classement, Contrat, Enfant, Sortie
 from apps.referentiels.models import (
     Echelon,
     Fonction,
@@ -34,13 +35,23 @@ AGENTS = [
     ("0020", ("Lukusa", "Mbombo", "Grâce"), "F", date(1990, 7, 19), date(2019, 9, 2), "AT1"),
 ]
 ANNIVERSAIRE = ("0021", ("Tshimanga", "Kalonji", "Joël"), "M", date(1991, 5, 23), "AGM")
+PARENT = (
+    "0022", ("Mbala", "Nzuzi", "Thérèse"), "F", date(1983, 4, 12), date(2015, 3, 2), "AT1",
+)  # fmt: skip
+ENFANTS = [
+    ("Josué", "M", date(2008, 2, 14)), ("Ruth", "F", date(2010, 6, 3)),
+    ("Samuel", "M", date(2012, 1, 27)), ("Esther", "F", date(2014, 9, 9)),
+    ("David", "M", date(2016, 11, 18)), ("Naomi", "F", date(2019, 4, 30)),
+    ("Élie", "M", date(2022, 8, 5)),
+]  # fmt: skip
 PROMOTION = "ATP"
 
 
 class Command(BaseCommand):
     help = (
-        "Charge quatre agents fictifs pour la paie du mois : une entrée, une sortie, une "
-        "promotion avec deux jours d'absence injustifiée, un anniversaire d'engagement. Exécute "
+        "Charge cinq agents fictifs pour la paie du mois : une entrée, une sortie, une "
+        "promotion avec deux jours d'absence injustifiée, un anniversaire d'engagement, une mère "
+        "de sept enfants. Exécute "
         "d'abord create_demo_absences. Développement uniquement : refuse de s'exécuter quand "
         "DEBUG est désactivé."
     )
@@ -67,6 +78,15 @@ class Command(BaseCommand):
             with transaction.atomic():
                 engage = mois.replace(year=mois.year - 6, day=20)
                 self.agent(mois, numero, noms, sexe, naissance, engage, grade)
+            crees += 1
+        if not Agent.objects.filter(matricule__startswith=f"ARPTC/{PARENT[0]}/").exists():
+            with transaction.atomic():
+                parent = self.agent(mois, *PARENT)
+                for prenom, sexe_enfant, ne_le in ENFANTS:
+                    Enfant.objects.create(
+                        agent=parent, nom="Mbala", postnom="Nzuzi", prenom=prenom,
+                        sexe=sexe_enfant, date_naissance=ne_le, lieu_naissance="Kinshasa",
+                    )  # fmt: skip
             crees += 1
         self.stdout.write(
             self.style.SUCCESS(f"Agents de démonstration pour le calcul : {crees} créés.")

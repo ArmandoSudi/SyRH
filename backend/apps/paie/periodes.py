@@ -23,6 +23,7 @@ from .models import (
     CloturePaie,
     EtatPeriode,
     PeriodePaie,
+    VersementScolarite,
 )
 
 VERROU = 0x53795248_0603  # pg_advisory_xact_lock key: "SyRH" + 6.3
@@ -33,6 +34,9 @@ DEJA_DEMARREE = "Le traitement de ce mois a déjà démarré."
 PRECEDENT_NON_CLOS = "Le mois {mois} doit d'abord être clôturé."
 NON_DEMARREE = "Le traitement de ce mois n'a pas démarré."
 EN_CIRCUIT = "La clôture de ce mois est en cours de validation."
+SCOLARITE_AUTRE = "La prime de scolarité de {annee} est déjà versée avec la paie {mois}."
+SCOLARITE_DEJA = "La prime de scolarité est déjà versée avec ce mois."
+SCOLARITE_ABSENTE = "La prime de scolarité n'est pas versée avec ce mois."
 REJETEE = "Cette demande rejetée est conservée : soumettez la clôture depuis « Paie › Périodes »."
 
 
@@ -111,6 +115,31 @@ def verifier_modifiable(periode: PeriodePaie) -> PeriodePaie:
     motif = blocage(periode)
     if motif:
         raise ValidationError(motif)
+    return periode
+
+
+@transaction.atomic
+def verser_scolarite(periode: PeriodePaie, auteur) -> PeriodePaie:
+    """Pay the year's school bonus with this month (family D6), until its closing is submitted."""
+    _un_a_la_fois()  # two months of the same year
+    periode = verifier_modifiable(periode)
+    annee = periode.mois.year
+    autre = VersementScolarite.objects.select_related("periode").filter(annee=annee).first()
+    if autre is not None:
+        if autre.periode_id == periode.pk:
+            raise ValidationError(SCOLARITE_DEJA)
+        raise ValidationError(SCOLARITE_AUTRE.format(annee=annee, mois=du_mois(autre.periode.mois)))
+    VersementScolarite.objects.create(periode=periode, cree_par=auteur, modifie_par=auteur)
+    return periode
+
+
+@transaction.atomic
+def retirer_scolarite(periode: PeriodePaie, auteur) -> PeriodePaie:
+    periode = verifier_modifiable(periode)
+    versement = VersementScolarite.objects.filter(periode=periode).first()
+    if versement is None:
+        raise ValidationError(SCOLARITE_ABSENTE)
+    versement.delete(auteur=auteur)
     return periode
 
 

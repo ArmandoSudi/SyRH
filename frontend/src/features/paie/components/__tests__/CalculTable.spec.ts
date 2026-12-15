@@ -48,7 +48,9 @@ const KABEYA: LigneCalcul = {
   jours_sans_transport: 0,
   salaire_base: '1898.46',
   prime_anciennete: '67.08',
-  total_brut: '1965.54',
+  allocations: '70.00',
+  prime_scolarite: '0.00',
+  total_brut: '2035.54',
   logement: '281.54',
   transport: '113.85',
   transport_retenu: '0.00',
@@ -65,6 +67,8 @@ const NGOY: LigneCalcul = {
   jours_absence: 0,
   salaire_base: null,
   prime_anciennete: null,
+  allocations: null,
+  prime_scolarite: null,
   total_brut: null,
   logement: null,
   transport: null,
@@ -76,12 +80,15 @@ const NGOY: LigneCalcul = {
 const CALCUL: Calcul = {
   mois: '2026-12',
   etat: 'en_cours',
+  scolarite: false,
   agents: [KABEYA, NGOY],
   problemes: 1,
   total: {
     salaire_base: '1898.46',
     prime_anciennete: '67.08',
-    total_brut: '1965.54',
+    allocations: '70.00',
+    prime_scolarite: '0.00',
+    total_brut: '2035.54',
     logement: '281.54',
     transport: '113.85',
     transport_retenu: '0.00',
@@ -95,6 +102,9 @@ const PERIODE = {
   grades: ['CB'],
   salaire_mensuel: '780.00',
   anciennete_annuelle: '6.50',
+  montant_enfant: '20.00',
+  montant_epouse: '30.00',
+  famille_mensuelle: '70.00',
   logement_mensuel: '260.00',
   transport_mensuel: '130.00',
   jours_service: 13,
@@ -103,6 +113,7 @@ const PERIODE = {
   jours_sans_transport: 0,
   salaire_base: '390.00',
   prime_anciennete: '26.00',
+  allocations: '35.00',
   logement: '130.00',
   transport: '65.00',
   transport_retenu: '0.00',
@@ -112,6 +123,8 @@ const DETAIL: CalculAgent = {
   ...KABEYA,
   base: 26,
   annees: 8,
+  famille: { au: '2026-12-01', enfants: 2, epouse: true },
+  scolarite: null,
   jours_service: 27,
   periodes: [PERIODE, { ...PERIODE, du: '2026-12-16', au: '2026-12-31', jours_absence: 0 }],
   absences: [
@@ -177,10 +190,10 @@ describe('CalculTable', () => {
     )
     expect(texteDe(wrapper, 'total-salaire_base')).toBe('1 898,46 USD')
     expect(lisible(lignes(wrapper)[0]!)).toContain('67,08')
-    expect(lisible(lignes(wrapper)[0]!)).toContain('1 965,54')
+    expect(lisible(lignes(wrapper)[0]!)).toContain('2 035,54')
     expect(texteDe(wrapper, 'total-prime_anciennete')).toBe('67,08 USD')
-    expect(texteDe(wrapper, 'total-total_brut')).toBe('1 965,54 USD')
-    expect(texteDe(wrapper, 'calcul-note')).toContain('autres gains')
+    expect(texteDe(wrapper, 'total-total_brut')).toBe('2 035,54 USD')
+    expect(texteDe(wrapper, 'calcul-note')).toContain('heures supplémentaires')
     expect(texteDe(wrapper, 'calcul-nombre')).toBe('1 agent à compléter')
     expect(wrapper.find('[data-test="calcul-hors-total"]').exists()).toBe(true)
   })
@@ -225,7 +238,7 @@ describe('CalculTable', () => {
     for (const attendu of ['6,50 × 8 ans', '52,00', '13 / 26', '26,00']) {
       expect(ligne).toContain(attendu)
     }
-    expect(texteDe(wrapper, 'calcul-brut')).toContain('1 965,54 USD')
+    expect(texteDe(wrapper, 'calcul-brut')).toContain('2 035,54 USD')
     wrapper.unmount()
 
     vi.mocked(api.fetchCalculAgent).mockResolvedValue({ ...DETAIL, annees: 0 })
@@ -283,6 +296,62 @@ describe('CalculTable', () => {
       '5 jours de maladie ou maternité : 25,00 retenu',
     )
     expect(texteDe(wrapper, 'calcul-periode')).toContain('8 / 26')
+  })
+
+  it('shows the family allowances, and the school bonus in its month only', async () => {
+    let wrapper = await mountTable()
+    expect(texteDe(wrapper, 'total-allocations')).toBe('70,00 USD')
+    expect(wrapper.find('[data-test="total-prime_scolarite"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-scolarite"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-test="calcul-grade"]').map((g) => g.text())).toEqual([
+      'CB',
+      'sans grade',
+    ])
+    const ouvrir = async () => {
+      await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+      await flushPromises()
+    }
+    await ouvrir()
+    expect(texteDe(wrapper, 'calcul-famille')).toBe('famille au 01/12/2026 : 2 enfants et épouse')
+    const ligne = texteDe(wrapper, 'calcul-allocations')
+    for (const attendu of ['2 × 20,00 + 30,00', '70,00', '13 / 26', '35,00']) {
+      expect(ligne).toContain(attendu)
+    }
+    expect(wrapper.find('[data-test="calcul-scolarite-detail"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      scolarite: true,
+      agents: [{ ...KABEYA, prime_scolarite: '240.00' }, NGOY],
+      total: { ...CALCUL.total, prime_scolarite: '240.00' },
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      prime_scolarite: '240.00',
+      scolarite: { enfants: 2, montant: '120.00', grade: 'CB' },
+    })
+    wrapper = await mountTable()
+    expect(texteDe(wrapper, 'total-prime_scolarite')).toBe('240,00 USD')
+    expect(texteDe(wrapper, 'calcul-scolarite')).toBe('+ 240,00 scolarité')
+    await ouvrir()
+    const prime = texteDe(wrapper, 'calcul-scolarite-detail')
+    for (const attendu of ['2 enfants × 120,00', 'grade CB', '240,00 USD']) {
+      expect(prime).toContain(attendu)
+    }
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      prime_scolarite: '0.00',
+      famille: { au: '2026-12-01', enfants: 0, epouse: false },
+      scolarite: { enfants: 0, montant: '0.00', grade: null },
+    })
+    wrapper = await mountTable()
+    await ouvrir()
+    expect(texteDe(wrapper, 'calcul-famille')).toContain('aucun dépendant')
+    expect(wrapper.find('[data-test="calcul-allocations"]').exists()).toBe(false)
+    expect(texteDe(wrapper, 'calcul-scolarite-detail')).toContain('aucun enfant à charge')
   })
 
   it('keeps the last month chosen when an earlier answer comes late', async () => {

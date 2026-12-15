@@ -78,12 +78,13 @@ class PeriodePaieSerializer(BaseModelSerializer):
     cloturee_le = serializers.SerializerMethodField()
     blocage_demarrage = serializers.SerializerMethodField()
     blocage_cloture = serializers.SerializerMethodField()
+    prime_scolarite = serializers.SerializerMethodField()
 
     class Meta:
         model = PeriodePaie
         fields = [
             "id", "mois", "etat", "etat_libelle", "demarree_le", "demarree_par", "cloture",
-            "cloturee_le", "blocage_demarrage", "blocage_cloture", *BASE_FIELDS,
+            "cloturee_le", "blocage_demarrage", "blocage_cloture", "prime_scolarite", *BASE_FIELDS,
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -121,6 +122,10 @@ class PeriodePaieSerializer(BaseModelSerializer):
 
     def get_blocage_cloture(self, periode) -> str:
         return blocage(periode)
+
+    def get_prime_scolarite(self, periode) -> bool:
+        """Whether the year's school bonus is paid with the month (family D13)."""
+        return hasattr(periode, "scolarite")
 
 
 class PeriodePaieDetailSerializer(PeriodePaieSerializer):
