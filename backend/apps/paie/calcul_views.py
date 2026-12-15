@@ -1,6 +1,7 @@
 """The month's calculation, read only and computed at each call (base salary D11 to D15):
 Rémunération, its chef and the Direction RH. A closed month has no figures here, since none were
-stored for it (D13)."""
+stored for it (D13). The seniority bonus and the gross total follow
+specs/2026-12-15-seniority-bonus (D7, D9)."""
 
 from django.http import Http404
 from rest_framework import serializers
@@ -17,6 +18,9 @@ from .prestation import Periode, Prestation, calculer
 from .views import MoisSerializer
 
 MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il n'est plus affiché."
+TOTAUX = (
+    "salaire_base", "prime_anciennete", "total_brut", "transport", "retenue", "prestation",
+)  # fmt: skip
 TRANSPORT_SUSPENDU = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
 
 
@@ -48,6 +52,8 @@ def _ligne(p: Prestation) -> dict:
         # Sickness and maternity: shown, not deducted until phase 6.6 (D12).
         "jours_transport": sum(p.effets.get(effet, 0) for effet in TRANSPORT_SUSPENDU),
         "salaire_base": _texte(p.salaire_base),
+        "prime_anciennete": _texte(p.prime_anciennete),
+        "total_brut": _texte(p.total_brut),
         "transport": _texte(p.transport),
         "retenue": _texte(p.retenue),
         "prestation": _texte(p.prestation),
@@ -61,11 +67,13 @@ def _periode(p: Periode) -> dict:
         "au": p.au,
         "grades": [grade.code for grade in p.grades],
         "salaire_mensuel": _texte(p.salaire_mensuel),
+        "anciennete_annuelle": _texte(p.anciennete_annuelle),
         "transport_mensuel": _texte(p.transport_mensuel),
         "jours_service": p.jours_service,
         "jours_dus": p.jours_dus,
         "jours_absence": p.jours_absence,
         "salaire_base": _texte(p.salaire_base),
+        "prime_anciennete": _texte(p.prime_anciennete),
         "transport": _texte(p.transport),
         "retenue": _texte(p.retenue),
     }
@@ -103,7 +111,7 @@ class CalculView(APIView):
             "problemes": len(lignes) - len(calculees),
             "total": {
                 champ: f"{sum(getattr(p, champ) for p in calculees):.2f}"
-                for champ in ("salaire_base", "transport", "retenue", "prestation")
+                for champ in TOTAUX
             },
         })  # fmt: skip
 
@@ -119,6 +127,7 @@ class CalculAgentView(CalculView):
         return Response({
             **_ligne(p),
             "base": p.base,
+            "annees": p.annees,
             "jours_service": p.jours_service,
             "periodes": [_periode(periode) for periode in p.periodes],
             "absences": [

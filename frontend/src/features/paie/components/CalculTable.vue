@@ -17,8 +17,8 @@ import { fetchPeriodes } from '@/features/paie/api/periodes'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { nomMois } from '@/shared/utils/dates'
 
-// The month's base salary, transport and absence deduction, agent by agent, computed at each
-// display (base salary D11 to D13). A closed month is not offered: it has no stored figures.
+// The month's base salary, seniority bonus, transport and absence deduction, agent by agent,
+// computed at each display (base salary D11 to D13, seniority bonus D9). A closed month is not offered: it has no stored figures.
 const mois = ref<string | null>(null)
 const choix = ref<{ value: string; label: string }[]>([])
 const calcul = ref<Calcul | null>(null)
@@ -84,6 +84,8 @@ const visibles = computed<LigneCalcul[]>(() => {
 
 const TOTAUX = [
   ['salaire_base', 'Salaires de base'],
+  ['prime_anciennete', "Primes d'ancienneté"],
+  ['total_brut', 'Total brut'],
   ['transport', 'Transport'],
   ['retenue', 'Retenues pour absence'],
   ['prestation', 'Prestation'],
@@ -131,6 +133,8 @@ const TOTAUX = [
 
     <p class="sy-muted note" data-test="calcul-note">
       Calcul du jour, non enregistré : il suit les dossiers, les absences validées et les barèmes.
+      Le total brut réunit le salaire de base et la prime d'ancienneté, avant les retenues ; les
+      autres gains n'y sont pas encore.
       <template v-if="calcul?.agents.some((li) => li.jours_transport)">
         Le transport est encore compté en entier pendant la maladie et la maternité.
       </template>
@@ -190,6 +194,16 @@ const TOTAUX = [
       <Column header="Salaire de base" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ montant(data.salaire_base) }}</span>
+        </template>
+      </Column>
+      <Column header="Prime d'ancienneté" class="droite">
+        <template #body="{ data }">
+          <span class="sy-num">{{ montant(data.prime_anciennete) }}</span>
+        </template>
+      </Column>
+      <Column header="Total brut" class="droite">
+        <template #body="{ data }">
+          <span class="sy-num">{{ montant(data.total_brut) }}</span>
         </template>
       </Column>
       <Column header="Transport" class="droite">

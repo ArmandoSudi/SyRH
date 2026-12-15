@@ -47,6 +47,8 @@ const KABEYA: LigneCalcul = {
   jours_absence: 2,
   jours_transport: 0,
   salaire_base: '1898.46',
+  prime_anciennete: '67.08',
+  total_brut: '1965.54',
   transport: '113.85',
   retenue: '84.62',
   prestation: '1927.69',
@@ -60,6 +62,8 @@ const NGOY: LigneCalcul = {
   grade: null,
   jours_absence: 0,
   salaire_base: null,
+  prime_anciennete: null,
+  total_brut: null,
   transport: null,
   retenue: null,
   prestation: null,
@@ -72,6 +76,8 @@ const CALCUL: Calcul = {
   problemes: 1,
   total: {
     salaire_base: '1898.46',
+    prime_anciennete: '67.08',
+    total_brut: '1965.54',
     transport: '113.85',
     retenue: '84.62',
     prestation: '1927.69',
@@ -82,17 +88,20 @@ const PERIODE = {
   au: '2026-12-15',
   grades: ['CB'],
   salaire_mensuel: '780.00',
+  anciennete_annuelle: '6.50',
   transport_mensuel: '130.00',
   jours_service: 13,
   jours_dus: 13,
   jours_absence: 2,
   salaire_base: '390.00',
+  prime_anciennete: '26.00',
   transport: '65.00',
   retenue: '70.00',
 }
 const DETAIL: CalculAgent = {
   ...KABEYA,
   base: 26,
+  annees: 8,
   jours_service: 27,
   periodes: [PERIODE, { ...PERIODE, du: '2026-12-16', au: '2026-12-31', jours_absence: 0 }],
   absences: [
@@ -157,6 +166,11 @@ describe('CalculTable', () => {
       'Aucun classement au 01/12/2026.',
     )
     expect(texteDe(wrapper, 'total-salaire_base')).toBe('1 898,46 USD')
+    expect(lisible(lignes(wrapper)[0]!)).toContain('67,08')
+    expect(lisible(lignes(wrapper)[0]!)).toContain('1 965,54')
+    expect(texteDe(wrapper, 'total-prime_anciennete')).toBe('67,08 USD')
+    expect(texteDe(wrapper, 'total-total_brut')).toBe('1 965,54 USD')
+    expect(texteDe(wrapper, 'calcul-note')).toContain('autres gains')
     expect(texteDe(wrapper, 'calcul-nombre')).toBe('1 agent à compléter')
     expect(wrapper.find('[data-test="calcul-hors-total"]').exists()).toBe(true)
   })
@@ -187,6 +201,27 @@ describe('CalculTable', () => {
     expect(periodes[1]).not.toContain('Retenue pour absence')
     expect(texteDe(wrapper, 'calcul-prestation')).toContain('1 927,69 USD')
     expect(texteDe(wrapper, 'calcul-absence')).toContain('2 jours (non rémunérée)')
+  })
+
+  it('shows the years and the bonus, and no line without a completed year', async () => {
+    let wrapper = await mountTable()
+    const ouvrir = async () => {
+      await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+      await flushPromises()
+      return texteDe(wrapper, 'calcul-dialog')
+    }
+    expect(await ouvrir()).toContain('ancienneté au 01/12/2026 : 8 ans')
+    const ligne = texteDe(wrapper, 'calcul-anciennete')
+    for (const attendu of ['6,50 × 8 ans', '52,00', '13 / 26', '26,00']) {
+      expect(ligne).toContain(attendu)
+    }
+    expect(texteDe(wrapper, 'calcul-brut')).toContain('1 965,54 USD')
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({ ...DETAIL, annees: 0 })
+    wrapper = await mountTable()
+    expect(await ouvrir()).toContain("moins d'un an")
+    expect(wrapper.find('[data-test="calcul-anciennete"]').exists()).toBe(false)
   })
 
   it('gives the reasons instead of amounts', async () => {

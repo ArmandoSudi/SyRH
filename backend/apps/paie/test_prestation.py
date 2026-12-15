@@ -567,7 +567,9 @@ class ApiTests(Base):
         return user
 
     def test_the_list_its_totals_and_the_detail(self):
-        agent, autre = self.engager(), self.engager(self.eb)
+        # Eight completed years, then less than one.
+        agent = self.engager(debut=date(2018, 11, 1))
+        autre = self.engager(self.eb, debut=date(2026, 6, 1))
         self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
         self.absent(agent, date(2026, 11, 9), type_=self.maladie)
         user = self.compte("Rémunération")
@@ -576,7 +578,8 @@ class ApiTests(Base):
         self.assertEqual(lignes[agent.pk], {
             "agent": agent.pk, "matricule": agent.matricule, "agent_nom": "Paye", "grade": "GA",
             "jours_dus": 26, "jours_absence": 3, "jours_transport": 1, "salaire_base": "780.00",
-            "transport": "130.00", "retenue": "105.00", "prestation": "805.00", "problemes": [],
+            "prime_anciennete": "52.00", "total_brut": "832.00", "transport": "130.00",
+            "retenue": "105.00", "prestation": "805.00", "problemes": [],
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
         sans_grade = lignes[self.juriste.agent.pk]
@@ -584,18 +587,21 @@ class ApiTests(Base):
         self.assertEqual((corps["mois"], corps["etat"], corps["problemes"]),
                          ("2026-11", "ouverte", len(lignes) - 2))  # fmt: skip
         self.assertEqual(corps["total"], {
-            "salaire_base": "1780.00", "transport": "230.00", "retenue": "105.00",
-            "prestation": "1905.00",
+            "salaire_base": "1780.00", "prime_anciennete": "52.00", "total_brut": "1832.00",
+            "transport": "230.00", "retenue": "105.00", "prestation": "1905.00",
         })  # fmt: skip
 
         detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
-        self.assertEqual((detail["base"], detail["jours_service"], detail["prestation"]),
-                         (26, 25, "805.00"))  # fmt: skip
+        self.assertEqual(
+            (detail["base"], detail["annees"], detail["jours_service"], detail["prestation"]),
+            (26, 8, 25, "805.00"),
+        )
         self.assertEqual(detail["periodes"], [{
             "du": "2026-11-02", "au": "2026-11-30", "grades": ["GA"],
-            "salaire_mensuel": "780.00", "transport_mensuel": "130.00", "jours_service": 25,
-            "jours_dus": 26, "jours_absence": 3, "salaire_base": "780.00", "transport": "130.00",
-            "retenue": "105.00",
+            "salaire_mensuel": "780.00", "anciennete_annuelle": "6.50",
+            "transport_mensuel": "130.00", "jours_service": 25, "jours_dus": 26,
+            "jours_absence": 3, "salaire_base": "780.00", "prime_anciennete": "52.00",
+            "transport": "130.00", "retenue": "105.00",
         }])  # fmt: skip
         self.assertEqual(
             [(a["type_nom"], a["du"], a["jours"], a["effet"]) for a in detail["absences"]],
