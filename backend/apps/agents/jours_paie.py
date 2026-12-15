@@ -69,18 +69,24 @@ def ajuster(comptes: dict[str, Compte], comptables: int, base: int) -> None:
         comptes[effet].jours += voulu - total
 
 
+def absences_paie(debut: date, fin: date):
+    """The validated absences that change pay and touch the period, with their actual end in
+    `fin_absence` (D1, D2)."""
+    return (
+        Absence.objects.filter(VALIDEE, type__effet_paie__in=EFFETS, date_debut__lte=fin)
+        .filter(date_annulation__isnull=True)
+        .with_fin_effective()
+        .filter(fin_absence__gte=debut)
+        .select_related("type")
+        .order_by("date_debut", "pk")
+    )
+
+
 def decompte(premier: date, dernier: date) -> Decompte:
     """The days of every month from `premier` to `dernier`, two first days of a month."""
     fin = fin_du_mois(dernier)
     feries = JourFerie.objects.dates(premier, fin)
-    rows = (
-        Absence.objects.filter(VALIDEE, type__effet_paie__in=EFFETS, date_debut__lte=fin)
-        .filter(date_annulation__isnull=True)
-        .with_fin_effective()
-        .filter(fin_absence__gte=premier)
-        .select_related("type")
-        .order_by("date_debut", "pk")
-    )
+    rows = absences_paie(premier, fin)
     resultat: Decompte = {mois: {} for mois in mois_entre(premier, dernier)}
     for row in rows:
         debut_mois = max(row.date_debut, premier).replace(day=1)

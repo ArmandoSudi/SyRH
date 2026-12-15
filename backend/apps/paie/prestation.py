@@ -1,0 +1,289 @@
+"""The base salary, the transport and the absence deduction of a month (base salary D1 to D9,
+specs/2026-12-15-base-salary). calculer() reads and returns; it stores nothing.
+
+- Counted days run from Monday to Saturday without public holidays; a full month in service is
+  26 days due, and each counted day out of service removes one (D2, D3).
+- The month is cut into periods where the amounts of the agent's grade change (D4).
+- A day of unpaid absence deducts 1/26 of base salary + transport of its period (D5, D6).
+- An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
+"""
+
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.db.models import Prefetch
+
+from apps.agents.jours_paie import Compte, absences_paie, ajuster, fin_du_mois
+from apps.agents.models import VALIDEE, Agent, Classement
+from apps.agents.service import JoursDeService, dernier, par_agent
+from apps.referentiels.models import Cle, EffetPaie, Grade, JourFerie, Parametre, fr
+
+from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie
+
+CENT = Decimal("0.01")
+
+SANS_CLASSEMENT = "Aucun classement au {jour}."
+SANS_MONTANT = "Pas de montant « {rubrique} » pour le grade {grade} au {jour}."
+SANS_RUBRIQUE = "Aucune rubrique ouverte ne tient le rôle « {role} » au {jour}."
+
+
+def arrondi(montant: Decimal) -> Decimal:
+    return montant.quantize(CENT, ROUND_HALF_UP)
+
+
+@dataclass
+class Periode:
+    """Days in service in a row with the same amounts (D4)."""
+
+    du: date
+    au: date
+    grades: list[Grade]
+    salaire_mensuel: Decimal
+    transport_mensuel: Decimal
+    base: int
+    jours_service: int = 0
+    jours_dus: int = 0
+    jours_absence: int = 0
+
+    def part(self, mensuel: Decimal, jours: int) -> Decimal:
+        """D6, D7: multiplied before it is divided, so that a full month is exact."""
+        return arrondi(mensuel * jours / self.base)
+
+    @property
+    def salaire_base(self) -> Decimal:
+        return self.part(self.salaire_mensuel, self.jours_dus)
+
+    @property
+    def transport(self) -> Decimal:
+        return self.part(self.transport_mensuel, self.jours_dus)
+
+    @property
+    def retenue(self) -> Decimal:
+        if self.jours_absence == self.jours_dus:
+            return self.salaire_base + self.transport  # nothing left over (D7)
+        return self.part(self.salaire_mensuel + self.transport_mensuel, self.jours_absence)
+
+
+@dataclass
+class Prestation:
+    """An agent's month. The amounts are None when `problemes` says why."""
+
+    agent: Agent
+    base: int
+    grade: Grade | None  # on the last day in service
+    jours_service: int
+    jours_dus: int
+    effets: dict[str, int]  # days of absence by effect on pay
+    absences: list[dict]
+    periodes: list[Periode] = field(default_factory=list)
+    problemes: list[str] = field(default_factory=list)
+
+    @property
+    def jours_absence(self) -> int:
+        """The unpaid days, the only ones this phase deducts (D5)."""
+        return self.effets.get(EffetPaie.NON_REMUNEREE, 0)
+
+    def _total(self, champ: str) -> Decimal | None:
+        if self.problemes:
+            return None
+        return sum((getattr(p, champ) for p in self.periodes), Decimal("0.00"))
+
+    @property
+    def salaire_base(self) -> Decimal | None:
+        return self._total("salaire_base")
+
+    @property
+    def transport(self) -> Decimal | None:
+        return self._total("transport")
+
+    @property
+    def retenue(self) -> Decimal | None:
+        return self._total("retenue")
+
+    @property
+    def prestation(self) -> Decimal | None:
+        if self.problemes:
+            return None
+        return self.salaire_base + self.transport - self.retenue
+
+
+class Montants:
+    """The amounts per grade of the items the engine finds by role, read in one go; the same
+    answer as baremes.valeur_au()."""
+
+    def __init__(self, roles: Iterable[str], fin: date):
+        versions = Bareme.objects.filter(date_effet__lte=fin).order_by("date_effet")
+        lignes = Prefetch("montants", MontantGrade.objects.order_by("pk"))
+        self._rubriques = list(
+            RubriquePaie.objects.filter(role__in=roles, date_ouverture__lte=fin).prefetch_related(
+                Prefetch("baremes", versions.prefetch_related(lignes))
+            )
+        )
+        self._valeurs = {
+            version.pk: {ligne.grade_id: ligne.montant for ligne in version.montants.all()}
+            for rubrique in self._rubriques
+            for version in rubrique.baremes.all()
+        }
+
+    def rubrique(self, role: str, jour: date) -> RubriquePaie | None:
+        return next(
+            (
+                r
+                for r in self._rubriques
+                if r.role == role
+                and r.date_ouverture <= jour
+                and (r.date_fermeture is None or jour < r.date_fermeture)
+            ),
+            None,
+        )
+
+    def lire(self, role: str, jour: date, grade: Grade) -> tuple[Decimal | None, str]:
+        """The amount, or None and the reason (D9)."""
+        rubrique = self.rubrique(role, jour)
+        if rubrique is None:
+            return None, SANS_RUBRIQUE.format(role=RoleRubrique(role).label, jour=fr(jour))
+        version = dernier(list(rubrique.baremes.all()), jour)
+        montant = self._valeurs[version.pk].get(grade.pk) if version else None
+        if montant is None:
+            return None, SANS_MONTANT.format(
+                rubrique=rubrique.libelle, grade=grade.code, jour=fr(jour)
+            )
+        return montant, ""
+
+
+def _decouper(
+    jours: list[date], classements: list[Classement], montants: Montants, base: int
+) -> tuple[list[Periode], list[str]]:
+    """D4, D9: the periods of the days in service, and what is missing, each gap told once, on
+    its first day."""
+    periodes: list[Periode] = []
+    manques: dict[tuple, str] = {}
+    for jour in jours:
+        classement = dernier(classements, jour)
+        if classement is None:
+            manques.setdefault(("classement",), SANS_CLASSEMENT.format(jour=fr(jour)))
+            continue
+        grade = classement.echelon.grade
+        valeurs = []
+        for role in (RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT):
+            montant, manque = montants.lire(role, jour, grade)
+            if manque:
+                sans_rubrique = montants.rubrique(role, jour) is None
+                manques.setdefault((role, None if sans_rubrique else grade.pk), manque)
+            valeurs.append(montant)
+        if None in valeurs:
+            continue
+        courante = periodes[-1] if periodes else None
+        if courante is None or valeurs != [courante.salaire_mensuel, courante.transport_mensuel]:
+            courante = Periode(jour, jour, [], *valeurs, base)
+            periodes.append(courante)
+        if grade not in courante.grades:
+            courante.grades.append(grade)
+        courante.au = jour
+        courante.jours_service += 1
+    return periodes, list(manques.values())
+
+
+def _repartir_dus(periodes: list[Periode], dus: int) -> None:
+    """D4: the days counted, the difference to the longest period, the latest on a tie."""
+    for periode in periodes:
+        periode.jours_dus = periode.jours_service
+    longue = max(reversed(periodes), key=lambda p: p.jours_service)
+    longue.jours_dus += dus - sum(p.jours_service for p in periodes)
+
+
+def _repartir_absences(periodes: list[Periode], absents: list[date], total: int) -> None:
+    """D5: each day in its period; the difference to the period with the most days of absence,
+    never beyond the days due of any."""
+    ordre = sorted(
+        periodes, key=lambda p: (sum(p.du <= j <= p.au for j in absents), p.du), reverse=True
+    )
+    for periode in ordre:
+        periode.jours_absence = min(
+            sum(periode.du <= j <= periode.au for j in absents), periode.jours_dus
+        )
+    reste = total - sum(p.jours_absence for p in periodes)
+    for periode in ordre:
+        ajout = max(-periode.jours_absence, min(reste, periode.jours_dus - periode.jours_absence))
+        periode.jours_absence += ajout
+        reste -= ajout
+
+
+def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation]:
+    """The month starting on `mois`, for every agent in service or those given, by name."""
+    fin = fin_du_mois(mois)
+    feries = JourFerie.objects.dates(mois, fin)
+    tous = [mois + timedelta(days=n) for n in range((fin - mois).days + 1)]
+    comptables = [jour for jour in tous if jour.weekday() < 6 and jour not in feries]
+    base = Parametre.valeur_au(Cle.JOURS_BASE_PAIE, mois)
+
+    service = JoursDeService(mois, fin, agents)
+    presents = {
+        agent_id: jours
+        for agent_id in service.agents
+        if (jours := [j for j in comptables if service.en_service(agent_id, j)])
+    }
+    montants = Montants(
+        (RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT, RoleRubrique.ABSENCE), fin
+    )
+    classements = par_agent(
+        Classement.objects.filter(VALIDEE, agent_id__in=presents, date_effet__lte=fin)
+        .select_related("echelon__grade")
+        .order_by("date_effet", "pk")
+    )
+    absences = par_agent(absences_paie(mois, fin).filter(agent_id__in=presents))
+
+    resultat = []
+    for agent in Agent.objects.filter(pk__in=presents):
+        jours = presents[agent.pk]
+        dus = base - min(len(comptables) - len(jours), base - 1)
+
+        effet_du_jour: dict[date, str] = {}
+        lignes = []
+        for absence in absences.get(agent.pk, []):
+            couverts = [j for j in jours if absence.date_debut <= j <= absence.fin_absence]
+            if couverts:
+                effet = absence.type.effet_paie
+                effet_du_jour.update(dict.fromkeys(couverts, effet))
+                lignes.append({
+                    "type_nom": absence.type.nom,
+                    "effet_paie": effet,
+                    "du": max(absence.date_debut, mois),
+                    "au": min(absence.fin_absence, fin),
+                    "jours": len(couverts),
+                })  # fmt: skip
+        comptes = {e: Compte(jours=n) for e, n in Counter(effet_du_jour.values()).items()}
+        if comptes:
+            ajuster(comptes, len(jours), dus)
+
+        dernier_classement = dernier(classements.get(agent.pk, []), jours[-1])
+        ligne = Prestation(
+            agent=agent,
+            base=base,
+            grade=dernier_classement.echelon.grade if dernier_classement else None,
+            jours_service=len(jours),
+            jours_dus=dus,
+            effets={effet: compte.jours for effet, compte in comptes.items()},
+            absences=lignes,
+        )
+        ligne.periodes, ligne.problemes = _decouper(
+            jours, classements.get(agent.pk, []), montants, base
+        )
+        absents = [j for j, effet in effet_du_jour.items() if effet == EffetPaie.NON_REMUNEREE]
+        sans_retenue = next(
+            (j for j in absents if montants.rubrique(RoleRubrique.ABSENCE, j) is None), None
+        )
+        if sans_retenue:
+            ligne.problemes.append(
+                SANS_RUBRIQUE.format(role=RoleRubrique.ABSENCE.label, jour=fr(sans_retenue))
+            )
+        if ligne.problemes:
+            ligne.periodes = []
+        else:
+            _repartir_dus(ligne.periodes, dus)
+            _repartir_absences(ligne.periodes, absents, ligne.jours_absence)
+        resultat.append(ligne)
+    return resultat

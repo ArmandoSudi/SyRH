@@ -1,0 +1,255 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import PrimeVue from 'primevue/config'
+import Select from 'primevue/select'
+
+import { useAuthStore } from '@/features/auth/stores/auth'
+import * as api from '@/features/paie/api/calcul'
+import type { Calcul, CalculAgent, LigneCalcul } from '@/features/paie/api/calcul'
+import * as periodesApi from '@/features/paie/api/periodes'
+import type { PeriodePaie } from '@/features/paie/api/periodes'
+import PaieView from '@/features/paie/views/PaieView.vue'
+import { ApiError } from '@/shared/utils/http'
+
+import CalculTable from '../CalculTable.vue'
+
+vi.mock('@/features/paie/api/periodes')
+vi.mock('@/features/paie/api/calcul', async (original) => ({
+  ...(await original<typeof api>()),
+  fetchCalcul: vi.fn<typeof api.fetchCalcul>(),
+  fetchCalculAgent: vi.fn<typeof api.fetchCalculAgent>(),
+}))
+vi.mock('@/features/paie/components/PeriodesTable.vue', () => ({
+  default: { template: '<div />' },
+}))
+
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const mois = (nom: string, etat: PeriodePaie['etat'], libelle: string) =>
+  ({ id: 1, mois: nom, etat, etat_libelle: libelle }) as PeriodePaie
+const PERIODES = [
+  mois('2027-01', 'ouverte', 'Ouverte'),
+  mois('2026-12', 'en_cours', 'En cours'),
+  mois('2026-11', 'cloturee', 'Clôturée'),
+]
+
+const KABEYA: LigneCalcul = {
+  agent: 7,
+  matricule: 'ARPTC/0011/2022',
+  agent_nom: 'Kabeya Olivier',
+  grade: 'CB',
+  jours_dus: 26,
+  jours_absence: 2,
+  jours_transport: 0,
+  salaire_base: '1898.46',
+  transport: '113.85',
+  retenue: '84.62',
+  prestation: '1927.69',
+  problemes: [],
+}
+const NGOY: LigneCalcul = {
+  ...KABEYA,
+  agent: 8,
+  matricule: 'ARPTC/0012/2022',
+  agent_nom: 'Ngoy Béatrice',
+  grade: null,
+  jours_absence: 0,
+  salaire_base: null,
+  transport: null,
+  retenue: null,
+  prestation: null,
+  problemes: ['Aucun classement au 01/12/2026.'],
+}
+const CALCUL: Calcul = {
+  mois: '2026-12',
+  etat: 'en_cours',
+  agents: [KABEYA, NGOY],
+  problemes: 1,
+  total: {
+    salaire_base: '1898.46',
+    transport: '113.85',
+    retenue: '84.62',
+    prestation: '1927.69',
+  },
+}
+const PERIODE = {
+  du: '2026-12-01',
+  au: '2026-12-15',
+  grades: ['CB'],
+  salaire_mensuel: '780.00',
+  transport_mensuel: '130.00',
+  jours_service: 13,
+  jours_dus: 13,
+  jours_absence: 2,
+  salaire_base: '390.00',
+  transport: '65.00',
+  retenue: '70.00',
+}
+const DETAIL: CalculAgent = {
+  ...KABEYA,
+  base: 26,
+  jours_service: 27,
+  periodes: [PERIODE, { ...PERIODE, du: '2026-12-16', au: '2026-12-31', jours_absence: 0 }],
+  absences: [
+    {
+      type_nom: 'Absence injustifiée',
+      effet_paie: 'non_remuneree',
+      effet: 'Non rémunérée',
+      du: '2026-12-03',
+      au: '2026-12-04',
+      jours: 2,
+    },
+  ],
+}
+
+// PrimeVue's Select and paginator ask for it.
+window.matchMedia ??= (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList
+
+/** The narrow no-break spaces of French numbers, as plain ones. */
+const lisible = (texte: string) => texte.replace(/[  ]/g, ' ')
+
+async function mountTable() {
+  const wrapper = mount(CalculTable, {
+    global: { plugins: [PrimeVue], stubs: { teleport: true } },
+    attachTo: document.body,
+  })
+  await flushPromises()
+  return wrapper
+}
+
+type Wrapper = Awaited<ReturnType<typeof mountTable>>
+const texteDe = (w: Wrapper, nom: string) => lisible(w.get(`[data-test="${nom}"]`).text())
+const lignes = (w: Wrapper) => w.findAll('[data-test="calcul"] tbody tr').map((r) => r.text())
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.resetAllMocks()
+  vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue(PERIODES)
+  vi.mocked(api.fetchCalcul).mockResolvedValue(CALCUL)
+  vi.mocked(api.fetchCalculAgent).mockResolvedValue(DETAIL)
+})
+
+describe('CalculTable', () => {
+  it('opens on the month in progress and never offers a closed one', async () => {
+    const wrapper = await mountTable()
+    expect(api.fetchCalcul).toHaveBeenCalledWith('2026-12')
+    const options = wrapper.getComponent(Select).props('options') as { value: string }[]
+    expect(options.map((o) => o.value)).toEqual(['2027-01', '2026-12'])
+    expect(texteDe(wrapper, 'calcul-note')).toContain('non enregistré')
+  })
+
+  it('lists the agents, the totals and who is left out', async () => {
+    const wrapper = await mountTable()
+    expect(lisible(lignes(wrapper)[0]!)).toContain('1 927,69')
+    expect(lignes(wrapper)[1]).toContain('À compléter')
+    expect(wrapper.get('[data-test="calcul-a-completer"]').attributes('title')).toBe(
+      'Aucun classement au 01/12/2026.',
+    )
+    expect(texteDe(wrapper, 'total-salaire_base')).toBe('1 898,46 USD')
+    expect(texteDe(wrapper, 'calcul-nombre')).toBe('1 agent à compléter')
+    expect(wrapper.find('[data-test="calcul-hors-total"]').exists()).toBe(true)
+  })
+
+  it('searches without accents and filters on the agents to complete', async () => {
+    const wrapper = await mountTable()
+    await wrapper.get('[data-test="calcul-search"]').setValue('beatrice ngoy')
+    expect(lignes(wrapper)).toHaveLength(1)
+    await wrapper.get('[data-test="calcul-search"]').setValue('0011')
+    expect(lignes(wrapper)[0]).toContain('Kabeya')
+    await wrapper.get('[data-test="calcul-filtre"] input').setValue(true)
+    expect(lignes(wrapper)[0]).toContain('Aucun agent ne correspond')
+    await wrapper.get('[data-test="calcul-search"]').setValue('')
+    expect(lignes(wrapper)).toHaveLength(1)
+    expect(lignes(wrapper)[0]).toContain('Ngoy')
+  })
+
+  it('shows how an agent’s amounts are reached', async () => {
+    const wrapper = await mountTable()
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    expect(api.fetchCalculAgent).toHaveBeenCalledWith(7, '2026-12')
+    const periodes = wrapper.findAll('[data-test="calcul-periode"]').map((p) => lisible(p.text()))
+    expect(periodes).toHaveLength(2)
+    expect(periodes[0]).toContain('13 / 26')
+    expect(periodes[0]).toContain('Retenue pour absence')
+    expect(periodes[0]).toContain('910,00')
+    expect(periodes[1]).not.toContain('Retenue pour absence')
+    expect(texteDe(wrapper, 'calcul-prestation')).toContain('1 927,69 USD')
+    expect(texteDe(wrapper, 'calcul-absence')).toContain('2 jours (non rémunérée)')
+  })
+
+  it('gives the reasons instead of amounts', async () => {
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      ...NGOY,
+      periodes: [],
+      absences: [],
+    })
+    const wrapper = await mountTable()
+    await wrapper.findAll('[data-test="calcul-voir"]')[1]!.trigger('click')
+    await flushPromises()
+    expect(texteDe(wrapper, 'calcul-problemes')).toBe('Aucun classement au 01/12/2026.')
+    expect(wrapper.find('[data-test="calcul-prestation"]').exists()).toBe(false)
+  })
+
+  it('says that transport is counted in full during sickness', async () => {
+    let wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-note')).not.toContain('maladie')
+    wrapper.unmount()
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      agents: [{ ...KABEYA, jours_transport: 5 }],
+    })
+    wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-note')).toContain('maladie et la maternité')
+    expect(texteDe(wrapper, 'calcul-maladie')).toBe('+ 5 maladie ou maternité')
+  })
+
+  it('keeps the last month chosen when an earlier answer comes late', async () => {
+    let finir: (c: Calcul) => void = () => {}
+    vi.mocked(api.fetchCalcul).mockReturnValueOnce(new Promise((ok) => (finir = ok)))
+    const wrapper = await mountTable()
+    vi.mocked(api.fetchCalcul).mockResolvedValue({ ...CALCUL, agents: [NGOY] })
+    wrapper.getComponent(Select).vm.$emit('update:modelValue', '2027-01')
+    await flushPromises()
+    finir(CALCUL)
+    await flushPromises()
+    expect(lignes(wrapper)).toHaveLength(1)
+    expect(lignes(wrapper)[0]).toContain('Ngoy')
+  })
+
+  it('has nothing to show without an open month, and shows a refusal', async () => {
+    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([PERIODES[2]!])
+    let wrapper = await mountTable()
+    expect(wrapper.find('[data-test="calcul-vide"]').exists()).toBe(true)
+    expect(api.fetchCalcul).not.toHaveBeenCalled()
+    wrapper.unmount()
+
+    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue(PERIODES)
+    vi.mocked(api.fetchCalcul).mockRejectedValue(
+      new ApiError(400, 'Refusé', { mois: ['Ce mois est clôturé.'] }),
+    )
+    wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-error')).toContain('Ce mois est clôturé.')
+  })
+
+  it('has its tab only with its right', async () => {
+    for (const permissions of [[], ['paie.view_calcul']]) {
+      useAuthStore().user = { permissions } as never
+      const wrapper = mount(PaieView, { global: { plugins: [PrimeVue] } })
+      expect(wrapper.find('[data-test="tab-calcul"]').exists()).toBe(permissions.length > 0)
+      wrapper.unmount()
+    }
+  })
+})

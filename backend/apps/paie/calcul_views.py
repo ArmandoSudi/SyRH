@@ -1,0 +1,128 @@
+"""The month's calculation, read only and computed at each call (base salary D11 to D15):
+Rémunération, its chef and the Direction RH. A closed month has no figures here, since none were
+stored for it (D13)."""
+
+from django.http import Http404
+from rest_framework import serializers
+from rest_framework.permissions import BasePermission
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.roles import module_permission
+from apps.referentiels.models import EffetPaie, ParametreManquant
+from apps.validations.serializers import nom_agent
+
+from .models import EtatPeriode, PeriodePaie
+from .prestation import Periode, Prestation, calculer
+from .views import MoisSerializer
+
+MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il n'est plus affiché."
+TRANSPORT_SUSPENDU = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
+
+
+class CalculPermission(BasePermission):
+    message = "Vous ne pouvez pas voir le calcul de la paie."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.has_perm(module_permission("paie"))
+            and user.has_perm("paie.view_calcul")
+        )
+
+
+def _texte(montant) -> str | None:
+    return None if montant is None else str(montant)
+
+
+def _ligne(p: Prestation) -> dict:
+    return {
+        "agent": p.agent.pk,
+        "matricule": p.agent.matricule,
+        "agent_nom": nom_agent(p.agent),
+        "grade": p.grade.code if p.grade else None,
+        "jours_dus": p.jours_dus,
+        "jours_absence": p.jours_absence,
+        # Sickness and maternity: shown, not deducted until phase 6.6 (D12).
+        "jours_transport": sum(p.effets.get(effet, 0) for effet in TRANSPORT_SUSPENDU),
+        "salaire_base": _texte(p.salaire_base),
+        "transport": _texte(p.transport),
+        "retenue": _texte(p.retenue),
+        "prestation": _texte(p.prestation),
+        "problemes": p.problemes,
+    }
+
+
+def _periode(p: Periode) -> dict:
+    return {
+        "du": p.du,
+        "au": p.au,
+        "grades": [grade.code for grade in p.grades],
+        "salaire_mensuel": _texte(p.salaire_mensuel),
+        "transport_mensuel": _texte(p.transport_mensuel),
+        "jours_service": p.jours_service,
+        "jours_dus": p.jours_dus,
+        "jours_absence": p.jours_absence,
+        "salaire_base": _texte(p.salaire_base),
+        "transport": _texte(p.transport),
+        "retenue": _texte(p.retenue),
+    }
+
+
+class CalculView(APIView):
+    """GET ?mois=YYYY-MM: a row per agent, by name, with the totals of those computed."""
+
+    permission_classes = [CalculPermission]
+
+    def calculer(self, request, agents=None) -> tuple[PeriodePaie, list[Prestation]]:
+        filtre = MoisSerializer(data=request.query_params)
+        filtre.is_valid(raise_exception=True)
+        periode = (
+            PeriodePaie.objects.prefetch_related("clotures__operation")
+            .filter(mois=filtre.validated_data["mois"])
+            .first()
+        )
+        if periode is None:
+            raise Http404
+        if periode.etat == EtatPeriode.CLOTUREE:
+            raise serializers.ValidationError({"mois": [MOIS_CLOTURE]})
+        try:
+            return periode, calculer(periode.mois, agents)
+        except ParametreManquant as error:
+            raise serializers.ValidationError({"mois": [str(error)]}) from error
+
+    def get(self, request):
+        periode, lignes = self.calculer(request)
+        calculees = [p for p in lignes if not p.problemes]
+        return Response({
+            "mois": periode.mois.strftime("%Y-%m"),
+            "etat": periode.etat,
+            "agents": [_ligne(p) for p in lignes],
+            "problemes": len(lignes) - len(calculees),
+            "total": {
+                champ: f"{sum(getattr(p, champ) for p in calculees):.2f}"
+                for champ in ("salaire_base", "transport", "retenue", "prestation")
+            },
+        })  # fmt: skip
+
+
+class CalculAgentView(CalculView):
+    """GET <agent>/?mois=: the same row, with its periods and its absences."""
+
+    def get(self, request, pk):
+        _, lignes = self.calculer(request, [pk])
+        if not lignes:
+            raise Http404
+        p = lignes[0]
+        return Response({
+            **_ligne(p),
+            "base": p.base,
+            "jours_service": p.jours_service,
+            "periodes": [_periode(periode) for periode in p.periodes],
+            "absences": [
+                {**absence, "effet": EffetPaie(absence["effet_paie"]).label}
+                for absence in p.absences
+            ],
+        })  # fmt: skip

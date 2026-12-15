@@ -113,6 +113,11 @@ specs/              this constitution
   save. Whatever writes to a month calls `apps/paie/periodes.py` `verifier_modifiable(periode)`
   first, in the same transaction: it takes the period's lock and refuses a month not started,
   submitted or closed.
+  Base salary (roadmap 6.4): `apps/paie/prestation.py` `calculer(mois, agents=None)` gives each
+  agent's periods, days due, base salary, transport and absence deduction, or the reasons why it
+  cannot; it stores nothing. Amounts are `Decimal`, multiplied before they are divided and rounded
+  to the cent once per period (`arrondi()`). `apps/agents/service.py` `JoursDeService` says who is
+  in service each day in a fixed number of queries; the attendance report reads it too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

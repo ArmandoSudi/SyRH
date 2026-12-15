@@ -58,6 +58,7 @@ class RoleRubrique(models.TextChoices):
     """The items the pay engine computes itself and finds by role, never by code (D5)."""
 
     SALAIRE_BASE = "salaire_base", "Salaire de base"
+    TRANSPORT = "transport", "Transport"
     ANCIENNETE = "anciennete", "Prime d'ancienneté"
     ALLOCATIONS_FAMILIALES = "allocations_familiales", "Allocations familiales"
     PRIME_SCOLARITE = "prime_scolarite", "Prime de scolarité"
@@ -82,6 +83,7 @@ class GenreBareme(models.TextChoices):
 # The roles computed from an amount per grade, a rate, brackets or two amounts (pay scales D2).
 GENRE_PAR_ROLE = {
     RoleRubrique.SALAIRE_BASE: GenreBareme.PAR_GRADE,
+    RoleRubrique.TRANSPORT: GenreBareme.PAR_GRADE,
     RoleRubrique.ANCIENNETE: GenreBareme.PAR_GRADE,
     RoleRubrique.INTERIM: GenreBareme.PAR_GRADE,
     RoleRubrique.PRIME_SCOLARITE: GenreBareme.PAR_GRADE,
@@ -406,7 +408,10 @@ class PeriodePaie(BaseModel):
         verbose_name_plural = "périodes de paie"
         ordering = ["-mois"]
         default_permissions = NO_DELETE
-        permissions = [("soumettre_cloture", "Peut soumettre la clôture de la paie")]
+        permissions = [
+            ("soumettre_cloture", "Peut soumettre la clôture de la paie"),
+            ("view_calcul", "Peut voir le calcul de la paie du mois"),  # base salary D14
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=Q(mois__day=1),
