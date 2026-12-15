@@ -3515,7 +3515,10 @@ class AffiliationCNSS(BaseModel):
     )  # fmt: skip
     date_affiliation = models.DateField(
         "date d'affiliation",
-        help_text="La cotisation est retenue à partir du mois qui commence ce jour-là ou après.",
+        help_text=(
+            "Affilié le 1er du mois ou dès son entrée en service, l'agent cotise ce mois-là ; "
+            "sinon, dès le mois suivant."
+        ),
     )
 
     class Meta:

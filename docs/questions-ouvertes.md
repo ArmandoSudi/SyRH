@@ -120,7 +120,8 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     paramétrables. SyRH compte les dépendants au 1er du mois et suit les jours dus (phase 6.7).
 - [ ] **Q41 — Part patronale de la CNSS.** Quel est le taux de la part de l'ARPTC ?
   - Concerne : REM-03, roadmap 6.8.
-  - Hypothèse en attendant : un paramètre que la Rémunération renseigne.
+  - Hypothèse en attendant : un paramètre que la Rémunération renseigne. Sans taux, le calcul
+    affiche « taux à renseigner » et la paie des agents ne change pas (phase 6.8).
 - [ ] **Q42 — Retenue pour un prêt bancaire.** Pour un agent décédé, le reste dû est-il retenu sur
   son décompte final ? Pour un changement de banque, est-il retenu en une fois ou par mensualités,
   et sur quelle pièce (tableau d'amortissement, courrier de la banque) ?
@@ -140,6 +141,7 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
 - [ ] **Q45 — Base des retenues en cas d'absence.** La CNSS, l'IPR et la cotisation syndicale se
   calculent-ils sur le salaire de base avant ou après la retenue pour absence ?
   - Concerne : REM-03, roadmap 6.8.
+  - Hypothèse en attendant : après. La base est le salaire de base réellement payé (phase 6.8).
 - [ ] **Q46 — Mise à pied.** Les jours de mise à pied sont-ils payés ?
   - Concerne : roadmap 6.9.
   - État du SIRH (15 décembre 2026) : la mise à pied ne change ni le statut ni la paie.
@@ -157,6 +159,15 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   entier ? Un agent suspendu tout ce mois la perd-il ?
   - Concerne : REM-32, roadmap 6.7.
   - Hypothèse en attendant : oui dans les trois cas.
+- [ ] **Q50 — Cotisation syndicale.** Tous les agents la paient-ils, ou seulement les membres du
+  syndicat ?
+  - Concerne : REM-03, roadmap 6.8.
+  - Hypothèse en attendant : tous les agents.
+- [ ] **Q51 — Affiliation à la CNSS en cours.** Pendant cette période, l'ARPTC doit-elle sa propre
+  part ? La part de l'agent non retenue est-elle rattrapée en un mois ou en plusieurs ?
+  - Concerne : REM-03, roadmap 6.8 et 6.10.
+  - Hypothèse en attendant : la part de l'ARPTC est calculée pour tous ; le rattrapage viendra avec
+    le traitement de la paie (phase 6.10).
 
 ## 4. Social
 

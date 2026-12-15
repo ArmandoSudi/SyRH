@@ -1952,16 +1952,18 @@ not store the computed pay yet, so closing a month does not check any amount.
 
 The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
 service is due: the base salary, the seniority bonus, the family allowances, the school bonus in its
-month, the housing, the transport and the deduction for unjustified absence. It opens on the month in progress. Rémunération, its Chef de service and the
-Direction RH read it.
+month, the housing, the transport, the deductions and the net pay. It opens on the month in
+progress. Rémunération, its Chef de service and the Direction RH read it.
 
-Two sums are shown:
+Three sums are shown:
 
 - **Total brut**: base salary + seniority bonus + family allowances + school bonus, before any
   deduction. Housing and transport are statutory benefits and are not in it. Overtime and interims
   are not in it yet.
-- **Prestation**: base salary + transport paid − deduction for absence, without the bonus or the
-  housing.
+- **Retenues**: the deduction for unjustified absence, the CNSS, the IPR and the union dues.
+- **Net à payer**: total brut + housing + transport paid − deductions.
+
+**Voir** also gives the **Prestation**: base salary + transport paid − deduction for absence.
 
 ![The calculation of a month](./screenshots/131-paie-calcul.png)
 
@@ -2018,8 +2020,35 @@ agent with a child becomes **À compléter**.
 
 In this example, Lukusa is an AT1 until 15 December, then an ATP. The AT1 base salary is 990 USD:
 990 / 26 × 13 days = 495.00. The ATP one is 1 210 USD: 1 210 / 26 × 13 days = 605.00. Two days of
-absence as an AT1 deduct (990 + 150) / 26 × 2 = 87.69. Lukusa has 7 completed years and both grades
+absence as an AT1 deduct (990 + 150) / 26 × 2 = 87.69, of which 76.15 of base salary: the deductions
+are computed on 1 100 − 76.15 = 1 023.85. Lukusa has 7 completed years and both grades
 give 10 USD a year: the bonus is 10 × 7 = 70.00, half of it in each part of the month.
+
+**The deductions (Retenues).** The CNSS (5 %), the IPR and the union dues (2 %) are computed on the
+same base: the month's base salary less its part lost to unjustified absence. The bonuses, the
+allowances, the housing and the transport are not in it.
+
+- The IPR takes the rate of the bracket the base falls in, on the whole base. A base equal to a
+  bracket's ceiling is still in that bracket.
+- The rates and the brackets are those in force on the 1st of the month. A new version dated later in
+  the month applies from the next one.
+- Any other open pay item of nature **Retenue** computed as **Taux × base** is deducted too.
+
+**Part patronale** is what the ARPTC pays on top. It is never deducted from the agent. It shows
+**taux à renseigner** until its rate is entered in [Barèmes](#pay-scales-barèmes).
+
+**The CNSS number.** An agent without a CNSS number on the 1st of the month has a pending
+affiliation: the CNSS is 0.00, and the other deductions are taken. The page gives the number of
+these agents; tick **sans numéro CNSS** to list them. Rémunération and its Chef de service enter
+the numbers in Django admin, under **Affiliations à la CNSS**: the agent, the number and the
+affiliation date. An agent affiliated on the 1st, or by their first day of work when hired later in
+the month, pays the CNSS that month; otherwise, from the next month. SyRH does not recover the CNSS of the earlier months yet.
+
+![An agent whose CNSS affiliation is pending](./screenshots/136-paie-calcul-cnss.png)
+
+In this example, Kitenge was hired on 10 December and has no CNSS number yet. The base is 570 / 26 ×
+18 days = 394.62, in the first bracket: IPR 39.46 and union dues 7.89, so 47.35 in all. The net pay
+is 394.62 + 117.69 of housing + 58.85 of transport − 47.35 = 523.81.
 
 **Agents to complete.** An agent whose grade is not recorded, or whose grade has no amount in the
 scales, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list

@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
                 ('date_creation', models.DateTimeField(auto_now_add=True, verbose_name='date de création')),
                 ('date_modification', models.DateTimeField(auto_now=True, verbose_name='date de modification')),
                 ('numero', models.CharField(error_messages={'unique': 'Ce numéro CNSS appartient déjà à un autre agent.'}, help_text='Lettres, chiffres, espaces, points, barres et tirets, de 3 à 30 caractères, dont un chiffre.', max_length=40, unique=True, verbose_name='numéro CNSS')),
-                ('date_affiliation', models.DateField(help_text='La cotisation est retenue à partir du mois qui commence ce jour-là ou après.', verbose_name="date d'affiliation")),
+                ('date_affiliation', models.DateField(help_text="Affilié le 1er du mois ou dès son entrée en service, l'agent cotise ce mois-là ; sinon, dès le mois suivant.", verbose_name="date d'affiliation")),
                 ('agent', models.OneToOneField(error_messages={'unique': 'Cet agent a déjà un numéro CNSS : corrigez-le.'}, on_delete=django.db.models.deletion.PROTECT, related_name='affiliation_cnss', to='agents.agent', verbose_name='agent')),
                 ('cree_par', models.ForeignKey(blank=True, editable=False, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='créé par')),
                 ('modifie_par', models.ForeignKey(blank=True, editable=False, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='modifié par')),

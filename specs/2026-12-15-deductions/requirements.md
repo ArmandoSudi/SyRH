@@ -113,4 +113,12 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 
 ## Findings
 
-Filled in during the work.
+- **The calculation of the deductions is in its own file**, `paie/cotisations.py`; `prestation.py`
+  keeps the days and the gains.
+- **An agent affiliated on the hiring day** pays the CNSS from that month, even when hired after the
+  1st (D3). The help text of the date and the guide say it.
+- **The employer share in the demo data** has an example rate of 9 %, so « taux à renseigner » is
+  covered by tests and not seen in the walkthrough. The migration creates no rate (`Q41`).
+- **The numbers are entered one by one.** Until then every agent is pending and pays no CNSS.
+- **Migration on the scratch database**: one new table; the items and the scales unchanged; a second
+  run had nothing to apply. The demo command gave 20 numbers, then none.
