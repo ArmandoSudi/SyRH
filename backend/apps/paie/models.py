@@ -7,7 +7,7 @@ from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Case, Q, Value, When
+from django.db.models import Case, F, Q, Value, When
 
 from apps.core.models import NO_DELETE, BaseModel
 from apps.referentiels.models import (
@@ -68,6 +68,26 @@ class RoleRubrique(models.TextChoices):
     PRET = "pret", "Remboursement de prêt"
     PRET_BANCAIRE = "pret_bancaire", "Retenue pour prêt bancaire"
 
+
+class GenreBareme(models.TextChoices):
+    """The kind of values an item's scale holds (pay scales D2)."""
+
+    PAR_GRADE = "par_grade", "Montant par grade"
+    TAUX = "taux", "Taux"
+    TRANCHES_IPR = "tranches_ipr", "Tranches de l'IPR"
+    ALLOCATIONS = "allocations", "Montants par enfant et pour l'épouse"
+
+
+# The roles computed from an amount per grade, a rate, brackets or two amounts (pay scales D2).
+GENRE_PAR_ROLE = {
+    RoleRubrique.SALAIRE_BASE: GenreBareme.PAR_GRADE,
+    RoleRubrique.ANCIENNETE: GenreBareme.PAR_GRADE,
+    RoleRubrique.INTERIM: GenreBareme.PAR_GRADE,
+    RoleRubrique.PRIME_SCOLARITE: GenreBareme.PAR_GRADE,
+    RoleRubrique.CNSS: GenreBareme.TAUX,
+    RoleRubrique.IPR: GenreBareme.TRANCHES_IPR,
+    RoleRubrique.ALLOCATIONS_FAMILIALES: GenreBareme.ALLOCATIONS,
+}
 
 BASE_REQUISE = "Choisissez la base à laquelle s'applique le taux."
 BASE_INUTILE = "Une base ne sert qu'au mode « Taux × base »."
@@ -184,6 +204,15 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
     def __str__(self):
         return f"{self.code} — {self.libelle}"
 
+    @property
+    def genre_bareme(self) -> str:
+        """The kind of scale the item takes, or "" when it takes none (pay scales D2)."""
+        if self.mode_calcul == ModeCalcul.BAREME_GRADE:
+            return GenreBareme.PAR_GRADE
+        if self.mode_calcul == ModeCalcul.TAUX_BASE:
+            return GenreBareme.TAUX
+        return GENRE_PAR_ROLE.get(self.role, "")
+
     def clean(self):
         errors: dict[str, list[str]] = {}
         taux = self.mode_calcul == ModeCalcul.TAUX_BASE
@@ -213,3 +242,128 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
                 messages.setdefault("role", []).append(ROLE_PRIS)
                 raise ValidationError(messages) from error
             raise
+
+
+# Pay scales: dated versions of an item's values (pay scales D1 to D8).
+
+MONTANT = {"max_digits": 10, "decimal_places": 2}
+TAUX = {"max_digits": 5, "decimal_places": 2}
+MONTANT_NEGATIF = "Un montant ne peut pas être négatif."
+TAUX_HORS_BORNES = "Un taux va de 0 à 100 %."
+VERSION_EXISTE = "Cette rubrique a déjà une version de barème à cette date."
+
+
+class Bareme(BaseModel):
+    """A version of one pay item's values, in force from date_effet until the item's next version
+    (pay scales D1). It holds a rate, two family amounts, or lines: amounts per grade
+    (MontantGrade) or IPR brackets (TrancheIPR). Saved with its lines through
+    apps.paie.baremes, never deleted."""
+
+    module = "paie"
+
+    rubrique = models.ForeignKey(
+        RubriquePaie, verbose_name="rubrique", on_delete=models.PROTECT, related_name="baremes"
+    )
+    date_effet = models.DateField("date d'effet")
+    taux = models.DecimalField("taux (%)", null=True, blank=True, **TAUX)
+    montant_enfant = models.DecimalField(
+        "montant par enfant (USD)", null=True, blank=True, **MONTANT
+    )
+    montant_epouse = models.DecimalField(
+        "montant pour l'épouse (USD)", null=True, blank=True, **MONTANT
+    )
+
+    class Meta:
+        verbose_name = "barème de paie"
+        verbose_name_plural = "barèmes de paie"
+        ordering = ["rubrique__code", "-date_effet"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                fields=["rubrique", "date_effet"],
+                name="bareme_une_version_par_date",
+                violation_error_message=VERSION_EXISTE,
+            ),
+            models.CheckConstraint(
+                condition=Q(taux__isnull=True) | Q(taux__gte=0, taux__lte=100),
+                name="bareme_taux_borne",
+                violation_error_message=TAUX_HORS_BORNES,
+            ),
+            models.CheckConstraint(
+                condition=(Q(montant_enfant__isnull=True) | Q(montant_enfant__gte=0))
+                & (Q(montant_epouse__isnull=True) | Q(montant_epouse__gte=0)),
+                name="bareme_montants_positifs",
+                violation_error_message=MONTANT_NEGATIF,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.rubrique.code} au {self.date_effet:%d/%m/%Y}"
+
+
+class MontantGrade(BaseModel):
+    """The amount of one grade in a version (pay scales D4), in USD."""
+
+    module = "paie"
+
+    bareme = models.ForeignKey(
+        Bareme, verbose_name="barème", on_delete=models.CASCADE, related_name="montants"
+    )
+    grade = models.ForeignKey(
+        "referentiels.Grade", verbose_name="grade", on_delete=models.PROTECT, related_name="+"
+    )
+    montant = models.DecimalField("montant (USD)", **MONTANT)
+
+    class Meta:
+        verbose_name = "montant par grade"
+        verbose_name_plural = "montants par grade"
+        ordering = ["bareme", "grade__categorie__rang", "grade__rang"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(fields=["bareme", "grade"], name="montantgrade_unique"),
+            models.CheckConstraint(
+                condition=Q(montant__gte=0),
+                name="montantgrade_positif",
+                violation_error_message=MONTANT_NEGATIF,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.bareme} — {self.grade.code} : {self.montant} USD"
+
+
+class TrancheIPR(BaseModel):
+    """An IPR bracket of a version (pay scales D6): the base salary up to plafond, or above the
+    previous bracket when plafond is empty, is taxed at taux on the whole of it."""
+
+    module = "paie"
+
+    bareme = models.ForeignKey(
+        Bareme, verbose_name="barème", on_delete=models.CASCADE, related_name="tranches"
+    )
+    plafond = models.DecimalField("plafond (USD)", null=True, blank=True, **MONTANT)
+    taux = models.DecimalField("taux (%)", **TAUX)
+
+    class Meta:
+        verbose_name = "tranche de l'IPR"
+        verbose_name_plural = "tranches de l'IPR"
+        ordering = ["bareme", F("plafond").asc(nulls_last=True)]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bareme", "plafond"], name="trancheipr_unique", nulls_distinct=False
+            ),
+            models.CheckConstraint(
+                condition=Q(taux__gte=0, taux__lte=100),
+                name="trancheipr_taux_borne",
+                violation_error_message=TAUX_HORS_BORNES,
+            ),
+            models.CheckConstraint(
+                condition=Q(plafond__isnull=True) | Q(plafond__gt=0),
+                name="trancheipr_plafond_positif",
+            ),
+        ]
+
+    def __str__(self):
+        jusqu = f"jusqu'à {self.plafond} USD" if self.plafond is not None else "au-delà"
+        return f"{self.bareme} — {jusqu} : {self.taux} %"

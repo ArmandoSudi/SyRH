@@ -49,7 +49,7 @@ Each criterion is covered by at least one automated test, run against PostgreSQL
 
 On the scratch database already holding the demo data:
 
-1. `migrate` runs without error and creates the four fixed-rule versions.
+1. `migrate` runs without error and creates the three fixed-rule versions (CNSS, SYN, family allowances).
 2. `migrate` again changes nothing; `makemigrations --check` reports nothing.
 3. `create_demo_baremes` fills the grade amounts and IPR brackets, and run twice changes nothing.
 
