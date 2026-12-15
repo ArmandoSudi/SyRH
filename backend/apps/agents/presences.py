@@ -8,12 +8,10 @@ the validated files; nothing is stored.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from io import BytesIO
 
-from django.db.models import Q
 from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -24,8 +22,9 @@ from apps.validations.models import StatutOperation as S
 from apps.validations.serializers import nom_agent
 
 from .jours_paie import fin_du_mois, unites_au
-from .models import VALIDEE, Absence, Affectation, Agent, Contrat, Sortie, Suspension, fr, validee
+from .models import VALIDEE, Absence, Affectation, Agent, fr
 from .recherche import sous_unites
+from .service import JoursDeService, dernier, par_agent
 
 SANS_SERVICE = "Sans service"
 
@@ -56,27 +55,6 @@ class Jours:
         }
 
 
-def _par_agent(rows: Iterable) -> dict[int, list]:
-    groupes = defaultdict(list)
-    for row in rows:
-        groupes[row.agent_id].append(row)
-    return groupes
-
-
-def _dernier(rows: list, jour: date, champ: str):
-    """The last of the rows, sorted by date, that has started on the day."""
-    return next((row for row in reversed(rows) if getattr(row, champ) <= jour), None)
-
-
-def _suspendu(suspensions: list[Suspension], jour: date) -> bool:
-    """As Agent.suspension_au(): past its planned end, a suspension runs until the return."""
-    periode = _dernier(suspensions, jour, "date_debut")
-    if periode is None:
-        return False
-    reprise = getattr(periode, "reprise", None)
-    return reprise is None or not validee(reprise) or reprise.date_reprise > jour
-
-
 # Agent id -> unit id, None without an assignment -> days, the last unit of the month last.
 Decompte = dict[int, dict[int | None, Jours]]
 
@@ -86,38 +64,22 @@ def decompte(debut: date, fin: date) -> Decompte:
     feries = JourFerie.objects.dates(debut, fin)
     jours = [debut + timedelta(days=n) for n in range((fin - debut).days + 1)]
     ouvrables = [j for j in jours if j.weekday() < 5 and j not in feries]
-    contrats = _par_agent(
-        Contrat.objects.filter(VALIDEE, date_debut__lte=fin).filter(
-            Q(date_fin__isnull=True) | Q(date_fin__gte=debut)
-        )
-    )
-    sorties = dict(
-        Sortie.objects.filter(VALIDEE, date_sortie__lt=fin).values_list("agent_id", "date_sortie")
-    )
-    suspensions = _par_agent(
-        Suspension.objects.filter(VALIDEE, date_debut__lte=fin)
-        .select_related("reprise__operation")
-        .order_by("date_debut")
-    )
-    affectations = _par_agent(
+    service = JoursDeService(debut, fin)
+    affectations = par_agent(
         Affectation.objects.filter(VALIDEE, date_effet__lte=fin).order_by("date_effet", "pk")
     )
-    absences = _par_agent(
+    absences = par_agent(
         Absence.objects.filter(VALIDEE, date_debut__lte=fin, date_annulation__isnull=True)
         .with_fin_effective()
         .filter(fin_absence__gte=debut)
     )
     resultat: Decompte = {}
-    for agent_id, periodes in contrats.items():
+    for agent_id in service.agents:
         unites: dict[int | None, Jours] = {}
         for jour in ouvrables:
-            if (
-                not any(c.en_vigueur(jour) for c in periodes)
-                or (agent_id in sorties and sorties[agent_id] < jour)
-                or _suspendu(suspensions.get(agent_id, []), jour)
-            ):
+            if not service.en_service(agent_id, jour):
                 continue
-            poste = _dernier(affectations.get(agent_id, []), jour, "date_effet")
+            poste = dernier(affectations.get(agent_id, []), jour)
             unite_id = poste.unite_id if poste else None
             # Moved to the end: the last key is the last unit, even after a return to it.
             compte = unites[unite_id] = unites.pop(unite_id, None) or Jours()

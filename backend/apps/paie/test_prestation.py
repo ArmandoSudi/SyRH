@@ -1,0 +1,412 @@
+"""Base salary, transport and absence deduction. See specs/2026-12-15-base-salary.
+
+The expected amounts of CasTests are the hand-worked ones of validation.md, written as they are
+there and never computed here."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+from importlib import import_module
+
+from django.db import connection
+from django.db.migrations.loader import MigrationLoader
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from apps.agents.jours_paie import decompte
+from apps.agents.models import (
+    Absence,
+    Agent,
+    Classement,
+    Contrat,
+    Reprise,
+    Sortie,
+    StatutAgent,
+    Suspension,
+)
+from apps.agents.service import JoursDeService
+from apps.referentiels.models import (
+    JourFerie,
+    MotifSortie,
+    TypeAbsence,
+    TypeContrat,
+    TypeDocument,
+    TypeSuspension,
+)
+from apps.referentiels.test_classification import categorie, echelon, grade
+from apps.validations.models import StatutOperation as S
+from apps.validations.models import TypeOperation
+from apps.validations.testing import D2015, Hierarchie
+
+from .baremes import enregistrer, valeur_au
+from .models import Bareme, RubriquePaie
+from .prestation import Montants, calculer
+
+NOV, DEC, FEV = date(2026, 11, 1), date(2026, 12, 1), date(2027, 2, 1)
+migration = import_module("apps.paie.migrations.0007_transport_calcule")
+
+
+def rubrique(code) -> RubriquePaie:
+    return RubriquePaie.objects.get(code=code)
+
+
+class Base(Hierarchie):
+    """Two grades: A, 780 and 130 a month; B, 1 000 and 100. No public holiday."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        JourFerie._base_manager.all()._raw_delete("default")
+        cadres = categorie("CDX", 40)
+        cls.a, cls.b = grade("GA", cadres, 1), grade("GB", cadres, 2)
+        cls.ea, cls.ea2, cls.eb = echelon(cls.a, 1), echelon(cls.a, 2), echelon(cls.b, 1)
+        cls.cdd = TypeContrat.objects.create(
+            code="TCDD", nom="CDD", duree_determinee=True, periode_essai=False,
+            date_ouverture=D2015,
+        )  # fmt: skip
+        cls.dec = TypeDocument.objects.create(code="TDEC", nom="Décision", date_ouverture=D2015)
+        cls.bareme("SAL-BASE", a="780", b="1000")
+        cls.bareme("TRA", a="130", b="100")
+        cls.injustifiee = TypeAbsence.objects.create(
+            code="TINJ", nom="Absence injustifiée", effet_paie="non_remuneree",
+            date_ouverture=D2015,
+        )  # fmt: skip
+        cls.maladie = TypeAbsence.objects.create(
+            code="TMAL", nom="Maladie", effet_paie="transport_retenu", date_ouverture=D2015
+        )
+        cls.permise = TypeAbsence.objects.create(
+            code="TAUT", nom="Absence autorisée", effet_paie="remuneree", date_ouverture=D2015
+        )
+
+    @classmethod
+    def bareme(cls, code, jour=D2015, *, a, b) -> Bareme:
+        montants = [{"grade": cls.a.pk, "montant": a}, {"grade": cls.b.pk, "montant": b}]
+        return enregistrer(rubrique(code), {"date_effet": jour, "montants": montants}, None)
+
+    def engager(self, ech=None, debut=D2015, fin=None) -> Agent:
+        agent = self.agent("Paye")
+        Contrat.objects.create(
+            agent=agent, type_contrat=self.cdd if fin else self.cdi, date_debut=debut, date_fin=fin
+        )
+        self.classer(agent, ech or self.ea, debut)
+        return agent
+
+    def classer(self, agent, ech, jour, **extra):
+        return Classement.objects.create(agent=agent, echelon=ech, date_effet=jour, **extra)
+
+    def absent(self, agent, debut, fin=None, type_=None, **extra) -> Absence:
+        return Absence.objects.create(
+            agent=agent, type=type_ or self.injustifiee, date_debut=debut, date_fin=fin or debut,
+            **extra,
+        )  # fmt: skip
+
+    def suspendre(self, agent, debut, fin, **extra) -> Suspension:
+        type_suspension, _ = TypeSuspension.objects.get_or_create(
+            code="TDISPO",
+            defaults={"nom": "Disponibilité", "evenement": "disponibilite",
+                      "compte_anciennete": False, "type_document": self.dec,
+                      "date_ouverture": D2015},
+        )  # fmt: skip
+        return Suspension.objects.create(
+            agent=agent, type_suspension=type_suspension, date_debut=debut, date_fin=fin, **extra
+        )
+
+    def sortir(self, agent, jour, **extra) -> Sortie:
+        motif, _ = MotifSortie.objects.get_or_create(
+            code="TDEM",
+            defaults={"nom": "Démission", "type_document": self.dec, "date_ouverture": D2015},
+        )
+        return Sortie.objects.create(agent=agent, motif=motif, date_sortie=jour, **extra)
+
+    def operation_de(self, agent, type_operation, statut):
+        return {"operation": self.operation(self.attache, type_operation, agent, statut=statut)}
+
+    DECISION = {"reference_decision": "DEC/1", "date_decision": date(2026, 10, 1)}
+
+    def un(self, agent, mois=NOV):
+        return next((p for p in calculer(mois) if p.agent == agent), None)
+
+
+class CasTests(Base):
+    """B3: C1 to C14."""
+
+    def verifier(self, agent, mois, dus, absences, *montants):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual((p.jours_dus, p.jours_absence), (dus, absences))
+        self.assertEqual(
+            [str(v) for v in (p.salaire_base, p.transport, p.retenue, p.prestation)],
+            list(montants),
+        )
+        return p
+
+    def test_c1_a_full_month(self):
+        self.verifier(self.engager(), NOV, 26, 0, "780.00", "130.00", "0.00", "910.00")
+
+    def test_c2_three_days_of_absence(self):
+        agent = self.engager()
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        self.verifier(agent, NOV, 26, 3, "780.00", "130.00", "105.00", "805.00")
+
+    def test_c3_a_rounded_deduction(self):
+        agent = self.engager(self.eb)
+        self.absent(agent, date(2026, 11, 3))
+        self.verifier(agent, NOV, 26, 1, "1000.00", "100.00", "42.31", "1057.69")
+
+    def test_c4_absent_all_month(self):
+        agent = self.engager()
+        self.absent(agent, NOV, date(2026, 11, 30))
+        self.verifier(agent, NOV, 26, 26, "780.00", "130.00", "910.00", "0.00")
+
+    def test_c5_hired_in_the_month(self):
+        agent = self.engager(debut=date(2027, 2, 15))
+        self.verifier(agent, FEV, 14, 0, "420.00", "70.00", "0.00", "490.00")
+
+    def test_c6_gone_in_the_month(self):
+        agent = self.engager()
+        self.sortir(agent, date(2026, 11, 10))
+        self.verifier(agent, NOV, 9, 0, "270.00", "45.00", "0.00", "315.00")
+
+    def test_c7_suspended_in_the_month(self):
+        agent = self.engager()
+        self.suspendre(agent, date(2026, 11, 16), date(2027, 11, 15))
+        self.verifier(agent, NOV, 13, 0, "390.00", "65.00", "0.00", "455.00")
+
+    def test_c8_c9_promoted_in_the_month(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, date(2026, 11, 16))
+        p = self.verifier(agent, NOV, 26, 0, "898.46", "113.85", "0.00", "1012.31")
+        self.assertEqual(
+            [(x.jours_service, x.jours_dus, str(x.salaire_base), str(x.transport))
+             for x in p.periodes],
+            [(12, 12, "360.00", "60.00"), (13, 14, "538.46", "53.85")],
+        )  # fmt: skip
+        self.absent(agent, date(2026, 11, 17), date(2026, 11, 18))
+        self.verifier(agent, NOV, 26, 2, "898.46", "113.85", "84.62", "927.69")
+
+    def test_c10_c11_hired_on_the_last_day(self):
+        agent = self.engager(debut=date(2026, 12, 31))
+        self.verifier(agent, DEC, 1, 0, "30.00", "5.00", "0.00", "35.00")
+        self.absent(agent, date(2026, 12, 31))
+        self.verifier(agent, DEC, 1, 1, "30.00", "5.00", "35.00", "0.00")
+
+    def test_c12_c13_a_long_month_with_and_without_its_holiday(self):
+        agent = self.engager()
+        self.verifier(agent, DEC, 26, 0, "780.00", "130.00", "0.00", "910.00")
+        self.assertEqual(self.un(agent, DEC).jours_service, 27)
+        JourFerie.objects.create(nom="Noël", jour=25, mois=12, date_ouverture=D2015)
+        self.verifier(agent, DEC, 26, 0, "780.00", "130.00", "0.00", "910.00")
+        self.assertEqual(self.un(agent, DEC).jours_service, 26)
+
+    def test_c14_one_day_worked_is_one_day_paid(self):
+        agent = self.engager()
+        self.absent(agent, DEC, date(2026, 12, 30))
+        self.verifier(agent, DEC, 26, 25, "780.00", "130.00", "875.00", "35.00")
+
+
+class ServiceTests(Base):
+    """B1, B2: the same rule as Agent.statut_au()."""
+
+    def test_the_days_agree_with_the_status(self):
+        def j(n):
+            return date(2026, 11, n)
+
+        engage = self.engager(debut=j(12))
+        fini = self.engager(fin=j(12))
+        entre_deux = self.engager(fin=j(9))
+        Contrat.objects.create(agent=entre_deux, type_contrat=self.cdi, date_debut=j(17))
+        suspendu = self.engager()
+        self.suspendre(suspendu, j(5), j(10))  # past its end, until a return
+        revenu = self.engager()
+        periode = self.suspendre(revenu, j(5), j(10))
+        Reprise.objects.create(agent=revenu, suspension=periode, date_reprise=j(19))
+        sorti = self.engager()
+        self.sortir(sorti, j(19))
+        en_attente = self.engager()
+
+        def pending(type_operation):
+            return {**self.operation_de(en_attente, type_operation, S.SOUMISE), **self.DECISION}
+
+        self.suspendre(
+            en_attente,
+            j(5),
+            j(10),
+            **pending(TypeOperation.DISPONIBILITE),
+        )
+        self.sortir(en_attente, j(20), **pending(TypeOperation.SORTIE))
+        agents = [engage, fini, entre_deux, suspendu, revenu, sorti, en_attente]
+        service = JoursDeService(NOV, j(30), [a.pk for a in agents])
+        attendus = [19, 12, 23, 4, 16, 19, 30]
+        for agent, attendu in zip(agents, attendus, strict=True):
+            relu = Agent.objects.get(pk=agent.pk)
+            jours = [NOV + timedelta(days=n) for n in range(30)]
+            trouves = [service.en_service(agent.pk, jour) for jour in jours]
+            with self.subTest(agent=agents.index(agent)):
+                self.assertEqual(
+                    trouves, [relu.statut_au(jour) == StatutAgent.ACTIF for jour in jours]
+                )
+                self.assertEqual(sum(trouves), attendu)
+
+    def test_out_of_service_all_month_is_left_out(self):
+        parti, futur = self.engager(), self.engager(debut=DEC)
+        dimanche = self.engager(debut=date(2026, 11, 29), fin=date(2026, 11, 29))
+        self.sortir(parti, date(2026, 10, 31))
+        for agent in (parti, futur, dimanche):
+            self.assertIsNone(self.un(agent))
+
+
+class PeriodesTests(Base):
+    """B4, B8."""
+
+    def test_a_new_scale_splits_the_month_a_new_echelon_does_not(self):
+        agent = self.engager()
+        self.classer(agent, self.ea2, date(2026, 11, 10))
+        self.assertEqual(len(self.un(agent).periodes), 1)
+        self.bareme("TRA", date(2026, 11, 16), a="260", b="100")
+        p = self.un(agent)
+        self.assertEqual([x.jours_dus for x in p.periodes], [12, 14])
+        self.assertEqual((str(p.salaire_base), str(p.transport)), ("780.00", "200.00"))
+
+    def test_on_a_tie_the_latest_period_takes_the_difference(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, date(2027, 2, 15))  # 12 and 12 of 24
+        self.assertEqual([x.jours_dus for x in self.un(agent, FEV).periodes], [12, 14])
+
+    def test_a_pending_promotion_changes_nothing(self):
+        agent = self.engager()
+        attente = self.operation_de(agent, TypeOperation.PROMOTION, S.SOUMISE)
+        self.classer(agent, self.eb, date(2026, 11, 16), **attente, **self.DECISION)
+        self.assertEqual(str(self.un(agent).salaire_base), "780.00")
+
+    def test_absences_over_two_periods_and_never_beyond_the_days_due(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, date(2026, 12, 16))  # 13 and 14 of 27: 13 and 13 due
+        self.absent(agent, date(2026, 12, 16), date(2026, 12, 31))
+        p = self.un(agent, DEC)
+        self.assertEqual([x.jours_dus for x in p.periodes], [13, 13])
+        self.assertEqual([x.jours_absence for x in p.periodes], [1, 13])
+        self.assertEqual(p.jours_absence, 14)
+
+    def test_the_amounts_are_those_of_valeur_au(self):
+        self.bareme("SAL-BASE", date(2026, 11, 16), a="800", b="1100")
+        lus = Montants(["salaire_base", "transport"], date(2026, 11, 30))
+        for jour in (date(2014, 12, 31), D2015, date(2026, 11, 15), date(2026, 11, 16)):
+            for role, code in (("salaire_base", "SAL-BASE"), ("transport", "TRA")):
+                for g in (self.a, self.b):
+                    with self.subTest(jour=jour, code=code, grade=g.code):
+                        self.assertEqual(
+                            lus.lire(role, jour, g)[0], valeur_au(rubrique(code), jour, g)
+                            if jour >= D2015 else None,
+                        )  # fmt: skip
+
+
+class AbsencesTests(Base):
+    """B5, B6."""
+
+    def test_the_days_are_those_of_the_monthly_statement(self):
+        seul, mixte, plein, presque = (self.engager() for _ in range(4))
+        self.absent(seul, date(2026, 11, 6), date(2026, 11, 10))
+        self.absent(mixte, NOV, date(2026, 11, 10), self.maladie)
+        self.absent(mixte, date(2026, 11, 11), date(2026, 11, 30))
+        self.absent(plein, NOV, date(2026, 11, 16), self.maladie)
+        self.absent(plein, date(2026, 11, 17), date(2026, 11, 30))
+        self.absent(presque, NOV, date(2026, 11, 28))
+        releve = decompte(NOV, NOV)[NOV]
+        for agent in (seul, mixte, plein, presque):
+            with self.subTest(agent=agent.matricule):
+                self.assertEqual(
+                    self.un(agent).effets, {e: c.jours for e, c in releve[agent.pk].items()}
+                )
+        self.assertEqual(self.un(mixte).effets, {"transport_retenu": 8, "non_remuneree": 18})
+
+    def test_what_deducts_nothing(self):
+        agent = self.engager()
+        self.absent(agent, date(2026, 11, 3), type_=self.permise)
+        self.absent(agent, date(2026, 11, 4), date_annulation=timezone.now(),
+                    motif_annulation="Erreur")  # fmt: skip
+        self.absent(agent, date(2026, 11, 5),
+                    **self.operation_de(agent, TypeOperation.ABSENCE, S.SOUMISE))  # fmt: skip
+        self.absent(agent, date(2026, 11, 8))  # a Sunday
+        self.absent(agent, date(2026, 11, 9), date(2026, 11, 10), self.maladie)
+        self.absent(agent, date(2026, 11, 26), date(2026, 11, 30))
+        self.sortir(agent, date(2026, 11, 24))
+        p = self.un(agent)
+        self.assertEqual(p.effets, {"transport_retenu": 2})
+        self.assertEqual((p.jours_absence, str(p.retenue)), (0, "0.00"))
+        self.assertEqual([li["type_nom"] for li in p.absences], ["Maladie"])
+
+
+class ManquesTests(Base):
+    """B7: a reason, never a silent zero."""
+
+    def sans_montant(self, agent, *raisons):
+        p = self.un(agent)
+        self.assertEqual(p.problemes, list(raisons))
+        self.assertEqual((p.salaire_base, p.transport, p.retenue, p.prestation), (None,) * 4)
+
+    def test_no_grade_and_no_amount(self):
+        self.sans_montant(self.attache.agent, "Aucun classement au 02/11/2026.")
+        neuf = grade("GC", self.a.categorie, 3)
+        agent = self.engager(echelon(neuf, 1))
+        self.sans_montant(
+            agent,
+            "Pas de montant « Salaire de base » pour le grade GC au 02/11/2026.",
+            "Pas de montant « Transport » pour le grade GC au 02/11/2026.",
+        )
+
+    def test_no_item(self):
+        agent = self.engager()
+        for code in ("TRA", "ABS"):
+            item = rubrique(code)
+            item.date_fermeture = date(2026, 11, 10)
+            item.save()
+        self.sans_montant(
+            agent, "Aucune rubrique ouverte ne tient le rôle « Transport » au 10/11/2026."
+        )
+        self.absent(agent, date(2026, 11, 12))
+        self.assertEqual(len(self.un(agent).problemes), 2)
+
+    def test_an_amount_of_zero_is_a_value(self):
+        self.bareme("TRA", NOV, a="0", b="100")
+        p = self.un(self.engager())
+        self.assertEqual((p.problemes, str(p.transport), str(p.prestation)),
+                         ([], "0.00", "780.00"))  # fmt: skip
+
+
+class RequetesTests(Base):
+    """B9."""
+
+    def test_the_same_number_of_queries_whatever_the_agents(self):
+        def compte():
+            with CaptureQueriesContext(connection) as requetes:
+                calculer(NOV)
+            return len(requetes)
+
+        self.absent(self.engager(), date(2026, 11, 3))
+        avant = compte()
+        for _ in range(18):
+            self.absent(self.engager(self.eb), date(2026, 11, 3))
+        self.assertEqual(compte(), avant)
+
+
+class MigrationTests(Base):
+    """B10."""
+
+    def setUp(self):
+        self.apps = MigrationLoader(connection).project_state().apps
+
+    def test_transport_has_its_role_and_keeps_its_scales(self):
+        tra = rubrique("TRA")
+        self.assertEqual((tra.mode_calcul, tra.role, tra.genre_bareme),
+                         ("calcule", "transport", "par_grade"))  # fmt: skip
+        migration.retirer_le_role(self.apps, None)
+        self.assertEqual(rubrique("TRA").mode_calcul, "bareme_grade")
+        migration.donner_le_role(self.apps, None)
+        self.assertEqual(rubrique("TRA").role, "transport")
+        self.assertEqual(valeur_au(rubrique("TRA"), NOV, self.a), Decimal("130.00"))
+
+    def test_a_changed_item_is_left(self):
+        tra = rubrique("TRA")
+        tra.mode_calcul, tra.role = "montant_saisi", ""
+        tra.save()
+        migration.donner_le_role(self.apps, None)
+        self.assertEqual(rubrique("TRA").mode_calcul, "montant_saisi")
