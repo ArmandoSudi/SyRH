@@ -6,12 +6,17 @@ there and never computed here."""
 from datetime import date, timedelta
 from decimal import Decimal
 from importlib import import_module
+from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from apps.accounts.roles import GROUPS
 from apps.agents.jours_paie import decompte
 from apps.agents.models import (
     Absence,
@@ -38,7 +43,8 @@ from apps.validations.models import TypeOperation
 from apps.validations.testing import D2015, Hierarchie
 
 from .baremes import enregistrer, valeur_au
-from .models import Bareme, RubriquePaie
+from .calcul_views import MOIS_CLOTURE
+from .models import Bareme, EtatPeriode, PeriodePaie, RubriquePaie
 from .prestation import Montants, calculer
 
 NOV, DEC, FEV = date(2026, 11, 1), date(2026, 12, 1), date(2027, 2, 1)
@@ -410,3 +416,97 @@ class MigrationTests(Base):
         tra.save()
         migration.donner_le_role(self.apps, None)
         self.assertEqual(rubrique("TRA").mode_calcul, "montant_saisi")
+
+
+class ApiTests(Base):
+    """D11 to D14, S4, P1 to P4."""
+
+    URL = "/api/paie/calcul/"
+    LECTEURS = ("Rémunération", "Chef de service — Rémunération", "Direction RH")
+
+    def setUp(self):
+        self.periode = PeriodePaie.objects.create(mois=NOV)
+
+    def lire(self, user, suite="?mois=2026-11"):
+        client = APIClient()
+        if user is not None:
+            client.force_authenticate(user)
+        return client.get(self.URL + suite)
+
+    def compte(self, groupe):
+        user = get_user_model().objects.create_user(f"u-{groupe}", password="x")
+        user.groups.set(Group.objects.filter(name=groupe))
+        return user
+
+    def test_the_list_its_totals_and_the_detail(self):
+        agent, autre = self.engager(), self.engager(self.eb)
+        self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
+        self.absent(agent, date(2026, 11, 9), type_=self.maladie)
+        user = self.compte("Rémunération")
+        corps = self.lire(user).json()
+        lignes = {li["agent"]: li for li in corps["agents"]}
+        self.assertEqual(lignes[agent.pk], {
+            "agent": agent.pk, "matricule": agent.matricule, "agent_nom": "Paye", "grade": "GA",
+            "jours_dus": 26, "jours_absence": 3, "jours_transport": 1, "salaire_base": "780.00",
+            "transport": "130.00", "retenue": "105.00", "prestation": "805.00", "problemes": [],
+        })  # fmt: skip
+        self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
+        sans_grade = lignes[self.juriste.agent.pk]
+        self.assertEqual((sans_grade["prestation"], len(sans_grade["problemes"])), (None, 1))
+        self.assertEqual((corps["mois"], corps["etat"], corps["problemes"]),
+                         ("2026-11", "ouverte", len(lignes) - 2))  # fmt: skip
+        self.assertEqual(corps["total"], {
+            "salaire_base": "1780.00", "transport": "230.00", "retenue": "105.00",
+            "prestation": "1905.00",
+        })  # fmt: skip
+
+        detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
+        self.assertEqual((detail["base"], detail["jours_service"], detail["prestation"]),
+                         (26, 25, "805.00"))  # fmt: skip
+        self.assertEqual(detail["periodes"], [{
+            "du": "2026-11-02", "au": "2026-11-30", "grades": ["GA"],
+            "salaire_mensuel": "780.00", "transport_mensuel": "130.00", "jours_service": 25,
+            "jours_dus": 26, "jours_absence": 3, "salaire_base": "780.00", "transport": "130.00",
+            "retenue": "105.00",
+        }])  # fmt: skip
+        self.assertEqual(
+            [(a["type_nom"], a["du"], a["jours"], a["effet"]) for a in detail["absences"]],
+            [("Absence injustifiée", "2026-11-03", 3, "Non rémunérée"),
+             ("Maladie", "2026-11-09", 1, "Transport non versé")],
+        )  # fmt: skip
+
+    def test_the_months_refused(self):
+        user = self.compte("Rémunération")
+        self.assertEqual(self.lire(user, "").status_code, 400)
+        self.assertEqual(self.lire(user, "?mois=2026-13").status_code, 400)
+        self.assertEqual(self.lire(user, "?mois=2026-12").status_code, 404)
+        self.assertEqual(self.lire(user, "999999/?mois=2026-11").status_code, 404)
+        with patch.object(PeriodePaie, "etat", EtatPeriode.CLOTUREE):
+            for suite in ("?mois=2026-11", f"{self.juriste.agent.pk}/?mois=2026-11"):
+                response = self.lire(user, suite)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["mois"], [MOIS_CLOTURE])
+
+    def test_who_reads(self):
+        agent = self.engager()
+        for groupe in GROUPS:
+            user = self.compte(groupe)
+            attendu = 200 if groupe in self.LECTEURS else 403
+            for suite in ("?mois=2026-11", f"{agent.pk}/?mois=2026-11"):
+                with self.subTest(groupe=groupe, suite=suite):
+                    self.assertEqual(self.lire(user, suite).status_code, attendu)
+        self.assertEqual(self.lire(None).status_code, 401)
+
+    def test_nothing_is_written(self):
+        self.engager()
+        user = self.compte("Rémunération")
+        client = APIClient()
+        client.force_authenticate(user)
+        for methode in ("post", "put", "patch", "delete"):
+            self.assertEqual(getattr(client, methode)(self.URL).status_code, 405)
+        with CaptureQueriesContext(connection) as requetes:
+            self.lire(user)
+        self.assertTrue(requetes.captured_queries)
+        self.assertEqual(
+            [q["sql"] for q in requetes if not q["sql"].lstrip().startswith("SELECT")], []
+        )
