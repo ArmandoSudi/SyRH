@@ -1,11 +1,13 @@
 """Demo months of pay (pay period plan 4.2): the two months before this one closed through the
-real circuit, and this one in progress. Refuses to run when DEBUG is off; does nothing once a
-month of pay exists, so running it twice changes nothing."""
+real circuit, and this one in progress. Loads the demo statement first, which the closing needs.
+Refuses to run when DEBUG is off; does nothing once a month of pay exists, so running it twice
+changes nothing."""
 
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -45,6 +47,8 @@ class Command(BaseCommand):
             )
         auteur, chef, directeur = (comptes[nom] for nom in COMPTES)
 
+        # Last month closes once its statement is validated (variable items D4).
+        call_command("create_demo_releves", stdout=self.stdout)
         mois = timezone.localdate().replace(day=1)
         precedent = (mois - timedelta(days=1)).replace(day=1)
         avant = (precedent - timedelta(days=1)).replace(day=1)

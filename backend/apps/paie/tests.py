@@ -174,13 +174,13 @@ class SuccesseurTests(TestCase):
 
 
 class InitialesTests(TestCase):
-    """R5: the sixteen items of D9."""
+    """R5: the sixteen items of D9, and the deduction by decision (variable items D19)."""
 
-    def test_the_sixteen_items(self):
+    def test_the_items(self):
         self.assertEqual(
             list(RubriquePaie.objects.values_list("code", flat=True)),
-            ["SAL-BASE", "ANC", "INT", "HS", "ALF", "SCO", "ABS", "CNSS", "IPR", "SYN", "PRET",
-             "PRET-BQ", "AVA", "LOG", "TRA", "CNSS-P"],
+            ["SAL-BASE", "ANC", "INT", "HS", "ALF", "SCO", "ABS", "CNSS", "IPR", "SYN", "DEC",
+             "PRET", "PRET-BQ", "AVA", "LOG", "TRA", "CNSS-P"],
         )  # fmt: skip
         self.assertFalse(RubriquePaie.objects.filter(libelle_en="").exists())
         roles = set(RubriquePaie.objects.exclude(role="").values_list("role", flat=True))
@@ -209,7 +209,7 @@ class InitialesTests(TestCase):
 
         initiales.creer(django_apps, None)
 
-        self.assertEqual(RubriquePaie.objects.count(), 16)
+        self.assertEqual(RubriquePaie.objects.count(), 17)
         self.assertEqual(RubriquePaie.objects.get(code="SYN").libelle, "Syndicat")
         self.assertTrue(RubriquePaie.objects.filter(code="AVA").exists())
 

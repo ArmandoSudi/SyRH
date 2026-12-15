@@ -25,6 +25,7 @@ from .models import (
     PeriodePaie,
     VersementScolarite,
 )
+from .variables import Source, mois_transmis, source
 
 VERROU = 0x53795248_0603  # pg_advisory_xact_lock key: "SyRH" + 6.3
 
@@ -33,6 +34,10 @@ DEJA_OUVERTE = "Le mois {mois} est déjà ouvert et son traitement n'a pas déma
 DEJA_DEMARREE = "Le traitement de ce mois a déjà démarré."
 PRECEDENT_NON_CLOS = "Le mois {mois} doit d'abord être clôturé."
 NON_DEMARREE = "Le traitement de ce mois n'a pas démarré."
+SANS_RELEVE = (
+    "Le relevé pour la paie {mois} doit d'abord être validé : il fige les absences et les heures "
+    "supplémentaires du mois."
+)
 EN_CIRCUIT = "La clôture de ce mois est en cours de validation."
 SCOLARITE_AUTRE = "La prime de scolarité de {annee} est déjà versée avec la paie {mois}."
 SCOLARITE_DEJA = "La prime de scolarité est déjà versée avec ce mois."
@@ -108,6 +113,15 @@ def blocage(periode: PeriodePaie) -> str:
     return ""
 
 
+def sans_releve(periode: PeriodePaie, transmis: set[date] | None = None) -> str:
+    """Why the month cannot be closed yet: its statement is not validated (variable items D4). A
+    month before the first statement will never have one, and does not wait (D5)."""
+    transmis = mois_transmis() if transmis is None else transmis
+    if source(periode.mois, transmis) == Source.PROVISOIRE:
+        return SANS_RELEVE.format(mois=du_mois(periode.mois))
+    return ""
+
+
 def verifier_modifiable(periode: PeriodePaie) -> PeriodePaie:
     """Call it, in a transaction, before writing anything that belongs to the month (D9): it holds
     the period's lock, so the closing cannot be submitted before that transaction ends."""
@@ -162,10 +176,12 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
 
 
 def verifier_cloture(operation: Operation) -> list[str]:
-    """What stops a closing at its submission, validation and approval (D7)."""
+    """What stops a closing at its submission, validation and approval (D7,
+    variable items D4)."""
     if operation.type_operation != TypeOperation.CLOTURE_PAIE:
         return []
     if operation.statut == StatutOperation.REJETEE:
         return [REJETEE]
     periode = operation.cloture_paie.periode
-    return [] if periode.demarree_le else [NON_DEMARREE]
+    motif = sans_releve(periode) if periode.demarree_le else NON_DEMARREE
+    return [motif] if motif else []

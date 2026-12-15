@@ -9,7 +9,7 @@ from apps.validations.serializers import DecisionSerializer, nom_utilisateur
 
 from .baremes import version_au
 from .models import Bareme, EtatPeriode, MontantGrade, PeriodePaie, RubriquePaie, TrancheIPR
-from .periodes import blocage, blocage_demarrage
+from .periodes import blocage, blocage_demarrage, sans_releve
 
 
 class MontantGradeSerializer(serializers.ModelSerializer):
@@ -68,7 +68,8 @@ class RubriquePaieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
 class PeriodePaieSerializer(BaseModelSerializer):
     """A month of pay, its state and its closing (pay period D2, D10). `blocage_demarrage` and
     `blocage_cloture` say why it cannot start or be submitted now, "" when it can; the view puts
-    the month before each one in the context (`precedentes`)."""
+    the month before each one and the months whose statement is validated in the context
+    (`precedentes`, `transmis`)."""
 
     mois = serializers.SerializerMethodField()
     etat = serializers.CharField(read_only=True)
@@ -78,13 +79,15 @@ class PeriodePaieSerializer(BaseModelSerializer):
     cloturee_le = serializers.SerializerMethodField()
     blocage_demarrage = serializers.SerializerMethodField()
     blocage_cloture = serializers.SerializerMethodField()
+    releve_manquant = serializers.SerializerMethodField()
     prime_scolarite = serializers.SerializerMethodField()
 
     class Meta:
         model = PeriodePaie
         fields = [
             "id", "mois", "etat", "etat_libelle", "demarree_le", "demarree_par", "cloture",
-            "cloturee_le", "blocage_demarrage", "blocage_cloture", "prime_scolarite", *BASE_FIELDS,
+            "cloturee_le", "blocage_demarrage", "blocage_cloture", "releve_manquant",
+            "prime_scolarite", *BASE_FIELDS,
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -121,7 +124,11 @@ class PeriodePaieSerializer(BaseModelSerializer):
         return blocage_demarrage(periode, self.context["precedentes"].get(periode.pk))
 
     def get_blocage_cloture(self, periode) -> str:
-        return blocage(periode)
+        return blocage(periode) or sans_releve(periode, self.context["transmis"])
+
+    def get_releve_manquant(self, periode) -> bool:
+        """Whether the closing waits for the month's statement only (variable items D26)."""
+        return not blocage(periode) and bool(sans_releve(periode, self.context["transmis"]))
 
     def get_prime_scolarite(self, periode) -> bool:
         """Whether the year's school bonus is paid with the month (family D13)."""

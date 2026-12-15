@@ -21,6 +21,7 @@ from .serializers import (
     PeriodePaieSerializer,
     RubriquePaieSerializer,
 )
+from .variables import mois_transmis
 
 
 class FiltreNature(serializers.Serializer):
@@ -144,7 +145,11 @@ class PeriodePaieViewSet(viewsets.ReadOnlyModelViewSet):
     def get_serializer_context(self):
         mois = list(PeriodePaie.objects.prefetch_related("clotures__operation").order_by("mois"))
         precedentes = {p.pk: avant for avant, p in zip(mois, mois[1:], strict=False)}
-        return {**super().get_serializer_context(), "precedentes": precedentes}
+        return {
+            **super().get_serializer_context(),
+            "precedentes": precedentes,
+            "transmis": mois_transmis(),
+        }
 
     def ecrire(self, faire, *args, code=status.HTTP_200_OK):
         try:

@@ -160,6 +160,14 @@ with sync_playwright() as p:
     page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
     shot(page, "136-paie-calcul-cnss")
     page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    # Overtime, an interim and a deduction by decision (variable items, roadmap 6.9).
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Ilunga Banza")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-interims]").scroll_into_view_if_needed()
+    page.locator("[data-test=calcul-brut]").scroll_into_view_if_needed()
+    shot(page, "138-paie-calcul-variables")
+    page.keyboard.press("Escape")
 
     # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
     page.locator("[data-test=tab-rubriques]").click()
@@ -190,14 +198,21 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
-    if not only or "130-paie-soumettre-cloture" in only:
+    # 137 needs the month's statement not validated, 130 needs it validated: the demo data only
+    # allow the first, so 130 is skipped until the statement goes through the circuit by hand.
+    if not only or {"130-paie-soumettre-cloture", "137-paie-cloture-releve"} & only:
         logout(page)
         login(page, "demo.remuneration")
         page.goto(f"{BASE}/paie")
-        page.locator("[data-test=periode-soumettre]").click()
-        page.locator("[data-test=periode-dialog]").wait_for()
-        shot(page, "130-paie-soumettre-cloture")
-        page.keyboard.press("Escape")
+        page.locator("[data-test=periode-detail]").wait_for()
+        page.wait_for_load_state("networkidle")
+        if page.locator("[data-test=periode-lien-releve]").count():
+            shot(page, "137-paie-cloture-releve")
+        else:
+            page.locator("[data-test=periode-soumettre]").click()
+            page.locator("[data-test=periode-dialog]").wait_for()
+            shot(page, "130-paie-soumettre-cloture")
+            page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")
 

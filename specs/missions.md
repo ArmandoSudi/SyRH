@@ -99,6 +99,7 @@ answers recorded in [`docs/questions-ouvertes.md`](../docs/questions-ouvertes.md
 | Gross total on the payslip | Includes the seniority bonus |
 | Pay (prestation) | Base salary + transport; transport counts as an expense incurred by the agent (2026-12-14) |
 | Unjustified absence | A month of pay is 26 days; x days of unjustified absence deduct (base salary + transport) / 26 × x (2026-12-14) |
+| Overtime hourly rate | Monthly base salary / 26 days / 8 hours; the hours are a parameter. Working rule until the ARPTC confirms it (2026-12-15, `Q52`) |
 | IPR | On the base salary only; the rate of the bracket the base salary falls in applies to the whole base salary (for example 0–400 USD: 10 %, 401–800 USD: 12 %); HR sets the brackets and their rates (2026-12-14) |
 | Union dues | 2 % of the base salary (2026-12-14) |
 | CNSS | The agent pays 5 % of the base salary; ARPTC pays the employer share on top (2026-12-14) |

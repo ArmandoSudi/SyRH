@@ -9,6 +9,7 @@ import {
   type CalculAgent,
   type PeriodeCalcul,
 } from '@/features/paie/api/calcul'
+import { formatMinutes } from '@/features/agents/api/heuresSup'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, nomMois } from '@/shared/utils/dates'
 
@@ -35,6 +36,9 @@ watch(
   { immediate: true },
 )
 
+/** Four decimals at most: the amounts are computed from the salary, not from it. */
+const tauxHoraire = (taux: string | null) =>
+  Number(taux).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 const ans = (n: number) => `${n} an${n > 1 ? 's' : ''}`
 const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
 const enfants = (n: number) => `${n} enfant${n > 1 ? 's' : ''}`
@@ -45,6 +49,32 @@ const famille = computed(() => {
   if (!f) return ''
   const qui = [f.enfants ? enfants(f.enfants) : '', f.epouse ? 'épouse' : ''].filter(Boolean)
   return qui.join(' et ') || 'aucun dépendant'
+})
+
+/** « + 3 jours », « − 2 h 30 » */
+const signe = (n: number, texte: string) => `${n < 0 ? '−' : '+'} ${texte}`
+
+const correction = (c: CalculAgent['corrections'][number]) =>
+  [
+    ...c.jours.map((j) => `${signe(j.jours, jours(Math.abs(j.jours)))} (${j.effet.toLowerCase()})`),
+    ...c.heures.map(
+      (h) => `${signe(h.minutes, formatMinutes(Math.abs(h.minutes)))} (${h.tranche.toLowerCase()})`,
+    ),
+  ].join(', ')
+
+const gains = computed(() => {
+  const d = detail.value
+  if (!d) return ''
+  return [
+    'salaire de base',
+    'ancienneté',
+    d.interims.length ? 'intérim' : '',
+    d.heures.length ? 'heures supplémentaires' : '',
+    'allocations',
+    d.scolarite ? 'scolarité' : '',
+  ]
+    .filter(Boolean)
+    .join(' + ')
 })
 
 const pourcent = (taux: string) => `${Number(taux).toLocaleString('fr-FR')} %`
@@ -181,6 +211,55 @@ const calculFamille = (p: PeriodeCalcul) => {
         </table>
       </section>
 
+      <section v-if="detail.interims.length" class="periode" data-test="calcul-interims">
+        <h3>Intérim</h3>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Jours d'intérim</th>
+              <th scope="col" class="droite">Par mois</th>
+              <th scope="col" class="droite">Jours</th>
+              <th scope="col" class="droite">Montant (USD)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="i in detail.interims" :key="i.du">
+              <td>Du {{ formatDate(i.du) }} au {{ formatDate(i.au) }}</td>
+              <td class="droite sy-num">{{ montant(i.mensuel) }}</td>
+              <td class="droite sy-num">{{ i.jours }} / {{ detail.base }}</td>
+              <td class="droite sy-num">{{ montant(i.montant) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section v-if="detail.heures.length" class="periode" data-test="calcul-heures-detail">
+        <h3>
+          Heures supplémentaires
+          <span class="sy-muted" data-test="calcul-taux-horaire"
+            >· {{ tauxHoraire(detail.taux_horaire) }} USD l'heure</span
+          >
+        </h3>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Tranche</th>
+              <th scope="col" class="droite">Heures</th>
+              <th scope="col" class="droite">Majoration</th>
+              <th scope="col" class="droite">Montant (USD)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="h in detail.heures" :key="h.tranche">
+              <td>{{ h.tranche }}</td>
+              <td class="droite sy-num">{{ formatMinutes(h.minutes) }}</td>
+              <td class="droite sy-num">+ {{ h.majoration }} %</td>
+              <td class="droite sy-num">{{ montant(h.montant) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <div v-if="detail.prestation !== null">
         <p v-if="detail.scolarite" class="total" data-test="calcul-scolarite-detail">
           <span>
@@ -199,7 +278,7 @@ const calculFamille = (p: PeriodeCalcul) => {
           <span>
             Total brut
             <span class="sy-muted petit">
-              salaire de base + ancienneté + allocations{{ detail.scolarite ? ' + scolarité' : '' }}
+              {{ gains }}
             </span>
           </span>
           <strong class="sy-num">{{ montant(detail.total_brut) }} USD</strong>
@@ -238,6 +317,19 @@ const calculFamille = (p: PeriodeCalcul) => {
               <td class="droite sy-num">{{ montant(c.base) }}</td>
               <td class="droite sy-num">{{ c.taux === null ? '—' : pourcent(c.taux) }}</td>
               <td class="droite sy-num">{{ montant(c.montant) }}</td>
+            </tr>
+            <tr v-for="(d, n) in detail.decisions" :key="n" data-test="calcul-decision">
+              <td colspan="2">
+                Retenue sur décision
+                <div class="sy-muted petit">
+                  du {{ formatDate(d.du) }} au {{ formatDate(d.au) }}, {{ jours(d.jours) }} de
+                  salaire de base<template v-if="d.reduite">
+                    ; réduite pour que le net reste positif</template
+                  >
+                </div>
+              </td>
+              <td class="droite sy-num">{{ d.taux }} %</td>
+              <td class="droite sy-num">{{ montant(d.montant) }}</td>
             </tr>
           </tbody>
         </table>
@@ -282,6 +374,15 @@ const calculFamille = (p: PeriodeCalcul) => {
             {{ a.type_nom }}, du {{ formatDate(a.du) }} au {{ formatDate(a.au) }} :
             {{ jours(a.jours) }}
             <span class="sy-muted">({{ a.effet.toLowerCase() }})</span>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="detail.corrections.length">
+        <h3>Corrections de mois passés, pas encore payées</h3>
+        <ul class="absences">
+          <li v-for="c in detail.corrections" :key="c.mois" data-test="calcul-correction">
+            {{ nomMois(c.mois) }} : {{ correction(c) }}
           </li>
         </ul>
       </section>

@@ -4,7 +4,10 @@ stored for it (D13). The seniority bonus and the gross total follow
 specs/2026-12-15-seniority-bonus (D7, D9); the housing and the transport withheld,
 specs/2026-12-15-housing-transport (D10, D11); the family allowances and the school bonus,
 specs/2026-12-15-family-allowances (D10, D12): how many dependants, never their names; the
-deductions, the net pay and the employer shares, specs/2026-12-15-deductions (D12 to D15)."""
+deductions, the net pay and the employer shares, specs/2026-12-15-deductions (D12 to D15); the
+overtime, the interims, the deductions by decision and the corrections of the statement,
+specs/2026-12-15-variable-items (D6, D7, D20, D24, D25): of a sanction, only the dates, the rate and
+the amount."""
 
 from django.http import Http404
 from rest_framework import serializers
@@ -13,19 +16,22 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.roles import module_permission
-from apps.referentiels.models import EffetPaie, ParametreManquant
+from apps.agents.models import Agent
+from apps.referentiels.models import EffetPaie, ParametreManquant, TrancheHeures
 from apps.validations.serializers import nom_agent
 
 from .cotisations import Cotisation
 from .models import EtatPeriode, PeriodePaie
 from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, calculer
+from .variables import Correction, Variables
 from .views import MoisSerializer
 
 MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il n'est plus affiché."
 TOTAUX = (
-    "salaire_base", "prime_anciennete", "allocations", "prime_scolarite", "total_brut",
+    "salaire_base", "prime_anciennete", "prime_interim", "heures_sup", "allocations",
+    "prime_scolarite", "total_brut",
     "logement", "transport", "transport_retenu", "retenue", "prestation",
-    "total_retenues", "net",
+    "retenue_decision", "total_retenues", "net",
 )  # fmt: skip
 
 
@@ -62,6 +68,8 @@ def _ligne(p: Prestation) -> dict:
         "jours_sans_transport": p.jours_sans_transport,
         "salaire_base": _texte(p.salaire_base),
         "prime_anciennete": _texte(p.prime_anciennete),
+        "prime_interim": _texte(p.prime_interim),
+        "heures_sup": _texte(p.heures_sup),
         "allocations": _texte(p.allocations),
         "prime_scolarite": _texte(p.prime_scolarite),
         "total_brut": _texte(p.total_brut),
@@ -70,6 +78,7 @@ def _ligne(p: Prestation) -> dict:
         "transport_retenu": _texte(p.transport_retenu),
         "retenue": _texte(p.retenue),
         "prestation": _texte(p.prestation),
+        "retenue_decision": _texte(p.retenue_decision),
         "cnss_en_attente": not p.numero_cnss,
         "total_retenues": _texte(p.total_retenues),
         "net": _texte(p.net),
@@ -137,12 +146,34 @@ def _scolarite(s: Scolarite | None) -> dict | None:
     }
 
 
+def _correction(c: Correction) -> dict:
+    """What the statement changes to an earlier month (variable items D6)."""
+    return {
+        "mois": c.mois.strftime("%Y-%m"),
+        "jours": [{"effet": _effet(effet), "jours": n} for effet, n in c.jours.items()],
+        "heures": [
+            {"tranche": TrancheHeures(tranche).label, "minutes": n}
+            for tranche, n in c.minutes.items()
+        ],
+    }
+
+
+def _sans_service(variables: Variables, lignes: list[Prestation]) -> list[dict]:
+    """The overtime of agents with no day in service in the month, which it does not pay (D7)."""
+    minutes = variables.sans_service(p.agent.pk for p in lignes)
+    return [
+        {"agent": a.pk, "matricule": a.matricule, "agent_nom": nom_agent(a),
+         "minutes": minutes[a.pk]}
+        for a in Agent.objects.filter(pk__in=minutes)
+    ]  # fmt: skip
+
+
 class CalculView(APIView):
     """GET ?mois=YYYY-MM: a row per agent, by name, with the totals of those computed."""
 
     permission_classes = [CalculPermission]
 
-    def calculer(self, request, agents=None) -> tuple[PeriodePaie, list[Prestation]]:
+    def calculer(self, request, agents=None) -> tuple[PeriodePaie, Variables, list[Prestation]]:
         filtre = MoisSerializer(data=request.query_params)
         filtre.is_valid(raise_exception=True)
         periode = (
@@ -156,17 +187,21 @@ class CalculView(APIView):
         if periode.etat == EtatPeriode.CLOTUREE:
             raise serializers.ValidationError({"mois": [MOIS_CLOTURE]})
         try:
-            return periode, calculer(periode.mois, agents)
+            variables = Variables(periode.mois, agents)
+            return periode, variables, calculer(periode.mois, agents, variables)
         except ParametreManquant as error:
             raise serializers.ValidationError({"mois": [str(error)]}) from error
 
     def get(self, request):
-        periode, lignes = self.calculer(request)
+        periode, variables, lignes = self.calculer(request)
         calculees = [p for p in lignes if not p.problemes]
         return Response({
             "mois": periode.mois.strftime("%Y-%m"),
             "etat": periode.etat,
             "scolarite": hasattr(periode, "scolarite"),
+            "source": variables.source,
+            "corrections": len(variables.corrections),
+            "heures_sans_service": _sans_service(variables, lignes),
             "agents": [_ligne(p) for p in lignes],
             "problemes": len(lignes) - len(calculees),
             "total": {
@@ -183,7 +218,7 @@ class CalculAgentView(CalculView):
     """GET <agent>/?mois=: the same row, with its periods and its absences."""
 
     def get(self, request, pk):
-        _, lignes = self.calculer(request, [pk])
+        _, variables, lignes = self.calculer(request, [pk])
         if not lignes:
             raise Http404
         p = lignes[0]
@@ -199,6 +234,30 @@ class CalculAgentView(CalculView):
             "base_cotisations": _texte(p.base_cotisations),
             "retenues": [_cotisation(c) for c in p.retenues],
             "patronales": [_cotisation(c) for c in p.patronales],
+            "source": variables.source,
+            "taux_horaire": None if p.taux_horaire is None else f"{p.taux_horaire:.4f}",
+            "heures": [
+                {
+                    "tranche": TrancheHeures(h.tranche).label, "minutes": h.minutes,
+                    "majoration": h.majoration, "montant": _texte(h.montant),
+                }
+                for h in p.heures
+            ],
+            "interims": [
+                {
+                    "du": i.du, "au": i.au, "mensuel": _texte(i.mensuel), "jours": i.jours,
+                    "montant": _texte(i.montant),
+                }
+                for i in p.interims
+            ],
+            "decisions": [
+                {
+                    "du": d.du, "au": d.au, "taux": d.taux, "jours": d.jours,
+                    "montant": _texte(d.montant), "reduite": d.reduite,
+                }
+                for d in p.decisions
+            ],
+            "corrections": [_correction(c) for c in p.corrections],
             "jours_service": p.jours_service,
             "periodes": [_periode(periode) for periode in p.periodes],
             "absences": [

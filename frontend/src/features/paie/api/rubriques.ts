@@ -57,6 +57,7 @@ export const ROLES: Choix = [
   { value: 'interim', label: "Prime d'intérim" },
   { value: 'heures_sup', label: 'Heures supplémentaires' },
   { value: 'absence', label: 'Retenue pour absence' },
+  { value: 'decision', label: 'Retenue sur décision' },
   { value: 'cnss', label: 'CNSS' },
   { value: 'ipr', label: 'IPR' },
   { value: 'pret', label: 'Remboursement de prêt' },

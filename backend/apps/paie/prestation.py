@@ -19,6 +19,12 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
   day × the children, up to the maximum of the parameters, in full (family D6 to D8).
 - CNSS, IPR and the « Taux × base » items apply once to the month's base salary less the unpaid
   absence; the net pay is the gains + housing + transport − every deduction (deductions D4, D12).
+- The absences are those of the month's validated statement, else today's (variable items D1 to D3,
+  specs/2026-12-15-variable-items, in variables.py).
+- The overtime of the month is a gain, by band (variable items D8 to D10, in heures.py).
+- The interim bonus is the amount of the agent's own grade / 26 × the days of interim; no absence
+  reduces it. A deduction decided by a sanction is its rate × the base salary of the days it
+  covers, after the contributions (variable items D11 to D18, in carriere.py).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -31,7 +37,7 @@ from decimal import Decimal
 from django.db.models import Prefetch
 
 from apps.agents.durees import anciennete_au, avec_anciennete, avec_famille, limite_enfant
-from apps.agents.jours_paie import Compte, absences_paie, ajuster, fin_du_mois
+from apps.agents.jours_paie import Compte, ajuster, fin_du_mois
 from apps.agents.models import VALIDEE, Agent, Classement
 from apps.agents.service import JoursDeService, dernier, par_agent
 from apps.referentiels.models import (
@@ -45,8 +51,11 @@ from apps.referentiels.models import (
 )
 
 from .baremes import Allocations
+from .carriere import Carriere, PartInterim, RetenueDecision, prime_interim, retenues_decision
 from .cotisations import SANS_RUBRIQUE, Cotisation, Cotisations, arrondi
+from .heures import HeuresPayees, TarifHeures
 from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie, VersementScolarite
+from .variables import Correction, Variables
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
 # the effect of sickness, is here until the ARPTC answers Q8.
@@ -178,6 +187,11 @@ class Prestation:
     numero_cnss: str = ""  # empty while the affiliation is pending (deductions D3)
     retenues: list[Cotisation] = field(default_factory=list)  # without the absence
     patronales: list[Cotisation] = field(default_factory=list)
+    heures: list[HeuresPayees] = field(default_factory=list)  # by band (variables D9)
+    taux_horaire: Decimal | None = None  # None without overtime
+    interims: list[PartInterim] = field(default_factory=list)  # (variables D14)
+    decisions: list[RetenueDecision] = field(default_factory=list)  # (variables D17)
+    corrections: list[Correction] = field(default_factory=list)  # shown, not paid (variables D6)
 
     @property
     def jours_absence(self) -> int:
@@ -229,12 +243,37 @@ class Prestation:
         return self.scolarite.total if self.scolarite else Decimal("0.00")
 
     @property
-    def total_brut(self) -> Decimal | None:
-        """The gains before deductions, without transport, a statutory benefit (bonus D7,
-        family D10)."""
+    def heures_sup(self) -> Decimal | None:
         if self.problemes:
             return None
-        return self.salaire_base + self.prime_anciennete + self.allocations + self.prime_scolarite
+        return sum((h.montant for h in self.heures), Decimal("0.00"))
+
+    @property
+    def prime_interim(self) -> Decimal | None:
+        if self.problemes:
+            return None
+        return sum((i.montant for i in self.interims), Decimal("0.00"))
+
+    @property
+    def retenue_decision(self) -> Decimal | None:
+        if self.problemes:
+            return None
+        return sum((d.montant for d in self.decisions), Decimal("0.00"))
+
+    @property
+    def total_brut(self) -> Decimal | None:
+        """The gains before deductions, without transport, a statutory benefit (bonus D7,
+        family D10, variables D22)."""
+        if self.problemes:
+            return None
+        return (
+            self.salaire_base
+            + self.prime_anciennete
+            + self.prime_interim
+            + self.heures_sup
+            + self.allocations
+            + self.prime_scolarite
+        )
 
     @property
     def prestation(self) -> Decimal | None:
@@ -253,7 +292,7 @@ class Prestation:
     def total_retenues(self) -> Decimal | None:
         if self.problemes:
             return None
-        return self.retenue + sum(c.montant for c in self.retenues)
+        return self.retenue + sum(c.montant for c in self.retenues) + self.retenue_decision
 
     @property
     def net(self) -> Decimal | None:
@@ -389,6 +428,23 @@ def _scolarite(
     return Scolarite(min(famille.enfants, maximum), montant, grade), ""
 
 
+def _primes_interim(
+    jours: list[date], classements: list[Classement], montants: Montants
+) -> tuple[list[tuple[date, Decimal]], str]:
+    """The monthly amount of each day of interim, by the grade held that day, or the first reason
+    there is none (variables D11, D23). A missing grade is already told by _decouper()."""
+    primes = []
+    for jour in jours:
+        classement = dernier(classements, jour)
+        if classement is None:
+            continue
+        montant, manque = montants.lire(RoleRubrique.INTERIM, jour, classement.echelon.grade)
+        if manque:
+            return [], manque
+        primes.append((jour, montant))
+    return primes, ""
+
+
 def _repartir_dus(periodes: list[Periode], dus: int) -> None:
     """D4: the days counted, the difference to the longest period, the latest on a tie."""
     for periode in periodes:
@@ -414,8 +470,11 @@ def _repartir_absences(periodes: list[Periode], champ: str, absents: list[date],
         reste -= ajout
 
 
-def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation]:
+def calculer(
+    mois: date, agents: Iterable[int] | None = None, variables: Variables | None = None
+) -> list[Prestation]:
     """The month starting on `mois`, for every agent in service or those given, by name."""
+    variables = variables or Variables(mois, agents)
     fin = fin_du_mois(mois)
     feries = JourFerie.objects.dates(mois, fin)
     tous = [mois + timedelta(days=n) for n in range((fin - mois).days + 1)]
@@ -434,7 +493,9 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             RoleRubrique.TRANSPORT,
             RoleRubrique.LOGEMENT,
             RoleRubrique.ANCIENNETE,
+            RoleRubrique.INTERIM,
             RoleRubrique.ABSENCE,
+            RoleRubrique.DECISION,
             RoleRubrique.ALLOCATIONS_FAMILIALES,
             RoleRubrique.PRIME_SCOLARITE,
         ),
@@ -445,9 +506,10 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
         .select_related("echelon__grade")
         .order_by("date_effet", "pk")
     )
-    absences = par_agent(absences_paie(mois, fin).filter(agent_id__in=presents))
 
+    carriere = Carriere(mois, fin, presents)
     cotisations = Cotisations(mois)
+    tarif_heures = TarifHeures(mois, base)
     limite = limite_enfant(mois)
     mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
     maximum, sans_maximum = None, ""
@@ -465,21 +527,24 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
 
         effet_du_jour: dict[date, str] = {}
         lignes = []
-        for absence in absences.get(agent.pk, []):
-            couverts = [j for j in jours if absence.date_debut <= j <= absence.fin_absence]
+        for absence in variables.absences.get(agent.pk, []):
+            couverts = [j for j in jours if absence.du <= j <= absence.au]
             if couverts:
-                effet = absence.type.effet_paie
-                effet_du_jour.update(dict.fromkeys(couverts, effet))
+                effet_du_jour.update(dict.fromkeys(couverts, absence.effet))
                 lignes.append({
-                    "type_nom": absence.type.nom,
-                    "effet_paie": effet,
-                    "du": max(absence.date_debut, mois),
-                    "au": min(absence.fin_absence, fin),
+                    "type_nom": absence.type_nom,
+                    "effet_paie": absence.effet,
+                    "du": absence.du,
+                    "au": absence.au,
                     "jours": len(couverts),
                 })  # fmt: skip
-        comptes = {e: Compte(jours=n) for e, n in Counter(effet_du_jour.values()).items()}
-        if comptes:
-            ajuster(comptes, len(jours), dus)
+        if agent.pk in variables.jours and len(jours) == len(comptables):
+            effets = variables.jours[agent.pk]  # as frozen (variables D3)
+        else:
+            comptes = {e: Compte(jours=n) for e, n in Counter(effet_du_jour.values()).items()}
+            if comptes:
+                ajuster(comptes, len(jours), dus)
+            effets = {effet: compte.jours for effet, compte in comptes.items()}
 
         anciennete = anciennete_au(agent, mois)  # none before the hiring date
         annees = anciennete.annees if anciennete else 0
@@ -496,10 +561,11 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             grade=dernier_classement.echelon.grade if dernier_classement else None,
             jours_service=len(jours),
             jours_dus=dus,
-            effets={effet: compte.jours for effet, compte in comptes.items()},
+            effets=effets,
             absences=lignes,
             annees=annees,
             famille=famille,
+            corrections=variables.corrections.get(agent.pk, []),
         )
         ligne.periodes, ligne.problemes = _decouper(
             jours, classements.get(agent.pk, []), montants, base, annees, famille
@@ -522,6 +588,28 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             ligne.problemes.append(
                 SANS_RUBRIQUE.format(role=RoleRubrique.ABSENCE.label, jour=fr(sans_retenue))
             )
+        primes, manque = _primes_interim(
+            carriere.jours_interim(agent.pk, jours), classements.get(agent.pk, []), montants
+        )
+        if manque:
+            ligne.problemes.append(manque)
+        sans_absence = [j for j in jours if j not in set(absents)]
+        retenues = carriere.retenues.get(agent.pk, [])
+        sans_item = next(
+            (
+                j
+                for j in sans_absence
+                if any(r.du <= j < r.fin for r in retenues)
+                and montants.rubrique(RoleRubrique.DECISION, j) is None
+            ),
+            None,
+        )
+        if sans_item:
+            ligne.problemes.append(
+                SANS_RUBRIQUE.format(role=RoleRubrique.DECISION.label, jour=fr(sans_item))
+            )
+        minutes = variables.minutes.get(agent.pk, {})
+        ligne.problemes.extend(tarif_heures.problemes(minutes))
         ligne.problemes.extend(cotisations.problemes)
         affiliation = getattr(agent, "affiliation_cnss", None)
         if affiliation and affiliation.date_affiliation <= famille.au:
@@ -535,10 +623,19 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             _repartir_absences(
                 ligne.periodes, "jours_sans_transport", retenus, ligne.jours_sans_transport
             )
+            if minutes:
+                mensuel = ligne.periodes[0].salaire_mensuel
+                ligne.heures = tarif_heures.calculer(minutes, mensuel)
+                ligne.taux_horaire = tarif_heures.taux_horaire(mensuel)
+            ligne.interims = prime_interim(primes, len(jours), dus, base)
             salaire = ligne.base_cotisations
             brut = ligne.total_brut - (ligne.salaire_base - salaire)
             ligne.retenues, ligne.patronales = cotisations.calculer(
                 salaire, brut, affilie=bool(ligne.numero_cnss)
+            )
+            maximum = max(Decimal(0), salaire - sum(c.montant for c in ligne.retenues))
+            ligne.decisions = retenues_decision(
+                retenues, ligne.periodes, sans_absence, base, maximum
             )
         resultat.append(ligne)
     return resultat

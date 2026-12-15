@@ -104,7 +104,11 @@ const peutSoumettre = computed(
 )
 // The month that pays the year's school bonus (family D6, D13): until its closing is submitted.
 const peutChoisirScolarite = computed(
-  () => auth.can('paie.change_periodepaie') && choisie.value?.blocage_cloture === '',
+  () =>
+    auth.can('paie.change_periodepaie') &&
+    choisie.value !== null &&
+    // It does not wait for the statement, unlike the closing (variable items D4).
+    (choisie.value.blocage_cloture === '' || choisie.value.releve_manquant),
 )
 
 const moisVise = computed(() => {
@@ -304,6 +308,12 @@ async function confirmer() {
       data-test="periode-note"
     >
       {{ choisie.blocage_cloture }}
+      <RouterLink
+        v-if="choisie.releve_manquant && auth.can('agents.view_absences_paie')"
+        :to="{ name: 'agents-absences-paie', query: { mois: choisie.mois } }"
+        data-test="periode-lien-releve"
+        >Voir le relevé pour la paie</RouterLink
+      >
     </p>
 
     <p v-if="choisie.prime_scolarite" class="sy-muted note" data-test="periode-note-scolarite">

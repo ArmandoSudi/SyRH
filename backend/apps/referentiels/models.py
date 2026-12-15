@@ -1790,8 +1790,8 @@ MAJORATION_MAX = 300
 class MajorationHeures(BaseModel):
     """The dated percentage added to an hour of one overtime band (overtime D3).
 
-    One rate per band at a time. Nothing reads it yet: pay applies it in Milestone 6, and
-    a band without a rate still collects its hours.
+    One rate per band at a time. Pay applies the one open on the first of the month (variable
+    items D10); a band without a rate still collects its hours.
     """
 
     module = "referentiels"
@@ -1868,6 +1868,7 @@ class Cle(models.TextChoices):
     ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
     MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
     JOURS_BASE_PAIE = "jours_base_paie", "Jours de paie d'un mois complet"
+    HEURES_JOUR_PAIE = "heures_jour_paie", "Heures de travail d'un jour de paie"
     NUIT_DEBUT = "nuit_debut", "Début de la nuit, pour les heures supplémentaires"
     NUIT_FIN = "nuit_fin", "Fin de la nuit, pour les heures supplémentaires"
     PLAFOND_HEURES_SUP = "plafond_heures_sup", "Plafond mensuel d'heures supplémentaires"
@@ -1890,6 +1891,7 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
     Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
     Cle.JOURS_BASE_PAIE: Definition("jours", 20, 31),  # days of absence for pay D6
+    Cle.HEURES_JOUR_PAIE: Definition("h", 4, 12),  # variable items D8
     # Overtime D4: these bounds keep the night across midnight.
     Cle.NUIT_DEBUT: Definition("h", 17, 23),
     Cle.NUIT_FIN: Definition("h", 3, 8),
