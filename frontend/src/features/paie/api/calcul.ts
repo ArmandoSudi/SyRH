@@ -15,6 +15,9 @@ export interface LigneCalcul {
   /** Days of sickness or maternity, shown and not deducted yet (D12). */
   jours_transport: number
   salaire_base: string | null
+  prime_anciennete: string | null
+  /** Base salary and seniority bonus, before deductions and without transport (bonus D7). */
+  total_brut: string | null
   transport: string | null
   retenue: string | null
   prestation: string | null
@@ -28,7 +31,14 @@ export interface Calcul {
   agents: LigneCalcul[]
   /** How many agents have a problem: they are left out of the totals. */
   problemes: number
-  total: { salaire_base: string; transport: string; retenue: string; prestation: string }
+  total: {
+    salaire_base: string
+    prime_anciennete: string
+    total_brut: string
+    transport: string
+    retenue: string
+    prestation: string
+  }
 }
 
 /** Days in service in a row with the same amounts (D4). */
@@ -37,11 +47,14 @@ export interface PeriodeCalcul {
   au: string
   grades: string[]
   salaire_mensuel: string
+  /** Per completed year of seniority; zero without one. */
+  anciennete_annuelle: string
   transport_mensuel: string
   jours_service: number
   jours_dus: number
   jours_absence: number
   salaire_base: string
+  prime_anciennete: string
   transport: string
   retenue: string
 }
@@ -49,6 +62,8 @@ export interface PeriodeCalcul {
 export interface CalculAgent extends LigneCalcul {
   /** The days of pay of a full month. */
   base: number
+  /** Completed years of seniority on the first of the month. */
+  annees: number
   jours_service: number
   periodes: PeriodeCalcul[]
   absences: {

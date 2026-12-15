@@ -118,6 +118,8 @@ specs/              this constitution
   cannot; it stores nothing. Amounts are `Decimal`, multiplied before they are divided and rounded
   to the cent once per period (`arrondi()`). `apps/agents/service.py` `JoursDeService` says who is
   in service each day in a fixed number of queries; the attendance report reads it too.
+  Seniority bonus (roadmap 6.5): the same function adds it from `anciennete_au()` on the first of
+  the month, and gives the gross total so far; load the agents with `durees.avec_anciennete()`.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

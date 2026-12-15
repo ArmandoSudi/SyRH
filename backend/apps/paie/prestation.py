@@ -1,10 +1,13 @@
-"""The base salary, the transport and the absence deduction of a month (base salary D1 to D9,
-specs/2026-12-15-base-salary). calculer() reads and returns; it stores nothing.
+"""The base salary, the transport, the absence deduction and the seniority bonus of a month
+(base salary D1 to D9, specs/2026-12-15-base-salary; seniority bonus D1 to D8,
+specs/2026-12-15-seniority-bonus). calculer() reads and returns; it stores nothing.
 
 - Counted days run from Monday to Saturday without public holidays; a full month in service is
   26 days due, and each counted day out of service removes one (D2, D3).
 - The month is cut into periods where the amounts of the agent's grade change (D4).
 - A day of unpaid absence deducts 1/26 of base salary + transport of its period (D5, D6).
+- The seniority bonus is the grade's amount × the completed years on the first of the month, by
+  days due; an absence does not reduce it (bonus D2, D3, D6).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -16,6 +19,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Prefetch
 
+from apps.agents.durees import anciennete_au, avec_anciennete
 from apps.agents.jours_paie import Compte, absences_paie, ajuster, fin_du_mois
 from apps.agents.models import VALIDEE, Agent, Classement
 from apps.agents.service import JoursDeService, dernier, par_agent
@@ -43,6 +47,8 @@ class Periode:
     grades: list[Grade]
     salaire_mensuel: Decimal
     transport_mensuel: Decimal
+    anciennete_annuelle: Decimal  # per completed year; zero without one (bonus D8)
+    annees: int
     base: int
     jours_service: int = 0
     jours_dus: int = 0
@@ -59,6 +65,10 @@ class Periode:
     @property
     def transport(self) -> Decimal:
         return self.part(self.transport_mensuel, self.jours_dus)
+
+    @property
+    def prime_anciennete(self) -> Decimal:
+        return self.part(self.anciennete_annuelle * self.annees, self.jours_dus)
 
     @property
     def retenue(self) -> Decimal:
@@ -78,6 +88,7 @@ class Prestation:
     jours_dus: int
     effets: dict[str, int]  # days of absence by effect on pay
     absences: list[dict]
+    annees: int  # completed years of seniority on the first of the month (bonus D2)
     periodes: list[Periode] = field(default_factory=list)
     problemes: list[str] = field(default_factory=list)
 
@@ -102,6 +113,17 @@ class Prestation:
     @property
     def retenue(self) -> Decimal | None:
         return self._total("retenue")
+
+    @property
+    def prime_anciennete(self) -> Decimal | None:
+        return self._total("prime_anciennete")
+
+    @property
+    def total_brut(self) -> Decimal | None:
+        """The gains before deductions, without transport, a statutory benefit (bonus D7)."""
+        if self.problemes:
+            return None
+        return self.salaire_base + self.prime_anciennete
 
     @property
     def prestation(self) -> Decimal | None:
@@ -155,10 +177,17 @@ class Montants:
 
 
 def _decouper(
-    jours: list[date], classements: list[Classement], montants: Montants, base: int
+    jours: list[date],
+    classements: list[Classement],
+    montants: Montants,
+    base: int,
+    annees: int,
 ) -> tuple[list[Periode], list[str]]:
     """D4, D9: the periods of the days in service, and what is missing, each gap told once, on
-    its first day."""
+    its first day. The seniority scale is read only with a completed year (bonus D4, D8)."""
+    roles = [RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT]
+    if annees:
+        roles.append(RoleRubrique.ANCIENNETE)
     periodes: list[Periode] = []
     manques: dict[tuple, str] = {}
     for jour in jours:
@@ -168,7 +197,7 @@ def _decouper(
             continue
         grade = classement.echelon.grade
         valeurs = []
-        for role in (RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT):
+        for role in roles:
             montant, manque = montants.lire(role, jour, grade)
             if manque:
                 sans_rubrique = montants.rubrique(role, jour) is None
@@ -176,9 +205,15 @@ def _decouper(
             valeurs.append(montant)
         if None in valeurs:
             continue
+        if not annees:
+            valeurs.append(Decimal("0.00"))
         courante = periodes[-1] if periodes else None
-        if courante is None or valeurs != [courante.salaire_mensuel, courante.transport_mensuel]:
-            courante = Periode(jour, jour, [], *valeurs, base)
+        if courante is None or valeurs != [
+            courante.salaire_mensuel,
+            courante.transport_mensuel,
+            courante.anciennete_annuelle,
+        ]:
+            courante = Periode(jour, jour, [], *valeurs, annees, base)
             periodes.append(courante)
         if grade not in courante.grades:
             courante.grades.append(grade)
@@ -227,7 +262,13 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
         if (jours := [j for j in comptables if service.en_service(agent_id, j)])
     }
     montants = Montants(
-        (RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT, RoleRubrique.ABSENCE), fin
+        (
+            RoleRubrique.SALAIRE_BASE,
+            RoleRubrique.TRANSPORT,
+            RoleRubrique.ANCIENNETE,
+            RoleRubrique.ABSENCE,
+        ),
+        fin,
     )
     classements = par_agent(
         Classement.objects.filter(VALIDEE, agent_id__in=presents, date_effet__lte=fin)
@@ -237,7 +278,7 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
     absences = par_agent(absences_paie(mois, fin).filter(agent_id__in=presents))
 
     resultat = []
-    for agent in Agent.objects.filter(pk__in=presents):
+    for agent in avec_anciennete(Agent.objects.filter(pk__in=presents)):
         jours = presents[agent.pk]
         dus = base - min(len(comptables) - len(jours), base - 1)
 
@@ -259,6 +300,8 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
         if comptes:
             ajuster(comptes, len(jours), dus)
 
+        anciennete = anciennete_au(agent, mois)  # none before the hiring date
+        annees = anciennete.annees if anciennete else 0
         dernier_classement = dernier(classements.get(agent.pk, []), jours[-1])
         ligne = Prestation(
             agent=agent,
@@ -268,9 +311,10 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             jours_dus=dus,
             effets={effet: compte.jours for effet, compte in comptes.items()},
             absences=lignes,
+            annees=annees,
         )
         ligne.periodes, ligne.problemes = _decouper(
-            jours, classements.get(agent.pk, []), montants, base
+            jours, classements.get(agent.pk, []), montants, base, annees
         )
         absents = [j for j, effet in effet_du_jour.items() if effet == EffetPaie.NON_REMUNEREE]
         sans_retenue = next(

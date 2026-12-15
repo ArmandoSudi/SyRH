@@ -30,6 +30,7 @@ watch(
   { immediate: true },
 )
 
+const ans = (n: number) => `${n} an${n > 1 ? 's' : ''}`
 const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
 </script>
 
@@ -51,7 +52,8 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
     <div v-else class="contenu">
       <p class="sy-muted intro">
         {{ detail.matricule }} · {{ nomMois(mois) }} · {{ jours(detail.jours_dus) }} dus sur
-        {{ detail.base }}
+        {{ detail.base }} · ancienneté au {{ formatDate(`${mois}-01`) }} :
+        {{ detail.annees ? ans(detail.annees) : "moins d'un an" }}
       </p>
 
       <Message
@@ -84,6 +86,19 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
               <td class="droite sy-num">{{ p.jours_dus }} / {{ detail.base }}</td>
               <td class="droite sy-num">{{ montant(p.salaire_base) }}</td>
             </tr>
+            <tr v-if="detail.annees" data-test="calcul-anciennete">
+              <td>
+                Prime d'ancienneté
+                <div class="sy-muted petit">
+                  {{ montant(p.anciennete_annuelle) }} × {{ ans(detail.annees) }}
+                </div>
+              </td>
+              <td class="droite sy-num">
+                {{ montant(String(Number(p.anciennete_annuelle) * detail.annees)) }}
+              </td>
+              <td class="droite sy-num">{{ p.jours_dus }} / {{ detail.base }}</td>
+              <td class="droite sy-num">{{ montant(p.prime_anciennete) }}</td>
+            </tr>
             <tr>
               <td>Transport</td>
               <td class="droite sy-num">{{ montant(p.transport_mensuel) }}</td>
@@ -102,10 +117,22 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
         </table>
       </section>
 
-      <p v-if="detail.prestation !== null" class="total" data-test="calcul-prestation">
-        <span>Prestation</span>
-        <strong class="sy-num">{{ montant(detail.prestation) }} USD</strong>
-      </p>
+      <div v-if="detail.prestation !== null">
+        <p class="total" data-test="calcul-brut">
+          <span>
+            Total brut
+            <span class="sy-muted petit">salaire de base + prime d'ancienneté</span>
+          </span>
+          <strong class="sy-num">{{ montant(detail.total_brut) }} USD</strong>
+        </p>
+        <p class="total" data-test="calcul-prestation">
+          <span>
+            Prestation
+            <span class="sy-muted petit">salaire de base + transport − retenue</span>
+          </span>
+          <strong class="sy-num">{{ montant(detail.prestation) }} USD</strong>
+        </p>
+      </div>
 
       <section v-if="detail.absences.length">
         <h3>Absences qui comptent pour la paie</h3>
@@ -179,6 +206,10 @@ th {
 .absences {
   margin: 0;
   padding-left: 1.2rem;
+}
+
+.petit {
+  font-size: 0.8rem;
 }
 
 .note {

@@ -1,7 +1,8 @@
-"""Base salary, transport and absence deduction. See specs/2026-12-15-base-salary.
+"""Base salary, transport, absence deduction and seniority bonus. See
+specs/2026-12-15-base-salary and specs/2026-12-15-seniority-bonus.
 
-The expected amounts of CasTests are the hand-worked ones of validation.md, written as they are
-there and never computed here."""
+The expected amounts of CasTests and AncienneteTests are the hand-worked ones of validation.md,
+written as they are there and never computed here."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -20,6 +21,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.roles import GROUPS
+from apps.agents.durees import anciennete_au
 from apps.agents.jours_paie import decompte
 from apps.agents.models import (
     Absence,
@@ -60,7 +62,8 @@ def rubrique(code) -> RubriquePaie:
 
 
 class Base(Hierarchie):
-    """Two grades: A, 780 and 130 a month; B, 1 000 and 100. No public holiday."""
+    """Two grades: A, 780 and 130 a month, 6.50 per year of seniority; B, 1 000, 100 and 10. No
+    public holiday."""
 
     @classmethod
     def setUpTestData(cls):
@@ -76,6 +79,7 @@ class Base(Hierarchie):
         cls.dec = TypeDocument.objects.create(code="TDEC", nom="Décision", date_ouverture=D2015)
         cls.bareme("SAL-BASE", a="780", b="1000")
         cls.bareme("TRA", a="130", b="100")
+        cls.bareme("ANC", a="6.50", b="10")
         cls.injustifiee = TypeAbsence.objects.create(
             code="TINJ", nom="Absence injustifiée", effet_paie="non_remuneree",
             date_ouverture=D2015,
@@ -109,12 +113,12 @@ class Base(Hierarchie):
             **extra,
         )  # fmt: skip
 
-    def suspendre(self, agent, debut, fin, **extra) -> Suspension:
+    def suspendre(self, agent, debut, fin, detache=False, **extra) -> Suspension:
+        code, evenement = ("TDETA", "detachement") if detache else ("TDISPO", "disponibilite")
         type_suspension, _ = TypeSuspension.objects.get_or_create(
-            code="TDISPO",
-            defaults={"nom": "Disponibilité", "evenement": "disponibilite",
-                      "compte_anciennete": False, "type_document": self.dec,
-                      "date_ouverture": D2015},
+            code=code,
+            defaults={"nom": evenement, "evenement": evenement, "compte_anciennete": detache,
+                      "type_document": self.dec, "date_ouverture": D2015},
         )  # fmt: skip
         return Suspension.objects.create(
             agent=agent, type_suspension=type_suspension, date_debut=debut, date_fin=fin, **extra
@@ -211,6 +215,125 @@ class CasTests(Base):
         agent = self.engager()
         self.absent(agent, DEC, date(2026, 12, 30))
         self.verifier(agent, DEC, 26, 25, "780.00", "130.00", "875.00", "35.00")
+
+
+class AncienneteTests(Base):
+    """Seniority bonus: A1 to A14, and B3 to B6."""
+
+    H2018, N30 = NOV.replace(year=2018), date(2026, 11, 30)
+
+    def verifier(self, agent, mois, annees, dus, *montants):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual((p.annees, p.jours_dus), (annees, dus))
+        self.assertEqual(
+            [str(v) for v in (p.salaire_base, p.prime_anciennete, p.total_brut)], list(montants)
+        )
+        return p
+
+    def revenir(self, agent, periode, jour):
+        Reprise.objects.create(agent=agent, suspension=periode, date_reprise=jour)
+
+    def test_a1_the_anniversary_on_the_first(self):
+        self.verifier(self.engager(debut=self.H2018), NOV, 8, 26, "780.00", "52.00", "832.00")
+
+    def test_a2_a3_the_anniversary_counts_from_the_next_month(self):
+        agent = self.engager(debut=date(2018, 11, 2))
+        self.verifier(agent, NOV, 7, 26, "780.00", "45.50", "825.50")
+        self.verifier(agent, DEC, 8, 26, "780.00", "52.00", "832.00")
+
+    def test_a4_hired_in_the_month(self):
+        agent = self.engager(debut=date(2027, 2, 15))
+        self.verifier(agent, FEV, 0, 14, "420.00", "0.00", "420.00")
+
+    def test_a5_gone_in_the_month(self):
+        agent = self.engager(debut=date(2016, 1, 1))
+        self.sortir(agent, date(2026, 11, 10))
+        self.verifier(agent, NOV, 10, 9, "270.00", "22.50", "292.50")
+
+    def test_a6_suspended_in_the_month(self):
+        agent = self.engager(debut=date(2016, 1, 1))
+        self.suspendre(agent, date(2026, 11, 16), date(2027, 11, 15))
+        self.verifier(agent, NOV, 10, 13, "390.00", "32.50", "422.50")
+
+    def test_a7_promoted_in_the_month(self):
+        agent = self.engager(debut=self.H2018)
+        self.classer(agent, self.eb, date(2026, 11, 16))
+        p = self.verifier(agent, NOV, 8, 26, "898.46", "67.08", "965.54")
+        self.assertEqual([str(x.prime_anciennete) for x in p.periodes], ["24.00", "43.08"])
+
+    def test_a8_a9_an_unjustified_absence_leaves_it_whole(self):
+        quelques, tous = self.engager(debut=self.H2018), self.engager(debut=self.H2018)
+        self.absent(quelques, date(2026, 11, 3), date(2026, 11, 5))
+        self.absent(tous, NOV, self.N30)
+        for agent, prestation in ((quelques, "805.00"), (tous, "0.00")):
+            p = self.verifier(agent, NOV, 8, 26, "780.00", "52.00", "832.00")
+            self.assertEqual(str(p.prestation), prestation)
+
+    def test_a10_a11_a_past_suspension_by_its_type(self):
+        for detache, annees, prime, brut in ((False, 7, "45.50", "825.50"),
+                                             (True, 8, "52.00", "832.00")):  # fmt: skip
+            with self.subTest(detache=detache):
+                agent = self.engager(debut=self.H2018)
+                periode = self.suspendre(agent, date(2020, 11, 1), date(2021, 10, 31), detache)
+                self.revenir(agent, periode, date(2021, 11, 1))
+                self.verifier(agent, NOV, annees, 26, "780.00", prime, brut)
+
+    def test_a12_back_in_the_month(self):
+        agent = self.engager(debut=date(2016, 1, 1))
+        periode = self.suspendre(agent, date(2025, 11, 16), date(2026, 11, 15), detache=True)
+        self.revenir(agent, periode, date(2026, 11, 16))
+        self.verifier(agent, NOV, 10, 14, "420.00", "35.00", "455.00")
+
+    def test_a13_a_new_scale_in_the_month(self):
+        agent, neuf = self.engager(debut=self.H2018), self.engager(debut=date(2026, 6, 1))
+        self.bareme("ANC", date(2026, 11, 16), a="13", b="20")
+        p = self.verifier(agent, NOV, 8, 26, "780.00", "80.00", "860.00")
+        self.assertEqual([str(x.prime_anciennete) for x in p.periodes], ["24.00", "56.00"])
+        # B5: nothing to split without a completed year.
+        p = self.verifier(neuf, NOV, 0, 26, "780.00", "0.00", "780.00")
+        self.assertEqual(len(p.periodes), 1)
+
+    def test_a14_rounded_to_the_cent(self):
+        agent = self.engager(self.eb, debut=date(2019, 1, 1))
+        self.sortir(agent, date(2026, 11, 10))
+        self.verifier(agent, NOV, 7, 9, "346.15", "24.23", "370.38")
+
+    def test_sickness_leaves_it_whole(self):
+        agent = self.engager(debut=self.H2018)
+        self.absent(agent, NOV, self.N30, self.maladie)
+        self.verifier(agent, NOV, 8, 26, "780.00", "52.00", "832.00")
+
+    def test_the_years_are_those_of_the_seniority(self):
+        """B3, with what would be read without prefetch."""
+        simple = self.engager(debut=date(2019, 3, 20))
+        dispo = self.engager(debut=date(2019, 3, 20))
+        self.revenir(dispo, self.suspendre(dispo, date(2024, 1, 10), date(2024, 12, 31)),
+                     date(2025, 2, 3))  # fmt: skip
+        entre_deux = self.engager(debut=date(2020, 1, 1), fin=date(2026, 10, 20))
+        Contrat.objects.create(
+            agent=entre_deux, type_contrat=self.cdi, date_debut=date(2026, 11, 9)
+        )
+        for agent, annees in ((simple, 7), (dispo, 6), (entre_deux, 6)):
+            relu = Agent.objects.get(pk=agent.pk)
+            self.assertEqual(self.un(agent).annees, annees)
+            self.assertEqual(anciennete_au(relu, NOV).annees, annees)
+
+    def test_a_missing_scale_needs_a_completed_year(self):
+        """B4."""
+        ancien, neuf = self.engager(debut=self.H2018), self.engager(debut=date(2026, 6, 1))
+        self.bareme("ANC", NOV, a="0", b="10")
+        self.verifier(ancien, NOV, 8, 26, "780.00", "0.00", "780.00")
+        item = rubrique("ANC")
+        item.date_fermeture = NOV
+        item.save()
+        p = self.un(ancien)
+        self.assertEqual(
+            p.problemes,
+            ["Aucune rubrique ouverte ne tient le rôle « Prime d'ancienneté » au 02/11/2026."],
+        )
+        self.assertEqual((p.prime_anciennete, p.total_brut, p.prestation), (None,) * 3)
+        self.verifier(neuf, NOV, 0, 26, "780.00", "0.00", "780.00")
 
 
 class ServiceTests(Base):
@@ -361,6 +484,7 @@ class ManquesTests(Base):
             agent,
             "Pas de montant « Salaire de base » pour le grade GC au 02/11/2026.",
             "Pas de montant « Transport » pour le grade GC au 02/11/2026.",
+            "Pas de montant « Prime d'ancienneté » pour le grade GC au 02/11/2026.",
         )
 
     def test_no_item(self):
@@ -443,7 +567,9 @@ class ApiTests(Base):
         return user
 
     def test_the_list_its_totals_and_the_detail(self):
-        agent, autre = self.engager(), self.engager(self.eb)
+        # Eight completed years, then less than one.
+        agent = self.engager(debut=date(2018, 11, 1))
+        autre = self.engager(self.eb, debut=date(2026, 6, 1))
         self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
         self.absent(agent, date(2026, 11, 9), type_=self.maladie)
         user = self.compte("Rémunération")
@@ -452,7 +578,8 @@ class ApiTests(Base):
         self.assertEqual(lignes[agent.pk], {
             "agent": agent.pk, "matricule": agent.matricule, "agent_nom": "Paye", "grade": "GA",
             "jours_dus": 26, "jours_absence": 3, "jours_transport": 1, "salaire_base": "780.00",
-            "transport": "130.00", "retenue": "105.00", "prestation": "805.00", "problemes": [],
+            "prime_anciennete": "52.00", "total_brut": "832.00", "transport": "130.00",
+            "retenue": "105.00", "prestation": "805.00", "problemes": [],
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
         sans_grade = lignes[self.juriste.agent.pk]
@@ -460,18 +587,21 @@ class ApiTests(Base):
         self.assertEqual((corps["mois"], corps["etat"], corps["problemes"]),
                          ("2026-11", "ouverte", len(lignes) - 2))  # fmt: skip
         self.assertEqual(corps["total"], {
-            "salaire_base": "1780.00", "transport": "230.00", "retenue": "105.00",
-            "prestation": "1905.00",
+            "salaire_base": "1780.00", "prime_anciennete": "52.00", "total_brut": "1832.00",
+            "transport": "230.00", "retenue": "105.00", "prestation": "1905.00",
         })  # fmt: skip
 
         detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
-        self.assertEqual((detail["base"], detail["jours_service"], detail["prestation"]),
-                         (26, 25, "805.00"))  # fmt: skip
+        self.assertEqual(
+            (detail["base"], detail["annees"], detail["jours_service"], detail["prestation"]),
+            (26, 8, 25, "805.00"),
+        )
         self.assertEqual(detail["periodes"], [{
             "du": "2026-11-02", "au": "2026-11-30", "grades": ["GA"],
-            "salaire_mensuel": "780.00", "transport_mensuel": "130.00", "jours_service": 25,
-            "jours_dus": 26, "jours_absence": 3, "salaire_base": "780.00", "transport": "130.00",
-            "retenue": "105.00",
+            "salaire_mensuel": "780.00", "anciennete_annuelle": "6.50",
+            "transport_mensuel": "130.00", "jours_service": 25, "jours_dus": 26,
+            "jours_absence": 3, "salaire_base": "780.00", "prime_anciennete": "52.00",
+            "transport": "130.00", "retenue": "105.00",
         }])  # fmt: skip
         self.assertEqual(
             [(a["type_nom"], a["du"], a["jours"], a["effet"]) for a in detail["absences"]],
@@ -534,16 +664,19 @@ class DemoTests(TestCase):
         with patch("apps.paie.management.commands.create_demo_calcul.timezone") as horloge:
             horloge.localdate.return_value = premier
             call_command("create_demo_calcul", stdout=out)
-        self.assertIn("calcul : 3 créés", out.getvalue())
+        self.assertIn("calcul : 4 créés", out.getvalue())
         mois = {p.agent.matricule[6:10]: p for p in calculer(premier)}
-        entree, sortie, promue = (mois[n] for n in ("0018", "0019", "0020"))
-        for p in (entree, sortie, promue):
+        entree, sortie, promue, fete = (mois[n] for n in ("0018", "0019", "0020", "0021"))
+        for p in (entree, sortie, promue, fete):
             self.assertEqual(p.problemes, [])
         self.assertLess(entree.jours_dus, 26)
         self.assertLess(sortie.jours_dus, 26)
         self.assertEqual((promue.jours_dus, len(promue.periodes)), (26, 2))
         self.assertEqual(promue.effets, {"non_remuneree": promue.jours_absence})
         self.assertGreater(promue.retenue, 0)
+        # The sixth year, reached on the 20th, counts from the next month.
+        self.assertEqual((entree.annees, fete.annees), (0, 5))
+        self.assertGreater(promue.prime_anciennete, 0)
         avant = EntreeAudit.objects.count()
         call_command("create_demo_calcul", stdout=out)
         self.assertIn("calcul : 0 créés", out.getvalue())

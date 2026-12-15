@@ -160,8 +160,9 @@ in SyRH.
   days; each day of unjustified absence deducts (base salary + transport) / 26 (`REM-25`). Days out
   of service removed and changes of grade split by days; « Paie › Calcul », computed live, stored
   from 6.10.
-- [ ] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
-  `CAR-10`, `Q6`).
+- [x] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
+  `CAR-10`, `Q6`). Paid every month: the grade's amount per year × the completed years on the 1st,
+  by days due, not reduced by absences; « Calcul » shows it with the gross total so far.
 - [ ] **6.6 Housing and transport** — transport counts as an expense incurred by the agent; it
   is withheld during sickness and maternity (`REM-27`).
 - [ ] **6.7 Family allowances and school bonus** — from validated dependants: 20 USD per child

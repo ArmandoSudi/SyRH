@@ -141,6 +141,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
 - [ ] **Q46 — Mise à pied.** Les jours de mise à pied sont-ils payés ?
   - Concerne : roadmap 6.9.
   - État du SIRH (15 décembre 2026) : la mise à pied ne change ni le statut ni la paie.
+- [ ] **Q47 — Prime d'ancienneté : absence et détachement.** Un agent absent sans justification tout
+  le mois touche-t-il quand même la prime ? Les années de détachement, qui comptent dans
+  l'ancienneté, augmentent-elles la prime au retour de l'agent ?
+  - Concerne : CAR-10, REM-26, roadmap 6.5.
+  - Hypothèse en attendant : oui dans les deux cas.
 
 ## 4. Social
 

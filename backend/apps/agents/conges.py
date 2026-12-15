@@ -18,13 +18,11 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Prefetch
-
 from apps.referentiels.models import Cle, JourFerie, Parametre, ParametreManquant
 from apps.validations.models import StatutOperation
 
-from .durees import anciennete_au
-from .models import Absence, Agent, Contrat, SoldeConge, StatutAbsence, Suspension, validee
+from .durees import anciennete_au, avec_anciennete
+from .models import Absence, Agent, SoldeConge, StatutAbsence, validee
 
 ATTENTE = (StatutAbsence.SOUMISE, StatutAbsence.A_APPROUVER)
 ZERO = Decimal(0)
@@ -46,19 +44,7 @@ def jours_ouvres(debut: date, fin: date, feries: set[date] | None = None) -> int
 
 def agent_pour_conges(pk: int) -> Agent:
     """The agent with what seniority reads: contracts, suspensions and their reprise, exit."""
-    return (
-        Agent.objects.select_related("sortie__operation")
-        .prefetch_related(
-            Prefetch("contrats", queryset=Contrat.objects.select_related("operation")),
-            Prefetch(
-                "suspensions",
-                queryset=Suspension.objects.select_related(
-                    "type_suspension", "operation", "reprise__operation"
-                ),
-            ),
-        )  # fmt: skip
-        .get(pk=pk)
-    )
+    return avec_anciennete(Agent.objects).get(pk=pk)
 
 
 def conges_de(agent_id: int, exclure: int | None = None) -> list[Absence]:
