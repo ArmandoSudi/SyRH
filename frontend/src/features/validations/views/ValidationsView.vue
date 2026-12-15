@@ -28,6 +28,7 @@ import {
 } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
 import { formatDate, nomMois } from '@/shared/utils/dates'
+import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
 
 /**
  * The Validations page (validation workflow D18, D20): what the user must validate,
@@ -69,13 +70,16 @@ async function charger() {
 
 watch(boite, () => void charger(), { immediate: true })
 
-/** The page of a month's statement, for its readers. */
-function pageReleve(operation: Operation): string | null {
-  const [page, droit] =
-    operation.type_operation === 'releve_journaliers'
-      ? ['journaliers-jours', 'journaliers.view_montants']
-      : ['agents-absences-paie', 'agents.view_absences_paie']
-  return auth.can(droit!) ? page! : null
+/** The page of a month's statement or pay closing, with the right to read it. */
+const PAGES_DU_MOIS: Record<string, [page: string, droit: string]> = {
+  releve_absences: ['agents-absences-paie', 'agents.view_absences_paie'],
+  releve_journaliers: ['journaliers-jours', 'journaliers.view_montants'],
+  cloture_paie: ['paie', MODULE_PERMISSIONS.paie],
+}
+
+function pageDuMois(operation: Operation): string | null {
+  const [page, droit] = PAGES_DU_MOIS[operation.type_operation] ?? []
+  return page && droit && auth.can(droit) ? page : null
 }
 
 function ouvrirValidation(operation: Operation) {
@@ -184,8 +188,8 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
               {{ data.journalier.nom }}
             </RouterLink>
             <RouterLink
-              v-else-if="data.mois && pageReleve(data)"
-              :to="{ name: pageReleve(data)!, query: { mois: data.mois } }"
+              v-else-if="data.mois && pageDuMois(data)"
+              :to="{ name: pageDuMois(data)!, query: { mois: data.mois } }"
               data-test="validation-mois"
             >
               {{ nomMois(data.mois) }}
