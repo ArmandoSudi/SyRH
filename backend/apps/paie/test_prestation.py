@@ -2,8 +2,9 @@
 specs/2026-12-15-base-salary, 2026-12-15-seniority-bonus, 2026-12-15-housing-transport and
 2026-12-15-family-allowances.
 
-The expected amounts of CasTests, AncienneteTests, LogementTransportTests and FamilleTests are the
-hand-worked ones of validation.md, written as they are there and never computed here."""
+The expected amounts of CasTests, AncienneteTests, LogementTransportTests, FamilleTests and
+ScolariteTests are the hand-worked ones of validation.md, written as they are there and
+never computed here."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -56,7 +57,7 @@ from apps.validations.testing import D2015, Hierarchie
 
 from .baremes import enregistrer, valeur_au
 from .calcul_views import MOIS_CLOTURE
-from .models import Bareme, EtatPeriode, PeriodePaie, RubriquePaie
+from .models import Bareme, EtatPeriode, PeriodePaie, RubriquePaie, VersementScolarite
 from .prestation import Montants, calculer
 
 NOV, DEC, FEV = date(2026, 11, 1), date(2026, 12, 1), date(2027, 2, 1)
@@ -637,6 +638,93 @@ class FamilleTests(Base):
              " au 02/11/2026."],
         )  # fmt: skip
         self.verifier(seul, NOV, 26, 0, False, "0.00", "780.00")
+
+
+class ScolariteTests(Base):
+    """School bonus: E1 to E6, B4 to B6."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        Parametre.objects.filter(cle=Cle.ENFANTS_MAX)._raw_delete("default")
+        cls.maximum = Parametre.objects.create(cle=Cle.ENFANTS_MAX, valeur=6, date_ouverture=D2015)
+        cls.bareme("SCO", a="120", b="200")
+        for mois in (NOV, FEV):
+            VersementScolarite.objects.create(periode=PeriodePaie.objects.create(mois=mois))
+
+    def engager(self, ech=None, debut=date(2026, 6, 1), fin=None) -> Agent:
+        return super().engager(ech, debut, fin)
+
+    def verifier(self, agent, mois, enfants, allocations, prime, brut):
+        p = self.un(agent, mois)
+        self.assertEqual((p.problemes, p.famille.enfants), ([], enfants))
+        self.assertEqual(
+            [str(v) for v in (p.allocations, p.prime_scolarite, p.total_brut)],
+            [allocations, prime, brut],
+        )
+        return p
+
+    def test_e1_two_children(self):
+        agent = self.famille(self.engager())
+        self.verifier(agent, NOV, 2, "70.00", "240.00", "1090.00")
+        p = self.verifier(agent, DEC, 2, "70.00", "0.00", "850.00")  # B6
+        self.assertIsNone(p.scolarite)
+
+    def test_e2_six_children_at_most(self):
+        agent = self.famille(self.engager(), enfants=7, epouse=False)
+        p = self.verifier(agent, NOV, 7, "140.00", "720.00", "1640.00")
+        self.assertEqual(p.scolarite.enfants, 6)
+
+    def test_e3_the_grade_of_the_first(self):
+        agent = self.famille(self.engager())
+        self.classer(agent, self.eb, date(2026, 11, 16))
+        self.verifier(agent, NOV, 2, "70.00", "240.00", "1208.46")
+
+    def test_e4_gone_in_the_month(self):
+        agent = self.famille(self.engager())
+        self.sortir(agent, date(2026, 11, 10))
+        self.verifier(agent, NOV, 2, "24.23", "240.00", "534.23")
+
+    def test_e5_hired_in_the_month(self):
+        agent = self.famille(
+            self.engager(self.eb, debut=date(2027, 2, 15)), enfants=1, epouse=False
+        )
+        self.verifier(agent, FEV, 1, "10.77", "200.00", "749.23")
+
+    def test_e6_born_after_the_first(self):
+        agent = self.engager()
+        self.enfant(agent, date(2026, 11, 2))
+        self.verifier(agent, NOV, 0, "0.00", "0.00", "780.00")
+
+    def test_no_absence_reduces_it(self):
+        """B4."""
+        agent = self.famille(self.engager())
+        self.absent(agent, NOV, date(2026, 11, 14))
+        self.absent(agent, date(2026, 11, 16), date(2026, 11, 30), self.maladie)
+        self.verifier(agent, NOV, 2, "70.00", "240.00", "1090.00")
+
+    def test_what_is_missing_stops_a_parent_in_that_month_only(self):
+        """B5."""
+        parent, marie = self.famille(self.engager()), self.engager()
+        self.epouse(marie)
+        rubrique("SCO").baremes.get().montants.filter(grade=self.a)._raw_delete("default")
+
+        def verifier(raison):
+            p = self.un(parent)
+            self.assertEqual((p.problemes, p.prime_scolarite), ([raison], None))
+            self.verifier(marie, NOV, 0, "30.00", "0.00", "810.00")
+            self.verifier(parent, DEC, 2, "70.00", "0.00", "850.00")
+
+        verifier("Pas de montant « Prime de scolarité » pour le grade GA au 01/11/2026.")
+        Parametre.objects.filter(pk=self.maximum.pk)._raw_delete("default")
+        verifier(
+            "Aucune valeur du paramètre « Nombre maximal d'enfants pris en charge » au 01/11/2026."
+        )
+
+    def test_a_missing_grade_is_told_once(self):
+        parent = self.famille(self.engager())
+        parent.classements.all()._raw_delete("default")
+        self.assertEqual(self.un(parent).problemes, ["Aucun classement au 02/11/2026."])
 
 
 class ServiceTests(Base):

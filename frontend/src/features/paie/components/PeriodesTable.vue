@@ -16,7 +16,9 @@ import {
   fetchPeriode,
   fetchPeriodes,
   ouvrirPeriode,
+  retirerScolarite,
   soumettreCloture,
+  verserScolarite,
   type EtatPeriode,
   type PeriodePaie,
   type PeriodePaieDetail,
@@ -72,8 +74,8 @@ onMounted(async () => {
   if (demandee) await voir(demandee)
 })
 
-// The three actions, each confirmed in the same dialog, where a refusal shows.
-type Action = 'ouvrir' | 'demarrer' | 'soumettre'
+// The actions, each confirmed in the same dialog, where a refusal shows.
+type Action = 'ouvrir' | 'demarrer' | 'soumettre' | 'verser' | 'retirer'
 const action = ref<Action>('ouvrir')
 const dialogue = ref(false)
 const refus = ref<string | null>(null)
@@ -100,6 +102,10 @@ const peutDemarrer = computed(
 const peutSoumettre = computed(
   () => auth.can('paie.soumettre_cloture') && choisie.value?.blocage_cloture === '',
 )
+// The month that pays the year's school bonus (family D6, D13): until its closing is submitted.
+const peutChoisirScolarite = computed(
+  () => auth.can('paie.change_periodepaie') && choisie.value?.blocage_cloture === '',
+)
 
 const moisVise = computed(() => {
   if (action.value !== 'ouvrir') return choisie.value?.mois ?? null
@@ -119,6 +125,23 @@ const TEXTES: Record<Action, { titre: string; bouton: string; fait: string }> = 
     bouton: 'Soumettre',
     fait: 'Clôture soumise à la validation.',
   },
+  verser: {
+    titre: 'Verser la prime de scolarité',
+    bouton: 'Verser',
+    fait: 'Prime de scolarité ajoutée.',
+  },
+  retirer: {
+    titre: 'Retirer la prime de scolarité',
+    bouton: 'Retirer',
+    fait: 'Prime de scolarité retirée.',
+  },
+}
+
+const APPELS = {
+  demarrer: demarrerPeriode,
+  soumettre: soumettreCloture,
+  verser: verserScolarite,
+  retirer: retirerScolarite,
 }
 
 function demander(quoi: Action) {
@@ -137,9 +160,10 @@ async function confirmer() {
   saving.value = true
   refus.value = null
   try {
-    if (action.value === 'ouvrir') choisie.value = await ouvrirPeriode(moisVise.value)
-    else if (action.value === 'demarrer') choisie.value = await demarrerPeriode(choisie.value!.id)
-    else choisie.value = await soumettreCloture(choisie.value!.id)
+    choisie.value =
+      action.value === 'ouvrir'
+        ? await ouvrirPeriode(moisVise.value)
+        : await APPELS[action.value](choisie.value!.id)
     dialogue.value = false
     toast.add({
       severity: 'success',
@@ -184,6 +208,13 @@ async function confirmer() {
     <Column header="Mois">
       <template #body="{ data }">
         <span class="mois">{{ nomMois(data.mois) }}</span>
+        <Tag
+          v-if="data.prime_scolarite"
+          value="Prime de scolarité"
+          severity="warn"
+          class="etat"
+          data-test="periode-scolarite"
+        />
       </template>
     </Column>
     <Column header="État">
@@ -237,6 +268,17 @@ async function confirmer() {
         @click="demander('demarrer')"
       />
       <Button
+        v-if="peutChoisirScolarite"
+        :label="
+          choisie.prime_scolarite ? 'Retirer la prime de scolarité' : 'Verser la prime de scolarité'
+        "
+        :icon="choisie.prime_scolarite ? 'pi pi-times' : 'pi pi-book'"
+        severity="secondary"
+        outlined
+        data-test="periode-choisir-scolarite"
+        @click="demander(choisie.prime_scolarite ? 'retirer' : 'verser')"
+      />
+      <Button
         v-if="peutSoumettre"
         label="Soumettre la clôture"
         icon="pi pi-send"
@@ -262,6 +304,10 @@ async function confirmer() {
       data-test="periode-note"
     >
       {{ choisie.blocage_cloture }}
+    </p>
+
+    <p v-if="choisie.prime_scolarite" class="sy-muted note" data-test="periode-note-scolarite">
+      La prime de scolarité de {{ choisie.mois.slice(0, 4) }} est versée avec ce mois.
     </p>
 
     <ol class="historique" data-test="periode-historique">
@@ -320,6 +366,15 @@ async function confirmer() {
       </template>
       <p v-else-if="action === 'demarrer' && choisie">
         Démarrer le traitement de la paie de <strong>{{ nomMois(choisie.mois) }}</strong> ?
+      </p>
+      <p v-else-if="action === 'verser' && choisie">
+        Verser la prime de scolarité de {{ choisie.mois.slice(0, 4) }} avec la paie de
+        <strong>{{ nomMois(choisie.mois) }}</strong> ? Elle n’est versée qu’une fois par an. Vous
+        pouvez la retirer tant que la clôture n’est pas soumise.
+      </p>
+      <p v-else-if="action === 'retirer' && choisie">
+        Retirer la prime de scolarité de la paie de <strong>{{ nomMois(choisie.mois) }}</strong> ?
+        Vous pourrez la verser avec un autre mois.
       </p>
       <p v-else-if="choisie">
         Soumettre la clôture de la paie de <strong>{{ nomMois(choisie.mois) }}</strong> à votre
