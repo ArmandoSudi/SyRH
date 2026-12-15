@@ -218,7 +218,7 @@ onMounted(load)
             <tr v-for="m in version.montants" :key="m.grade">
               <th scope="row">
                 <span class="sy-num">{{ m.grade_code }}</span>
-                <span class="sy-muted petit"> {{ m.grade_nom }}</span>
+                <span class="sy-muted petit nom-grade">{{ m.grade_nom }}</span>
               </th>
               <td class="sy-num montant">{{ usd(m.montant) }}</td>
             </tr>
@@ -339,6 +339,10 @@ onMounted(load)
   border-bottom: 1px solid var(--sy-border, rgba(0, 0, 0, 0.08));
   text-align: left;
   font-weight: normal;
+}
+
+.nom-grade {
+  margin-left: var(--sy-space-2);
 }
 
 .lignes .montant {

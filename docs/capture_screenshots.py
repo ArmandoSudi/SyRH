@@ -3,7 +3,8 @@
 Needs both dev servers running (backend on 8000, frontend on 5173), the demo data
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
-create_demo_banques, create_demo_parametres, create_demo_agents) and Google Chrome.
+create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes) and
+Google Chrome.
 From the repository root:
 
     uv run --no-project --with playwright python docs/capture_screenshots.py
@@ -131,7 +132,30 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/paie")
     page.locator("[data-test=rubriques] tbody tr", has_text="SAL-BASE").wait_for()
     page.wait_for_load_state("networkidle")
-    tall(page, "100-paie-rubriques")
+    tall(page, "126-paie-rubriques")
+
+    # --- Pay scales (pay scales, roadmap 6.2) ----------------------------------------------
+    page.locator("[data-test=tab-baremes]").click()
+    row = page.locator("[data-test=baremes] tbody tr", has_text="SAL-BASE")
+    row.locator("[data-test=bareme-voir]").click()
+    page.locator("[data-test=bareme-valeurs]").wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "127-paie-baremes")
+
+    if not only or "128-bareme-nouvelle-version" in only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-baremes]").click()
+        row = page.locator("[data-test=baremes] tbody tr", has_text="SAL-BASE")
+        row.locator("[data-test=bareme-voir]").click()
+        page.locator("[data-test=bareme-nouvelle]").click()
+        page.locator("[data-test=bareme-grades] input").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "128-bareme-nouvelle-version")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
 
     page.goto(f"{BASE}/carriere")
     page.wait_for_load_state("networkidle")

@@ -113,4 +113,16 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-15
 
 ## Findings
 
-Filled in during the work.
+- **A version and its lines are saved at once** (`baremes.enregistrer()`), in one transaction:
+  the grade amounts and IPR brackets are checked together, and a refusal names the grade or the
+  bracket (« Tranche 2 : … ») under the grid it belongs to.
+- **The fixed rules come by migration from 1 January 2015** (CNSS 5 %, union dues 2 %, family
+  allowances 20/30 USD), only for an item that has no version yet. The CNSS employer share, the
+  grade amounts and the IPR brackets stay « À renseigner » until Rémunération enters them.
+- **The demo scales** (`create_demo_baremes`) are fictional: a grid on 1 January 2015, raised by
+  10 % on 1 January 2025 with the new grade of `create_demo_classification`, and the example IPR
+  brackets of the fixed rules (400 USD at 10 %, 800 USD at 12 %, then 15 %).
+- **Screenshot numbers collided**: `100-paie-rubriques` (phase 6.1) shared its number with
+  another picture. The pay screenshots are now 126 to 128, after the last one.
+- **The walkthrough** found the grade code and name run together in the values panel (the
+  template dropped the space between them); a margin now separates them.

@@ -3,16 +3,19 @@
 from datetime import date
 from decimal import Decimal
 from importlib import import_module
+from io import StringIO
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
+from apps.referentiels.models import Grade
 from apps.referentiels.test_classification import categorie, grade
 
 from . import baremes
@@ -394,3 +397,26 @@ class ApiTests(ScaleTestCase):
             self.client.get(f"/admin/paie/bareme/{version_id}/change/").status_code, 200
         )
         self.assertEqual(self.client.get("/admin/paie/bareme/add/").status_code, 403)
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Validation 4.3: the demo scales, twice."""
+
+    def test_refused_without_debug(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            call_command("create_demo_baremes", stdout=StringIO())
+
+    def test_grade_amounts_and_brackets_twice(self):
+        call_command("create_demo_classification", stdout=StringIO())
+        out = StringIO()
+        call_command("create_demo_baremes", stdout=out)
+        self.assertIn("13 créés", out.getvalue())
+        call_command("create_demo_baremes", stdout=out)
+        self.assertIn("0 créés", out.getvalue())
+
+        sal = rubrique("SAL-BASE")
+        directeur = Grade.objects.get(code="DIR")
+        self.assertEqual(valeur_au(sal, D2015, directeur), Decimal("2000"))
+        self.assertEqual(valeur_au(sal, date(2025, 1, 1), directeur), Decimal("2200"))
+        self.assertEqual(len(valeur_au(rubrique("IPR"), D2015)), 3)

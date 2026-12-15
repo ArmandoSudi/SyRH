@@ -104,6 +104,10 @@ specs/              this constitution
   item it computes by its `role` (one open item per role, an exclusion constraint), never by its
   code. The API reuses the reference lists' edition (`EditionMixin`; `ModelPermission` reads the
   view's `MODULE`), and the frontend their edit dialog (`Edition.app`, `Champ.si`).
+  Pay scales (roadmap 6.2): `Bareme`, a version of an item's values from `date_effet` until the
+  next one, with `MontantGrade` and `TrancheIPR` lines; `RubriquePaie.genre_bareme` says which
+  kind an item takes. `apps/paie/baremes.py` saves a version with its lines at once
+  (`enregistrer()`) and is what the pay engine reads (`valeur_au(rubrique, jour, grade)`).
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

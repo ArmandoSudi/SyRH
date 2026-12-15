@@ -148,8 +148,10 @@ in SyRH.
   Dated items with French and English labels, a nature, a fixed calculation mode with its base
   or role, taxable and contributable flags and an order; the ARPTC's sixteen items created by a
   data migration; « Paie › Rubriques », edited by Rémunération.
-- [ ] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
-  `REM-24`, `Q7`, `Q11`).
+- [x] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
+  `REM-24`, `Q7`, `Q11`). Versions per pay item from an effective date: amounts per grade,
+  rates, IPR brackets, family allowance amounts; the fixed rules by migration; « Paie ›
+  Barèmes », entered by Rémunération; `valeur_au()` for the pay engine.
 - [ ] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
 - [ ] **6.4 Base salary and prestation** — the prestation is base salary + transport over 26
   days; each day of unjustified absence deducts (base salary + transport) / 26 (`REM-25`).
