@@ -17,9 +17,9 @@ import { fetchPeriodes } from '@/features/paie/api/periodes'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { nomMois } from '@/shared/utils/dates'
 
-// The month's base salary, seniority bonus, housing, transport and absence deduction, agent by
-// agent, computed at each display (base salary D11 to D13, seniority bonus D9, housing and
-// transport D10). A closed month is not offered: it has no stored figures.
+// The month's base salary, seniority bonus, family allowances, school bonus, housing, transport
+// and absence deduction, agent by agent, computed at each display (base salary D11 to D13,
+// seniority bonus D9, housing and transport D10, family D12). A closed month is not offered: it has no stored figures.
 const mois = ref<string | null>(null)
 const choix = ref<{ value: string; label: string }[]>([])
 const calcul = ref<Calcul | null>(null)
@@ -86,12 +86,17 @@ const visibles = computed<LigneCalcul[]>(() => {
 const TOTAUX = [
   ['salaire_base', 'Salaires de base'],
   ['prime_anciennete', "Primes d'ancienneté"],
+  ['allocations', 'Allocations familiales'],
+  ['prime_scolarite', 'Prime de scolarité'],
   ['total_brut', 'Total brut'],
   ['logement', 'Logement'],
   ['transport', 'Transport payé'],
   ['retenue', 'Retenues pour absence'],
   ['prestation', 'Prestation'],
 ] as const
+const totaux = computed(() =>
+  TOTAUX.filter(([champ]) => champ !== 'prime_scolarite' || calcul.value?.scolarite),
+)
 </script>
 
 <template>
@@ -135,13 +140,13 @@ const TOTAUX = [
 
     <p class="sy-muted note" data-test="calcul-note">
       Calcul du jour, non enregistré : il suit les dossiers, les absences validées et les barèmes.
-      Le total brut réunit le salaire de base et la prime d'ancienneté, avant les retenues ; les
-      autres gains n'y sont pas encore. Le transport n'est pas payé pendant la maladie et la
-      maternité.
+      Le total brut réunit le salaire de base, la prime d'ancienneté, les allocations familiales et
+      la prime de scolarité, avant les retenues ; les heures supplémentaires et les intérims n'y
+      sont pas encore. Le transport n'est pas payé pendant la maladie et la maternité.
     </p>
 
     <dl v-if="calcul" class="totaux" data-test="calcul-totaux">
-      <div v-for="[champ, libelle] in TOTAUX" :key="champ">
+      <div v-for="[champ, libelle] in totaux" :key="champ">
         <dt class="sy-muted">{{ libelle }}</dt>
         <dd class="sy-num" :data-test="`total-${champ}`">{{ montant(calcul.total[champ]) }} USD</dd>
       </div>
@@ -172,11 +177,11 @@ const TOTAUX = [
       <Column header="Agent">
         <template #body="{ data }">
           <div>{{ data.agent_nom }}</div>
-          <div class="sy-muted sy-num petit">{{ data.matricule }}</div>
+          <div class="sy-muted petit">
+            <span class="sy-num">{{ data.matricule }}</span> ·
+            <span data-test="calcul-grade">{{ data.grade ?? 'sans grade' }}</span>
+          </div>
         </template>
-      </Column>
-      <Column header="Grade">
-        <template #body="{ data }">{{ data.grade ?? '—' }}</template>
       </Column>
       <Column header="Jours dus" class="droite">
         <template #body="{ data }">
@@ -197,6 +202,18 @@ const TOTAUX = [
       <Column header="Prime d'ancienneté" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ montant(data.prime_anciennete) }}</span>
+        </template>
+      </Column>
+      <Column header="Famille" class="droite">
+        <template #body="{ data }">
+          <span class="sy-num">{{ montant(data.allocations) }}</span>
+          <div
+            v-if="Number(data.prime_scolarite)"
+            class="sy-muted petit"
+            data-test="calcul-scolarite"
+          >
+            + {{ montant(data.prime_scolarite) }} scolarité
+          </div>
         </template>
       </Column>
       <Column header="Total brut" class="droite">

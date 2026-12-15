@@ -99,9 +99,10 @@ class Periode:
     transport_mensuel: Decimal
     logement_mensuel: Decimal
     anciennete_annuelle: Decimal  # per completed year; zero without one (bonus D8)
-    famille_mensuelle: Decimal  # the whole family's; zero without a dependant (family D11)
+    tarif_famille: Allocations  # per child and for the wife; zeros without a dependant
     annees: int
     base: int
+    famille: Famille
     jours_service: int = 0
     jours_dus: int = 0
     jours_absence: int = 0  # unpaid
@@ -140,6 +141,10 @@ class Periode:
     @property
     def prime_anciennete(self) -> Decimal:
         return self.part(self.anciennete_annuelle * self.annees, self.jours_dus)
+
+    @property
+    def famille_mensuelle(self) -> Decimal:
+        return self.famille.mensuel(self.tarif_famille)
 
     @property
     def allocations(self) -> Decimal:
@@ -324,7 +329,7 @@ def _decouper(
             allocations, manque = montants.allocations(jour)
             if manque:
                 manques.setdefault((RoleRubrique.ALLOCATIONS_FAMILIALES,), manque)
-        valeurs.append(allocations and famille.mensuel(allocations))
+        valeurs.append(allocations)
         if None in valeurs:
             continue
         courante = periodes[-1] if periodes else None
@@ -333,9 +338,9 @@ def _decouper(
             courante.transport_mensuel,
             courante.logement_mensuel,
             courante.anciennete_annuelle,
-            courante.famille_mensuelle,
+            courante.tarif_famille,
         ]:
-            courante = Periode(jour, jour, [], *valeurs, annees, base)
+            courante = Periode(jour, jour, [], *valeurs, annees, base, famille)
             periodes.append(courante)
         if grade not in courante.grades:
             courante.grades.append(grade)

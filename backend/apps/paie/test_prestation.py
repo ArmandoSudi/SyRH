@@ -989,6 +989,7 @@ class ApiTests(Base):
         # Eight completed years, then less than one.
         agent = self.engager(debut=date(2018, 11, 1))
         autre = self.engager(self.eb, debut=date(2026, 6, 1))
+        self.famille(agent)
         self.absent(agent, date(2026, 11, 3), date(2026, 11, 5))
         self.maladie.effet_paie = "retenue_salaire"  # as the type « Maladie »
         self.maladie.save()
@@ -999,8 +1000,9 @@ class ApiTests(Base):
         self.assertEqual(lignes[agent.pk], {
             "agent": agent.pk, "matricule": agent.matricule, "agent_nom": "Paye", "grade": "GA",
             "jours_dus": 26, "jours_absence": 3, "jours_sans_transport": 1,
-            "salaire_base": "780.00", "prime_anciennete": "52.00", "total_brut": "832.00",
-            "logement": "260.00", "transport": "125.00", "transport_retenu": "5.00",
+            "salaire_base": "780.00", "prime_anciennete": "52.00", "allocations": "70.00",
+            "prime_scolarite": "0.00", "total_brut": "902.00", "logement": "260.00",
+            "transport": "125.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "800.00", "problemes": [],
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
@@ -1009,7 +1011,8 @@ class ApiTests(Base):
         self.assertEqual((corps["mois"], corps["etat"], corps["problemes"]),
                          ("2026-11", "ouverte", len(lignes) - 2))  # fmt: skip
         self.assertEqual(corps["total"], {
-            "salaire_base": "1780.00", "prime_anciennete": "52.00", "total_brut": "1832.00",
+            "salaire_base": "1780.00", "prime_anciennete": "52.00", "allocations": "70.00",
+            "prime_scolarite": "0.00", "total_brut": "1902.00",
             "logement": "560.00", "transport": "225.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "1900.00",
         })  # fmt: skip
@@ -1022,9 +1025,11 @@ class ApiTests(Base):
         self.assertEqual(detail["periodes"], [{
             "du": "2026-11-02", "au": "2026-11-30", "grades": ["GA"],
             "salaire_mensuel": "780.00", "anciennete_annuelle": "6.50",
+            "montant_enfant": "20.00", "montant_epouse": "30.00", "famille_mensuelle": "70.00",
             "logement_mensuel": "260.00", "transport_mensuel": "130.00", "jours_service": 25,
             "jours_dus": 26, "jours_absence": 3, "jours_sans_transport": 1,
-            "salaire_base": "780.00", "prime_anciennete": "52.00", "logement": "260.00",
+            "salaire_base": "780.00", "prime_anciennete": "52.00", "allocations": "70.00",
+            "logement": "260.00",
             "transport": "125.00", "transport_retenu": "5.00", "retenue": "105.00",
         }])  # fmt: skip
         self.assertEqual(
@@ -1032,6 +1037,34 @@ class ApiTests(Base):
             [("Absence injustifiée", "2026-11-03", 3, "Non rémunérée"),
              ("Maladie", "2026-11-09", 1, "Transport non versé")],
         )  # fmt: skip
+
+    def test_the_family_and_the_school_bonus(self):
+        """Family S1: how many dependants, never their names."""
+        agent = self.famille(self.engager(debut=date(2026, 6, 1)), enfants=7, epouse=False)
+        self.engager(debut=date(2026, 6, 1))
+        self.bareme("SCO", a="120", b="200")
+        if not Parametre.objects.filter(cle=Cle.ENFANTS_MAX).exists():
+            Parametre.objects.create(cle=Cle.ENFANTS_MAX, valeur=6, date_ouverture=D2015)
+        user = self.compte("Direction RH")
+        corps = self.lire(user).json()
+        self.assertEqual((corps["scolarite"], corps["total"]["prime_scolarite"]), (False, "0.00"))
+        detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
+        self.assertEqual(
+            (detail["famille"], detail["scolarite"]),
+            ({"au": "2026-11-01", "enfants": 7, "epouse": False}, None),
+        )
+        VersementScolarite.objects.create(periode=self.periode)
+        corps = self.lire(user).json()
+        self.assertTrue(corps["scolarite"])
+        self.assertEqual(
+            [corps["total"][champ] for champ in ("allocations", "prime_scolarite", "total_brut")],
+            ["140.00", "720.00", "2420.00"],
+        )
+        reponse = self.lire(user, f"{agent.pk}/?mois=2026-11")
+        self.assertEqual(
+            reponse.json()["scolarite"], {"enfants": 6, "montant": "120.00", "grade": "GA"}
+        )
+        self.assertNotIn("Enfant", reponse.content.decode())
 
     def test_the_months_refused(self):
         user = self.compte("Rémunération")
