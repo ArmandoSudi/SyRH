@@ -3,7 +3,7 @@ from django.contrib import admin
 from apps.core.admin import BaseModelAdmin
 from apps.referentiels.admin import OuvertFilter
 
-from .models import Bareme, MontantGrade, RubriquePaie, TrancheIPR
+from .models import Bareme, CloturePaie, MontantGrade, PeriodePaie, RubriquePaie, TrancheIPR
 
 
 @admin.register(RubriquePaie)
@@ -39,8 +39,19 @@ class TrancheIPRInline(admin.TabularInline):
     can_delete = False
 
 
+class LectureSeule:
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Bareme)
-class BaremeAdmin(BaseModelAdmin, admin.ModelAdmin):
+class BaremeAdmin(LectureSeule, BaseModelAdmin, admin.ModelAdmin):
     """Pay scale versions, read here: they are entered in SyRH, « Paie › Barèmes », so that a
     version and its lines are checked and saved together (pay scales D10)."""
 
@@ -50,11 +61,20 @@ class BaremeAdmin(BaseModelAdmin, admin.ModelAdmin):
     readonly_fields = fields
     inlines = [MontantGradeInline, TrancheIPRInline]
 
-    def has_add_permission(self, request):
-        return False
 
-    def has_change_permission(self, request, obj=None):
-        return False
+class CloturePaieInline(LectureSeule, admin.TabularInline):
+    model = CloturePaie
+    fields = ["operation", "remplace"]
+    readonly_fields = fields
+    extra = 0
 
-    def has_delete_permission(self, request, obj=None):
-        return False
+
+@admin.register(PeriodePaie)
+class PeriodePaieAdmin(LectureSeule, BaseModelAdmin, admin.ModelAdmin):
+    """The months of pay, read here: « Paie › Périodes » opens and starts them, and the circuit
+    closes them (pay period D10)."""
+
+    list_display = ["mois", "etat", "demarree_le"]
+    fields = ["mois", "etat", "demarree_le"]
+    readonly_fields = fields
+    inlines = [CloturePaieInline]

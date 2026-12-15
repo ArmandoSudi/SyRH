@@ -4,9 +4,12 @@ from rest_framework import serializers
 from apps.core.models import BASE_FIELDS
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.edition import ModelRulesSerializerMixin
+from apps.validations.models import StatutOperation
+from apps.validations.serializers import DecisionSerializer, nom_utilisateur
 
 from .baremes import version_au
-from .models import Bareme, MontantGrade, RubriquePaie, TrancheIPR
+from .models import Bareme, EtatPeriode, MontantGrade, PeriodePaie, RubriquePaie, TrancheIPR
+from .periodes import blocage, blocage_demarrage
 
 
 class MontantGradeSerializer(serializers.ModelSerializer):
@@ -60,3 +63,76 @@ class RubriquePaieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
             return None
         version = version_au(rubrique, timezone.localdate())
         return BaremeSerializer(version).data if version else None
+
+
+class PeriodePaieSerializer(BaseModelSerializer):
+    """A month of pay, its state and its closing (pay period D2, D10). `blocage_demarrage` and
+    `blocage_cloture` say why it cannot start or be submitted now, "" when it can; the view puts
+    the month before each one in the context (`precedentes`)."""
+
+    mois = serializers.SerializerMethodField()
+    etat = serializers.CharField(read_only=True)
+    etat_libelle = serializers.SerializerMethodField()
+    demarree_par = serializers.SerializerMethodField()
+    cloture = serializers.SerializerMethodField()
+    cloturee_le = serializers.SerializerMethodField()
+    blocage_demarrage = serializers.SerializerMethodField()
+    blocage_cloture = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PeriodePaie
+        fields = [
+            "id", "mois", "etat", "etat_libelle", "demarree_le", "demarree_par", "cloture",
+            "cloturee_le", "blocage_demarrage", "blocage_cloture", *BASE_FIELDS,
+        ]  # fmt: skip
+        read_only_fields = fields
+
+    def get_mois(self, periode) -> str:
+        return periode.mois.strftime("%Y-%m")
+
+    def get_etat_libelle(self, periode) -> str:
+        return EtatPeriode(periode.etat).label
+
+    def get_demarree_par(self, periode) -> str | None:
+        # Starting is the only change a period takes, so its last author started it.
+        return nom_utilisateur(periode.modifie_par) if periode.demarree_le else None
+
+    def get_cloture(self, periode) -> dict | None:
+        cloture = periode.cloture
+        if cloture is None:
+            return None
+        operation = cloture.operation
+        return {
+            "statut": operation.statut,
+            "statut_libelle": operation.get_statut_display(),
+            "auteur": nom_utilisateur(operation.auteur),
+            "date_soumission": operation.date_soumission,
+        }
+
+    def get_cloturee_le(self, periode):
+        """The day of the decision that closed the month."""
+        cloture = periode.cloture
+        if cloture is None or cloture.operation.statut != StatutOperation.VALIDEE:
+            return None
+        return max(d.date_creation for d in cloture.operation.decisions.all())
+
+    def get_blocage_demarrage(self, periode) -> str:
+        return blocage_demarrage(periode, self.context["precedentes"].get(periode.pk))
+
+    def get_blocage_cloture(self, periode) -> str:
+        return blocage(periode)
+
+
+class PeriodePaieDetailSerializer(PeriodePaieSerializer):
+    """With every decision of the circuit, the rejected submissions' included (D6, D10)."""
+
+    decisions = serializers.SerializerMethodField()
+
+    class Meta(PeriodePaieSerializer.Meta):
+        fields = [*PeriodePaieSerializer.Meta.fields, "decisions"]
+        read_only_fields = fields
+
+    def get_decisions(self, periode) -> list[dict]:
+        decisions = [d for c in periode.clotures.all() for d in c.operation.decisions.all()]
+        decisions.sort(key=lambda d: (d.date_creation, d.pk))
+        return DecisionSerializer(decisions, many=True).data

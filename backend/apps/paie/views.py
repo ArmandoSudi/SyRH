@@ -4,15 +4,23 @@ date, close)."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.accounts.roles import module_permission
+from apps.agents.conge_views import PlanningSerializer
 from apps.core.mixins import request_author
 from apps.referentiels.edition import EditionMixin, ModelPermission, as_drf_errors
 from apps.referentiels.views import PeriodeMixin
 
-from . import baremes
-from .models import Bareme, NatureRubrique, RubriquePaie
-from .serializers import BaremeSerializer, RubriquePaieSerializer
+from . import baremes, periodes
+from .models import Bareme, NatureRubrique, PeriodePaie, RubriquePaie
+from .serializers import (
+    BaremeSerializer,
+    PeriodePaieDetailSerializer,
+    PeriodePaieSerializer,
+    RubriquePaieSerializer,
+)
 
 
 class FiltreNature(serializers.Serializer):
@@ -89,3 +97,70 @@ class BaremeViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
         bareme = self.get_object()
         version = self.enregistrer(bareme.rubrique, bareme)
         return Response(self.get_serializer(version).data)
+
+
+class MoisSerializer(PlanningSerializer):
+    mois = serializers.CharField(error_messages={"required": "Indiquez le mois."})
+    unite = None
+
+
+class PeriodePermission(ModelPermission):
+    """Opening needs add, starting change, submitting its own right (pay period D12)."""
+
+    message = "Vous ne pouvez pas modifier les périodes de paie."
+    ACTIONS = {"demarrer": "paie.change_periodepaie", "soumettre": "paie.soumettre_cloture"}
+
+    def has_permission(self, request, view):
+        droit = self.ACTIONS.get(view.action)
+        if droit is None:
+            return super().has_permission(request, view)
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        return user.has_perm(module_permission("paie")) and user.has_perm(droit)
+
+
+class PeriodePaieViewSet(viewsets.ReadOnlyModelViewSet):
+    """The months of pay, newest first (pay period D10). POST opens one; demarrer/ starts its
+    work and soumettre/ sends its closing to the circuit, which alone closes it. Every answer to a
+    write is the month with its decisions."""
+
+    MODULE = "paie"
+    permission_classes = [PeriodePermission]
+    queryset = PeriodePaie.objects.select_related("modifie_par__agent").prefetch_related(
+        "clotures__operation__auteur__agent", "clotures__operation__decisions__cree_par__agent"
+    )
+
+    def get_serializer_class(self):
+        return PeriodePaieSerializer if self.action == "list" else PeriodePaieDetailSerializer
+
+    def get_serializer_context(self):
+        mois = list(PeriodePaie.objects.prefetch_related("clotures__operation").order_by("mois"))
+        precedentes = {p.pk: avant for avant, p in zip(mois, mois[1:], strict=False)}
+        return {**super().get_serializer_context(), "precedentes": precedentes}
+
+    def ecrire(self, faire, *args, code=status.HTTP_200_OK):
+        try:
+            periode = faire(*args, request_author(self.request))
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(as_drf_errors(error)) from error
+        return Response(
+            self.get_serializer(self.get_queryset().get(pk=periode.pk)).data, status=code
+        )
+
+    def create(self, request, *args, **kwargs):
+        data = MoisSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return self.ecrire(
+            periodes.ouvrir, data.validated_data["mois"], code=status.HTTP_201_CREATED
+        )
+
+    @action(detail=True, methods=["post"])
+    def demarrer(self, request, pk=None):
+        return self.ecrire(periodes.demarrer, self.get_object())
+
+    @action(detail=True, methods=["post"])
+    def soumettre(self, request, pk=None):
+        return self.ecrire(
+            lambda periode, auteur: periodes.soumettre(periode, auteur).periode, self.get_object()
+        )

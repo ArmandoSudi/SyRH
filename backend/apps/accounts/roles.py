@@ -176,6 +176,16 @@ RUBRIQUE_PAIE_EDIT_PERMISSIONS = tuple(
     for action in ("view", "add", "change")
 )
 
+# Opening and starting the months of pay and submitting their closing: Rémunération and its chef
+# (pay period D12). Who validates and approves is the circuit's.
+PERIODE_PAIE_PERMISSIONS = (
+    "paie.view_periodepaie",
+    "paie.add_periodepaie",
+    "paie.change_periodepaie",
+    "paie.view_cloturepaie",
+    "paie.soumettre_cloture",
+)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -364,6 +374,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Rémunération": (
         BANQUE_EDIT_PERMISSIONS
         + RUBRIQUE_PAIE_EDIT_PERMISSIONS
+        + PERIODE_PAIE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -372,6 +383,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Rémunération": (
         BANQUE_EDIT_PERMISSIONS
         + RUBRIQUE_PAIE_EDIT_PERMISSIONS
+        + PERIODE_PAIE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS

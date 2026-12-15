@@ -5,9 +5,12 @@ from threading import Barrier, Thread
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.test import TransactionTestCase
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
 from apps.validations import services
@@ -256,3 +259,152 @@ class ConcurrentSubmissionTests(TransactionTestCase):
                 fil.join(timeout=20)
         self.assertCountEqual(resultats, ["soumise", periodes.EN_CIRCUIT])
         self.assertEqual(CloturePaie.objects.count(), 1)
+
+
+class ApiTests(PaieHierarchie):
+    """D10 to D13, P1 to P5."""
+
+    URL = "/api/paie/periodes/"
+
+    def api(self, user=None):
+        client = APIClient()
+        if user is not None:
+            client.force_authenticate(user)
+        return client
+
+    def compte(self, groupe):
+        user = get_user_model().objects.create_user(f"u-{groupe}", password="x")
+        user.groups.set(Group.objects.filter(name=groupe))
+        return user
+
+    def post(self, user, suite="", corps=None):
+        return self.api(user).post(f"{self.URL}{suite}", corps or {}, format="json")
+
+    def test_from_opening_to_closing(self):
+        response = self.post(self.agent_rem, corps={"mois": "2026-11"})
+        self.assertEqual(response.status_code, 201, response.content)
+        corps = response.json()
+        self.assertEqual(
+            (corps["mois"], corps["etat"], corps["cloture"], corps["decisions"]),
+            ("2026-11", "ouverte", None, []),
+        )
+        self.assertEqual(corps["blocage_cloture"], periodes.NON_DEMARREE)
+        pk = corps["id"]
+        corps = self.post(self.agent_rem, f"{pk}/demarrer/").json()
+        self.assertEqual((corps["etat"], corps["demarree_par"]), ("en_cours", "agent_rem"))
+        self.assertEqual(corps["blocage_cloture"], "")
+        corps = self.post(self.agent_rem, f"{pk}/soumettre/").json()
+        self.assertEqual(corps["cloture"]["statut"], "soumise")
+        self.assertEqual(corps["blocage_cloture"], periodes.EN_CIRCUIT)
+
+        boite = self.api(self.chef_rem).get("/api/validations/?boite=a_valider").json()
+        self.assertEqual(
+            [(o["type_operation"], o["mois"], o["agent"]) for o in boite],
+            [("cloture_paie", "2026-11", None)],
+        )
+        operation = f"/api/validations/{boite[0]['id']}/"
+        rejet = self.api(self.chef_rem).post(f"{operation}rejeter/", {"motif": MOTIF})
+        self.assertEqual(rejet.status_code, 200)
+        mienne = self.api(self.agent_rem).get("/api/validations/?boite=mes_saisies").json()[0]
+        self.assertFalse(mienne["peut_soumettre"])
+
+        self.post(self.agent_rem, f"{pk}/soumettre/")
+        derniere = Operation.objects.latest("pk").pk
+        for user in (self.chef_rem, self.directeur):
+            response = self.api(user).post(f"/api/validations/{derniere}/valider/")
+            self.assertEqual(response.status_code, 200, response.content)
+        corps = self.api(self.directeur).get(f"{self.URL}{pk}/").json()
+        self.assertEqual(corps["etat"], "cloturee")
+        self.assertIsNotNone(corps["cloturee_le"])
+        self.assertEqual(
+            [(d["resultat"], d["auteur"]) for d in corps["decisions"]],
+            [
+                ("soumise", "agent_rem"),
+                ("rejetee", "chef_rem"),
+                ("soumise", "agent_rem"),
+                ("validee", "chef_rem"),
+                ("approuvee", "directeur"),
+            ],
+        )
+        self.assertEqual(corps["decisions"][1]["motif"], MOTIF)
+
+    def test_the_refusals(self):
+        for mois in ("", "2026-13", "novembre"):
+            self.assertIn("mois", self.post(self.agent_rem, corps={"mois": mois}).json())
+        self.assertEqual(self.post(self.agent_rem).json(), {"mois": ["Indiquez le mois."]})
+        periode = self.en_cours()
+        response = self.post(self.agent_rem, corps={"mois": "2026-11"})
+        self.assertEqual((response.status_code, response.json()), (400, {"mois": [PERIODE_EXISTE]}))
+        response = self.post(self.agent_rem, f"{periode.pk}/demarrer/")
+        self.assertEqual(response.json(), {"non_field_errors": [periodes.DEJA_DEMARREE]})
+        sans_agent = self.compte("Rémunération")
+        response = self.post(sans_agent, f"{periode.pk}/soumettre/")
+        self.assertEqual(response.status_code, 400)
+        self.assertIsNone(self.lire(periode).cloture)  # the whole submission is undone
+
+    def test_the_list_says_what_blocks_each_month(self):
+        self.en_cours(NOV)
+        periodes.ouvrir(DEC, self.agent_rem)
+        decembre, novembre = self.api(self.directeur).get(self.URL).json()
+        self.assertIn("de novembre 2026", decembre["blocage_demarrage"])
+        self.assertEqual(novembre["blocage_demarrage"], periodes.DEJA_DEMARREE)
+        self.assertNotIn("decisions", novembre)
+
+    def test_the_list_takes_no_query_per_month(self):
+        client = self.api(self.directeur)
+        self.clore(self.en_cours(NOV))
+        client.get(self.URL)
+        with CaptureQueriesContext(connection) as une:
+            client.get(self.URL)
+        self.clore(self.en_cours(DEC))
+        with CaptureQueriesContext(connection) as deux:
+            client.get(self.URL)
+        self.assertEqual(len(une), len(deux))
+
+    def test_who_reads_and_writes(self):
+        periode = self.en_cours()
+        detail = f"{periode.pk}/"
+        for groupe in ("Direction RH", "Administrateur système", "Auditeur", "Social",
+                       "Gestion de carrière"):  # fmt: skip
+            user = self.compte(groupe)
+            lecture = 200 if groupe == "Direction RH" else 403
+            for url in (self.URL, f"{self.URL}{detail}"):
+                self.assertEqual(self.api(user).get(url).status_code, lecture, groupe)
+            for suite in ("", f"{detail}demarrer/", f"{detail}soumettre/"):
+                response = self.post(user, suite, {"mois": "2026-12"})
+                self.assertEqual(response.status_code, 403, (groupe, suite))
+        self.assertEqual(self.api().get(self.URL).status_code, 401)
+        self.assertEqual(self.post(None, f"{detail}soumettre/").status_code, 401)
+        self.assertEqual(self.post(self.chef_rem, corps={"mois": "2026-12"}).status_code, 201)
+        for methode in ("patch", "delete"):
+            response = getattr(self.api(self.agent_rem), methode)(f"{self.URL}{detail}")
+            self.assertIn(response.status_code, (403, 405))
+
+    def test_the_operation_gives_the_month_only(self):
+        operation = periodes.soumettre(self.en_cours(), self.agent_rem).operation
+        lecteur = self.api(self.attache)  # Gestion de carrière, without Paie
+        corps = lecteur.get(f"/api/validations/{operation.pk}/").json()
+        self.assertEqual(corps["mois"], "2026-11")
+        self.assertFalse([cle for cle in corps if "paie" in cle or "cloture" in cle])
+
+    def test_each_step_is_audited_with_its_author(self):
+        periode = self.en_cours()
+        cloture = periodes.soumettre(periode, self.agent_rem)
+        entrees = EntreeAudit.objects.filter(module="paie", auteur=self.agent_rem)
+        self.assertEqual(
+            list(entrees.order_by("pk").values_list("action", "objet_libelle")),
+            [
+                ("creation", "Paie 11/2026"),
+                ("modification", "Paie 11/2026"),
+                ("creation", str(cloture)),
+            ],
+        )
+
+    def test_the_admin_pages_only_read(self):
+        periode = self.clore(self.en_cours())
+        admin = get_user_model().objects.create_superuser("root", password="x")
+        self.client.force_login(admin)
+        base = "/admin/paie/periodepaie/"
+        pages = {"": 200, f"{periode.pk}/change/": 200, "add/": 403, f"{periode.pk}/delete/": 403}
+        for page, attendu in pages.items():
+            self.assertEqual(self.client.get(base + page).status_code, attendu, page)

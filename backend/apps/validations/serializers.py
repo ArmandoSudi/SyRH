@@ -69,7 +69,11 @@ class OperationSerializer(serializers.ModelSerializer):
         return {"id": agent.pk, "matricule": agent.matricule, "nom": nom_agent(agent)}
 
     def get_mois(self, operation) -> str | None:
-        """The month of an absence statement, which has no agent (days of absence for pay D8)."""
+        """The month of a statement or of a pay closing, which have no agent (days of absence for
+        pay D8, pay period D13)."""
+        cloture = getattr(operation, "cloture_paie", None)
+        if cloture is not None:
+            return cloture.periode.mois.strftime("%Y-%m")
         releve = getattr(operation, "releve_absences", None) or getattr(
             operation, "releve_journaliers", None
         )

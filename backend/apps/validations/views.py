@@ -30,7 +30,7 @@ from .serializers import (
 
 LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "stage__stagiaire",
          "changement_stage__stage__stagiaire", "engagement_journalier__journalier",
-         "changement_engagement__engagement__journalier")  # fmt: skip
+         "changement_engagement__engagement__journalier", "cloture_paie__periode")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
