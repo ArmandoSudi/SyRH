@@ -1,8 +1,9 @@
-"""Base salary, transport, absence deduction, seniority bonus and housing. See
-specs/2026-12-15-base-salary, 2026-12-15-seniority-bonus and 2026-12-15-housing-transport.
+"""Base salary, transport, absence deduction, seniority bonus, housing and family allowances. See
+specs/2026-12-15-base-salary, 2026-12-15-seniority-bonus, 2026-12-15-housing-transport and
+2026-12-15-family-allowances.
 
-The expected amounts of CasTests, AncienneteTests and LogementTransportTests are the hand-worked
-ones of validation.md, written as they are there and never computed here."""
+The expected amounts of CasTests, AncienneteTests, LogementTransportTests and FamilleTests are the
+hand-worked ones of validation.md, written as they are there and never computed here."""
 
 from datetime import date, timedelta
 from decimal import Decimal
@@ -27,7 +28,10 @@ from apps.agents.models import (
     Absence,
     Agent,
     Classement,
+    Conjoint,
     Contrat,
+    Enfant,
+    FinDependance,
     Reprise,
     Sortie,
     StatutAgent,
@@ -36,8 +40,10 @@ from apps.agents.models import (
 from apps.agents.service import JoursDeService
 from apps.audit.models import EntreeAudit
 from apps.referentiels.models import (
+    Cle,
     JourFerie,
     MotifSortie,
+    Parametre,
     TypeAbsence,
     TypeContrat,
     TypeDocument,
@@ -62,6 +68,11 @@ def rubrique(code) -> RubriquePaie:
     return RubriquePaie.objects.get(code=code)
 
 
+def le(jour):
+    """The day a dependant is entered, whatever the day the tests run."""
+    return patch("apps.agents.models.timezone.localdate", return_value=jour)
+
+
 class Base(Hierarchie):
     """Two grades: A, 780, 130 and housing 260 a month, 6.50 per year of seniority; B, 1 000, 100,
     300 and 10. No public holiday."""
@@ -82,6 +93,8 @@ class Base(Hierarchie):
         cls.bareme("TRA", a="130", b="100")
         cls.bareme("ANC", a="6.50", b="10")
         cls.bareme("LOG", a="260", b="300")
+        if not Parametre.objects.filter(cle=Cle.AGE_LIMITE_ENFANT).exists():
+            Parametre.objects.create(cle=Cle.AGE_LIMITE_ENFANT, valeur=25, date_ouverture=D2015)
         cls.injustifiee = TypeAbsence.objects.create(
             code="TINJ", nom="Absence injustifiée", effet_paie="non_remuneree",
             date_ouverture=D2015,
@@ -132,6 +145,43 @@ class Base(Hierarchie):
             defaults={"nom": "Démission", "type_document": self.dec, "date_ouverture": D2015},
         )
         return Sortie.objects.create(agent=agent, motif=motif, date_sortie=jour, **extra)
+
+    def epouse(self, agent, mariage=date(2020, 5, 2), **extra) -> Conjoint:
+        with le(mariage):
+            return Conjoint.objects.create(
+                agent=agent, nom="Epouse", date_naissance=date(1988, 3, 1), lieu_naissance="K",
+                date_mariage=mariage, **extra,
+            )  # fmt: skip
+
+    def enfant(self, agent, naissance=date(2020, 5, 2), **extra) -> Enfant:
+        type(self).numero += 1
+        with le(naissance):
+            return Enfant.objects.create(
+                agent=agent, nom="Enfant", prenom=f"N{self.numero}", sexe="F",
+                date_naissance=naissance, lieu_naissance="K", **extra,
+            )  # fmt: skip
+
+    def famille(self, agent, enfants=2, epouse=True) -> Agent:
+        """Dependants since 2020: family F of validation.md."""
+        for _ in range(enfants):
+            self.enfant(agent)
+        if epouse:
+            self.epouse(agent)
+        return agent
+
+    def finir(self, dependant, jour, motif, **extra) -> FinDependance:
+        champ = "conjoint" if isinstance(dependant, Conjoint) else "enfant"
+        with le(jour):
+            return FinDependance.objects.create(
+                agent=dependant.agent, motif=motif, date_fin=jour, **{champ: dependant}, **extra
+            )
+
+    def allocations(self, enfant, epouse, jour):
+        return enregistrer(
+            rubrique("ALF"),
+            {"date_effet": jour, "montant_enfant": enfant, "montant_epouse": epouse},
+            None,
+        )
 
     def operation_de(self, agent, type_operation, statut):
         return {"operation": self.operation(self.attache, type_operation, agent, statut=statut)}
@@ -475,6 +525,120 @@ class LogementTransportTests(Base):
         self.assertEqual((p.logement, p.transport, p.prestation), (None,) * 3)
 
 
+class FamilleTests(Base):
+    """Family allowances: F1 to F9, B3 to B5."""
+
+    N1, N2, N16 = date(2026, 11, 1), date(2026, 11, 2), date(2026, 11, 16)
+    F = FinDependance.Motif
+
+    def engager(self, ech=None, debut=date(2026, 6, 1), fin=None) -> Agent:
+        """Less than one year of seniority."""
+        return super().engager(ech, debut, fin)
+
+    def verifier(self, agent, mois, dus, enfants, epouse, allocations, brut):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual((p.jours_dus, p.famille.enfants, p.famille.epouse), (dus, enfants, epouse))
+        self.assertEqual((str(p.allocations), str(p.total_brut)), (allocations, brut))
+        return p
+
+    def test_f1_a_wife_and_two_children(self):
+        agent = self.famille(self.engager())
+        p = self.verifier(agent, NOV, 26, 2, True, "70.00", "850.00")
+        self.assertEqual(str(p.prestation), "910.00")
+
+    def test_f2_f3_a_birth_counts_from_the_first_of_a_month(self):
+        agent = self.famille(self.engager())
+        self.enfant(agent, self.N2)
+        self.verifier(agent, NOV, 26, 2, True, "70.00", "850.00")
+        self.verifier(agent, DEC, 26, 3, True, "90.00", "870.00")
+        autre = self.famille(self.engager())
+        self.enfant(autre, self.N1)
+        self.verifier(autre, NOV, 26, 3, True, "90.00", "870.00")
+
+    def test_f4_f5_a_divorce(self):
+        agent, autre = (self.famille(self.engager()) for _ in range(2))
+        self.finir(agent.conjoints.get(), self.N1, self.F.DIVORCE)
+        self.verifier(agent, NOV, 26, 2, False, "40.00", "820.00")
+        self.finir(autre.conjoints.get(), self.N2, self.F.DIVORCE)
+        self.verifier(autre, NOV, 26, 2, True, "70.00", "850.00")
+        self.verifier(autre, DEC, 26, 2, False, "40.00", "820.00")
+
+    def test_f6_the_age_limit(self):
+        agent = self.engager()
+        for jour in (1, 2):
+            self.enfant(agent, date(2001, 11, jour))
+        self.verifier(agent, NOV, 26, 1, False, "20.00", "800.00")
+        self.verifier(agent, DEC, 26, 0, False, "0.00", "780.00")
+
+    def test_f7_hired_in_the_month(self):
+        agent = self.famille(self.engager(debut=date(2027, 2, 15)))
+        self.enfant(agent, date(2027, 2, 10))
+        p = self.verifier(agent, FEV, 14, 3, True, "48.46", "468.46")
+        self.assertEqual(p.famille.au, date(2027, 2, 15))
+
+    def test_f8_gone_in_the_month(self):
+        agent = self.famille(self.engager())
+        self.sortir(agent, date(2026, 11, 10))
+        self.verifier(agent, NOV, 9, 2, True, "24.23", "294.23")
+
+    def test_f9_a_new_scale_splits_for_a_family_only(self):
+        agent, seul = self.famille(self.engager()), self.engager()
+        self.allocations("40", "60", self.N16)
+        p = self.verifier(agent, NOV, 26, 2, True, "107.69", "887.69")
+        self.assertEqual([str(x.allocations) for x in p.periodes], ["32.31", "75.38"])
+        self.assertEqual(len(self.un(seul).periodes), 1)
+
+    def test_the_family_is_that_of_the_agent(self):
+        """B3: what is not validated changes nothing."""
+        agent = self.engager()
+        fille, fils, parti = (self.enfant(agent) for _ in range(3))
+        self.epouse(agent)
+
+        def en_attente(type_operation):
+            return self.operation_de(agent, type_operation, S.SOUMISE)
+
+        self.enfant(agent, **en_attente(TypeOperation.NAISSANCE))
+        self.finir(fille, NOV, self.F.DECES, **en_attente(TypeOperation.FIN_DEPENDANCE))
+        self.finir(fils, date(2026, 10, 3), self.F.MARIAGE_ENFANT)
+        self.finir(parti, date(2026, 11, 3), self.F.DECES)
+        marie = self.engager()
+        self.epouse(marie, **self.operation_de(marie, TypeOperation.MARIAGE, S.SOUMISE))
+        for qui, mois in ((agent, NOV), (agent, DEC), (marie, NOV)):
+            famille, relu = self.un(qui, mois).famille, Agent.objects.get(pk=qui.pk)
+            self.assertEqual(famille.enfants, len(relu.enfants_a_charge(mois)))
+            self.assertEqual(famille.epouse, relu.conjoint_a_charge(mois) is not None)
+        self.verifier(agent, NOV, 26, 2, True, "70.00", "850.00")
+        self.verifier(agent, DEC, 26, 1, True, "50.00", "830.00")
+        self.verifier(marie, NOV, 26, 0, False, "0.00", "780.00")
+
+    def test_no_absence_reduces_them(self):
+        """B4."""
+        agent = self.famille(self.engager())
+        self.absent(agent, NOV, date(2026, 11, 14))
+        self.absent(agent, self.N16, date(2026, 11, 30), self.maladie)
+        self.verifier(agent, NOV, 26, 2, True, "70.00", "850.00")
+
+    def test_a_missing_scale_stops_a_family_only(self):
+        """B5."""
+        agent, seul = self.famille(self.engager()), self.engager()
+        item = rubrique("ALF")
+        item.baremes.all()._raw_delete("default")
+        p = self.un(agent)
+        self.assertEqual(p.problemes, ["Pas de montant « Allocations familiales » au 02/11/2026."])
+        self.assertEqual((p.allocations, p.total_brut), (None, None))
+        self.allocations("0", "0", D2015)
+        self.verifier(agent, NOV, 26, 2, True, "0.00", "780.00")
+        item.date_fermeture = NOV
+        item.save()
+        self.assertEqual(
+            self.un(agent).problemes,
+            ["Aucune rubrique ouverte ne tient le rôle « Allocations familiales »"
+             " au 02/11/2026."],
+        )  # fmt: skip
+        self.verifier(seul, NOV, 26, 0, False, "0.00", "780.00")
+
+
 class ServiceTests(Base):
     """B1, B2: the same rule as Agent.statut_au()."""
 
@@ -655,10 +819,12 @@ class RequetesTests(Base):
                 calculer(NOV)
             return len(requetes)
 
-        self.absent(self.engager(), date(2026, 11, 3))
+        self.absent(self.famille(self.engager()), date(2026, 11, 3))
         avant = compte()
         for _ in range(18):
-            self.absent(self.engager(self.eb), date(2026, 11, 3))
+            agent = self.famille(self.engager(self.eb))
+            self.absent(agent, date(2026, 11, 3))
+            self.finir(agent.conjoints.get(), date(2026, 10, 5), FinDependance.Motif.DECES)
         self.assertEqual(compte(), avant)
 
 
