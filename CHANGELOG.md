@@ -11,7 +11,14 @@ the work is merged.
   them (roadmap 6.2). Run `migrate`: it creates CNSS 5 %, union dues 2 % and family allowances
   20/30 USD from 1 January 2015.
 - `create_demo_baremes` loads fictional grade amounts and the example IPR brackets.
-<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 -->
+- Pay period: « Paie › Périodes », now the first tab of Paie. Rémunération opens the months in
+  order, starts the work once the month before is closed, and submits the closing; its chef
+  validates it and the Direction RH approves it. A closed month never changes nor reopens (roadmap
+  6.3). Run `migrate`.
+- `create_demo_periodes` loads two closed months and one in progress; run `create_demo_agents`
+  first, which links the demo accounts of Rémunération to agents.
+- « Mes saisies »: a rejected monthly statement is no longer tagged « Incomplet ».
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 -->
 
 ## 2026-12-14
 
