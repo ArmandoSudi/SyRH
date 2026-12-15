@@ -49,6 +49,7 @@ export const BASES: Choix = [
 
 export const ROLES: Choix = [
   { value: 'salaire_base', label: 'Salaire de base' },
+  { value: 'transport', label: 'Transport' },
   { value: 'anciennete', label: "Prime d'ancienneté" },
   { value: 'allocations_familiales', label: 'Allocations familiales' },
   { value: 'prime_scolarite', label: 'Prime de scolarité' },
