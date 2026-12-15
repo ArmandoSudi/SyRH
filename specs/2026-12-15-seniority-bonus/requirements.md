@@ -91,4 +91,14 @@ One question, `Q47`, that does not block the phase:
 
 ## Findings
 
-Filled in during the work.
+- **No migration**: the item ANC, its role and its scale were in place since 6.1 and 6.2.
+- **The seniority scale is now needed.** Until Rémunération enters it, every agent with a completed
+  year is « À compléter », their base salary included (D8).
+- **One prefetch for seniority.** `durees.avec_anciennete()` loads what `anciennete_au()` reads, for
+  the pay and for the annual leave, which had its own copy.
+- **A cut can move a cent.** Each part of a month is rounded (D5), so a new seniority scale in the
+  middle of a month can move that month's base salary by one cent, as a new transport scale already
+  could (6.4 D7).
+- **Eleven columns** overflowed a 1280-pixel screen by 146 pixels; tighter cells hold them all.
+- **Demo agents.** `create_demo_calcul` adds a fourth one, whose anniversary falls on the 20th of the
+  current month; the hire, the exit and the promotion of 6.4 cover the other cases.

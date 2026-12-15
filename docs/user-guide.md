@@ -1946,9 +1946,15 @@ not store the computed pay yet, so closing a month does not check any amount.
 ### The month's calculation (Calcul)
 
 The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
-service is due: the base salary, the transport, the deduction for unjustified absence and the
-**prestation**, which is the first two less the third. It opens on the month in progress.
-Rémunération, its Chef de service and the Direction RH read it.
+service is due: the base salary, the seniority bonus, the transport and the deduction for
+unjustified absence. It opens on the month in progress. Rémunération, its Chef de service and the
+Direction RH read it.
+
+Two sums are shown:
+
+- **Total brut**: base salary + seniority bonus, before any deduction. Transport is a statutory
+  benefit and is not in it. The other gains (overtime, family allowances...) are not in it yet.
+- **Prestation**: base salary + transport − deduction for absence, without the bonus.
 
 ![The calculation of a month](./screenshots/131-paie-calcul.png)
 
@@ -1965,14 +1971,24 @@ from Monday to Saturday, without public holidays.
 - When the agent's grade or a scale changes during the month, each part of the month is paid at its
   own amounts.
 
-**Voir** shows how an agent's figures are reached: the parts of the month, the monthly amounts, the
-days and the absences.
+**The seniority bonus (Prime d'ancienneté)**, also called the prime d'annuité, is paid every month:
+the amount per year of the agent's grade × their completed years of seniority.
+
+- The years are read on the 1st of the month. An anniversary on the 1st counts that month; on any
+  later day, it counts from the next month. Below one year there is no bonus.
+- It follows the days due, like the base salary, when the agent is hired, leaves, is suspended or
+  changes grade in the month.
+- Absences, sickness and maternity do not reduce it.
+
+**Voir** shows how an agent's figures are reached: the years of seniority, the parts of the month,
+the monthly amounts, the days and the absences.
 
 ![An agent promoted in the month, with two days of absence](./screenshots/132-paie-calcul-agent.png)
 
 In this example, Lukusa is an AT1 until 15 December, then an ATP. The AT1 base salary is 990 USD:
 990 / 26 × 13 days = 495.00. The ATP one is 1 210 USD: 1 210 / 26 × 13 days = 605.00. Two days of
-absence as an AT1 deduct (990 + 150) / 26 × 2 = 87.69.
+absence as an AT1 deduct (990 + 150) / 26 × 2 = 87.69. Lukusa has 7 completed years and both grades
+give 10 USD a year: the bonus is 10 × 7 = 70.00, half of it in each part of the month.
 
 **Agents to complete.** An agent whose grade is not recorded, or whose grade has no amount in the
 scales, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list

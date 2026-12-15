@@ -306,6 +306,17 @@ const TOTAUX = [
   overflow-x: auto;
 }
 
+/* Eleven columns: tighter cells keep them all on a laptop screen. */
+.calcul :deep(.p-datatable-thead > tr > th),
+.calcul :deep(.p-datatable-tbody > tr > td) {
+  padding-inline: var(--sy-space-2);
+}
+
+.calcul :deep(.p-datatable-tbody > tr > td),
+.calcul :deep(.p-datatable-column-title) {
+  font-size: 0.9rem;
+}
+
 .calcul :deep(.droite) {
   text-align: right;
 }
