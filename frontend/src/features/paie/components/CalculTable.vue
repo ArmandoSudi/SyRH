@@ -17,8 +17,9 @@ import { fetchPeriodes } from '@/features/paie/api/periodes'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { nomMois } from '@/shared/utils/dates'
 
-// The month's base salary, seniority bonus, transport and absence deduction, agent by agent,
-// computed at each display (base salary D11 to D13, seniority bonus D9). A closed month is not offered: it has no stored figures.
+// The month's base salary, seniority bonus, housing, transport and absence deduction, agent by
+// agent, computed at each display (base salary D11 to D13, seniority bonus D9, housing and
+// transport D10). A closed month is not offered: it has no stored figures.
 const mois = ref<string | null>(null)
 const choix = ref<{ value: string; label: string }[]>([])
 const calcul = ref<Calcul | null>(null)
@@ -86,7 +87,8 @@ const TOTAUX = [
   ['salaire_base', 'Salaires de base'],
   ['prime_anciennete', "Primes d'ancienneté"],
   ['total_brut', 'Total brut'],
-  ['transport', 'Transport'],
+  ['logement', 'Logement'],
+  ['transport', 'Transport payé'],
   ['retenue', 'Retenues pour absence'],
   ['prestation', 'Prestation'],
 ] as const
@@ -134,10 +136,8 @@ const TOTAUX = [
     <p class="sy-muted note" data-test="calcul-note">
       Calcul du jour, non enregistré : il suit les dossiers, les absences validées et les barèmes.
       Le total brut réunit le salaire de base et la prime d'ancienneté, avant les retenues ; les
-      autres gains n'y sont pas encore.
-      <template v-if="calcul?.agents.some((li) => li.jours_transport)">
-        Le transport est encore compté en entier pendant la maladie et la maternité.
-      </template>
+      autres gains n'y sont pas encore. Le transport n'est pas payé pendant la maladie et la
+      maternité.
     </p>
 
     <dl v-if="calcul" class="totaux" data-test="calcul-totaux">
@@ -181,13 +181,11 @@ const TOTAUX = [
       <Column header="Jours dus" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ data.jours_dus }}</span>
-        </template>
-      </Column>
-      <Column header="Absence" class="droite">
-        <template #body="{ data }">
-          <span class="sy-num">{{ data.jours_absence || '—' }}</span>
-          <div v-if="data.jours_transport" class="sy-muted petit" data-test="calcul-maladie">
-            + {{ data.jours_transport }} maladie ou maternité
+          <div v-if="data.jours_absence" class="sy-muted petit" data-test="calcul-injustifie">
+            dont {{ data.jours_absence }} injustifié{{ data.jours_absence > 1 ? 's' : '' }}
+          </div>
+          <div v-if="data.jours_sans_transport" class="sy-muted petit" data-test="calcul-maladie">
+            dont {{ data.jours_sans_transport }} maladie ou maternité
           </div>
         </template>
       </Column>
@@ -206,9 +204,21 @@ const TOTAUX = [
           <span class="sy-num">{{ montant(data.total_brut) }}</span>
         </template>
       </Column>
+      <Column header="Logement" class="droite">
+        <template #body="{ data }">
+          <span class="sy-num">{{ montant(data.logement) }}</span>
+        </template>
+      </Column>
       <Column header="Transport" class="droite">
         <template #body="{ data }">
           <span class="sy-num">{{ montant(data.transport) }}</span>
+          <div
+            v-if="Number(data.transport_retenu)"
+            class="sy-muted petit"
+            data-test="calcul-transport-retenu"
+          >
+            {{ montant(data.transport_retenu) }} retenu
+          </div>
         </template>
       </Column>
       <Column header="Retenue" class="droite">

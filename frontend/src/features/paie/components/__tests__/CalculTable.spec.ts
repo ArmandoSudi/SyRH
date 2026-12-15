@@ -45,11 +45,13 @@ const KABEYA: LigneCalcul = {
   grade: 'CB',
   jours_dus: 26,
   jours_absence: 2,
-  jours_transport: 0,
+  jours_sans_transport: 0,
   salaire_base: '1898.46',
   prime_anciennete: '67.08',
   total_brut: '1965.54',
+  logement: '281.54',
   transport: '113.85',
+  transport_retenu: '0.00',
   retenue: '84.62',
   prestation: '1927.69',
   problemes: [],
@@ -64,7 +66,9 @@ const NGOY: LigneCalcul = {
   salaire_base: null,
   prime_anciennete: null,
   total_brut: null,
+  logement: null,
   transport: null,
+  transport_retenu: null,
   retenue: null,
   prestation: null,
   problemes: ['Aucun classement au 01/12/2026.'],
@@ -78,7 +82,9 @@ const CALCUL: Calcul = {
     salaire_base: '1898.46',
     prime_anciennete: '67.08',
     total_brut: '1965.54',
+    logement: '281.54',
     transport: '113.85',
+    transport_retenu: '0.00',
     retenue: '84.62',
     prestation: '1927.69',
   },
@@ -89,13 +95,17 @@ const PERIODE = {
   grades: ['CB'],
   salaire_mensuel: '780.00',
   anciennete_annuelle: '6.50',
+  logement_mensuel: '260.00',
   transport_mensuel: '130.00',
   jours_service: 13,
   jours_dus: 13,
   jours_absence: 2,
+  jours_sans_transport: 0,
   salaire_base: '390.00',
   prime_anciennete: '26.00',
+  logement: '130.00',
   transport: '65.00',
+  transport_retenu: '0.00',
   retenue: '70.00',
 }
 const DETAIL: CalculAgent = {
@@ -238,17 +248,41 @@ describe('CalculTable', () => {
     expect(wrapper.find('[data-test="calcul-prestation"]').exists()).toBe(false)
   })
 
-  it('says that transport is counted in full during sickness', async () => {
+  it('shows the housing, the transport paid and what sickness withholds', async () => {
     let wrapper = await mountTable()
-    expect(texteDe(wrapper, 'calcul-note')).not.toContain('maladie')
+    expect(texteDe(wrapper, 'total-logement')).toBe('281,54 USD')
+    expect(lisible(lignes(wrapper)[0]!)).toContain('281,54')
+    expect(texteDe(wrapper, 'calcul-injustifie')).toBe('dont 2 injustifiés')
+    expect(wrapper.find('[data-test="calcul-transport-retenu"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-maladie"]').exists()).toBe(false)
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    expect(texteDe(wrapper, 'calcul-logement')).toContain('130,00')
+    expect(wrapper.find('[data-test="calcul-sans-transport"]').exists()).toBe(false)
     wrapper.unmount()
+
     vi.mocked(api.fetchCalcul).mockResolvedValue({
       ...CALCUL,
-      agents: [{ ...KABEYA, jours_transport: 5 }],
+      agents: [
+        { ...KABEYA, jours_sans_transport: 5, transport: '105.00', transport_retenu: '25.00' },
+      ],
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      periodes: [
+        { ...PERIODE, jours_sans_transport: 5, transport: '40.00', transport_retenu: '25.00' },
+      ],
     })
     wrapper = await mountTable()
-    expect(texteDe(wrapper, 'calcul-note')).toContain('maladie et la maternité')
-    expect(texteDe(wrapper, 'calcul-maladie')).toBe('+ 5 maladie ou maternité')
+    expect(texteDe(wrapper, 'calcul-note')).not.toContain('en entier')
+    expect(texteDe(wrapper, 'calcul-maladie')).toBe('dont 5 maladie ou maternité')
+    expect(texteDe(wrapper, 'calcul-transport-retenu')).toBe('25,00 retenu')
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    expect(texteDe(wrapper, 'calcul-sans-transport')).toBe(
+      '5 jours de maladie ou maternité : 25,00 retenu',
+    )
+    expect(texteDe(wrapper, 'calcul-periode')).toContain('8 / 26')
   })
 
   it('keeps the last month chosen when an earlier answer comes late', async () => {

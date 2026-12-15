@@ -1,7 +1,8 @@
 """The month's calculation, read only and computed at each call (base salary D11 to D15):
 Rémunération, its chef and the Direction RH. A closed month has no figures here, since none were
 stored for it (D13). The seniority bonus and the gross total follow
-specs/2026-12-15-seniority-bonus (D7, D9)."""
+specs/2026-12-15-seniority-bonus (D7, D9); the housing and the transport withheld,
+specs/2026-12-15-housing-transport (D10, D11)."""
 
 from django.http import Http404
 from rest_framework import serializers
@@ -14,12 +15,13 @@ from apps.referentiels.models import EffetPaie, ParametreManquant
 from apps.validations.serializers import nom_agent
 
 from .models import EtatPeriode, PeriodePaie
-from .prestation import Periode, Prestation, calculer
+from .prestation import SANS_TRANSPORT, Periode, Prestation, calculer
 from .views import MoisSerializer
 
 MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il n'est plus affiché."
 TOTAUX = (
-    "salaire_base", "prime_anciennete", "total_brut", "transport", "retenue", "prestation",
+    "salaire_base", "prime_anciennete", "total_brut", "logement", "transport", "transport_retenu",
+    "retenue", "prestation",
 )  # fmt: skip
 
 
@@ -40,6 +42,11 @@ def _texte(montant) -> str | None:
     return None if montant is None else str(montant)
 
 
+def _effet(effet: str) -> str:
+    """What SyRH applies: sickness withholds the transport only (transport D6, D11)."""
+    return EffetPaie(EffetPaie.TRANSPORT_RETENU if effet in SANS_TRANSPORT else effet).label
+
+
 def _ligne(p: Prestation) -> dict:
     return {
         "agent": p.agent.pk,
@@ -48,11 +55,13 @@ def _ligne(p: Prestation) -> dict:
         "grade": p.grade.code if p.grade else None,
         "jours_dus": p.jours_dus,
         "jours_absence": p.jours_absence,
-        "jours_transport": p.jours_sans_transport,
+        "jours_sans_transport": p.jours_sans_transport,
         "salaire_base": _texte(p.salaire_base),
         "prime_anciennete": _texte(p.prime_anciennete),
         "total_brut": _texte(p.total_brut),
+        "logement": _texte(p.logement),
         "transport": _texte(p.transport),
+        "transport_retenu": _texte(p.transport_retenu),
         "retenue": _texte(p.retenue),
         "prestation": _texte(p.prestation),
         "problemes": p.problemes,
@@ -66,13 +75,17 @@ def _periode(p: Periode) -> dict:
         "grades": [grade.code for grade in p.grades],
         "salaire_mensuel": _texte(p.salaire_mensuel),
         "anciennete_annuelle": _texte(p.anciennete_annuelle),
+        "logement_mensuel": _texte(p.logement_mensuel),
         "transport_mensuel": _texte(p.transport_mensuel),
         "jours_service": p.jours_service,
         "jours_dus": p.jours_dus,
         "jours_absence": p.jours_absence,
+        "jours_sans_transport": p.jours_sans_transport,
         "salaire_base": _texte(p.salaire_base),
         "prime_anciennete": _texte(p.prime_anciennete),
+        "logement": _texte(p.logement),
         "transport": _texte(p.transport),
+        "transport_retenu": _texte(p.transport_retenu),
         "retenue": _texte(p.retenue),
     }
 
@@ -129,7 +142,7 @@ class CalculAgentView(CalculView):
             "jours_service": p.jours_service,
             "periodes": [_periode(periode) for periode in p.periodes],
             "absences": [
-                {**absence, "effet": EffetPaie(absence["effet_paie"]).label}
+                {**absence, "effet": _effet(absence["effet_paie"])}
                 for absence in p.absences
             ],
         })  # fmt: skip
