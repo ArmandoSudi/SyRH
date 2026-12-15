@@ -18,21 +18,22 @@ vi.mock('@/features/paie/api/rubriques', async (original) => ({
 vi.mock('@/features/referentiels/api/edition')
 
 const PERIODE = { date_ouverture: '2015-01-01', date_fermeture: null }
+const SANS_BAREME = { genre_bareme: '' as const, bareme_en_vigueur: null }
 const RUBRIQUES: RubriquePaie[] = [
   {
     id: 1, code: 'SAL-BASE', libelle: 'Salaire de base', libelle_en: 'Basic salary',
     nature: 'gain', mode_calcul: 'calcule', role: 'salaire_base', base: '',
-    imposable: true, cotisable: true, ordre: 10, ...PERIODE,
+    imposable: true, cotisable: true, ordre: 10, ...PERIODE, ...SANS_BAREME,
   },
   {
     id: 10, code: 'SYN', libelle: 'Cotisation syndicale', libelle_en: 'Union dues',
     nature: 'retenue', mode_calcul: 'taux_base', role: '', base: 'salaire_base',
-    imposable: false, cotisable: false, ordre: 30, ...PERIODE,
+    imposable: false, cotisable: false, ordre: 30, ...PERIODE, ...SANS_BAREME,
   },
   {
     id: 13, code: 'AVA', libelle: 'Avance sur salaire', libelle_en: 'Salary advance',
     nature: 'retenue', mode_calcul: 'montant_saisi', role: '', base: '',
-    imposable: false, cotisable: false, ordre: 60, ...PERIODE,
+    imposable: false, cotisable: false, ordre: 60, ...PERIODE, ...SANS_BAREME,
   },
 ] // prettier-ignore
 
