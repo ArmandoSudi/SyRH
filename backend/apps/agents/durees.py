@@ -10,7 +10,9 @@ from calendar import monthrange
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from .models import Agent, validee
+from django.db.models import Prefetch
+
+from .models import Agent, Contrat, Suspension, validee
 
 
 class Anciennete(NamedTuple):
@@ -61,6 +63,20 @@ def duree(depart: date, fin: date) -> Anciennete:
     mois = _mois_ecoules(depart, fin)
     jours = (fin - ajoute_mois(depart, mois)).days
     return Anciennete(mois // 12, mois % 12, jours)
+
+
+def avec_anciennete(queryset):
+    """The agents with what anciennete_au() reads: contracts, suspensions and their reprise,
+    exit. Two queries more, whatever the number of agents."""
+    return queryset.select_related("sortie__operation").prefetch_related(
+        Prefetch("contrats", queryset=Contrat.objects.select_related("operation")),
+        Prefetch(
+            "suspensions",
+            queryset=Suspension.objects.select_related(
+                "type_suspension", "operation", "reprise__operation"
+            ),
+        ),
+    )
 
 
 def _reprise_validee(periode):
