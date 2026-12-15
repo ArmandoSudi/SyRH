@@ -41,7 +41,15 @@ the work is merged.
   base salary really paid, and shows the net pay and the employer share; the catch-up comes with 6.10.
 - CNSS numbers, entered by Rémunération in Django admin. New migration: run `migrate`; an agent
   without a number pays no CNSS.
-<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 a43be04 6c9c3e7 75c79af 8199f42 ce81f4d -->
+- Variable items (roadmap 6.9): pay takes absences and overtime from the month's validated « Relevé pour
+  la paie ». Until then « Calcul » says the figures are provisional, and the month cannot be closed.
+- « Calcul » pays overtime (base salary / 26 / 8, plus the band's rate) and interims (the agent's own grade),
+  and withholds the deduction decided by a sanction, without showing the sanction to Rémunération.
+- Run `migrate`: it adds the parameter « Heures de travail d'un jour de paie » (8) and the pay item `DEC`.
+  Enter the interim scale and the overtime rates, or the agents concerned are « À compléter ».
+- Corrections of earlier months are shown, not paid yet (6.14). Open questions Q52 to Q55 added.
+- `create_demo_calcul` adds a sixth agent, with overtime, an interim and a deduction by decision.
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 a43be04 6c9c3e7 75c79af 8199f42 ce81f4d c7ffb34 1d764e3 e76741a c5bf953 3e0bbc3 69b3a22 -->
 
 ## 2026-12-14
 
