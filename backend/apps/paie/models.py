@@ -18,6 +18,7 @@ from apps.referentiels.models import (
     closing_after_opening,
     unique_per_period,
 )
+from apps.validations.models import StatutOperation
 
 
 class NatureRubrique(models.TextChoices):
@@ -367,3 +368,120 @@ class TrancheIPR(BaseModel):
     def __str__(self):
         jusqu = f"jusqu'à {self.plafond} USD" if self.plafond is not None else "au-delà"
         return f"{self.bareme} — {jusqu} : {self.taux} %"
+
+
+class EtatPeriode(models.TextChoices):
+    """The states of a month of pay (pay period D2)."""
+
+    OUVERTE = "ouverte", "Ouverte"
+    EN_COURS = "en_cours", "En cours"
+    CLOTUREE = "cloturee", "Clôturée"
+
+
+PERIODE_PREMIER_JOUR = "Une période de paie porte sur un mois : indiquez son premier jour."
+PERIODE_EXISTE = "Ce mois de paie est déjà ouvert."
+PERIODE_CLOTUREE = "Ce mois de paie est clôturé : il ne peut plus être modifié."
+PERIODE_JAMAIS_SUPPRIMEE = "Une période de paie n'est jamais supprimée."
+PERIODE_FIGEE = "Seul le démarrage du traitement modifie une période de paie."
+CLOTURE_FIGEE = "Une demande de clôture ne se modifie pas et n'est jamais supprimée."
+CLOTURE_EN_DOUBLE = "Ce mois a déjà une demande de clôture."
+
+
+class PeriodePaie(BaseModel):
+    """One month of pay (pay period D1 to D4, specs/2026-12-15-pay-period). Only the start of the
+    work is stored: whether the month is closed is read from its closing's operation."""
+
+    module = "paie"
+
+    mois = models.DateField(
+        "mois",
+        unique=True,
+        help_text="Premier jour du mois.",
+        error_messages={"unique": PERIODE_EXISTE},
+    )
+    demarree_le = models.DateTimeField("traitement démarré le", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "période de paie"
+        verbose_name_plural = "périodes de paie"
+        ordering = ["-mois"]
+        default_permissions = NO_DELETE
+        permissions = [("soumettre_cloture", "Peut soumettre la clôture de la paie")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(mois__day=1),
+                name="periodepaie_premier_jour",
+                violation_error_message=PERIODE_PREMIER_JOUR,
+            ),
+        ]
+
+    def __str__(self):
+        return f"Paie {self.mois:%m/%Y}"
+
+    @property
+    def cloture(self) -> "CloturePaie | None":
+        """The month's current closing request, rejected or not."""
+        return next((c for c in self.clotures.all() if not c.remplace), None)
+
+    @property
+    def etat(self) -> str:
+        cloture = self.cloture
+        if cloture is not None and cloture.operation.statut == StatutOperation.VALIDEE:
+            return EtatPeriode.CLOTUREE
+        return EtatPeriode.EN_COURS if self.demarree_le else EtatPeriode.OUVERTE
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            # Read again: this object may be older than the closing (D8).
+            actuelle = type(self).objects.get(pk=self.pk)
+            if actuelle.etat == EtatPeriode.CLOTUREE:
+                raise PermissionError(PERIODE_CLOTUREE)
+            if actuelle.mois != self.mois or actuelle.demarree_le is not None:
+                raise PermissionError(PERIODE_FIGEE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(PERIODE_JAMAIS_SUPPRIMEE)
+
+
+class CloturePaie(BaseModel):
+    """One submission of a month's closing to the circuit (D5, D6). A rejected one is kept and
+    marked `remplace` when the month is submitted again."""
+
+    module = "paie"
+
+    periode = models.ForeignKey(
+        PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="clotures"
+    )
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        related_name="cloture_paie",
+    )
+    remplace = models.BooleanField("remplacée", default=False, editable=False)
+
+    class Meta:
+        verbose_name = "clôture de la paie"
+        verbose_name_plural = "clôtures de la paie"
+        ordering = ["-pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["periode"],
+                condition=Q(remplace=False),
+                name="cloturepaie_une_par_periode",
+                violation_error_message=CLOTURE_EN_DOUBLE,
+            ),
+        ]
+
+    def __str__(self):
+        return f"Clôture de la paie {self.periode.mois:%m/%Y}"
+
+    def save(self, **kwargs):
+        if not self._state.adding and set(kwargs.get("update_fields") or ()) != {"remplace"}:
+            raise PermissionError(CLOTURE_FIGEE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(CLOTURE_FIGEE)
