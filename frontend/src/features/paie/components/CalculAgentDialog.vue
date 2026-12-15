@@ -99,10 +99,28 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
               <td class="droite sy-num">{{ p.jours_dus }} / {{ detail.base }}</td>
               <td class="droite sy-num">{{ montant(p.prime_anciennete) }}</td>
             </tr>
-            <tr>
-              <td>Transport</td>
-              <td class="droite sy-num">{{ montant(p.transport_mensuel) }}</td>
+            <tr data-test="calcul-logement">
+              <td>Logement</td>
+              <td class="droite sy-num">{{ montant(p.logement_mensuel) }}</td>
               <td class="droite sy-num">{{ p.jours_dus }} / {{ detail.base }}</td>
+              <td class="droite sy-num">{{ montant(p.logement) }}</td>
+            </tr>
+            <tr>
+              <td>
+                Transport
+                <div
+                  v-if="p.jours_sans_transport"
+                  class="sy-muted petit"
+                  data-test="calcul-sans-transport"
+                >
+                  {{ jours(p.jours_sans_transport) }} de maladie ou maternité :
+                  {{ montant(p.transport_retenu) }} retenu
+                </div>
+              </td>
+              <td class="droite sy-num">{{ montant(p.transport_mensuel) }}</td>
+              <td class="droite sy-num">
+                {{ p.jours_dus - p.jours_sans_transport }} / {{ detail.base }}
+              </td>
               <td class="droite sy-num">{{ montant(p.transport) }}</td>
             </tr>
             <tr v-if="p.jours_absence">
@@ -144,9 +162,6 @@ const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`
           </li>
         </ul>
       </section>
-      <p v-if="detail.jours_transport" class="sy-muted note" data-test="calcul-transport">
-        Le transport est encore compté en entier pendant la maladie et la maternité.
-      </p>
     </div>
   </Dialog>
 </template>
@@ -210,9 +225,5 @@ th {
 
 .petit {
   font-size: 0.8rem;
-}
-
-.note {
-  font-size: 0.85rem;
 }
 </style>

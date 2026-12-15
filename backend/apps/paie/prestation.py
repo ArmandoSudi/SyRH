@@ -1,6 +1,7 @@
-"""The base salary, the transport, the absence deduction and the seniority bonus of a month
-(base salary D1 to D9, specs/2026-12-15-base-salary; seniority bonus D1 to D8,
-specs/2026-12-15-seniority-bonus). calculer() reads and returns; it stores nothing.
+"""The base salary, the transport, the absence deduction, the seniority bonus and the housing of a
+month (base salary D1 to D9, specs/2026-12-15-base-salary; seniority bonus D1 to D8,
+specs/2026-12-15-seniority-bonus; housing and transport D1 to D9,
+specs/2026-12-15-housing-transport). calculer() reads and returns; it stores nothing.
 
 - Counted days run from Monday to Saturday without public holidays; a full month in service is
   26 days due, and each counted day out of service removes one (D2, D3).
@@ -8,6 +9,8 @@ specs/2026-12-15-seniority-bonus). calculer() reads and returns; it stores nothi
 - A day of unpaid absence deducts 1/26 of base salary + transport of its period (D5, D6).
 - The seniority bonus is the grade's amount × the completed years on the first of the month, by
   days due; an absence does not reduce it (bonus D2, D3, D6).
+- The housing follows the days due; no absence reduces it (housing D1, D2).
+- A day of sickness or maternity is a day without transport (transport D6, D8).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -29,6 +32,10 @@ from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie
 
 CENT = Decimal("0.01")
 
+# The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
+# the effect of sickness, is here until the ARPTC answers Q8.
+SANS_TRANSPORT = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
+
 SANS_CLASSEMENT = "Aucun classement au {jour}."
 SANS_MONTANT = "Pas de montant « {rubrique} » pour le grade {grade} au {jour}."
 SANS_RUBRIQUE = "Aucune rubrique ouverte ne tient le rôle « {role} » au {jour}."
@@ -47,12 +54,19 @@ class Periode:
     grades: list[Grade]
     salaire_mensuel: Decimal
     transport_mensuel: Decimal
+    logement_mensuel: Decimal
     anciennete_annuelle: Decimal  # per completed year; zero without one (bonus D8)
     annees: int
     base: int
     jours_service: int = 0
     jours_dus: int = 0
-    jours_absence: int = 0
+    jours_absence: int = 0  # unpaid
+    jours_sans_transport: int = 0  # sickness and maternity
+
+    @property
+    def jours_libres(self) -> int:
+        """The days due without any absence yet."""
+        return self.jours_dus - self.jours_absence - self.jours_sans_transport
 
     def part(self, mensuel: Decimal, jours: int) -> Decimal:
         """D6, D7: multiplied before it is divided, so that a full month is exact."""
@@ -63,8 +77,21 @@ class Periode:
         return self.part(self.salaire_mensuel, self.jours_dus)
 
     @property
-    def transport(self) -> Decimal:
+    def transport_du(self) -> Decimal:
         return self.part(self.transport_mensuel, self.jours_dus)
+
+    @property
+    def transport(self) -> Decimal:
+        """What is paid (transport D8, D9)."""
+        return self.part(self.transport_mensuel, self.jours_dus - self.jours_sans_transport)
+
+    @property
+    def transport_retenu(self) -> Decimal:
+        return self.transport_du - self.transport
+
+    @property
+    def logement(self) -> Decimal:
+        return self.part(self.logement_mensuel, self.jours_dus)
 
     @property
     def prime_anciennete(self) -> Decimal:
@@ -94,8 +121,13 @@ class Prestation:
 
     @property
     def jours_absence(self) -> int:
-        """The unpaid days, the only ones this phase deducts (D5)."""
+        """The unpaid days, the only ones deducted (D5)."""
         return self.effets.get(EffetPaie.NON_REMUNEREE, 0)
+
+    @property
+    def jours_sans_transport(self) -> int:
+        """The days of sickness and maternity (transport D6)."""
+        return sum(self.effets.get(effet, 0) for effet in SANS_TRANSPORT)
 
     def _total(self, champ: str) -> Decimal | None:
         if self.problemes:
@@ -109,6 +141,14 @@ class Prestation:
     @property
     def transport(self) -> Decimal | None:
         return self._total("transport")
+
+    @property
+    def transport_retenu(self) -> Decimal | None:
+        return self._total("transport_retenu")
+
+    @property
+    def logement(self) -> Decimal | None:
+        return self._total("logement")
 
     @property
     def retenue(self) -> Decimal | None:
@@ -185,7 +225,7 @@ def _decouper(
 ) -> tuple[list[Periode], list[str]]:
     """D4, D9: the periods of the days in service, and what is missing, each gap told once, on
     its first day. The seniority scale is read only with a completed year (bonus D4, D8)."""
-    roles = [RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT]
+    roles = [RoleRubrique.SALAIRE_BASE, RoleRubrique.TRANSPORT, RoleRubrique.LOGEMENT]
     if annees:
         roles.append(RoleRubrique.ANCIENNETE)
     periodes: list[Periode] = []
@@ -211,6 +251,7 @@ def _decouper(
         if courante is None or valeurs != [
             courante.salaire_mensuel,
             courante.transport_mensuel,
+            courante.logement_mensuel,
             courante.anciennete_annuelle,
         ]:
             courante = Periode(jour, jour, [], *valeurs, annees, base)
@@ -230,20 +271,20 @@ def _repartir_dus(periodes: list[Periode], dus: int) -> None:
     longue.jours_dus += dus - sum(p.jours_service for p in periodes)
 
 
-def _repartir_absences(periodes: list[Periode], absents: list[date], total: int) -> None:
-    """D5: each day in its period; the difference to the period with the most days of absence,
-    never beyond the days due of any."""
+def _repartir_absences(periodes: list[Periode], champ: str, absents: list[date], total: int):
+    """D5 (transport D7): each day in its period; the difference to the period with the most days
+    of absence, never beyond the days due left in any. Called for the unpaid days first."""
     ordre = sorted(
         periodes, key=lambda p: (sum(p.du <= j <= p.au for j in absents), p.du), reverse=True
     )
     for periode in ordre:
-        periode.jours_absence = min(
-            sum(periode.du <= j <= periode.au for j in absents), periode.jours_dus
-        )
-    reste = total - sum(p.jours_absence for p in periodes)
+        comptes = sum(periode.du <= j <= periode.au for j in absents)
+        setattr(periode, champ, min(comptes, periode.jours_libres))
+    reste = total - sum(getattr(p, champ) for p in periodes)
     for periode in ordre:
-        ajout = max(-periode.jours_absence, min(reste, periode.jours_dus - periode.jours_absence))
-        periode.jours_absence += ajout
+        jours = getattr(periode, champ)
+        ajout = max(-jours, min(reste, periode.jours_libres))
+        setattr(periode, champ, jours + ajout)
         reste -= ajout
 
 
@@ -265,6 +306,7 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
         (
             RoleRubrique.SALAIRE_BASE,
             RoleRubrique.TRANSPORT,
+            RoleRubrique.LOGEMENT,
             RoleRubrique.ANCIENNETE,
             RoleRubrique.ABSENCE,
         ),
@@ -328,6 +370,10 @@ def calculer(mois: date, agents: Iterable[int] | None = None) -> list[Prestation
             ligne.periodes = []
         else:
             _repartir_dus(ligne.periodes, dus)
-            _repartir_absences(ligne.periodes, absents, ligne.jours_absence)
+            _repartir_absences(ligne.periodes, "jours_absence", absents, ligne.jours_absence)
+            retenus = [j for j, effet in effet_du_jour.items() if effet in SANS_TRANSPORT]
+            _repartir_absences(
+                ligne.periodes, "jours_sans_transport", retenus, ligne.jours_sans_transport
+            )
         resultat.append(ligne)
     return resultat

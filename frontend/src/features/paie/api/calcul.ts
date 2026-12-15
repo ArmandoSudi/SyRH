@@ -12,13 +12,16 @@ export interface LigneCalcul {
   jours_dus: number
   /** Days of unpaid absence, deducted. */
   jours_absence: number
-  /** Days of sickness or maternity, shown and not deducted yet (D12). */
-  jours_transport: number
+  /** Days of sickness or maternity, whose transport is not paid (transport D6). */
+  jours_sans_transport: number
   salaire_base: string | null
   prime_anciennete: string | null
   /** Base salary and seniority bonus, before deductions and without transport (bonus D7). */
   total_brut: string | null
+  logement: string | null
+  /** What is paid, without the days of sickness and maternity. */
   transport: string | null
+  transport_retenu: string | null
   retenue: string | null
   prestation: string | null
   problemes: string[]
@@ -35,7 +38,9 @@ export interface Calcul {
     salaire_base: string
     prime_anciennete: string
     total_brut: string
+    logement: string
     transport: string
+    transport_retenu: string
     retenue: string
     prestation: string
   }
@@ -49,13 +54,17 @@ export interface PeriodeCalcul {
   salaire_mensuel: string
   /** Per completed year of seniority; zero without one. */
   anciennete_annuelle: string
+  logement_mensuel: string
   transport_mensuel: string
   jours_service: number
   jours_dus: number
   jours_absence: number
+  jours_sans_transport: number
   salaire_base: string
   prime_anciennete: string
+  logement: string
   transport: string
+  transport_retenu: string
   retenue: string
 }
 

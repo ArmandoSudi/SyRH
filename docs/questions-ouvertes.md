@@ -76,6 +76,8 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     l'objet d'une retenue sur salaire pendant la période du congé.
   - Reste à préciser : pendant le congé de maladie, la retenue porte-t-elle sur le transport seul ou
     sur tout le salaire, et au prorata des jours d'absence ?
+  - État du SIRH (15 décembre 2026) : chaque jour de maladie ou de maternité retient 1/26 du
+    transport ; le reste du salaire est maintenu.
 - [x] **Q9 — CNSS avec affiliation « en cours ».** La quote-part ouvrière est-elle nulle tant que
   l'affiliation n'est pas faite, puis régularisée ?
   - Concerne : REM-03, section 7.6.
@@ -145,6 +147,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   le mois touche-t-il quand même la prime ? Les années de détachement, qui comptent dans
   l'ancienneté, augmentent-elles la prime au retour de l'agent ?
   - Concerne : CAR-10, REM-26, roadmap 6.5.
+  - Hypothèse en attendant : oui dans les deux cas.
+- [ ] **Q48 — Logement.** Le logement est-il versé à tous les agents, même à ceux que l'ARPTC loge ?
+  Un agent absent sans justification tout le mois le garde-t-il ?
+  - Concerne : REM-24, section 7.6, roadmap 6.6.
   - Hypothèse en attendant : oui dans les deux cas.
 
 ## 4. Social

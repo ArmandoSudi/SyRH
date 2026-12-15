@@ -28,7 +28,10 @@ the work is merged.
   years on the 1st, by days due, and the gross total so far (roadmap 6.5). Rémunération must enter
   the seniority scale first: without it, agents with a completed year are « À compléter ».
 - `create_demo_calcul` adds a fourth agent, whose anniversary falls in the current month.
-<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 -->
+- Housing and transport: « Paie › Calcul » adds the housing of the grade, by days due, and no longer
+  pays the transport for days of sickness and maternity (roadmap 6.6). Run `migrate`: the housing
+  item gets its role. An agent whose grade has no housing amount is « À compléter ».
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 -->
 
 ## 2026-12-14
 
