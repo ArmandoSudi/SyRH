@@ -246,6 +246,7 @@ export type CleParametre =
   | 'anciennete_conge'
   | 'maladies_repetees'
   | 'jours_base_paie'
+  | 'heures_jour_paie'
   | 'nuit_debut'
   | 'nuit_fin'
   | 'plafond_heures_sup'

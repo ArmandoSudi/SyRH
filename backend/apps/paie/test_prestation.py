@@ -46,6 +46,7 @@ from apps.audit.models import EntreeAudit
 from apps.referentiels.models import (
     Cle,
     JourFerie,
+    MajorationHeures,
     MotifSortie,
     Parametre,
     TypeAbsence,
@@ -786,6 +787,147 @@ class RetenuesBase(Base):
     def patronale(self, p) -> str:
         return str(p.patronales[0].montant)
 
+    def heures(self, agent, jour, debut, fin, **extra) -> HeuresSup:
+        """Validated overtime; `debut` and `fin` are hours, or (hours, minutes)."""
+        extra.setdefault(
+            "operation", self.operation(self.attache, TypeOperation.HEURES_SUP, agent,
+                                        statut=S.VALIDEE)
+        )  # fmt: skip
+        debut, fin = ((h, 0) if isinstance(h, int) else h for h in (debut, fin))
+        return HeuresSup.objects.create(
+            agent=agent, date=jour, heure_debut=time(*debut), heure_fin=time(*fin),
+            travail="Clôture", date_autorisation=jour, autorise_par="Chef", **extra,
+        )  # fmt: skip
+
+
+class HeuresTests(RetenuesBase):
+    """Variable items: V1 to V4, B7 to B9, B11."""
+
+    MAJORATIONS = {"jour": 30, "nuit": 60, "repos": 100, "ferie": 100}
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.majorations = {
+            tranche: MajorationHeures.objects.create(
+                tranche=tranche, taux=taux, date_ouverture=D2015
+            )
+            for tranche, taux in cls.MAJORATIONS.items()
+        }
+
+    def fermer(self, row, jour, **suivante):
+        """Closed from a day, with another value from that day."""
+        row.date_fermeture = jour
+        row.save()
+        if suivante:
+            champ = "tranche" if isinstance(row, MajorationHeures) else "cle"
+            cle = {champ: getattr(row, champ)}
+            type(row).objects.create(**cle, **suivante, date_ouverture=jour)
+
+    def verifier(self, agent, montants, net, mois=NOV):
+        """The same before and after the month's statement."""
+        for transmis in (False, True):
+            if transmis:
+                transmettre(mois, self.attache, self.chef_bureau)
+            p = self.un(agent, mois)
+            self.assertEqual(p.problemes, [])
+            self.assertEqual([str(h.montant) for h in p.heures], montants)
+            self.assertEqual(str(p.net), net)
+        return p
+
+    def test_v1_a_working_day(self):
+        agent = self.engager()
+        self.heures(agent, date(2026, 11, 3), 14, 18)
+        p = self.verifier(agent, ["19.50"], "1041.30")
+        self.assertEqual((p.taux_horaire, str(p.total_brut)), (Decimal("3.75"), "799.50"))
+        self.assertEqual(str(p.base_cotisations), "780.00")
+
+    def test_v2_every_band(self):
+        JourFerie.objects.create(nom="Fête", jour=8, mois=11, date_ouverture=D2015)  # a Sunday
+        agent = self.engager()
+        self.heures(agent, date(2026, 11, 3), 14, 18)
+        self.heures(agent, date(2026, 11, 4), 20, (22, 30))
+        self.heures(agent, date(2026, 11, 15), 9, 12)
+        self.heures(agent, date(2026, 11, 8), 9, (10, 15))
+        p = self.verifier(agent, ["19.50", "15.00", "22.50", "9.38"], "1088.18")
+        self.assertEqual(str(p.heures_sup), "66.38")
+        self.assertEqual(
+            [(h.tranche, h.minutes, h.majoration) for h in p.heures],
+            [("jour", 240, 30), ("nuit", 150, 60), ("repos", 180, 100), ("ferie", 75, 100)],
+        )
+
+    def test_v3_another_grade(self):
+        agent = self.engager(self.eb)
+        self.heures(agent, date(2026, 11, 3), 14, 18)
+        self.verifier(agent, ["25.00"], "1205.00")
+
+    def test_v4_a_promotion_counts_from_the_next_month(self):
+        agent = self.engager()
+        self.classer(agent, self.eb, self.N16)
+        self.heures(agent, date(2026, 11, 20), 14, 18)
+        self.heures(agent, date(2026, 12, 3), 14, 18)
+        self.verifier(agent, ["19.50"], "1115.69")
+        self.assertEqual(str(self.un(agent, DEC).heures_sup), "25.00")
+
+    def test_a_new_value_counts_from_the_next_month(self):
+        agent = self.engager()
+        self.heures(agent, date(2026, 11, 20), 14, 18)
+        self.heures(agent, date(2026, 12, 3), 14, 18)
+        self.fermer(self.majorations["jour"], self.N16, taux=50)
+        self.fermer(Parametre.objects.get(cle=Cle.HEURES_JOUR_PAIE), self.N16, valeur=10)
+        self.assertEqual(str(self.un(agent).heures_sup), "19.50")
+        self.assertEqual(str(self.un(agent, DEC).heures_sup), "18.00")  # 3 USD an hour, + 50 %
+
+    def test_what_is_missing_stops_those_with_overtime_only(self):
+        agent, autre = self.engager(), self.engager()
+        self.heures(agent, date(2026, 11, 3), 17, 21)
+
+        def verifier(*raisons):
+            p = self.un(agent)
+            self.assertEqual((p.problemes, p.heures_sup, p.net), (list(raisons), None, None))
+            self.assertEqual(str(self.un(autre).net), "1021.80")
+
+        nuit = "Pas de majoration « Nuit » au 01/11/2026."
+        self.fermer(self.majorations["nuit"], NOV)
+        self.fermer(self.majorations["repos"], NOV)  # no hours on a Sunday: not told
+        verifier(nuit)
+        self.fermer(Parametre.objects.get(cle=Cle.HEURES_JOUR_PAIE), NOV)
+        item = rubrique("HS")
+        item.date_fermeture = NOV
+        item.save()
+        p = self.un(agent)
+        self.assertEqual(
+            (p.problemes[0], len(p.problemes), p.problemes[2]),
+            ("Aucune rubrique ouverte ne tient le rôle « Heures supplémentaires » au 01/11/2026.",
+             3, nuit),
+        )  # fmt: skip
+        self.assertIn("Heures de travail d'un jour de paie", p.problemes[1])
+        self.assertEqual(str(self.un(autre).net), "1021.80")
+
+    def test_in_the_base_of_the_gross_total_only(self):
+        """B9: an item of 10 % on « Total brut »."""
+        item = RubriquePaie.objects.create(
+            code="MUT", libelle="Mutuelle", libelle_en="Mutual fund", nature="retenue",
+            mode_calcul="taux_base", base="brut", ordre=35, date_ouverture=D2015,
+        )  # fmt: skip
+        enregistrer(item, {"date_effet": D2015, "taux": "10"}, None)
+        agent = self.engager()
+        self.heures(agent, date(2026, 11, 3), 14, 18)
+        p = self.un(agent)
+        self.assertEqual(
+            [(c.rubrique.code, str(c.base)) for c in p.retenues],
+            [("CNSS", "780.00"), ("IPR", "780.00"), ("SYN", "780.00"), ("MUT", "799.50")],
+        )
+
+    def test_a_last_night_after_the_exit_is_named(self):
+        agent = self.engager()
+        self.heures(agent, date(2026, 11, 30), 22, 5)
+        self.sortir(agent, date(2026, 11, 30))
+        for mois, reste in ((NOV, {}), (DEC, {agent.pk: 300})):
+            variables = Variables(mois)
+            payes = [p.agent.pk for p in calculer(mois, variables=variables)]
+            self.assertEqual(variables.sans_service(payes), reste)
+
 
 class RetenuesTests(RetenuesBase):
     """Deductions: N1 to N14, B4, B5."""
@@ -940,16 +1082,6 @@ class ReleveTests(RetenuesBase):
 
     def annuler(self, absence):
         absences.annuler(absence, "Saisie par erreur.", self.attache)
-
-    def heures(self, agent, jour, debut, fin, **extra) -> HeuresSup:
-        extra.setdefault(
-            "operation", self.operation(self.attache, TypeOperation.HEURES_SUP, agent,
-                                        statut=S.VALIDEE)
-        )  # fmt: skip
-        return HeuresSup.objects.create(
-            agent=agent, date=jour, heure_debut=time(debut), heure_fin=time(fin),
-            travail="Clôture", date_autorisation=jour, autorise_par="Chef", **extra,
-        )  # fmt: skip
 
     def test_v17_a_cancelled_absence_no_longer_moves_the_month(self):
         agent, provisoire = self.engager(), self.engager()

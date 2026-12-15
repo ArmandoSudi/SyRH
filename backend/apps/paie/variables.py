@@ -76,6 +76,15 @@ class Variables:
         else:
             self._lire_dossiers(mois)
 
+    def sans_service(self, agents: Iterable[int]) -> dict[int, int]:
+        """The minutes of the agents who are not among those the month pays (D7)."""
+        payes = set(agents)
+        return {
+            agent_id: sum(minutes.values())
+            for agent_id, minutes in self.minutes.items()
+            if agent_id not in payes
+        }
+
     def _garder(self, agent_id: int) -> bool:
         return self._agents is None or agent_id in self._agents
 

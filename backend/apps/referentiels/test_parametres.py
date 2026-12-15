@@ -19,9 +19,9 @@ D2015 = date(2015, 1, 1)
 D2020 = date(2020, 1, 1)
 D2025 = date(2025, 7, 1)
 # Migrations open these from 2015 (annual leave D5, D6; maternity and sickness D16;
-# days of absence for pay D6).
+# days of absence for pay D6; variable items D8).
 SEMES = [C.JOURS_CONGE_MOIS, C.ANCIENNETE_CONGE, C.MALADIES_REPETEES, C.JOURS_BASE_PAIE,
-         C.NUIT_DEBUT, C.NUIT_FIN]  # fmt: skip
+         C.HEURES_JOUR_PAIE, C.NUIT_DEBUT, C.NUIT_FIN]  # fmt: skip
 
 
 def crees():

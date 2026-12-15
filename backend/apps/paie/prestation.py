@@ -21,6 +21,7 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
   absence; the net pay is the gains + housing + transport − every deduction (deductions D4, D12).
 - The absences are those of the month's validated statement, else today's (variable items D1 to D3,
   specs/2026-12-15-variable-items, in variables.py).
+- The overtime of the month is a gain, by band (variable items D8 to D10, in heures.py).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -48,6 +49,7 @@ from apps.referentiels.models import (
 
 from .baremes import Allocations
 from .cotisations import SANS_RUBRIQUE, Cotisation, Cotisations, arrondi
+from .heures import HeuresPayees, TarifHeures
 from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie, VersementScolarite
 from .variables import Correction, Variables
 
@@ -181,6 +183,8 @@ class Prestation:
     numero_cnss: str = ""  # empty while the affiliation is pending (deductions D3)
     retenues: list[Cotisation] = field(default_factory=list)  # without the absence
     patronales: list[Cotisation] = field(default_factory=list)
+    heures: list[HeuresPayees] = field(default_factory=list)  # by band (variables D9)
+    taux_horaire: Decimal | None = None  # None without overtime
     corrections: list[Correction] = field(default_factory=list)  # shown, not paid (variables D6)
 
     @property
@@ -233,12 +237,24 @@ class Prestation:
         return self.scolarite.total if self.scolarite else Decimal("0.00")
 
     @property
-    def total_brut(self) -> Decimal | None:
-        """The gains before deductions, without transport, a statutory benefit (bonus D7,
-        family D10)."""
+    def heures_sup(self) -> Decimal | None:
         if self.problemes:
             return None
-        return self.salaire_base + self.prime_anciennete + self.allocations + self.prime_scolarite
+        return sum((h.montant for h in self.heures), Decimal("0.00"))
+
+    @property
+    def total_brut(self) -> Decimal | None:
+        """The gains before deductions, without transport, a statutory benefit (bonus D7,
+        family D10, variables D22)."""
+        if self.problemes:
+            return None
+        return (
+            self.salaire_base
+            + self.prime_anciennete
+            + self.heures_sup
+            + self.allocations
+            + self.prime_scolarite
+        )
 
     @property
     def prestation(self) -> Decimal | None:
@@ -454,6 +470,7 @@ def calculer(
     )
 
     cotisations = Cotisations(mois)
+    tarif_heures = TarifHeures(mois, base)
     limite = limite_enfant(mois)
     mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
     maximum, sans_maximum = None, ""
@@ -532,6 +549,8 @@ def calculer(
             ligne.problemes.append(
                 SANS_RUBRIQUE.format(role=RoleRubrique.ABSENCE.label, jour=fr(sans_retenue))
             )
+        minutes = variables.minutes.get(agent.pk, {})
+        ligne.problemes.extend(tarif_heures.problemes(minutes))
         ligne.problemes.extend(cotisations.problemes)
         affiliation = getattr(agent, "affiliation_cnss", None)
         if affiliation and affiliation.date_affiliation <= famille.au:
@@ -545,6 +564,10 @@ def calculer(
             _repartir_absences(
                 ligne.periodes, "jours_sans_transport", retenus, ligne.jours_sans_transport
             )
+            if minutes:
+                mensuel = ligne.periodes[0].salaire_mensuel
+                ligne.heures = tarif_heures.calculer(minutes, mensuel)
+                ligne.taux_horaire = tarif_heures.taux_horaire(mensuel)
             salaire = ligne.base_cotisations
             brut = ligne.total_brut - (ligne.salaire_base - salaire)
             ligne.retenues, ligne.patronales = cotisations.calculer(
