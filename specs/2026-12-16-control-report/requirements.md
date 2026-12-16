@@ -127,3 +127,16 @@ each in one place in the code.
   without a decision, which is what the report must show.
 - **The causes follow the calculation.** A phase that adds something to the pay must add its cause (6.14 to 6.16,
   6.19). Forgotten, it shows as « Sans cause trouvée », never as explained.
+
+## Findings
+
+- **Nothing to explain by hand in the demo months**: over October 2026 to January 2027, every difference finds its
+  cause in the files. The only anomaly is the one the demo data make, a hiring date corrected after a closing.
+- **Volume**, 502 agents with a difference: 1.8 s for the report of the month in progress, 2.5 s for the submission,
+  0.02 s for the saved report, under 1 s for each file. The differences add up to that of the totals, to the cent.
+- **The font of SyRH has no arrow.** The PDF of the report draws « → » with a font every PDF reader has.
+- **An agent stays on one page of the PDF**, unless their row is taller than a page.
+- **An agent of Rémunération can justify a difference of their own pay.** Nothing refuses it: the chef and the
+  Direction RH read every justification, with its author, before approving.
+- **Agents recorded late with a date in a closed month** are anomalies when their entry did not go through the
+  circuit, as an import would do. To keep in mind for the data import.
