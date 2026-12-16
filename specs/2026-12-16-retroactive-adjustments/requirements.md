@@ -103,6 +103,24 @@ in one place in the code.
   changed. Nothing changed, nothing computed.
 - **D21 — The number of queries** depends on the number of months to compute again, not on that of agents.
 
+## Findings
+
+- **Demo month of December 2026**: four agents adjusted, +159.06 USD in all: a promotion decided late (+134.10), a
+  hiring date corrected by hand (+10.00 for each closed month, to justify), an absence recorded late (−42.05), and
+  an absence cancelled with overtime recorded late (+47.01). The last two wait for the month's statement. The
+  payslips give the net pay of « Calcul »; January has no adjustment left.
+- **Volume**, 500 agents and six closed months: « Calcul » in 0.8 s with nothing changed, 1.7 s with 20 late
+  promotions, 6.6 s with a scale dated six months back. The submission of that month, with 2 990 adjustments, takes
+  11.7 s.
+- **Migration**: the 680 payslip lines and the details of the scratch database are unchanged. Its next month found by
+  itself the two corrections of its statement that were never paid.
+- **A month adjusted may cross an IPR bracket**: the rate then applies to the whole base of that month, so the IPR
+  of the adjustment is more than the rate × the difference, and its line has no base.
+- **A change saved up to ten minutes before the last closing** is looked at again, in case it was saved during the
+  calculation. It costs time, never an amount.
+- **Vitest sometimes reports « 1 error »** with every test passed: a timer of PrimeVue's tabs fires after
+  `ValidationsView.spec.ts` has ended. This phase does not touch that file.
+
 ## To confirm with the ARPTC
 
 - **`Q62` — Adjustments.** Is what an agent owes withheld at once, or over several months, and up to which share of the

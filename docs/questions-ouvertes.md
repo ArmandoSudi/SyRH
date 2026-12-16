@@ -228,6 +228,13 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     total ; pas de lettre ; seul le chef de service de la Rémunération signale un retour, car l'agent est
     alors payé à nouveau, sur un nouveau compte validé.
 
+- [ ] **Q62 — Rappels et trop-perçus.** Quand une décision tardive fait qu'un agent doit de l'argent,
+  l'ARPTC le retient-elle en une fois ou sur plusieurs mois, et jusqu'à quelle part du salaire ? L'IPR
+  d'un rappel est-il celui du mois concerné ou celui du mois de paiement ? Jusqu'où peut remonter un rappel ?
+  - Concerne : REM-06, REM-08, roadmap 6.14.
+  - Hypothèse en attendant : retenu dès la paie suivante, dans la limite du net à payer, le reste attendant
+    les mois d'après ; CNSS, IPR et cotisation syndicale du mois concerné ; aucune limite dans le passé.
+
 ## 4. Social
 
 - [x] **Q12 — Plafonds de prise en charge médicale.** Existe-t-il des plafonds, et une quote-part à

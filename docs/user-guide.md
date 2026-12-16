@@ -1250,7 +1250,8 @@ months before it can no longer be submitted. Then one statement follows another,
 
 **Corrections.** When an absence or overtime of a month already validated is recorded late, changed
 or cancelled, the fixed figures do not change. The difference appears under **Corrections des mois
-précédents** in the next statement, as plus or minus days or hours, once only.
+précédents** in the next statement, as plus or minus days or hours, once only. The pay of that month settles it as
+an [adjustment](#adjustments-of-closed-months-rappels).
 
 ### Record a month's absences for a service (Saisie du mois)
 
@@ -1964,7 +1965,8 @@ approves it for the Direction RH, which closes the month. They approve the figur
 follows the files again: correct it, then submit it again from **Périodes**. The account that submits
 must be linked to an agent, as for every entry to validate.
 
-A closed month cannot be reopened by anyone: a correction goes through the next month.
+A closed month cannot be reopened by anyone: a correction goes through the next month, as an
+[adjustment](#adjustments-of-closed-months-rappels).
 
 **What the saved figures lock.** Once a month is submitted, its figures no longer follow the files: a change
 of name, grade or dependant, or a new scale, leaves them as they are. In the same way:
@@ -2018,7 +2020,7 @@ A month closed before SyRH saved the figures has none, and the page says so.
 - **Ce mois précède le premier relevé**: the month came before the statements and will not have one.
 
 The message also gives the number of agents whose statement corrects earlier months. **Voir** lists these
-corrections, which SyRH **does not pay yet**. A second message names the agents whose overtime cannot be
+corrections; their difference is paid or withheld as an [adjustment](#adjustments-of-closed-months-rappels). A second message names the agents whose overtime cannot be
 paid because they have no day in service in the month, with their hours.
 
 **How the days are counted.** A full month is 26 days, whatever its length. The days that count run
@@ -2183,6 +2185,41 @@ In this example, Mbala is an AT1, at 990 USD: the **Prime de fonction** of the g
 rendement** is 3 % of 990 = 29.70, and the **Gratification** typed for the month is 100.00. An advance of
 150.00 is withheld.
 
+#### Adjustments of closed months (Rappels)
+
+A decision recorded late can change a month already paid: a promotion validated in December from 1 November, a
+child declared late, an absence added or cancelled in the next statement, a scale dated back. The closed month
+does not change. SyRH computes it again with today's files and puts the **difference** in the month in progress.
+Nothing is typed, and nobody can remove it: to change an adjustment, correct its source.
+
+![The adjustments of the month in progress](./screenshots/155-paie-rappels.png)
+
+- **dont rappels** gives their total on the net pay, plus or minus. The other totals, the gross total and the
+  deductions, include them.
+- **Voir** gives, for each closed month, why it changed, then the difference item by item. The CNSS, the IPR and
+  the union dues are those of that month: an adjustment never moves the month in progress to a higher bracket.
+- An absence or overtime recorded late counts once the **statement** of the month in progress is validated, not
+  before.
+
+![Why a closed month changed, and the difference item by item](./screenshots/156-paie-rappels-agent.png)
+
+In this example, Tshibangu is promoted from AEP to AGM from 1 November, after November was closed. The base salary
+of November lacks 110.00, the housing 30.00 and the transport 15.00, less 20.90 of CNSS, IPR and union dues on the
+110.00: 134.10 more with December.
+
+**When the agent owes more than the month pays**, the net pay is 0.00 and the rest waits: this is the **trop-perçu**.
+The next pay withholds it, as far as its net pay allows, and so on until nothing is left. Read the **Calcul** tab
+before submitting: an agent could receive nothing that month.
+
+**An agent no longer paid in the month**, for example after an exit recorded late, is named above the totals with
+the amount due or owed. SyRH does not pay or recover it: the final settlement will.
+
+**A closed month that can no longer be computed**, for example because the grade of that time is missing, makes the
+agent **À compléter**, with the month in the reason.
+
+A month closed before SyRH saved the figures has no adjustment. Type the difference in
+[Éléments du mois](#items-of-the-month-éléments-du-mois).
+
 ### The control report (État de contrôle)
 
 The **État de contrôle** tab compares each agent's pay with the month before, item by item, and says why it
@@ -2216,11 +2253,14 @@ without one.
 A difference must come from something recorded: a promotion, an absence, a typed item, a new scale. Two cases are
 **anomalies**, marked in red:
 
-- **dossier modifié après la paie de…, sans événement enregistré**: a file was changed after the month before
-  was paid, with no validated event. For example a hiring date corrected by hand;
+- **sans événement enregistré**: a file was changed after a month was paid, with no validated event. For example a
+  hiring date corrected by hand. It shows under the cause **Rappel**, with the closed months and the amount it
+  gives, to justify once;
 - **Sans cause trouvée**: SyRH cannot explain the difference.
 
-An event validated late is not an anomaly: the report explains it, and adds **enregistré après la paie de…**.
+An event validated late is not an anomaly: the cause **Rappel** gives its date. The other causes of the agent then
+say **réglé par un rappel**. The month after, **Rappels payés avec la paie de…** explains why the pay comes back
+to its usual amount. **Trop-perçu** is what was withheld, and what is left.
 
 The closing waits until each anomaly is either corrected in the agent's file or justified in writing:
 
@@ -2263,6 +2303,8 @@ scales have changed: only **Imprimé le** differs. On the page:
 - **Base imposable** is the base salary less the unjustified absences. It is for information and enters no
   total;
 - a CNSS number not yet known prints **en cours / pending**, and the CNSS of a past month names its month;
+- an [adjustment](#adjustments-of-closed-months-rappels) follows the month's own line: **Rappel, Salaire de base,
+  novembre 2026 / Adjustment, …**. A negative deduction gives money back;
 - **État civil** appears only for an agent whose wife SyRH counts as a dependant: SyRH does not record the
   civil status of the others;
 - the share ARPTC pays to the CNSS is not printed.

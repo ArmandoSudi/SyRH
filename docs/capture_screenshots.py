@@ -277,6 +277,26 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The adjustments of the closed months (retroactive adjustments, roadmap 6.14).
+    rappels = {"155-paie-rappels", "156-paie-rappels-agent"}
+    if not only or rappels & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-rappels]").wait_for()
+        page.locator("[data-test=calcul-search]").fill("Tshibangu")
+        page.locator("[data-test=calcul-rappels]").scroll_into_view_if_needed()
+        page.evaluate("window.scrollBy(0, 400)")
+        shot(page, "155-paie-rappels")
+        page.locator("[data-test=calcul-voir]").first.click()
+        page.locator("[data-test=calcul-rappel-mois]").first.wait_for()
+        page.locator("[data-test=calcul-rappel-ligne]").last.scroll_into_view_if_needed()
+        shot(page, "156-paie-rappels-agent")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
     # The control report and the justification of its anomaly (control report, roadmap 6.12).
     controle = {"147-paie-controle", "148-paie-controle-justifier", "150-paie-controle-agent"}
     if not only or controle & only:
