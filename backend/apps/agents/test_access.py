@@ -35,14 +35,11 @@ from apps.referentiels.models import (
 
 from .models import (
     AFFECTATION_DATE_PRISE,
-    COMPTE_DATE_PRISE,
     CONTRAT_OVERLAP,
     ESSAI_INTERDIT,
     FIN_OBLIGATOIRE,
     HORS_CONTRAT,
     MATRICULE_TAKEN,
-    NUMERO_HELP,
-    NUMERO_PRIS,
     PHONE_HELP,
     URGENCE_PAIR,
     Affectation,
@@ -833,16 +830,6 @@ class CompteBancaireAdminTests(TestCase):
     def setUp(self):
         self.client.force_login(self.remuneration)
 
-    def add(self, agent=None, banque=None, numero="05100 0005678", jour="2022-01-01"):
-        return self.client.post(f"{self.COMPTES}add/", {
-            "agent": (agent or self.lumbu).pk, "banque": (banque or self.bcf).pk,
-            "numero": numero, "date_effet": jour,
-        })  # fmt: skip
-
-    def errors(self, response):
-        self.assertEqual(response.status_code, 200)
-        return response.context["adminform"].form.errors
-
     def test_list_search_and_filter(self):
         page = self.client.get(self.COMPTES)
         self.assertContains(page, "ARPTC/0001/2010")
@@ -854,55 +841,21 @@ class CompteBancaireAdminTests(TestCase):
             self.client.get(f"{self.COMPTES}?banque__id__exact={self.bik.pk}"), "05100 0001234"
         )
 
-    def test_agent_is_picked_by_autocomplete(self):
-        url = (
-            "/admin/autocomplete/?app_label=agents&model_name=comptebancaire"
-            "&field_name=agent&term=lumbu"
-        )
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual([r["text"] for r in response.json()["results"]],
-                         ["ARPTC/0002/2010 — Lumbu"])  # fmt: skip
-
-    def test_editors_add_an_account_and_are_its_author(self):
-        for user, jour in ((self.remuneration, "2022-01-01"), (self.chef, "2023-01-01")):
-            with self.subTest(user=user.username):
-                self.client.force_login(user)
-                self.assertEqual(self.add(numero=f" ab{jour[:4]} ", jour=jour).status_code, 302)
-                row = CompteBancaire.objects.get(agent=self.lumbu, date_effet=jour)
-                self.assertEqual((row.numero, row.cree_par), (f"AB{jour[:4]}", user))
-                entry = EntreeAudit.objects.get(table__model="comptebancaire", objet_id=row.pk)
-                self.assertEqual((entry.auteur, entry.module), (user, "paie"))
-
-    def test_rule_errors_show_next_to_their_field(self):
-        closed = "La banque « OLD » n'est pas ouverte le 01/01/2022."
-        cases = [
-            ("numero", self.add(numero="1234"), [NUMERO_HELP]),
-            ("numero", self.add(numero="05100 0001234"), [NUMERO_PRIS]),
-            ("banque", self.add(banque=self.closed), [closed]),
-        ]
-        for field, response, messages in cases:
-            with self.subTest(messages[0]):
-                errors = self.errors(response)
-                self.assertEqual(errors[field], messages)
-                self.assertNotIn("__all__", errors)
-        errors = self.errors(self.add(agent=self.kabila, numero="999999", jour="2021-03-01"))
-        self.assertEqual(errors["__all__"], [COMPTE_DATE_PRISE])
-        self.assertEqual(CompteBancaire.objects.count(), 1)
-
-    def test_correction_keeps_the_agent_and_is_stamped(self):
+    def test_the_accounts_are_only_read(self):
+        """Bank transfer D6: entered in SyRH, through the circuit."""
+        superuser = get_user_model().objects.create_superuser("chef_admin", password="x")
         url = f"{self.COMPTES}{self.compte.pk}/change/"
-        self.assertNotIn('name="agent"', self.client.get(url).content.decode())
-        response = self.client.post(url, {
-            "agent": self.lumbu.pk, "banque": self.bik.pk, "numero": "05100 0009999",
-            "date_effet": "2021-03-01",
-        })  # fmt: skip
-        self.assertEqual(response.status_code, 302)
-        self.compte.refresh_from_db()
-        self.assertEqual(
-            (self.compte.agent, self.compte.banque, self.compte.numero, self.compte.modifie_par),
-            (self.kabila, self.bik, "05100 0009999", self.remuneration),
-        )
+        valeurs = {
+            "agent": self.kabila.pk, "banque": self.bik.pk, "numero": "999999",
+            "date_effet": "2022-01-01",
+        }  # fmt: skip
+        for user in (self.remuneration, self.chef, superuser):
+            with self.subTest(user.username):
+                self.client.force_login(user)
+                self.assertContains(self.client.get(url), "05100 0001234")
+                self.assertEqual(self.client.post(url, valeurs).status_code, 403)
+                self.assertEqual(self.client.post(f"{self.COMPTES}add/", valeurs).status_code, 403)
+        self.assertEqual(CompteBancaire.objects.get().banque, self.bcf)
 
     def test_nobody_can_delete_not_even_a_superuser(self):
         superuser = get_user_model().objects.create_superuser("root", password="x")

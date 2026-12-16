@@ -199,4 +199,4 @@ class IntegrityTests(Base):
                 .values_list("type_operation", flat=True)),
             {"engagement", "promotion", "sortie", "sanction", "cloture_paie"},
         )  # fmt: skip
-        self.assertEqual(RegleApprobation.objects.count(), 25)
+        self.assertEqual(RegleApprobation.objects.count(), 26)
