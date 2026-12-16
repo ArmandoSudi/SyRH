@@ -77,6 +77,7 @@ class RoleRubrique(models.TextChoices):
     IPR = "ipr", "IPR"
     PRET = "pret", "Remboursement de prêt"
     PRET_BANCAIRE = "pret_bancaire", "Retenue pour prêt bancaire"
+    TROP_PERCU = "trop_percu", "Trop-perçu"  # retroactive adjustments D11
 
 
 class GenreBareme(models.TextChoices):
@@ -535,6 +536,9 @@ class CloturePaie(BaseModel):
     calcul = models.JSONField(
         "calcul du mois", null=True, editable=False, encoder=DjangoJSONEncoder
     )
+    # Read before the calculation: what changed since may need an adjustment (retroactive
+    # adjustments D20). None for a month submitted before phase 6.14.
+    calcule_le = models.DateTimeField("calculée le", null=True, editable=False)
     # The control report as submitted, its justifications included (control report D15). None when
     # the month had nothing to be compared with, or was submitted before phase 6.12.
     controle = models.JSONField(
@@ -778,9 +782,38 @@ class BulletinPaie(BulletinFige):
         return f"{self.matricule} {self.cloture.periode.mois:%m/%Y}"
 
 
+class RappelPaie(BulletinFige):
+    """What a payslip settles of an earlier month (retroactive adjustments D1, D13,
+    specs/2026-12-16-retroactive-adjustments): how that month was computed this time, which the
+    next adjustment starts from, and why it changed. Its amounts are lines of the payslip."""
+
+    bulletin = models.ForeignKey(
+        BulletinPaie, verbose_name="bulletin", on_delete=models.PROTECT, related_name="rappels"
+    )
+    mois = models.DateField("mois concerné")
+    # As in BulletinPaie; None when the agent is no longer due anything for that month.
+    detail = models.JSONField("détail du calcul", null=True, encoder=DjangoJSONEncoder)
+    causes = models.JSONField("causes", default=list)
+
+    class Meta:
+        verbose_name = "rappel de paie"
+        verbose_name_plural = "rappels de paie"
+        ordering = ["mois", "pk"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["bulletin", "mois"], name="rappelpaie_unique"),
+        ]
+
+    def __str__(self):
+        return f"Rappel {self.mois:%m/%Y}, {self.bulletin}"
+
+
 class LigneBulletin(BulletinFige):
     """A line of the payslip (payroll run D7), with its item as it was. Days go with a monthly
-    amount, a quantity with a unit rate, a base with a rate in percent."""
+    amount, a quantity with a unit rate, a base with a rate in percent.
+
+    Three kinds of lines are not the month's own: the CNSS caught up (`mois` alone), an adjustment
+    (`rappel`, with its `mois`) and the trop-perçu. Only the last two can be negative."""
 
     bulletin = models.ForeignKey(
         BulletinPaie, verbose_name="bulletin", on_delete=models.PROTECT, related_name="lignes"
@@ -803,8 +836,15 @@ class LigneBulletin(BulletinFige):
     montant = models.DecimalField("montant (USD)", **MONTANT)
     # The CNSS of an agent whose affiliation is pending: zero, caught up later (D15).
     en_attente = models.BooleanField("affiliation en cours", default=False)
-    # The past month whose CNSS this line catches up (D18); null for this month's own lines.
-    mois = models.DateField("mois rattrapé", null=True)
+    # The past month whose CNSS this line catches up (D18), or that it adjusts; null for this
+    # month's own lines.
+    mois = models.DateField("mois concerné", null=True)
+    rappel = models.ForeignKey(
+        RappelPaie, verbose_name="rappel", on_delete=models.PROTECT, null=True,
+        related_name="lignes",
+    )  # fmt: skip
+    # What the net pay could not bear, left to the next one (retroactive adjustments D10).
+    reporte = models.BooleanField("reporté à la paie suivante", default=False)
 
     class Meta:
         verbose_name = "ligne de bulletin"
@@ -813,14 +853,26 @@ class LigneBulletin(BulletinFige):
         default_permissions = ()
         constraints = [
             models.CheckConstraint(
-                condition=Q(montant__gt=0) | Q(montant=0, en_attente=True),
-                name="lignebulletin_montant_positif",
+                condition=Q(montant__gt=0)
+                | Q(montant=0, en_attente=True)
+                | Q(montant__lt=0, rappel__isnull=False)
+                | Q(montant__lt=0, reporte=True),
+                name="lignebulletin_montant_signe",
             ),
-            models.UniqueConstraint(fields=["bulletin", "mois"], name="lignebulletin_mois_unique"),
+            models.UniqueConstraint(
+                fields=["bulletin", "mois"],
+                condition=Q(rappel__isnull=True),
+                name="lignebulletin_mois_unique",
+            ),
         ]
 
     def __str__(self):
         return f"{self.libelle} : {self.montant}"
+
+    @property
+    def est_rappel(self) -> bool:
+        """Without a query, saved or not."""
+        return self.rappel_id is not None or self._state.fields_cache.get("rappel") is not None
 
 
 # The control report (specs/2026-12-16-control-report).
@@ -843,6 +895,8 @@ class CauseEcart(models.TextChoices):
     SCOLARITE = "scolarite", "Prime de scolarité"
     AFFILIATION = "affiliation", "Affiliation CNSS"
     RATTRAPAGE = "rattrapage", "Rattrapage CNSS"
+    RAPPEL = "rappel", "Rappel"
+    TROP_PERCU = "trop_percu", "Trop-perçu"
     SAISIE = "saisie", "Élément saisi"
     BAREME = "bareme", "Barème"
     RUBRIQUE = "rubrique", "Rubrique"
