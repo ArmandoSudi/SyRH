@@ -76,6 +76,8 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
 |---|---|---|---|---|---|---|---|---|---|
 | Éléments du mois (primes, avances et autres saisies) | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
+| En-tête du bulletin (adresse, logo) | — | — | — | ✏️ | — | — | 👁 | — | — |
 
 ### Validation, alertes, administration
 

@@ -28,6 +28,7 @@ from .models import (
     PERIODE_EXISTE,
     PERIODE_PREMIER_JOUR,
     CloturePaie,
+    EnTeteBulletin,
     EtatPeriode,
     PeriodePaie,
     VersementScolarite,
@@ -661,3 +662,7 @@ class DemoTests(TestCase):
         call_command("create_demo_periodes", stdout=out)
         self.assertIn("0 créés", out.getvalue())
         self.assertEqual(PeriodePaie.objects.count(), 3)
+        # Payslip plan 4.1: their header, once.
+        self.assertEqual(EnTeteBulletin.objects.get().date_effet, closes[-1].mois)
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            call_command("create_demo_en_tete", stdout=StringIO())

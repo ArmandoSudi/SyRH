@@ -1,8 +1,8 @@
 """Demo months of pay (pay period plan 4.2): the two months before this one closed through the
 real circuit, with their figures, and this one in progress. Loads first what the closing needs: the
-demo scales, the agents of create_demo_calcul and the statement (payroll run plan 4.1).
-Refuses to run when DEBUG is off; does nothing once a month of pay exists, so running it twice
-changes nothing."""
+demo scales, the agents of create_demo_calcul and the statement (payroll run plan 4.1). Adds the
+header of the payslips (payslip plan 4.1). Refuses to run when DEBUG is off; does nothing once a
+month of pay exists, so running it twice changes nothing."""
 
 from datetime import timedelta
 
@@ -34,6 +34,7 @@ class Command(BaseCommand):
             )
         if PeriodePaie.objects.exists():
             self.stdout.write(self.style.SUCCESS("Mois de paie de démonstration : 0 créés."))
+            call_command("create_demo_en_tete", stdout=self.stdout)
             return
 
         comptes = {
@@ -63,3 +64,4 @@ class Command(BaseCommand):
                     services.valider(operation, directeur)
             periodes.demarrer(periodes.ouvrir(mois, auteur), auteur)
         self.stdout.write(self.style.SUCCESS("Mois de paie de démonstration : 3 créés."))
+        call_command("create_demo_en_tete", stdout=self.stdout)

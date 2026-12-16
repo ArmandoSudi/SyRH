@@ -189,7 +189,9 @@ in SyRH.
   (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`). The
   submission saves the figures, a payslip per agent with its lines, and the circuit approves them; it
   is refused while an agent is « À compléter ». The catch-up comes in one go, never below zero.
-- [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
+- [x] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`). One A4 page
+  from the saved figures, for an agent or the whole staff, marked provisional until the month is closed;
+  the ARPTC's logo, and its address in « Paie › En-tête du bulletin » (`Q58`, `Q59`).
 - [ ] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
   unexplained variances block closing (`REM-12` to `REM-17`).
 - [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount

@@ -156,3 +156,17 @@ Two questions to add to `docs/questions-ouvertes.md`:
   preview.
 - **A later change of the layout** in the code applies to the old months too: their content stays, not their look.
 - **A PDF leaves SyRH.** Once downloaded, the file of the whole staff is protected only by the computer it is on.
+
+## Findings
+
+From the checks of `validation.md`, 16 December 2026:
+
+- **With 501 agents**, on the development machine: the PDF of the whole staff takes 3.3 s and weighs 1.8 MB; the
+  payslip of one agent takes 0.1 s. The 501 net pays read in the PDF add up to the total of the month.
+- **The migration** leaves the saved payslips as they were, gives 26 days to the closings with figures and none to
+  the one without. The payslips of the months closed before it print.
+- **The figures of a payslip are those of « Calcul »**, line by line, for an agent with seven children. Renaming the
+  agent afterwards changes nothing in the text of their payslip.
+- **The slanted mark** « PROVISOIRE » is not found by every tool that reads the text of a PDF: the file name says it too.
+- **A two-thread test** of the closing runs on an emptied database, where the days of a month of pay are missing: it
+  now enters them. In use the calculation already needs this parameter, so nothing changes.

@@ -4,7 +4,8 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
-create_demo_calcul, create_demo_periodes, create_demo_elements) and Google Chrome.
+create_demo_calcul, create_demo_periodes, create_demo_elements) and Google Chrome;
+pdftoppm (Poppler) for the payslip.
 From the repository root:
 
     uv run --no-project --with playwright python docs/capture_screenshots.py
@@ -17,6 +18,7 @@ The demo password is read from demo-users.md.
 
 import os
 import re
+import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -207,6 +209,37 @@ with sync_playwright() as p:
         page.locator("[data-test=bareme-grades] input").first.wait_for()
         page.wait_for_load_state("networkidle")
         shot(page, "128-bareme-nouvelle-version")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The payslip, as a picture of its PDF, and its header (payslip, roadmap 6.11).
+    if not only or {"144-bulletin", "145-paie-en-tetes", "146-paie-en-tete-nouveau"} & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-mois]").click()
+        page.get_by_role("option", name=re.compile("clôturée")).first.click()
+        row = page.locator("[data-test=calcul] tbody tr", has_text="Lukusa")
+        with page.expect_download() as attendu:
+            row.locator("[data-test=bulletin-agent]").click()
+        if not only or "144-bulletin" in only:
+            subprocess.run(
+                ["pdftoppm", "-r", "110", "-png", "-singlefile", attendu.value.path(),
+                 OUT / "144-bulletin"],
+                check=True,
+            )  # fmt: skip
+            print("saved 144-bulletin")
+        page.locator("[data-test=tab-en-tetes]").click()
+        page.locator("[data-test=en-tete-adresse]").first.wait_for()
+        shot(page, "145-paie-en-tetes")
+        page.locator("[data-test=en-tete-ajouter]").click()
+        page.locator("#en-tete-date input, input#en-tete-date").fill(
+            (date.today().replace(day=1) + timedelta(days=32)).replace(day=1).strftime("%d/%m/%Y")
+        )
+        page.locator("[data-test=en-tete-saisie-adresse]").click()
+        shot(page, "146-paie-en-tete-nouveau")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")
