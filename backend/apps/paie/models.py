@@ -13,7 +13,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Q, Value, When
 
-from apps.core.models import NO_DELETE, BaseModel
+from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
 from apps.core.storage import get_document_storage
 from apps.referentiels.models import (
     ClassificationQuerySet,
@@ -493,6 +493,13 @@ class PeriodePaie(BaseModel):
         raise PermissionError(PERIODE_JAMAIS_SUPPRIMEE)
 
 
+class CloturePaieManager(models.Manager.from_queryset(BaseQuerySet)):
+    """Without the control report, which is as long as the month has agents: read when asked."""
+
+    def get_queryset(self):
+        return super().get_queryset().defer("controle")
+
+
 class CloturePaie(BaseModel):
     """One submission of a month's closing to the circuit (D5, D6). A rejected one is kept and
     marked `remplace` when the month is submitted again.
@@ -502,7 +509,7 @@ class CloturePaie(BaseModel):
     6.10. The agents' are in BulletinPaie."""
 
     module = "paie"
-    HORS_AUDIT = ("calcul",)
+    HORS_AUDIT = ("calcul", "controle")
 
     periode = models.ForeignKey(
         PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="clotures"
@@ -527,6 +534,13 @@ class CloturePaie(BaseModel):
     calcul = models.JSONField(
         "calcul du mois", null=True, editable=False, encoder=DjangoJSONEncoder
     )
+    # The control report as submitted, its justifications included (control report D15). None when
+    # the month had nothing to be compared with, or was submitted before phase 6.12.
+    controle = models.JSONField(
+        "état de contrôle", null=True, editable=False, encoder=DjangoJSONEncoder
+    )
+
+    objects = CloturePaieManager()
 
     class Meta:
         verbose_name = "clôture de la paie"
@@ -806,6 +820,78 @@ class LigneBulletin(BulletinFige):
 
     def __str__(self):
         return f"{self.libelle} : {self.montant}"
+
+
+# The control report (specs/2026-12-16-control-report).
+
+
+class CauseEcart(models.TextChoices):
+    """Why an agent's pay differs from another month's (control report D6), in display order."""
+
+    ENTREE = "entree", "Entrée"
+    SORTIE = "sortie", "Sortie"
+    JOURS = "jours", "Jours en service"
+    GRADE = "grade", "Changement de grade"
+    ANNUITE = "annuite", "Annuité"
+    DEPENDANTS = "dependants", "Dépendants"
+    ABSENCE = "absence", "Absence injustifiée"
+    MALADIE = "maladie", "Maladie ou maternité"
+    HEURES_SUP = "heures_sup", "Heures supplémentaires"
+    INTERIM = "interim", "Intérim"
+    DECISION = "decision", "Retenue sur décision"
+    SCOLARITE = "scolarite", "Prime de scolarité"
+    AFFILIATION = "affiliation", "Affiliation CNSS"
+    RATTRAPAGE = "rattrapage", "Rattrapage CNSS"
+    SAISIE = "saisie", "Élément saisi"
+    BAREME = "bareme", "Barème"
+    RUBRIQUE = "rubrique", "Rubrique"
+    PARAMETRE = "parametre", "Paramètre"
+    ARRONDI = "arrondi", "Arrondi"
+    SANS_CAUSE = "sans_cause", "Sans cause trouvée"
+
+
+class JustificationEcart(BaseModel):
+    """Why Rémunération accepts an anomaly of the month (control report D11 to D13). It holds
+    as long as the anomaly still reads `constat`. Written through apps.paie.justifications."""
+
+    module = "paie"
+
+    periode = models.ForeignKey(
+        PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="justifications"
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="+"
+    )
+    cause = models.CharField("cause", max_length=20, choices=CauseEcart.choices)
+    constat = models.TextField("écart constaté")
+    motif = models.CharField("justification", max_length=500)
+
+    class Meta:
+        verbose_name = "justification d'écart"
+        verbose_name_plural = "justifications d'écart"
+        ordering = ["pk"]
+        default_permissions = ()
+        permissions = [("justifier_ecarts", "Peut justifier les écarts de la paie du mois")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["periode", "agent", "cause"], name="justificationecart_unique"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_cause_display()}, {self.agent.matricule}, {self.periode}"
+
+    def _verifier_ouvert(self) -> None:
+        if PeriodePaie.objects.get(pk=self.periode_id).etat == EtatPeriode.CLOTUREE:
+            raise PermissionError(PERIODE_CLOTUREE)
+
+    def save(self, **kwargs):
+        self._verifier_ouvert()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._verifier_ouvert()
+        return super().delete(*args, **kwargs)
 
 
 # The header of the payslip (payslip D16 to D20, specs/2026-12-16-payslip-pdf).

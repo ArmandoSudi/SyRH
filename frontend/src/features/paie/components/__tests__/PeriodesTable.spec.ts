@@ -8,6 +8,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as calculApi from '@/features/paie/api/calcul'
 import type { Calcul } from '@/features/paie/api/calcul'
+import * as controleApi from '@/features/paie/api/controle'
+import type { Controle } from '@/features/paie/api/controle'
 import * as api from '@/features/paie/api/periodes'
 import type { PeriodePaieDetail } from '@/features/paie/api/periodes'
 import type { Decision } from '@/features/validations/api/validations'
@@ -16,6 +18,7 @@ import { ApiError } from '@/shared/utils/http'
 import PeriodesTable from '../PeriodesTable.vue'
 
 vi.mock('@/features/paie/api/periodes')
+vi.mock('@/features/paie/api/controle')
 vi.mock('@/features/paie/api/calcul', async (original) => ({
   ...(await original<typeof calculApi>()),
   fetchCalcul: vi.fn<typeof calculApi.fetchCalcul>(),
@@ -105,6 +108,9 @@ const SIMULATION = {
   total: { total_brut: '3510.00', total_retenues: '444.60', net: '3065.40' },
 } as Calcul
 
+/** Only the anomalies left are read. */
+const controle = (a_justifier: number) => ({ rapport: { a_justifier } }) as Controle
+
 /** French numbers use no-break spaces. */
 const lisible = (texte: string) => texte.replace(/[\u202f\u00a0]/g, ' ')
 
@@ -163,6 +169,7 @@ describe('Paie › Périodes', () => {
     setActivePinia(createPinia())
     vi.resetAllMocks()
     vi.mocked(calculApi.fetchCalcul).mockResolvedValue(SIMULATION)
+    vi.mocked(controleApi.fetchControle).mockResolvedValue(controle(0))
     vi.stubGlobal(
       'matchMedia',
       vi.fn<() => Partial<MediaQueryList>>(() => ({
@@ -336,12 +343,37 @@ describe('Paie › Périodes', () => {
     expect(wrapper.emitted('calcul')).toEqual([['2026-12']])
   })
 
+  it('waits for the anomalies of the control report, and leads to them', async () => {
+    signIn(...EDITEUR)
+    vi.mocked(controleApi.fetchControle).mockResolvedValue(controle(2))
+    let wrapper = await mountTable([DECEMBRE])
+    await confirmer(wrapper, 'soumettre')
+    expect(controleApi.fetchControle).toHaveBeenCalledWith('2026-12')
+    expect(wrapper.get('[data-test="periode-a-justifier"]').text()).toContain(
+      '2 écarts sans cause enregistrée',
+    )
+    expect(wrapper.get('[data-test="periode-confirmer"]').attributes('disabled')).toBeDefined()
+    expect(api.soumettreCloture).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="periode-vers-controle"]').trigger('click')
+    expect(wrapper.emitted('controle')).toEqual([['2026-12']])
+    wrapper.unmount()
+
+    // A month without a reference has no report, and closes.
+    vi.mocked(controleApi.fetchControle).mockResolvedValue({ rapport: null } as Controle)
+    vi.mocked(api.soumettreCloture).mockResolvedValue(SOUMIS)
+    wrapper = await mountTable([DECEMBRE])
+    await confirmer(wrapper, 'soumettre')
+    expect(api.soumettreCloture).toHaveBeenCalledWith(2)
+  })
+
   it('shows the figures saved with a month, and leads to them', async () => {
     signIn('paie.view_calcul')
     let wrapper = await mountTable([NOVEMBRE])
     expect(lisible(wrapper.get('[data-test="periode-chiffres"]').text())).toContain('26 000,00 USD')
     await wrapper.get('[data-test="periode-lien-calcul"]').trigger('click')
     expect(wrapper.emitted('calcul')).toEqual([['2026-11']])
+    await wrapper.get('[data-test="periode-lien-controle"]').trigger('click')
+    expect(wrapper.emitted('controle')).toEqual([['2026-11']])
     wrapper.unmount()
 
     wrapper = await mountTable([REJETE])

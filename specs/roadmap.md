@@ -192,8 +192,10 @@ in SyRH.
 - [x] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`). One A4 page
   from the saved figures, for an agent or the whole staff, marked provisional until the month is closed;
   the ARPTC's logo, and its address in « Paie › En-tête du bulletin » (`Q58`, `Q59`).
-- [ ] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
-  unexplained variances block closing (`REM-12` to `REM-17`).
+- [x] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
+  unexplained variances block closing (`REM-12` to `REM-17`). A file changed after the last paid month
+  with no validated event is an anomaly: corrected, or justified in writing. The report is saved with the
+  closing, for those who approve it; PDF and Excel (`Q60`).
 - [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
   (`REM-20`, `Q16`).
 - [ ] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the

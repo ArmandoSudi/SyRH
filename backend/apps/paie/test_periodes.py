@@ -22,7 +22,7 @@ from apps.validations import services
 from apps.validations.models import Operation, RegleApprobation, StatutOperation, TypeOperation
 from apps.validations.testing import Hierarchie, unite
 
-from . import periodes
+from . import controle, periodes
 from .models import (
     PERIODE_CLOTUREE,
     PERIODE_EXISTE,
@@ -662,6 +662,13 @@ class DemoTests(TestCase):
         call_command("create_demo_periodes", stdout=out)
         self.assertIn("0 créés", out.getvalue())
         self.assertEqual(PeriodePaie.objects.count(), 3)
+        # Control report plan 4.1: a hiring date corrected by hand, to justify.
+        rapport = controle.lire(PeriodePaie.objects.first()).rapport
+        anomalies = [
+            (li["matricule"], c["code"]) for li in rapport["agents"] for c in li["causes"]
+            if c["anomalie"]
+        ]  # fmt: skip
+        self.assertEqual(anomalies, [("ARPTC/0013/2019", "annuite")])
         # Payslip plan 4.1: their header, once.
         self.assertEqual(EnTeteBulletin.objects.get().date_effet, closes[-1].mois)
         with override_settings(DEBUG=False), self.assertRaises(CommandError):

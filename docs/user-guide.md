@@ -1909,7 +1909,8 @@ recorded in the audit log.
 
 The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
 compute the monthly pay; for now it holds the **months of pay** (périodes), from their opening to
-their closing, the **calculation** of the month's pay, the **items typed** for the month (éléments du
+their closing, the **calculation** of the month's pay, the
+[**control report**](#the-control-report-état-de-contrôle) that says why it changed, the **items typed** for the month (éléments du
 mois), the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
 (barèmes): the amounts and rates each item takes, by date. It also prints the
 [payslips](#payslips-bulletins-de-paie) and keeps their **header** (en-tête du bulletin).
@@ -1940,7 +1941,9 @@ closing, when, and the reason of a rejection.
 4. **Soumettre la clôture** shows the month's four figures first: the agents paid, the gross total, the
    deductions and the net pay. Confirming **saves the figures** of every agent and sends the month to the
    validation circuit. The month is then locked. While an agent is **À compléter**, the window gives their
-   number and **Voir le calcul** instead, and the month cannot be submitted. The month's
+   number and **Voir le calcul** instead, and the month cannot be submitted. It cannot either while the
+   [control report](#the-control-report-état-de-contrôle) has an anomaly to justify: the window says how
+   many, with **Voir l'état de contrôle**. The month's
    [statement for pay](#the-monthly-statement-for-pay-relevé-pour-la-paie) must be validated first:
    until then, the page says so, with a link to it, and the button is not shown.
 
@@ -1950,10 +1953,12 @@ closing, when, and the reason of a rejection.
 
 ![Submitting the closing of a month](./screenshots/130-paie-soumettre-cloture.png)
 
+![The closing waits for an anomaly](./screenshots/149-paie-cloture-anomalie.png)
+
 The Chef de service — Rémunération validates the closing in **Validations**, then the directeur
 approves it for the Direction RH, which closes the month. They approve the figures saved at the submission:
-**Validations** shows no amount, and its link opens the month in **Périodes**, with its four figures and
-**Voir le calcul**. A rejection, with its reason, makes the month editable again, and its calculation
+**Validations** shows no amount, and its link opens the month in **Périodes**, with its four figures,
+**Voir le calcul** and **Voir l'état de contrôle**. A rejection, with its reason, makes the month editable again, and its calculation
 follows the files again: correct it, then submit it again from **Périodes**. The account that submits
 must be linked to an agent, as for every entry to validate.
 
@@ -2175,6 +2180,61 @@ does not choose which deduction to reduce: correct one of them.
 In this example, Mbala is an AT1, at 990 USD: the **Prime de fonction** of the grade is 50.00, the **Prime de
 rendement** is 3 % of 990 = 29.70, and the **Gratification** typed for the month is 100.00. An advance of
 150.00 is withheld.
+
+### The control report (État de contrôle)
+
+The **État de contrôle** tab compares each agent's pay with the month before, item by item, and says why it
+changed. Rémunération works on it before the closing; its Chef de service and the Direction RH approve the pay
+on it. It opens on the month in progress.
+
+![The control report of the month in progress](./screenshots/147-paie-controle.png)
+
+- The table on the left gives the **totals** of both months. The one beside it leads from one net pay to the
+  other: the agents who came in, those who left, those whose pay changed.
+- Below, **one row per agent whose pay changed**, with the net pay before and after, the difference and its
+  causes. Agents paid the same are only counted. An agent **À compléter** is named, and not compared.
+- The **arrow** at the start of a row opens the items: what was paid before, what is paid now, and the effect
+  on the net pay. A deduction that grows counts as a minus.
+
+![The items and the causes of a difference](./screenshots/150-paie-controle-agent.png)
+
+In this example, Lukusa is promoted on 16 December and has two days of unjustified absence. Her net pay grows by
+250.58: the base salary, the housing and the transport of the new grade, two added items and a gratuity, less
+87.69 for the absence. The CNSS and the IPR changed for both reasons.
+
+**Filter** by service, with those under it, by cause, or by the smallest difference. The totals do not follow the
+filters. **PDF** and **Excel** download the rows on screen: the files hold salaries, keep them where only the
+people concerned can open them. **Comparé à** takes any earlier month that has figures, for information.
+
+A month has no report when the month before has no saved figures, as the first one paid with SyRH. It can be closed
+without one.
+
+#### Anomalies and their justification
+
+A difference must come from something recorded: a promotion, an absence, a typed item, a new scale. Two cases are
+**anomalies**, marked in red:
+
+- **dossier modifié après la paie de…, sans événement enregistré**: a file was changed after the month before
+  was paid, with no validated event. For example a hiring date corrected by hand;
+- **Sans cause trouvée**: SyRH cannot explain the difference.
+
+An event validated late is not an anomaly: the report explains it, and adds **enregistré après la paie de…**.
+
+The closing waits until each anomaly is either corrected in the agent's file or justified in writing:
+
+1. Choose **Voir les anomalies**.
+2. Choose **Justifier** under the cause, and write what was corrected and on which decision, in 10 to 500
+   characters.
+3. **Enregistrer**. The justification shows under the cause, with its author and its date. **Corriger la
+   justification** changes it or withdraws it.
+
+![Justifying an anomaly](./screenshots/148-paie-controle-justifier.png)
+
+If the difference changes afterwards, the justification no longer counts and must be written again. Rémunération
+and its Chef de service can justify; the Direction RH reads.
+
+The report is **saved when the closing is submitted**, with its justifications, and no longer changes. A rejection
+opens it again, and the justifications already written are still there.
 
 ### Payslips (Bulletins de paie)
 

@@ -35,7 +35,15 @@ the work is merged.
 - Run `uv sync` (ReportLab) and `migrate`, sign in again for the new rights, then enter the ARPTC's address:
   payslips print without one until then (`Q58`, `Q59` to confirm with the ARPTC).
 - `create_demo_periodes` also loads a header with an example address.
-<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 -->
+- Control report (roadmap 6.12): « Paie › État de contrôle » compares each agent's pay with the month before, or
+  any earlier one, item by item, with the cause of every difference, the entries, the exits and the totals;
+  filters, PDF and Excel.
+- A file changed after the last paid month without a validated event is an anomaly. The closing is refused until
+  it is corrected, or justified in writing by Rémunération or its chef.
+- The report is saved with the closing, for the chef and the Direction RH who approve it (`Q60` to confirm).
+- Run `migrate`, then sign in again for the new rights. In the demo months, one hiring date is now corrected after
+  the closing, so there is an anomaly to justify.
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d -->
 
 ## 2026-12-15
 

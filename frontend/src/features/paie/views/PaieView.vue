@@ -9,14 +9,15 @@ import Tabs from 'primevue/tabs'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import BaremesTable from '@/features/paie/components/BaremesTable.vue'
 import CalculTable from '@/features/paie/components/CalculTable.vue'
+import ControleTable from '@/features/paie/components/ControleTable.vue'
 import EnTetesTable from '@/features/paie/components/EnTetesTable.vue'
 import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
 import RubriquesTable from '@/features/paie/components/RubriquesTable.vue'
 import SaisiesTable from '@/features/paie/components/SaisiesTable.vue'
 
-// The months of pay, their calculation and what is typed for them, then one tab per pay table: the
+// The months of pay, their calculation, their control report and what is typed for them, then one tab per pay table: the
 // items, their scales and the header of the payslip (pay period D10, base salary D11, typed items
-// D26, pay items D10, pay scales D10, payslip D16).
+// D26, pay items D10, pay scales D10, payslip D16, control report D16).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
@@ -24,10 +25,16 @@ const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
 const onglet = ref('periodes')
 // « Périodes » leads to the figures of a month (payroll run D22, D23).
 const moisCalcul = ref<string | null>(null)
+const moisControle = ref<string | null>(null)
 
 function voirCalcul(mois: string) {
   moisCalcul.value = mois
   onglet.value = 'calcul'
+}
+
+function voirControle(mois: string) {
+  moisControle.value = mois
+  onglet.value = 'controle'
 }
 </script>
 
@@ -44,6 +51,7 @@ function voirCalcul(mois: string) {
       <TabList>
         <Tab value="periodes" data-test="tab-periodes">Périodes</Tab>
         <Tab v-if="voitCalcul" value="calcul" data-test="tab-calcul">Calcul</Tab>
+        <Tab v-if="voitCalcul" value="controle" data-test="tab-controle">État de contrôle</Tab>
         <Tab v-if="voitSaisies" value="elements" data-test="tab-elements">Éléments du mois</Tab>
         <Tab value="rubriques" data-test="tab-rubriques">Rubriques</Tab>
         <Tab value="baremes" data-test="tab-baremes">Barèmes</Tab>
@@ -51,10 +59,13 @@ function voirCalcul(mois: string) {
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="periodes">
-          <PeriodesTable @calcul="voirCalcul" />
+          <PeriodesTable @calcul="voirCalcul" @controle="voirControle" />
         </TabPanel>
         <TabPanel v-if="voitCalcul" value="calcul">
           <CalculTable :mois-demande="moisCalcul" />
+        </TabPanel>
+        <TabPanel v-if="voitCalcul" value="controle">
+          <ControleTable :mois-demande="moisControle" />
         </TabPanel>
         <TabPanel v-if="voitSaisies" value="elements">
           <SaisiesTable />

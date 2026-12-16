@@ -214,6 +214,12 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : sans adresse tant que la Rémunération ne l'a pas saisie dans « Paie ›
     En-tête du bulletin » ; un emplacement vide pour le cachet et la signature. Le logo a été reçu le
     16 décembre 2026.
+- [ ] **Q60 — État de contrôle.** Une promotion enregistrée après le mois auquel elle s'applique est
+  expliquée par sa décision : la Rémunération doit-elle malgré tout la justifier par écrit ? Quelle est
+  la présentation de l'état de contrôle actuel ? Un exemplaire permettrait de comparer les deux.
+  - Concerne : REM-12 à REM-17, roadmap 6.12.
+  - Hypothèse en attendant : un événement validé en retard explique l'écart, avec la mention
+    « enregistré après la paie de… » ; seule une modification sans événement validé est à justifier.
 
 ## 4. Social
 

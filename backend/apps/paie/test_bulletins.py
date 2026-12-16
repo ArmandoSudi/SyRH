@@ -20,7 +20,7 @@ from apps.referentiels.models import Cle, JourFerie, MajorationHeures, Parametre
 from apps.validations import services
 from apps.validations.models import Operation
 
-from . import periodes, saisies
+from . import controle, justifications, periodes, saisies
 from . import test_prestation as cas
 from .baremes import enregistrer
 from .bulletin_pdf import nombre
@@ -374,6 +374,12 @@ class MelangeTests(BulletinsBase):
         avant = self.calcul()
         self.assertEqual(avant["problemes"], 0, [a["problemes"] for a in avant["agents"]])
         details = {a.pk: self.calcul(a) for a in agents}
+        # Their files were typed after October was closed (control report D9).
+        for ligne, cause in controle.a_justifier(controle.lire(self.periode).rapport):
+            justifications.justifier(
+                self.periode, Agent.objects.get(pk=ligne["agent"]), cause["code"],
+                "Dossier repris après octobre.", self.agent_rem,
+            )  # fmt: skip
         cloture = self.soumettre()
         lus = {li["agent"]: li for li in avant["agents"]}
         tous = cloture.bulletins.prefetch_related("lignes")

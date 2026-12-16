@@ -11,11 +11,10 @@ from rest_framework.views import APIView
 from apps.accounts.roles import module_permission
 from apps.referentiels.models import ParametreManquant
 
+from .controle import MOIS_CLOTURE
 from .models import CloturePaie, EtatPeriode, PeriodePaie
 from .reponses import LIGNE, PaieDuMois, reponse_agent, reponse_ligne, reponse_mois
 from .views import MoisSerializer
-
-MOIS_CLOTURE = "Ce mois a été clôturé avant l'enregistrement des chiffres : il n'en a pas."
 
 
 class CalculPermission(BasePermission):
@@ -39,10 +38,11 @@ class CalculView(APIView):
     def periode(self, request) -> PeriodePaie:
         filtre = MoisSerializer(data=request.query_params)
         filtre.is_valid(raise_exception=True)
+        return self.du_mois(filtre.validated_data["mois"])
+
+    def du_mois(self, mois) -> PeriodePaie:
         periode = (
-            PeriodePaie.objects.prefetch_related("clotures__operation")
-            .filter(mois=filtre.validated_data["mois"])
-            .first()
+            PeriodePaie.objects.prefetch_related("clotures__operation").filter(mois=mois).first()
         )
         if periode is None:
             raise Http404
