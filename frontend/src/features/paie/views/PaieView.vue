@@ -9,13 +9,14 @@ import Tabs from 'primevue/tabs'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import BaremesTable from '@/features/paie/components/BaremesTable.vue'
 import CalculTable from '@/features/paie/components/CalculTable.vue'
+import EnTetesTable from '@/features/paie/components/EnTetesTable.vue'
 import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
 import RubriquesTable from '@/features/paie/components/RubriquesTable.vue'
 import SaisiesTable from '@/features/paie/components/SaisiesTable.vue'
 
 // The months of pay, their calculation and what is typed for them, then one tab per pay table: the
-// items and their scales (pay period D10, base salary D11, typed items D26, pay items D10, pay
-// scales D10).
+// items, their scales and the header of the payslip (pay period D10, base salary D11, typed items
+// D26, pay items D10, pay scales D10, payslip D16).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
@@ -46,6 +47,7 @@ function voirCalcul(mois: string) {
         <Tab v-if="voitSaisies" value="elements" data-test="tab-elements">Éléments du mois</Tab>
         <Tab value="rubriques" data-test="tab-rubriques">Rubriques</Tab>
         <Tab value="baremes" data-test="tab-baremes">Barèmes</Tab>
+        <Tab value="en-tetes" data-test="tab-en-tetes">En-tête du bulletin</Tab>
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="periodes">
@@ -62,6 +64,9 @@ function voirCalcul(mois: string) {
         </TabPanel>
         <TabPanel value="baremes">
           <BaremesTable />
+        </TabPanel>
+        <TabPanel value="en-tetes">
+          <EnTetesTable />
         </TabPanel>
       </TabPanels>
     </Tabs>

@@ -13,6 +13,7 @@ import Tag from 'primevue/tag'
 
 import { formatMinutes } from '@/features/agents/api/heuresSup'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import CalculAgentDialog from '@/features/paie/components/CalculAgentDialog.vue'
 import {
   fetchCalcul,
@@ -222,6 +223,12 @@ const totaux = computed(() => {
           {{ calcul.affiliations_en_attente }} sans numéro CNSS
         </span>
       </label>
+      <BulletinButton
+        v-if="mois && calcul?.enregistre"
+        :key="mois"
+        :mois="mois"
+        class="bulletins"
+      />
     </div>
 
     <p v-if="sansChiffres" class="sy-muted empty" data-test="calcul-sans-chiffres">
@@ -497,12 +504,23 @@ const totaux = computed(() => {
             data-test="calcul-voir"
             @click="ouvert = { id: data.agent, nom: data.agent_nom }"
           />
+          <BulletinButton
+            v-if="mois && calcul?.enregistre"
+            :mois="mois"
+            :agent="{ id: data.agent, nom: data.agent_nom }"
+          />
         </template>
       </Column>
     </DataTable>
   </template>
 
-  <CalculAgentDialog v-if="mois" :agent="ouvert" :mois="mois" @close="ouvert = null" />
+  <CalculAgentDialog
+    v-if="mois"
+    :agent="ouvert"
+    :mois="mois"
+    :enregistre="Boolean(calcul?.enregistre)"
+    @close="ouvert = null"
+  />
 </template>
 
 <style scoped>
@@ -522,6 +540,10 @@ const totaux = computed(() => {
 
 .search {
   min-width: 16rem;
+}
+
+.bulletins {
+  margin-left: auto;
 }
 
 .problemes {

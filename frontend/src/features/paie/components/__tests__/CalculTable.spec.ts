@@ -274,6 +274,24 @@ describe('CalculTable', () => {
     expect(lignes(wrapper)).toHaveLength(2)
   })
 
+  it('offers the payslips of a saved month, and none of a simulation', async () => {
+    let wrapper = await mountTable()
+    expect(wrapper.find('[data-test="bulletins"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulletin-agent"]').exists()).toBe(false)
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      enregistre: { le: '2026-11-28T12:00:00Z', statut: 'soumise', statut_libelle: 'Soumise' },
+    })
+    wrapper = await mountTable()
+    expect(wrapper.find('[data-test="bulletins"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-test="calcul"] [data-test="bulletin-agent"]')).toHaveLength(2)
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    expect(
+      wrapper.get('[data-test="calcul-dialog"]').find('[data-test="bulletin-agent"]').exists(),
+    ).toBe(true)
+  })
+
   it('says when a closed month has no figures', async () => {
     const wrapper = await mountTable('2026-11')
     expect(api.fetchCalcul).not.toHaveBeenCalled()

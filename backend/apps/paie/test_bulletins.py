@@ -23,7 +23,9 @@ from apps.validations.models import Operation
 from . import periodes, saisies
 from . import test_prestation as cas
 from .baremes import enregistrer
+from .bulletin_pdf import nombre
 from .calcul_views import MOIS_CLOTURE
+from .impression import imprimer
 from .models import (
     RUBRIQUE_PAYEE,
     BulletinPaie,
@@ -35,6 +37,7 @@ from .models import (
 from .test_elements import ElementsBase
 from .test_periodes import MOTIF, PaieHierarchie, message
 from .test_prestation import D2015, DEC, NOV
+from .testing import rangees
 
 
 class BulletinsBase(ElementsBase, PaieHierarchie):
@@ -402,6 +405,30 @@ class MelangeTests(BulletinsBase):
             corps.pop("enregistre")
         self.assertEqual(apres, avant)
         self.assertEqual({a.pk: self.calcul(a) for a in agents}, details)
+        self.verifier_impression(tous)
+
+    def verifier_impression(self, bulletins):
+        """Payslip B2: the saved lines, all of them, in their order, and the saved totals."""
+        for bulletin in bulletins:
+            texte = " ".join(rangees(imprimer(self.periode, bulletin.agent_id).contenu))
+            position = texte.index("Gains / Earnings")
+            lignes = [li for li in bulletin.lignes.all() if li.nature != "cotisation_patronale"]
+            attendus = [
+                (li.nature, f"{li.libelle}", nombre(li.montant).replace("\xa0", " "))
+                for li in sorted(lignes, key=lambda li: li.pk)
+            ]
+            for nature, libelle, montant in attendus:
+                position = texte.find(libelle, position)
+                self.assertGreater(position, 0, (nature, libelle))
+                position = texte.find(f" {montant}", position)
+                self.assertGreater(position, 0, (nature, libelle, montant))
+            for libelle, montant in (
+                ("Total brut / Gross total", bulletin.total_brut),
+                ("Total des retenues / Total deductions", bulletin.total_retenues),
+                ("Total des avantages / Total benefits", bulletin.avantages),
+                ("Net à payer / Net pay", bulletin.net),
+            ):
+                self.assertIn(f"{libelle} {nombre(montant)}".replace("\xa0", " "), texte)
 
 
 class VerrouTests(BulletinsBase):

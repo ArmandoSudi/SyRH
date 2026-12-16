@@ -201,6 +201,19 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : REM-07, REM-24, roadmap 6.21.
   - Hypothèse en attendant : elle suit les jours dus, comme le logement ; les absences ne la réduisent
     pas.
+- [ ] **Q58 — État civil.** Le SIRH doit-il enregistrer l'état civil de chaque agent (célibataire,
+  marié, divorcé, veuf), et sur quelle pièce pour un agent de sexe féminin, dont le mari n'est pas
+  à charge ?
+  - Concerne : REM-29 (modèle du bulletin, section 7.6), roadmap 6.11.
+  - Hypothèse en attendant : le bulletin porte « Marié / Married » quand une épouse est comptée à
+    charge. Pour les autres agents, la ligne n'apparaît pas.
+- [ ] **Q59 — En-tête et cachet du bulletin.** Quelle adresse faut-il imprimer ? Le cachet de
+  l'employeur est-il apposé à la main ou imprimé ? Les termes anglais conviennent-ils ? Un exemplaire
+  du bulletin actuel permettrait de comparer les deux.
+  - Concerne : REM-29, roadmap 6.11.
+  - Hypothèse en attendant : sans adresse tant que la Rémunération ne l'a pas saisie dans « Paie ›
+    En-tête du bulletin » ; un emplacement vide pour le cachet et la signature. Le logo a été reçu le
+    16 décembre 2026.
 
 ## 4. Social
 

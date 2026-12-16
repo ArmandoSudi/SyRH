@@ -37,6 +37,7 @@ the server.
 | Background tasks | Django's Tasks framework, queued in PostgreSQL by `django-tasks-db` and run by its `db_worker` (systemd unit `syrh-worker`); a systemd timer queues the daily alert run (roadmap 4.1) | In place |
 | Email | Django 6.1 `MAILERS`, from `EMAIL_URL` (SMTP, parsed by `django-environ`) and `DEFAULT_FROM_EMAIL`; the console backend without them (roadmap 4.4) | In place; ARPTC's SMTP server not configured yet. Payslips by email (roadmap 6.20) need the sending account and its password set in SyRH rather than in the environment, the password stored encrypted |
 | Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15; retirement forecast export, 3.7) | In place |
+| PDF files | `reportlab` (BSD), pure Python, with its own copies of the SyRH font (payslip, roadmap 6.11); `pypdf` reads them back in the tests | In place |
 | Version control | Git | In place |
 
 ## Repository layout
@@ -147,6 +148,13 @@ specs/              this constitution
   save. `rattrapage.py` finds the pending CNSS of closed months; `LigneBulletin.mois` is the month a line
   catches up. `baremes.correction_refusee()` locks a scale version that a saved month used. A large field
   that the audit log must not copy goes in the model's `HORS_AUDIT`.
+  Payslip (roadmap 6.11): `impression.py` turns the saved rows of a closing into plain values and
+  `bulletin_pdf.py` draws them with ReportLab; the second reads no database, so the specimen of the
+  header shares it, and the emails of 6.20 will. A PDF is made at each request, never stored. The font
+  files and the logo are in `apps/paie/gabarits/`. `en_tetes.py` writes the dated versions of the header
+  (`EnTeteBulletin`) and locks those a closed month prints. `CloturePaie.jours_mois` keeps the days of a
+  month of pay, for the daily rates. In the frontend, `fetchFichier()` and `telecharger()` of `http.ts`
+  ask for a file made on demand and hand it to the browser.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.
@@ -557,7 +565,7 @@ Decide these when the roadmap reaches them, then record the choice above.
 
 | Topic | Needed for |
 | --- | --- |
-| PDF generation for payslips and certificates | Payslip and document phases |
+| PDF generation for certificates from editable templates | Document phase (9.1); payslips use ReportLab |
 | Excel export (bank transfer file, reports) | Pay and report phases; `openpyxl` is already in place |
 | Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |

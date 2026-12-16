@@ -1911,7 +1911,8 @@ The **Paie** module is open to Rémunération, its Chef de service and the Direc
 compute the monthly pay; for now it holds the **months of pay** (périodes), from their opening to
 their closing, the **calculation** of the month's pay, the **items typed** for the month (éléments du
 mois), the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
-(barèmes): the amounts and rates each item takes, by date.
+(barèmes): the amounts and rates each item takes, by date. It also prints the
+[payslips](#payslips-bulletins-de-paie) and keeps their **header** (en-tête du bulletin).
 
 ### Months of pay (Périodes)
 
@@ -2175,6 +2176,37 @@ In this example, Mbala is an AT1, at 990 USD: the **Prime de fonction** of the g
 rendement** is 3 % of 990 = 29.70, and the **Gratification** typed for the month is 100.00. An advance of
 150.00 is withheld.
 
+### Payslips (Bulletins de paie)
+
+A month has payslips as soon as its closing is submitted. They are PDF files of one A4 page, in French and
+English, for Rémunération, its Chef de service and the Direction RH:
+
+- **everyone's, in one file**: **Bulletins de paie**, in **Périodes** under the month's four figures, or at the
+  top of **Calcul**. The payslips follow each other by unit, then by name. The file's bookmarks lead to
+  an agent;
+- **one agent's**: the PDF button at the end of their row in **Calcul**, or **Bulletin de paie** at the
+  bottom of their detail.
+
+![A payslip](./screenshots/144-bulletin.png)
+
+Until the Direction RH approves the closing, each page is marked **PROVISOIRE / PROVISIONAL**, and so is the
+file name. Do not hand these out: a rejection replaces them. A simulation has no payslip, and neither has a
+month closed before SyRH saved the figures.
+
+A payslip prints the saved figures. Printed again later, it is the same, even if the agent's file or the
+scales have changed: only **Imprimé le** differs. On the page:
+
+- **Quantité** gives the days, the hours or the quantity, and **Taux, base** the rate. For days it is the
+  daily rate, the monthly amount divided by 26, with four decimals;
+- **Base imposable** is the base salary less the unjustified absences. It is for information and enters no
+  total;
+- a CNSS number not yet known prints **en cours / pending**, and the CNSS of a past month names its month;
+- **État civil** appears only for an agent whose wife SyRH counts as a dependant: SyRH does not record the
+  civil status of the others;
+- the share ARPTC pays to the CNSS is not printed.
+
+The downloaded files hold salaries: keep them where only the people concerned can open them.
+
 ### Items of the month (Éléments du mois)
 
 The **Éléments du mois** tab holds what Rémunération types for one month: a bonus, an allowance, an
@@ -2278,6 +2310,24 @@ version is never deleted, and every change is in the audit log.
 The CNSS (5 %), union dues (2 %) and family allowances (20 USD per child, 30 USD for the wife)
 come with SyRH, from 1 January 2015. The share ARPTC pays to the CNSS, the grade amounts and the
 IPR brackets are Rémunération's to enter.
+
+### The header of the payslips (En-tête du bulletin)
+
+The **En-tête du bulletin** tab holds the address printed at the top of the payslips. SyRH comes with the
+ARPTC's logo; until an address is entered, the payslips print without one.
+
+![The header of the payslips](./screenshots/145-paie-en-tetes.png)
+
+**Changing it (Rémunération).** **Nouvel en-tête** asks for a **Date d'effet** and an **Adresse** of four lines
+at most. **Choisir un autre logo** replaces the ARPTC's with a PNG or JPEG picture of 1 MB at most, and
+**Remettre le logo de l'ARPTC** goes back to it. **Aperçu** shows an invented payslip, marked
+**SPÉCIMEN**, and saves nothing: check it before **Enregistrer**.
+
+![A new header](./screenshots/146-paie-en-tete-nouveau.png)
+
+A month takes the header in force on its last day; the months before the first header take the first one.
+Once a month is closed, the headers it can print are no longer corrected, and the page says why: add a new
+one, dated after that month. The Direction RH reads the list without these buttons.
 
 ## 11. The audit log (Journal d'audit)
 

@@ -10,12 +10,18 @@ import {
   type ElementCalcul,
   type PeriodeCalcul,
 } from '@/features/paie/api/calcul'
+import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import { formatMinutes } from '@/features/agents/api/heuresSup'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, nomMois } from '@/shared/utils/dates'
 
 // How an agent's amounts are reached: the periods, the rates and the absences (base salary D11).
-const props = defineProps<{ agent: { id: number; nom: string } | null; mois: string }>()
+const props = defineProps<{
+  agent: { id: number; nom: string } | null
+  mois: string
+  /** The month has saved figures, so a payslip (payslip D24). */
+  enregistre?: boolean
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const detail = ref<CalculAgent | null>(null)
@@ -482,6 +488,7 @@ const calculFamille = (p: PeriodeCalcul) => {
           </li>
         </ul>
       </section>
+      <BulletinButton v-if="enregistre && agent" :mois="mois" :agent="agent" libelle />
     </div>
   </Dialog>
 </template>
