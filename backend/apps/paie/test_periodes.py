@@ -23,6 +23,7 @@ from apps.validations.models import Operation, RegleApprobation, StatutOperation
 from apps.validations.testing import Hierarchie, unite
 
 from . import controle, periodes
+from .calcul_mois import PaieDuMois
 from .models import (
     PERIODE_CLOTUREE,
     PERIODE_EXISTE,
@@ -63,7 +64,7 @@ class PaieHierarchie(Hierarchie):
     def setUpClass(cls):
         super().setUpClass()
         if not cls.PAYE:
-            cls.enterClassContext(patch("apps.paie.reponses.calculer", return_value=[]))
+            cls.enterClassContext(patch("apps.paie.calcul_mois.calculer", return_value=[]))
 
     @classmethod
     def setUpTestData(cls):
@@ -429,7 +430,7 @@ class ConcurrentSubmissionTests(TransactionTestCase):
         with (
             patch.object(periodes.services, "soumettre", circuit),
             patch.object(periodes, "sans_releve", return_value=""),
-            patch("apps.paie.reponses.calculer", return_value=[]),
+            patch("apps.paie.calcul_mois.calculer", return_value=[]),
         ):
             fils = [Thread(target=soumettre) for _ in range(2)]
             for fil in fils:
@@ -668,7 +669,22 @@ class DemoTests(TestCase):
             (li["matricule"], c["code"]) for li in rapport["agents"] for c in li["causes"]
             if c["anomalie"]
         ]  # fmt: skip
-        self.assertEqual(anomalies, [("ARPTC/0013/2019", "annuite")])
+        self.assertEqual(anomalies, [("ARPTC/0013/2019", "rappel")])
+        # Retroactive adjustments plan 4.1: a promotion decided late, and that hiring date.
+        rappels = {
+            p.agent.matricule: [(r.mois, c.detail) for r in p.rappels for c in r.constats]
+            for p in PaieDuMois.calculer(premier).lignes
+            if p.rappels
+        }
+        dernier = closes[0].mois
+        self.assertEqual(
+            rappels["ARPTC/0007/2015"],
+            [(dernier, f"Grade AEP → AGM, promotion au {dernier:%d/%m/%Y}")],
+        )
+        self.assertEqual(
+            [m for m, _ in rappels["ARPTC/0013/2019"]], [closes[1].mois, closes[0].mois]
+        )
+        self.assertEqual(set(rappels), {"ARPTC/0007/2015", "ARPTC/0013/2019"})
         # Payslip plan 4.1: their header, once.
         self.assertEqual(EnTeteBulletin.objects.get().date_effet, closes[-1].mois)
         with override_settings(DEBUG=False), self.assertRaises(CommandError):

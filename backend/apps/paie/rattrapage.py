@@ -28,10 +28,11 @@ class Rattrapage:
 
 def a_rattraper(mois: date, agents: Iterable[int]) -> dict[int, list[Rattrapage]]:
     """By agent, the closed months before `mois` whose CNSS was pending and which no closed month
-    has caught up, oldest first (D15). A rejected month counts for nothing."""
+    has caught up, oldest first (D15). A rejected month counts for nothing. A month adjusted while
+    the affiliation was still pending is caught up on its new base (retroactive adjustments D9)."""
     lignes = (
         LigneBulletin.objects.filter(
-            Q(en_attente=True) | Q(mois__isnull=False),
+            Q(en_attente=True) | Q(mois__isnull=False, rappel__isnull=True),
             bulletin__agent_id__in=agents,
             bulletin__cloture__operation__statut=StatutOperation.VALIDEE,
             bulletin__cloture__periode__mois__lt=mois,
@@ -42,13 +43,18 @@ def a_rattraper(mois: date, agents: Iterable[int]) -> dict[int, list[Rattrapage]
     )
     attentes: dict[int, dict[date, Rattrapage]] = defaultdict(dict)
     for ligne in lignes:
-        if ligne.mois is not None:
-            attentes[ligne.agent].pop(ligne.mois, None)
-        elif montant := arrondi(ligne.base * ligne.taux / 100):
-            attentes[ligne.agent][ligne.paye] = Rattrapage(
-                ligne.rubrique, ligne.paye, ligne.base, ligne.taux, montant
+        concerne = ligne.mois or ligne.paye
+        attentes[ligne.agent].pop(concerne, None)
+        montant = arrondi(ligne.base * ligne.taux / 100) if ligne.en_attente else 0
+        if montant:
+            attentes[ligne.agent][concerne] = Rattrapage(
+                ligne.rubrique, concerne, ligne.base, ligne.taux, montant
             )
-    return {agent: list(siens.values()) for agent, siens in attentes.items() if siens}
+    return {
+        agent: [siens[concerne] for concerne in sorted(siens)]
+        for agent, siens in attentes.items()
+        if siens
+    }
 
 
 def repartir(dus: list[Rattrapage], net: Decimal) -> tuple[list[Rattrapage], list[Rattrapage]]:

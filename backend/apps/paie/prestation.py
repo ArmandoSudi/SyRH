@@ -30,14 +30,18 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
   pay, the agent is a gap: SyRH does not choose which one to reduce (D23).
 - The CNSS of the past months paid while the affiliation was pending is withheld last, once the
   agent has a number, as far as the net pay allows (payroll run D15 to D19, in rattrapage.py).
+- What a late decision changes in the closed months is added to the net pay, then what was left to
+  withhold; below zero, the net pay is zero and the rest waits (retroactive adjustments D10 to D12,
+  specs/2026-12-16-retroactive-adjustments, in rappels.py).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from django.db.models import Prefetch, Q
 
@@ -79,6 +83,9 @@ from .models import (
 from .rattrapage import Rattrapage, a_rattraper, repartir
 from .variables import Correction, Variables
 
+if TYPE_CHECKING:
+    from .rappels import Rappel, Rappels
+
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
 # the effect of sickness, is here until the ARPTC answers Q8.
 SANS_TRANSPORT = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
@@ -86,6 +93,7 @@ SANS_TRANSPORT = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
 SANS_CLASSEMENT = "Aucun classement au {jour}."
 SANS_MONTANT = "Pas de montant « {rubrique} » pour le grade {grade} au {jour}."
 SANS_ALLOCATIONS = "Pas de montant « {rubrique} » au {jour}."
+SANS_NUMERO = "—"  # paid with a CNSS number the file no longer has
 SOUS_ZERO = "Les retenues dépassent la paie du mois de {exces} USD : réduisez-en une."
 
 
@@ -115,6 +123,25 @@ class Scolarite:
     @property
     def total(self) -> Decimal:
         return self.enfants * self.montant
+
+
+@dataclass(frozen=True)
+class TropPercu:
+    """What the adjustments left the agent owing (retroactive adjustments D10, D11)."""
+
+    rubrique: RubriquePaie
+    avant: Decimal  # before this pay
+    repris: Decimal
+    reporte: Decimal
+
+    @property
+    def montant(self) -> Decimal:
+        """Its line, a deduction: minus when this pay postpones more than it withholds."""
+        return self.repris - self.reporte
+
+    @property
+    def reste(self) -> Decimal:
+        return self.avant - self.montant
 
 
 @dataclass
@@ -215,16 +242,19 @@ class Prestation:
     taux_horaire: Decimal | None = None  # None without overtime
     interims: list[PartMensuelle] = field(default_factory=list)  # (variables D14)
     decisions: list[RetenueDecision] = field(default_factory=list)  # (variables D17)
-    corrections: list[Correction] = field(default_factory=list)  # shown, not paid (variables D6)
+    corrections: list[Correction] = field(default_factory=list)  # paid as adjustments
     elements: list[Element] = field(default_factory=list)  # the added items (typed items D1)
     rattrapages: list[Rattrapage] = field(default_factory=list)  # the CNSS of past months (D18)
     reportes: list[Rattrapage] = field(default_factory=list)  # those that wait for the next pay
+    rappels: list["Rappel"] = field(default_factory=list)  # (retroactive adjustments D1)
+    trop_percu: TropPercu | None = None
 
     def refuser(self, raison: str) -> None:
         """A gap found once computed: no amounts are left but the reason."""
         self.problemes.append(raison)
         self.periodes, self.retenues, self.patronales, self.elements = [], [], [], []
         self.heures, self.interims, self.decisions, self.taux_horaire = [], [], [], None
+        self.rappels, self.trop_percu = [], None
 
     @property
     def grade(self) -> Grade | None:
@@ -307,6 +337,25 @@ class Prestation:
     def _elements(self, nature: str) -> Decimal | None:
         return None if self.problemes else total(self.elements, nature)
 
+    def _rappels(self, nature: str) -> Decimal:
+        return sum(
+            (li.montant for r in self.rappels for li in r.lignes if li.nature == nature),
+            Decimal("0.00"),
+        )
+
+    @property
+    def total_rappels(self) -> Decimal | None:
+        """What the adjustments add to the net pay, or take from it."""
+        if self.problemes:
+            return None
+        return sum((r.net for r in self.rappels), Decimal("0.00"))
+
+    @property
+    def retenue_trop_percu(self) -> Decimal | None:
+        if self.problemes:
+            return None
+        return self.trop_percu.montant if self.trop_percu else Decimal("0.00")
+
     @property
     def autres_gains(self) -> Decimal | None:
         return self._elements(NatureRubrique.GAIN)
@@ -334,6 +383,7 @@ class Prestation:
             + self.allocations
             + self.prime_scolarite
             + self.autres_gains
+            + self._rappels(NatureRubrique.GAIN)
         )
 
     @property
@@ -341,7 +391,8 @@ class Prestation:
         """What the net pay adds to the gross total: the statutory benefits paid."""
         if self.problemes:
             return None
-        return self.logement + self.transport + self.autres_avantages
+        rappels = self._rappels(NatureRubrique.AVANTAGE_LEGAL)
+        return self.logement + self.transport + self.autres_avantages + rappels
 
     @property
     def prestation(self) -> Decimal | None:
@@ -366,6 +417,8 @@ class Prestation:
             + self.retenue_decision
             + self.autres_retenues
             + self.rattrapage_cnss
+            + self._rappels(NatureRubrique.RETENUE)
+            + self.retenue_trop_percu
         )
 
     @property
@@ -562,8 +615,14 @@ def calculer(
     agents: Iterable[int] | None = None,
     variables: Variables | None = None,
     saisies: Saisies | None = None,
+    rappels: "Rappels | None" = None,
+    affilies: Mapping[int, bool] | None = None,
 ) -> list[Prestation]:
-    """The month starting on `mois`, for every agent in service or those given, by name."""
+    """The month starting on `mois`, for every agent in service or those given, by name.
+
+    `rappels` is what it settles of the closed months. A closed month computed again has `affilies`
+    instead: whether each agent it paid had a CNSS number then (retroactive adjustments D9). It has
+    no catch-up, and deductions above the pay are kept, for they have been paid."""
     variables = variables or Variables(mois, agents)
     saisies = saisies or Saisies(mois, agents)
     fin = fin_du_mois(mois)
@@ -594,7 +653,8 @@ def calculer(
     carriere = Carriere(mois, fin, presents)
     cotisations = Cotisations(mois)
     tarif_heures = TarifHeures(mois, base)
-    arrieres = a_rattraper(mois, presents)
+    relecture = affilies is not None
+    arrieres = {} if relecture else a_rattraper(mois, presents)
     limite = limite_enfant(mois)
     mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
     maximum, sans_maximum = None, ""
@@ -709,6 +769,11 @@ def calculer(
         affiliation = getattr(agent, "affiliation_cnss", None)
         if affiliation and affiliation.date_affiliation <= famille.au:
             ligne.numero_cnss = affiliation.numero
+        if relecture and agent.pk in affilies:
+            numero = affiliation.numero if affiliation else SANS_NUMERO
+            ligne.numero_cnss = numero if affilies[agent.pk] else ""
+        if rappels:
+            ligne.problemes.extend(rappels.problemes(agent.pk))
         if ligne.problemes:
             ligne.periodes = []
         else:
@@ -738,10 +803,14 @@ def calculer(
             ligne.decisions = retenues_decision(
                 retenues, ligne.periodes, sans_absence, base, maximum
             )
-            if ligne.net < 0:
+            if ligne.net < 0 and not relecture:
                 ligne.refuser(SOUS_ZERO.format(exces=f"{-ligne.net:.2f}".replace(".", ",")))
-            elif ligne.numero_cnss:
-                ligne.rattrapages, ligne.reportes = repartir(arrieres.get(agent.pk, []), ligne.net)
+            elif not relecture:
+                if rappels:
+                    rappels.regler(ligne)
+                if ligne.numero_cnss and not ligne.problemes:
+                    dus = arrieres.get(agent.pk, [])
+                    ligne.rattrapages, ligne.reportes = repartir(dus, ligne.net)
             ligne.elements.sort(key=lambda e: (e.rubrique.ordre, e.rubrique.code))
         resultat.append(ligne)
     return resultat

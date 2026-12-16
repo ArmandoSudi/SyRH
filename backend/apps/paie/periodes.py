@@ -195,6 +195,7 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
     periode = verifier_modifiable(periode)
     if motif := sans_releve(periode):
         raise ValidationError(motif)
+    calcule_le = timezone.now()  # before reading anything: what changes since is looked at again
     paie = bulletins.calculer(periode.mois)
     construits = bulletins.construire(paie, auteur)
     rapport = controler(periode, paie, construits)
@@ -208,7 +209,12 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
         type_operation=TypeOperation.CLOTURE_PAIE, auteur=auteur, **qui
     )
     cloture = CloturePaie.objects.create(
-        periode=periode, operation=operation, controle=rapport, **qui, **bulletins.chiffres(paie)
+        periode=periode,
+        operation=operation,
+        controle=rapport,
+        calcule_le=calcule_le,
+        **qui,
+        **bulletins.chiffres(paie),
     )
     bulletins.enregistrer(cloture, construits)
     cloture.operation = services.soumettre(operation, auteur)

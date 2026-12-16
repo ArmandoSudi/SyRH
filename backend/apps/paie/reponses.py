@@ -4,10 +4,11 @@ closing, which saves it (payroll run D9, specs/2026-12-16-payroll-run).
 The amounts follow the calculation's decisions. Of the family, how many dependants and never their
 names (family D12); of a sanction, only the dates, the rate and the amount (variable items D20)."""
 
+import json
 from collections import defaultdict
-from collections.abc import Iterable
-from dataclasses import dataclass
-from datetime import date
+from typing import TYPE_CHECKING
+
+from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.agents.models import Agent
 from apps.referentiels.models import EffetPaie, TrancheHeures
@@ -15,16 +16,21 @@ from apps.validations.serializers import nom_agent
 
 from .cotisations import Cotisation
 from .elements import Element, Saisies
-from .models import NatureRubrique, VersementScolarite
-from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, calculer
+from .models import NatureRubrique
+from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, TropPercu
 from .rattrapage import Rattrapage
 from .variables import Correction, Variables
+
+if TYPE_CHECKING:
+    from .calcul_mois import PaieDuMois
+    from .rappels import Rappel
 
 TOTAUX = (
     "salaire_base", "prime_anciennete", "prime_interim", "heures_sup", "allocations",
     "prime_scolarite", "autres_gains", "total_brut",
     "logement", "transport", "transport_retenu", "autres_avantages", "retenue", "prestation",
-    "retenue_decision", "autres_retenues", "rattrapage_cnss", "total_retenues", "net",
+    "retenue_decision", "autres_retenues", "rattrapage_cnss",
+    "total_rappels", "retenue_trop_percu", "total_retenues", "net",
 )  # fmt: skip
 
 # What the table shows of an agent; the rest is in the detail.
@@ -34,36 +40,9 @@ LIGNE = (
 )  # fmt: skip
 
 
-@dataclass(frozen=True)
-class PaieDuMois:
-    """A month computed, for every agent or those given."""
-
-    mois: date
-    scolarite: bool
-    variables: Variables
-    saisies: Saisies
-    lignes: list[Prestation]
-
-    @classmethod
-    def calculer(cls, mois: date, agents: Iterable[int] | None = None) -> "PaieDuMois":
-        """ParametreManquant when a general parameter has no value."""
-        variables = Variables(mois, agents)
-        saisies = Saisies(mois, agents)
-        return cls(
-            mois,
-            VersementScolarite.objects.filter(periode__mois=mois).exists(),
-            variables,
-            saisies,
-            calculer(mois, agents, variables, saisies),
-        )
-
-    @property
-    def calculees(self) -> list[Prestation]:
-        return [p for p in self.lignes if not p.problemes]
-
-    @property
-    def incompletes(self) -> list[Prestation]:
-        return [p for p in self.lignes if p.problemes]
+def simple(detail: dict) -> dict:
+    """The detail as it reads once saved."""
+    return json.loads(json.dumps(detail, cls=DjangoJSONEncoder))
 
 
 def _texte(montant) -> str | None:
@@ -101,6 +80,8 @@ def reponse_ligne(p: Prestation) -> dict:
         "retenue_decision": _texte(p.retenue_decision),
         "autres_retenues": _texte(p.autres_retenues),
         "rattrapage_cnss": _texte(p.rattrapage_cnss),
+        "total_rappels": _texte(p.total_rappels),
+        "retenue_trop_percu": _texte(p.retenue_trop_percu),
         "cnss_en_attente": not p.numero_cnss,
         "total_retenues": _texte(p.total_retenues),
         "net": _texte(p.net),
@@ -153,6 +134,33 @@ def _rattrapage(r: Rattrapage) -> dict:
         "taux": _texte(r.taux),
         "montant": _texte(r.montant),
     }
+
+
+def _rappel(r: "Rappel") -> dict:
+    """What the pay settles of a closed month (retroactive adjustments D18)."""
+    return {
+        "mois": r.mois.strftime("%Y-%m"),
+        "net": _texte(r.net),
+        "lignes": [
+            {
+                "code": li.rubrique.code,
+                "libelle": li.rubrique.libelle,
+                "nature": li.nature,
+                "montant": _texte(li.montant),
+                "base": _texte(li.base),
+                "taux": _texte(li.taux),
+                "en_attente": li.en_attente,
+            }
+            for li in r.lignes
+        ],
+        "causes": [c.reponse() for c in r.constats],
+    }
+
+
+def _trop_percu(t: TropPercu | None) -> dict | None:
+    if t is None:
+        return None
+    return {champ: _texte(getattr(t, champ)) for champ in ("avant", "repris", "reporte", "reste")}
 
 
 def _par_rubrique(lignes: list[Prestation], champ: str) -> list[dict]:
@@ -250,7 +258,7 @@ def _saisies_sans_service(saisies: Saisies, lignes: list[Prestation]) -> list[di
     ]  # fmt: skip
 
 
-def reponse_mois(paie: PaieDuMois) -> dict:
+def reponse_mois(paie: "PaieDuMois") -> dict:
     """The month without its agents: where its figures come from, and its totals."""
     calculees = paie.calculees
     return {
@@ -258,6 +266,8 @@ def reponse_mois(paie: PaieDuMois) -> dict:
         "scolarite": paie.scolarite,
         "source": paie.variables.source,
         "corrections": len(paie.variables.corrections),
+        "rappels": sum(bool(p.rappels) for p in calculees),
+        "rappels_sans_paie": paie.rappels_sans_paie,
         "heures_sans_service": _sans_service(paie.variables, paie.lignes),
         "saisies_sans_service": _saisies_sans_service(paie.saisies, paie.lignes),
         "problemes": len(paie.lignes) - len(calculees),
@@ -272,7 +282,7 @@ def reponse_mois(paie: PaieDuMois) -> dict:
     }  # fmt: skip
 
 
-def reponse_agent(paie: PaieDuMois, p: Prestation) -> dict:
+def reponse_agent(source: str, p: Prestation) -> dict:
     """The agent's row, with its periods, its lines and its absences."""
     return {
         **reponse_ligne(p),
@@ -289,7 +299,9 @@ def reponse_agent(paie: PaieDuMois, p: Prestation) -> dict:
         "elements": [_element(e) for e in p.elements],
         "rattrapages": [_rattrapage(r) for r in p.rattrapages],
         "rattrapages_reportes": [_rattrapage(r) for r in p.reportes],
-        "source": paie.variables.source,
+        "rappels": [_rappel(r) for r in p.rappels],
+        "trop_percu": _trop_percu(p.trop_percu),
+        "source": source,
         "taux_horaire": None if p.taux_horaire is None else f"{p.taux_horaire:.4f}",
         "heures": [
             {

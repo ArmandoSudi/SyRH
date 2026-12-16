@@ -200,12 +200,15 @@ in SyRH.
   (`REM-20`, `Q16`). Accounts go through the circuit, and only a validated one is paid (`REM-28`). A closed
   month has a first transfer order, then additional ones for the agents left out; nobody is paid twice, and a
   transfer sent back by the bank can be marked (`Q61`).
-- [ ] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the
-  monthly statements (6.9), and a promotion entered late.
+- [x] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the
+  monthly statements (6.9), and a promotion entered late. Each closed month is computed again; the difference
+  goes on the next payslip item by item, naming the month, at that month's rates. What the net pay cannot bear
+  waits for the next one (`Q62`).
 - [ ] **6.15 Advances and internal loans** — a loan granted by ARPTC, deducted from the pay
   each month over the agreed period until it is repaid (`REM-05`). An advance taken back in one month
   can already be typed in « Éléments du mois » (6.21).
-- [ ] **6.16 Final settlement** on exit (`REM-08`).
+- [ ] **6.16 Final settlement** on exit (`REM-08`) — with the adjustments of an agent no longer in service, which
+  « Calcul » names (6.14).
 - [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
 - [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
   changes the bank that receives their pay: what remains due is deducted from their pay and

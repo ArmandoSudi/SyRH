@@ -653,6 +653,102 @@ describe('CalculTable', () => {
     }
   })
 
+  it('shows the adjustments of the closed months and what is left to withhold', async () => {
+    let wrapper = await mountTable()
+    for (const nom of [
+      'total-total_rappels',
+      'calcul-rappels',
+      'calcul-rappel',
+      'calcul-trop-percu',
+    ])
+      expect(wrapper.find(`[data-test="${nom}"]`).exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-rappels-sans-paie"]').exists()).toBe(false)
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    for (const nom of ['rappel-mois', 'rappels-gain', 'rappels-retenue', 'trop-percu-detail'])
+      expect(wrapper.find(`[data-test="calcul-${nom}"]`).exists()).toBe(false)
+    wrapper.unmount()
+
+    const montants = { total_rappels: '-158.20', retenue_trop_percu: '-58.20' }
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      corrections: 1,
+      rappels: 1,
+      rappels_sans_paie: [
+        {
+          agent: 9,
+          matricule: 'ARPTC/0013/2022',
+          agent_nom: 'Parti Jean',
+          mois: ['2026-11'],
+          net: '-1021.80',
+          problemes: [],
+        },
+      ],
+      agents: [{ ...KABEYA, ...montants }],
+      total: { ...CALCUL.total, ...montants },
+    })
+    const ligne = { base: null, taux: null, en_attente: false }
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      ...montants,
+      rappels: [
+        {
+          mois: '2026-11',
+          net: '-158.20',
+          lignes: [
+            { ...ligne, code: 'SAL', libelle: 'Salaire', nature: 'gain', montant: '-169.20' },
+            {
+              code: 'CNSS',
+              libelle: 'Cotisation CNSS',
+              nature: 'retenue',
+              montant: '-11.00',
+              base: '-220.00',
+              taux: '5.00',
+              en_attente: false,
+            },
+            {
+              ...ligne,
+              code: 'CNSS',
+              libelle: 'Part patronale',
+              nature: 'cotisation_patronale',
+              montant: '-28.60',
+            },
+          ],
+          causes: [{ code: 'grade', libelle: 'Grade', detail: 'Grade CC → CB', anomalie: true }],
+        },
+      ],
+      trop_percu: { avant: '0.00', repris: '0.00', reporte: '58.20', reste: '58.20' },
+    })
+    wrapper = await mountTable()
+    for (const [nom, attendu] of Object.entries({
+      'total-total_rappels': '−158,20 USD',
+      'calcul-rappels': 'pour 1 agent.',
+      'calcul-source': 'réglée en rappels',
+      'calcul-rappels-sans-paie': 'Parti Jean (ARPTC/0013/2022), −1 021,80 USD, novembre 2026',
+      'calcul-rappel': 'dont −158,20 rappels',
+      'calcul-trop-percu': 'dont −58,20 trop-perçu',
+    }))
+      expect(texteDe(wrapper, nom)).toContain(attendu)
+
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    for (const [nom, attendus] of Object.entries({
+      'calcul-rappels-gain': ['−169,20'],
+      'calcul-brut': ['+ rappels'],
+      'calcul-rappels-retenue': ['−11,00'],
+      'calcul-trop-percu-detail': ['58,20 USD à retenir', '−58,20'],
+      'calcul-rappel-mois': [
+        'Rappel, novembre 2026',
+        '−158,20 USD',
+        'Grade CC → CB (à justifier',
+        '5 % de -220,00',
+        '+11,00',
+        "−28,60 à la charge de l'ARPTC",
+      ],
+    }))
+      for (const attendu of attendus) expect(texteDe(wrapper, nom)).toContain(attendu)
+  })
+
   it('shows the items added by Rémunération', async () => {
     const ligne: LigneCalcul = {
       ...KABEYA,

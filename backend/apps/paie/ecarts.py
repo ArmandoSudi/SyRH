@@ -9,10 +9,14 @@ month as today's files would make it.
 - The days, the grade, the seniority, the dependants and the affiliation come from files that can be
   altered. When today's files no longer give the first month what it was paid, the difference needs
   an event validated since, or it is an anomaly (D9).
+- What a pay settles of the closed months is one cause, « Rappel », with the reasons rappels.py
+  gave. Reprise compares a closed month with itself computed again, to find them (retroactive
+  adjustments D16, D17, specs/2026-12-16-retroactive-adjustments).
 """
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from apps.agents.releves import MOIS, du_mois
@@ -40,7 +44,11 @@ ARRONDI = Decimal("0.05")
 ZERO = Decimal("0.00")
 MODIFIE = "dossier modifié après la paie {mois}, sans événement enregistré"
 TARDIF = "enregistré après la paie {mois}"
+REGLE = "réglé par un rappel"
+SANS_EVENEMENT = "sans événement enregistré"
 RATTRAPAGE = "rattrapage"
+RAPPEL = "rappel:"  # before the key of the item adjusted
+FICHES = (C.JOURS, C.GRADE, C.ANNUITE, C.DEPENDANTS, C.AFFILIATION)
 
 # A cause and what it saw.
 Vue = tuple[str, str]
@@ -56,6 +64,15 @@ def nom_mois(mois: str) -> str:
     """« 2026-12 » → « décembre 2026 »."""
     annee, numero = mois.split("-")
     return f"{MOIS[int(numero) - 1]} {annee}"
+
+
+def nombre(montant: str) -> str:
+    return usd(Decimal(montant))[1:]
+
+
+def nom_paie(mois: date) -> str:
+    """« avec la paie de novembre 2026 »."""
+    return f"avec la paie {du_mois(mois)}"
 
 
 @dataclass
@@ -93,6 +110,9 @@ class Etat:
         self.interims = [(i["mensuel"], i["jours"]) for i in detail["interims"]]
         self.decisions = [(d["taux"], d["jours"], d["reduite"]) for d in detail["decisions"]]
         self.rattrapages = [r["mois"] for r in detail["rattrapages"]]
+        # Absent from what was saved before phase 6.14.
+        self.rappels = detail.get("rappels") or []
+        self.trop_percu = detail.get("trop_percu")
         self.saisies: dict[str, list[str]] = {}
         for e in detail["elements"]:
             if e["motif"]:
@@ -133,10 +153,13 @@ class Fiche:
         for ligne in lignes:
             if ligne.nature == N.COTISATION_PATRONALE:
                 continue
-            nom = RATTRAPAGE if ligne.mois else cle(ligne.rubrique)
+            nom, libelle = cle(ligne.rubrique), ligne.libelle
+            if ligne.est_rappel:
+                nom, libelle = RAPPEL + nom, f"Rappel, {libelle}"
+            elif ligne.mois:
+                nom, libelle = RATTRAPAGE, f"{libelle}, rattrapage"
             poste = self.postes.get(nom)
             if poste is None:
-                libelle = f"{ligne.libelle}, rattrapage" if ligne.mois else ligne.libelle
                 poste = Poste(nom, ligne.rubrique, libelle, ligne.nature)
                 self.postes[nom] = poste
             poste.montant += ligne.montant
@@ -159,6 +182,12 @@ class Constat:
     cause: str
     detail: str
     anomalie: bool = False
+
+    def reponse(self) -> dict:
+        return {
+            "code": self.cause, "libelle": C(self.cause).label, "detail": self.detail,
+            "anomalie": self.anomalie,
+        }  # fmt: skip
 
 
 class Comparaison:
@@ -219,12 +248,20 @@ class Comparaison:
         """D11: one per cause."""
         resultat = []
         for cause in sorted(self._vus, key=C.values.index):
+            if cause == C.RAPPEL:
+                resultat.append(self._rappel())
+                continue
             textes = self._inconnus if cause == C.SANS_CAUSE else self._vus[cause]
             constat = Constat(cause, " ; ".join(textes), cause == C.SANS_CAUSE)
-            if cause in (C.JOURS, C.GRADE, C.ANNUITE, C.DEPENDANTS, C.AFFILIATION):
+            if cause in FICHES:
                 self._dater(constat)
             resultat.append(constat)
         return resultat
+
+    def _rappel(self) -> Constat:
+        if self._b.rappels:
+            return constat_rappel(self._b)
+        return Constat(C.RAPPEL, f"Rappels payés {nom_paie(self._tarifs.avant.mois)} seulement")
 
     def _dater(self, constat: Constat) -> None:
         """D8, D9: the event, and whether today's files still give what the first month paid."""
@@ -232,6 +269,9 @@ class Comparaison:
         if dates := self._evenements.dates(self._agent, cause):
             constat.detail += f", {dates}"
         if not self._altere(cause):
+            return
+        if regle_par_rappel(self._b, self._tarifs.avant.mois, cause):
+            constat.detail += f" — {REGLE}"
             return
         constat.anomalie = not self._evenements.tardif(self._agent, cause)
         suite = MODIFIE if constat.anomalie else TARDIF
@@ -250,6 +290,10 @@ class Comparaison:
         if nom == RATTRAPAGE:
             mois = sorted({*self._a.rattrapages, *self._b.rattrapages})
             return [(C.RATTRAPAGE, "Mois rattrapés : " + ", ".join(map(nom_mois, mois)))]
+        if nom.startswith(RAPPEL):
+            return [(C.RAPPEL, "")]
+        if nom == R.TROP_PERCU:
+            return [(C.TROP_PERCU, self._trop_percu())]
         poste = self._apres.postes.get(nom) or self._avant.postes[nom]
         if poste.rubrique.mode_calcul in MODES_SAISIS:
             return self._saisie(poste)
@@ -328,6 +372,12 @@ class Comparaison:
             avant, apres = ("oui" if e.epouse else "non" for e in (a, b))
             textes.append(f"Épouse à charge : {avant} → {apres}")
         return C.DEPENDANTS, ", ".join(textes)
+
+    def _trop_percu(self) -> str:
+        trop = self._b.trop_percu
+        if trop is None:
+            return f"Réglé {nom_paie(self._tarifs.avant.mois)}"
+        return f"Retenu : {nombre(trop['repris'])} USD, reste dû : {nombre(trop['reste'])} USD"
 
     def _base(self) -> list[Vue]:
         a, b = self._a.base, self._b.base
@@ -414,3 +464,58 @@ class Comparaison:
         if self._change(R.ABSENCE):
             vues += self._absence(R.SALAIRE_BASE)
         return vues
+
+
+class Reprise(Comparaison):
+    """A closed month as it was paid, against the same month computed again: what an adjustment
+    pays, and why. `tarifs` and `evenements` know when the month was last settled."""
+
+    def _grade(self) -> list[Vue]:
+        return [] if self._a.grades == self._b.grades else super()._grade()
+
+    def _bareme(self, *noms: str) -> list[Vue]:
+        # Late by definition here.
+        tard = f", enregistrée après la paie {du_mois(self._tarifs.avant.mois)}"
+        return [(cause, texte.replace(tard, "")) for cause, texte in super()._bareme(*noms)]
+
+    def _dater(self, constat: Constat) -> None:
+        if dates := self._evenements.dates_tardives(self._agent, constat.cause):
+            constat.detail += f", {dates}"
+        constat.anomalie = not self._evenements.tardif(self._agent, constat.cause)
+        if constat.anomalie:
+            constat.detail += f", {SANS_EVENEMENT}"
+
+
+def texte_presence(cause: str, agent: int, evenements: Evenements) -> Constat:
+    """A closed month that did not pay the agent and should have (ENTREE), or the reverse."""
+    texte = "Non payé ce mois-là" if cause == C.ENTREE else "Payé sans être en service"
+    if evenements.tardif(agent, C.JOURS):
+        dates = evenements.dates_tardives(agent, C.JOURS)
+        return Constat(cause, f"{texte}, {dates}" if dates else texte)
+    return Constat(cause, f"{texte}, {SANS_EVENEMENT}", anomalie=True)
+
+
+def constat_rappel(etat: Etat) -> Constat:
+    """One for all the months adjusted, so that it is justified once (D17). The months with the same
+    reason are told together, and the total is there: a justification holds for that amount."""
+    total = sum((Decimal(r["net"]) for r in etat.rappels), ZERO)
+    raisons: dict[str, list[str]] = {}
+    for rappel in etat.rappels:
+        for cause in rappel["causes"]:
+            raisons.setdefault(cause["detail"], []).append(nom_mois(rappel["mois"]))
+    textes = [f"{', '.join(mois)} : {detail}" for detail, mois in raisons.items()]
+    return Constat(
+        C.RAPPEL,
+        " ; ".join([f"{usd(total)} USD", *textes]),
+        any(c["anomalie"] for r in etat.rappels for c in r["causes"]),
+    )
+
+
+def regle_par_rappel(etat: Etat, mois: date, *causes: str) -> bool:
+    """Whether the pay adjusts that month for one of these causes, which its « Rappel » explains."""
+    return any(
+        c["code"] in causes
+        for r in etat.rappels
+        if r["mois"] == f"{mois:%Y-%m}"
+        for c in r["causes"]
+    )

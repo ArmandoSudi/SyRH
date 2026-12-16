@@ -138,8 +138,13 @@ def contenu_du_bulletin(b: BulletinPaie, jours_mois: int | None) -> pdf.Bulletin
 
 
 def ligne_imprimee(ligne: LigneBulletin, jours_mois: int | None) -> pdf.Ligne:
-    """What was saved, in words and figures (D6). The amount is never computed again."""
+    """What was saved, in words and figures (D6). The amount is never computed again. An adjustment
+    names its month (retroactive adjustments D15)."""
     fr, en = ligne.libelle, ligne.libelle_en
+    if ligne.est_rappel:
+        fr, en = f"Rappel, {fr}", f"Adjustment, {en}"
+    if ligne.reporte:
+        fr, en = f"{fr}, reporté à la paie suivante", f"{en}, carried to the next pay"
     if ligne.mois:
         mois_fr, mois_en = pdf.mois_bilingue(ligne.mois)
         fr, en = f"{fr}, {mois_fr}", f"{en}, {mois_en}"

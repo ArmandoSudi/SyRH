@@ -404,7 +404,7 @@ class MelangeTests(BulletinsBase):
         for role in ("heures_sup", "absence", "decision", "allocations_familiales"):
             self.assertIn(role, roles)
         # The catch-up of October is one of them.
-        self.assertEqual(LigneBulletin.objects.exclude(mois=None).count(), 1)
+        self.assertEqual(LigneBulletin.objects.filter(rappel=None).exclude(mois=None).count(), 1)
         # S2: read again as it was.
         apres = self.calcul()
         for corps in (avant, apres):

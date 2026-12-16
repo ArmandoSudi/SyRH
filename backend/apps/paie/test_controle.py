@@ -20,9 +20,9 @@ from apps.validations.models import TypeOperation as T
 from . import controle, justifications, periodes, saisies
 from . import test_prestation as cas
 from .baremes import enregistrer
+from .calcul_mois import PaieDuMois
 from .controle_fichiers import Fichier
 from .models import Bareme, JustificationEcart, MontantGrade
-from .reponses import PaieDuMois
 from .test_bulletins import BulletinsBase
 from .test_periodes import message
 from .test_prestation import D2015, DEC, NOV
@@ -68,11 +68,15 @@ class CasTests(ControleBase):
             "salaire_base": "SAL-BASE", "logement": "LOG", "transport": "TRA", "cnss": "CNSS",
             "ipr": "IPR", "absence": "ABS", "anciennete": "ANC", "allocations_familiales": "ALF",
         }  # fmt: skip
-        self.assertEqual({noms.get(c, c): e for c, e in codes.items()}, effets)
+        propres = {c: e for c, e in codes.items() if not c.startswith("rappel:")}
+        self.assertEqual({noms.get(c, c): e for c, e in propres.items()}, effets)
         self.assertEqual((ligne["genre"], ligne["ecart"]), (genre, ecart))
         self.assertEqual([c["code"] for c in ligne["causes"]], list(causes))
         self.assertEqual([c["code"] for c in ligne["causes"] if c["anomalie"]], list(anomalies))
         self.detail = {c["code"]: c["detail"] for c in ligne["causes"]}
+        self.rappels = {
+            c.removeprefix("rappel:"): e for c, e in codes.items() if c.startswith("rappel:")
+        }
         return ligne
 
     def test_e1_nothing_changed(self):
@@ -126,10 +130,14 @@ class CasTests(ControleBase):
         agent = self.engager()
         self.ouvrir_decembre()
         self.enfant(agent, **self.validee(agent, T.NAISSANCE))
-        self.verifier(agent, {"ALF": "20.00"}, "20.00", ["dependants"])
+        self.verifier(agent, {"ALF": "20.00"}, "40.00", ["dependants", "rappel"])
+        self.assertEqual(self.rappels, {"allocations_familiales": "20.00"})
         self.assertEqual(
-            self.detail["dependants"],
-            "Enfants à charge : 0 → 1 — enregistré après la paie de novembre 2026",
+            self.detail,
+            {
+                "dependants": "Enfants à charge : 0 → 1 — réglé par un rappel",
+                "rappel": "+20,00 USD ; novembre 2026 : Enfants à charge : 0 → 1",
+            },
         )
 
     def test_a_child_added_outside_the_circuit(self):
@@ -137,7 +145,7 @@ class CasTests(ControleBase):
         agent = self.engager()
         self.ouvrir_decembre()
         self.enfant(agent)
-        self.verifier(agent, {"ALF": "20.00"}, "20.00", ["dependants"], ["dependants"])
+        self.verifier(agent, {"ALF": "20.00"}, "40.00", ["dependants", "rappel"], ["rappel"])
 
     def test_e8_a_hiring_date_corrected_by_hand(self):
         agent = self.engager()
@@ -148,11 +156,10 @@ class CasTests(ControleBase):
         classement = Classement.objects.get(agent=agent)
         classement.date_effet = date(2025, 6, 1)
         classement.save()
-        self.verifier(agent, {"ANC": "6.50"}, "6.50", ["annuite"], ["annuite"])
+        self.verifier(agent, {"ANC": "6.50"}, "13.00", ["annuite", "rappel"], ["rappel"])
         self.assertEqual(
-            self.detail["annuite"],
-            "Années d'ancienneté : 0 → 1 — dossier modifié après la paie de novembre 2026, sans "
-            "événement enregistré",
+            self.detail["rappel"],
+            "+6,50 USD ; novembre 2026 : Années d'ancienneté : 0 → 1, sans événement enregistré",
         )
 
     def test_e9_a_grade_corrected_by_hand(self):
@@ -161,7 +168,7 @@ class CasTests(ControleBase):
         classement = Classement.objects.get(agent=agent)
         classement.echelon = self.eb
         classement.save()
-        self.verifier(agent, self.E2, "158.20", ["grade"], ["grade"])
+        self.verifier(agent, self.E2, "316.40", ["grade", "rappel"], ["rappel"])
 
     def test_e10_a_typed_item(self):
         agent = self.engager()
@@ -225,9 +232,8 @@ class CasTests(ControleBase):
 class AnomalieTests(ControleBase):
     """D9, D10, on entries and exits too."""
 
-    def seule(self, agent) -> dict:
-        (cause,) = self.de(agent)["causes"]
-        return cause
+    def causes(self, agent) -> list[tuple[str, bool]]:
+        return [(c["code"], c["anomalie"]) for c in self.de(agent)["causes"]]
 
     def test_a_contract_recorded_late_or_by_hand(self):
         self.ouvrir_decembre()
@@ -237,10 +243,8 @@ class AnomalieTests(ControleBase):
             **self.validee(tardif, T.ENGAGEMENT),
         )  # fmt: skip
         self.classer(tardif, self.ea, date(2026, 11, 16))
-        self.assertEqual(
-            (self.seule(tardif)["code"], self.seule(tardif)["anomalie"]), ("entree", False)
-        )
-        self.assertEqual((self.seule(main)["code"], self.seule(main)["anomalie"]), ("entree", True))
+        self.assertEqual(self.causes(tardif), [("entree", False), ("rappel", False)])
+        self.assertEqual(self.causes(main), [("entree", False), ("rappel", True)])
 
     def test_an_event_still_in_the_circuit_explains_nothing(self):
         agent = self.engager()
@@ -256,7 +260,7 @@ class AnomalieTests(ControleBase):
         self.ouvrir_decembre()
         self.enfant(agent)
         self.enfant(agent, date(2026, 12, 1), **self.validee(agent, T.NAISSANCE))
-        self.assertTrue(self.seule(agent)["anomalie"])
+        self.assertEqual(self.causes(agent), [("dependants", False), ("rappel", True)])
 
     def test_an_agent_to_complete_is_named(self):
         agent = self.engager()
@@ -418,7 +422,7 @@ class ClotureBase(ControleBase):
         self.assertEqual(reponse.status_code, code, reponse.content)
         return reponse.json()
 
-    def justifier(self, agent, motif=MOTIF, user=None, code=200, cause="grade", mois="2026-12"):
+    def justifier(self, agent, motif=MOTIF, user=None, code=200, cause="rappel", mois="2026-12"):
         reponse = self.api(user or self.agent_rem).post(
             f"{self.URL}justifications/",
             {"mois": mois, "agent": agent.pk, "cause": cause, "motif": motif},
@@ -459,7 +463,7 @@ class ClotureTests(ClotureBase):
         apres = self.lire()
         self.assertEqual(apres["rapport"], avant)  # B3
         self.assertEqual((apres["enregistre"], apres["modifiable"]), (True, False))
-        (cause,) = self.de(agent, cloture.controle)["causes"]
+        _, cause = self.de(agent, cloture.controle)["causes"]
         self.assertEqual(cause["justification"]["motif"], self.MOTIF)
 
     def test_correcting_the_file_is_enough(self):
@@ -483,7 +487,7 @@ class ClotureTests(ClotureBase):
         self.justifier(agent)
         autre = grade_c(self)
         self.corriger(agent, autre)
-        (cause,) = self.de(agent, self.lire()["rapport"])["causes"]
+        _, cause = self.de(agent, self.lire()["rapport"])["causes"]
         self.assertEqual(cause["justification"]["valable"], False)
         self.assertIn("1 écart", message(self.soumettre))
         self.justifier(agent, "Nouvelle correction du grade, même décision.")
@@ -532,7 +536,11 @@ class ClotureTests(ClotureBase):
         self.periode = self.demarrer(JAN)
         corps = self.lire(mois="2027-01")
         self.assertEqual(corps["references"], ["2026-12", "2026-11"])
-        self.assertIsNone(self.de(agent, corps["rapport"]))
+        (cause,) = self.de(agent, corps["rapport"])["causes"]
+        self.assertEqual(
+            (cause["code"], cause["anomalie"], cause["detail"]),
+            ("rappel", False, "Rappels payés avec la paie de décembre 2026 seulement"),
+        )
         corps = self.lire(mois="2027-01", reference="2026-11")
         self.assertEqual((corps["habituelle"], corps["modifiable"]), (False, False))
         (cause,) = self.de(agent, corps["rapport"])["causes"]
@@ -591,8 +599,8 @@ class FiltresTests(ClotureBase):
         self.assertEqual(self.noms(cause="anomalies"), {self.change.pk})
         self.assertEqual(self.noms(cause="absence"), {self.monte.pk})
         self.assertEqual(self.noms(cause="entree"), {self.entre.pk})
-        self.assertEqual(self.noms(minimum="158.20"), {self.change.pk, self.entre.pk})
-        self.assertEqual(self.noms(minimum="158.21"), {self.entre.pk})
+        self.assertEqual(self.noms(minimum="316.40"), {self.change.pk, self.entre.pk})
+        self.assertEqual(self.noms(minimum="316.41"), {self.entre.pk})
         self.assertEqual(self.noms(unite=self.bcar.pk), {self.monte.pk})
         self.assertEqual(self.noms(unite=self.drh.pk), {self.monte.pk})  # with the units under it
         self.assertEqual(self.noms(unite=self.srem.pk), set())
@@ -615,7 +623,7 @@ class FiltresTests(ClotureBase):
         self.assertEqual(reponse["Content-Type"], "application/pdf")
         self.assertIn("etat-de-controle-2026-12.pdf", reponse["Content-Disposition"])
         texte = " ".join(rangees(reponse.content))
-        for attendu in ("décembre 2026 comparé à novembre 2026", "PROVISOIRE", "+158,20",
+        for attendu in ("décembre 2026 comparé à novembre 2026", "PROVISOIRE", "+316,40",
                         self.change.matricule, "Changement de grade", "Page 1"):  # fmt: skip
             self.assertIn(attendu, texte)
         self.assertIn("GA → GB", texte.replace("  ", " "))
@@ -640,9 +648,9 @@ class FiltresTests(ClotureBase):
         self.assertEqual(wb.sheetnames, ["Totaux", "Agents", "Rubriques"])
         rangs = list(wb["Agents"].iter_rows(min_row=3, values_only=True))
         self.assertEqual([r[0] for r in rangs], [self.change.matricule])
-        self.assertEqual(round(rangs[0][6], 2), 158.2)
+        self.assertEqual(round(rangs[0][6], 2), 316.4)
         self.assertIn("=1+1 Erreur", rangs[0][9])
-        self.assertEqual(wb["Rubriques"].max_row, 2 + 6)
+        self.assertEqual(wb["Rubriques"].max_row, 2 + 2 * 6)
         self.assertIn(
             ("cause", "anomalies seulement"), [("cause", c.value) for c in wb["Totaux"]["A"]]
         )
@@ -666,7 +674,7 @@ class AccesTests(ClotureBase):
             ecrit = groupe in lisent - {"Direction RH"}
             reponse = self.api(user).post(
                 f"{self.URL}justifications/",
-                {"mois": "2026-12", "agent": agent.pk, "cause": "grade", "motif": self.MOTIF},
+                {"mois": "2026-12", "agent": agent.pk, "cause": "rappel", "motif": self.MOTIF},
             )
             self.assertEqual(reponse.status_code, 200 if ecrit else 403, groupe)
             pk = JustificationEcart.objects.get().pk if JustificationEcart.objects.exists() else 1

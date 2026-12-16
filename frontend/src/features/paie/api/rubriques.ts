@@ -62,6 +62,7 @@ export const ROLES: Choix = [
   { value: 'ipr', label: 'IPR' },
   { value: 'pret', label: 'Remboursement de prêt' },
   { value: 'pret_bancaire', label: 'Retenue pour prêt bancaire' },
+  { value: 'trop_percu', label: 'Trop-perçu' },
 ]
 
 export function libelleDe(choix: Choix, value: string): string {

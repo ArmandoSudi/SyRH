@@ -11,9 +11,10 @@ from rest_framework.views import APIView
 from apps.accounts.roles import module_permission
 from apps.referentiels.models import ParametreManquant
 
+from .calcul_mois import PaieDuMois
 from .controle import MOIS_CLOTURE
 from .models import CloturePaie, EtatPeriode, PeriodePaie
-from .reponses import LIGNE, PaieDuMois, reponse_agent, reponse_ligne, reponse_mois
+from .reponses import LIGNE, reponse_agent, reponse_ligne, reponse_mois
 from .views import MoisSerializer
 
 
@@ -97,4 +98,4 @@ class CalculAgentView(CalculView):
         paie = self.calculer(periode, [pk])
         if not paie.lignes:
             raise Http404
-        return Response(reponse_agent(paie, paie.lignes[0]))
+        return Response(reponse_agent(paie.variables.source, paie.lignes[0]))

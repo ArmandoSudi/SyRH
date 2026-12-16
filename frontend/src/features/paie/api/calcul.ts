@@ -43,6 +43,11 @@ export interface LigneCalcul {
   autres_retenues: string | null
   /** The CNSS of the months paid while the affiliation was pending (payroll run D18). */
   rattrapage_cnss: string | null
+  /** What the closed months add to the net pay or take from it (retroactive adjustments D18);
+   * absent from what was saved before phase 6.14, like the other fields of the adjustments. */
+  total_rappels?: string | null
+  /** What an earlier adjustment left to withhold; negative when this pay postpones it. */
+  retenue_trop_percu?: string | null
   /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
   total_retenues: string | null
   net: string | null
@@ -72,6 +77,53 @@ export interface RattrapageCNSS {
   base: string
   taux: string
   montant: string
+}
+
+export interface CauseRappel {
+  code: string
+  libelle: string
+  detail: string
+  /** No validated event explains it: the control report asks for a justification. */
+  anomalie: boolean
+}
+
+/** What this pay settles of a closed month, item by item (retroactive adjustments D3). */
+export interface Rappel {
+  /** YYYY-MM. */
+  mois: string
+  /** On the net pay. */
+  net: string
+  lignes: {
+    code: string
+    libelle: string
+    nature: string
+    /** Signed: a deduction withheld in excess is negative. */
+    montant: string
+    base: string | null
+    taux: string | null
+    /** The CNSS of a month whose affiliation is still pending. */
+    en_attente: boolean
+  }[]
+  causes: CauseRappel[]
+}
+
+/** What the adjustments left the agent owing (D10, D11). */
+export interface TropPercu {
+  avant: string
+  repris: string
+  reporte: string
+  reste: string
+}
+
+/** An agent the month does not pay, due an amount or owing one (D6). */
+export interface RappelSansPaie {
+  agent: number
+  matricule: string
+  agent_nom: string
+  /** YYYY-MM. */
+  mois: string[]
+  net: string
+  problemes: string[]
 }
 
 /** A line of an item added by Rémunération (typed items D28): the days and the monthly amount of a
@@ -104,8 +156,11 @@ export interface Calcul {
   /** The year's school bonus is paid with this month. */
   scolarite: boolean
   source: SourceCalcul
-  /** How many agents have corrections of earlier months in the statement: shown, not paid. */
+  /** How many agents have corrections of earlier months in the statement. */
   corrections: number
+  /** How many agents have an adjustment. */
+  rappels?: number
+  rappels_sans_paie?: RappelSansPaie[]
   /** Overtime of agents with no day in service in the month, which it does not pay. */
   heures_sans_service: { agent: number; matricule: string; agent_nom: string; minutes: number }[]
   /** The entries of agents with no day in service in the month, which it does not pay. */
@@ -137,6 +192,8 @@ export interface Calcul {
     retenue_decision: string
     autres_retenues: string
     rattrapage_cnss: string
+    total_rappels?: string
+    retenue_trop_percu?: string
     total_retenues: string
     net: string
   }
@@ -197,6 +254,9 @@ export interface CalculAgent extends LigneCalcul {
   rattrapages: RattrapageCNSS[]
   /** Those that do not fit in this net pay and wait for the next (payroll run D19). */
   rattrapages_reportes: RattrapageCNSS[]
+  /** Oldest month first. */
+  rappels?: Rappel[]
+  trop_percu?: TropPercu | null
   source: SourceCalcul
   /** In USD with four decimals; null without overtime. */
   taux_horaire: string | null
@@ -250,3 +310,9 @@ const format = new Intl.NumberFormat('fr-FR', {
 /** An amount with its two decimals, so that columns line up; a dash when there is none. */
 export const montant = (valeur: string | null) =>
   valeur === null ? '—' : format.format(Number(valeur))
+
+/** « +158,20 », « −87,90 ». */
+export const signe = (valeur: string | number) => {
+  const n = Number(valeur)
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${montant(String(Math.abs(n)))}`
+}

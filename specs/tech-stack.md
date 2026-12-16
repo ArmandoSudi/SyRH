@@ -169,6 +169,14 @@ specs/              this constitution
   `creer()` freezes an `OrdreVirement` with its `LigneVirement` rows, under the lock of the month. **What an
   agent was paid is their active lines** (`retour_le` empty): a later phase that corrects a closed month
   starts from there.
+  Retroactive adjustments (roadmap 6.14): `calcul_mois.PaieDuMois` is the month and what it settles of the
+  closed ones. `rappels.py` computes a closed month again (`calculer(..., affilies=...)`, with the statements
+  validated since) and compares it with what was paid: its payslip and the `RappelPaie` rows since, whose
+  `detail` says how the month was last computed. An adjustment is the `LigneBulletin` rows with a `rappel`,
+  the only ones that may be negative with the « Trop-perçu » postponed. `touches.py` limits the work to the
+  agents whose files changed: **a phase that computes the pay from a new table adds it there**, and the test
+  `test_nobody_is_missed` covers it. **A phase that changes how a month is computed must keep the former rule
+  for the closed months**, or everyone gets an adjustment.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

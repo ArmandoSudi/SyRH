@@ -77,6 +77,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 |---|---|---|---|---|---|---|---|---|---|
 | Éléments du mois (primes, avances et autres saisies) | — | — | — | ✏️ | — | — | 👁 | — | — |
 | Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
+| Rappels de paie (calculés, jamais saisis) | — | — | — | 👁 | — | — | 👁 | — | — |
 | État de contrôle de la paie (écarts, PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Justification des écarts sans cause enregistrée | — | — | — | ✏️ | — | — | 👁 | — | — |
 | Ordres de virement et fichiers Excel des banques | — | — | — | ✏️ | — | — | 👁 | — | — |

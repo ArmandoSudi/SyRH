@@ -4,23 +4,32 @@ exits and the totals (control report D1 to D5, D9 to D11, specs/2026-12-16-contr
 comparer() returns plain values, ready for the API, the files and the closing that keeps them.
 lire() gives the report of a month, saved or computed, with its justifications."""
 
-import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.agents.releves import du_mois
 from apps.validations.serializers import nom_agent, nom_utilisateur
 
 from . import bulletins
-from .ecarts import MODIFIE, TARDIF, Comparaison, Constat, Etat, Fiche
+from .calcul_mois import PaieDuMois
+from .ecarts import (
+    MODIFIE,
+    REGLE,
+    TARDIF,
+    Comparaison,
+    Constat,
+    Etat,
+    Fiche,
+    constat_rappel,
+    regle_par_rappel,
+)
 from .evenements import Evenements
 from .models import CauseEcart, CloturePaie, EtatPeriode, JustificationEcart, PeriodePaie
-from .reponses import PaieDuMois, reponse_agent
+from .reponses import reponse_agent, simple
 from .tarifs import Mois, Tarifs
 
 C = CauseEcart
@@ -123,11 +132,6 @@ def a_justifier(rapport: dict) -> list[tuple[dict, dict]]:
     ]
 
 
-def _simple(detail: dict) -> dict:
-    """The detail as it reads once saved."""
-    return json.loads(json.dumps(detail, cls=DjangoJSONEncoder))
-
-
 def fiches_enregistrees(cloture: CloturePaie, agents: Iterable[int] | None = None) -> list[Fiche]:
     tous = cloture.bulletins.prefetch_related("lignes__rubrique")
     if agents is not None:
@@ -137,7 +141,7 @@ def fiches_enregistrees(cloture: CloturePaie, agents: Iterable[int] | None = Non
 
 def fiches_calculees(construits: Iterable[tuple]) -> list[Fiche]:
     """From bulletins.construire()."""
-    return [Fiche(b, lignes, _simple(b.detail)) for b, lignes in construits]
+    return [Fiche(b, lignes, simple(b.detail)) for b, lignes in construits]
 
 
 def du_mois_calcule(
@@ -192,15 +196,23 @@ def comparer(
     tarifs = Tarifs(avant, apres)
     evenements = Evenements({*anciennes, *nouvelles}, avant, apres)
     # The reference month in today's files (D9).
-    paie = PaieDuMois.calculer(avant.mois, agents)
-    relus = {p.agent.pk: Etat(_simple(reponse_agent(paie, p))) for p in paie.lignes}
+    paie = PaieDuMois.calculer(avant.mois, agents, ajuster=False)
+    source = paie.variables.source
+    relus = {p.agent.pk: Etat(simple(reponse_agent(source, p))) for p in paie.lignes}
 
     lignes, inchanges = [], 0
     for agent, fiche in nouvelles.items():
         ancienne = anciennes.get(agent)
         if ancienne is None:
-            constat = _presence(C.ENTREE, agent, avant, evenements, agent in relus)
-            lignes.append(_ligne(ENTREE, None, fiche, [constat]))
+            etat = fiche.etat
+            regle = regle_par_rappel(etat, avant.mois, C.ENTREE)
+            altere = agent in relus and not regle
+            constats = [_presence(C.ENTREE, agent, avant, evenements, altere)]
+            if regle:
+                constats[0].detail += f" — {REGLE}"
+            if etat.rappels:
+                constats.append(constat_rappel(etat))
+            lignes.append(_ligne(ENTREE, None, fiche, constats))
             continue
         comparaison = Comparaison(ancienne, fiche, relus.get(agent), tarifs, evenements)
         if comparaison.postes:
@@ -231,7 +243,8 @@ def comparer(
 def _presence(cause: str, agent: int, avant: Mois, evenements: Evenements, altere: bool) -> Constat:
     """An agent paid in one of the months only. `altere`: today's files say otherwise of the first
     month."""
-    texte = evenements.dates(agent, C.JOURS)
+    # Late, the event may be dated before the two months.
+    texte = evenements.dates(agent, C.JOURS) or evenements.dates_tardives(agent, C.JOURS)
     if not texte:
         return Constat(cause, SANS_EVENEMENT, anomalie=True)
     texte = texte[:1].upper() + texte[1:]
@@ -269,11 +282,7 @@ def _ligne(genre: str, avant: Fiche | None, apres: Fiche | None, constats, poste
             for e in postes
         ],
         "causes": [
-            {
-                "code": c.cause, "libelle": C(c.cause).label, "detail": c.detail,
-                "anomalie": c.anomalie, "justification": None,
-            }
-            for c in constats
+            {**c.reponse(), "justification": None} for c in constats
         ],
     }  # fmt: skip
 

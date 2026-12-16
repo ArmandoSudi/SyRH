@@ -26,7 +26,7 @@ from apps.referentiels.models import Banque, Categorie, Grade
 from apps.validations import services
 from apps.validations.models import Operation, StatutOperation, TypeOperation
 
-from . import periodes, reponses, virements
+from . import calcul_mois, periodes, virements
 from .models import (
     BulletinPaie,
     CloturePaie,
@@ -49,9 +49,9 @@ class VirementsBase(ComptesBase):
     def setUpClass(cls):
         super().setUpClass()
         personnel = set(Agent.objects.values_list("pk", flat=True))
-        calculer = reponses.calculer
+        calculer = calcul_mois.calculer
         cls.enterClassContext(patch(
-            "apps.paie.reponses.calculer",
+            "apps.paie.calcul_mois.calculer",
             lambda *a, **k: [p for p in calculer(*a, **k) if p.agent.pk not in personnel],
         ))  # fmt: skip
 

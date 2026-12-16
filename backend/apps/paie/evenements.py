@@ -127,12 +127,20 @@ class Evenements:
             if cause in e.causes and e.libelle and self._avant.mois <= e.jour <= self._apres.fin
         )
 
-    def tardif(self, agent_id: int, cause: str) -> bool:
-        """Whether an event of the first month was validated after its figures were saved."""
-        return any(
-            cause in e.causes
+    def _tardifs(self, agent_id: int, cause: str) -> list[Evenement]:
+        return [
+            e
+            for e in self._par_agent.get(agent_id, [])
+            if cause in e.causes
             and e.jour <= self._avant.fin
             and e.valide is not None
             and e.valide > self._avant.connu
-            for e in self._par_agent.get(agent_id, [])
-        )
+        ]
+
+    def tardif(self, agent_id: int, cause: str) -> bool:
+        """Whether an event of the first month was validated after its figures were saved."""
+        return bool(self._tardifs(agent_id, cause))
+
+    def dates_tardives(self, agent_id: int, cause: str) -> str:
+        """Those events: « promotion au 01/11/2026 »."""
+        return ", ".join(e.libelle for e in self._tardifs(agent_id, cause) if e.libelle)

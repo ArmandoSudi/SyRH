@@ -12,7 +12,7 @@ import { useToast } from 'primevue/usetoast'
 
 import { arbreUnites, type NoeudUnite } from '@/features/agents/components/unites'
 import { useAuthStore } from '@/features/auth/stores/auth'
-import { montant } from '@/features/paie/api/calcul'
+import { montant, signe } from '@/features/paie/api/calcul'
 import {
   ANOMALIES,
   fetchControle,
@@ -161,12 +161,6 @@ const lie = (texte: string) =>
     .replace(/« /g, '«\u00a0')
     .replace(/ ([»:;])/g, '\u00a0$1')
     .replace(/(\d) h/g, '$1\u00a0h')
-
-/** « +158,20 », « −87,90 ». */
-const signe = (valeur: string | number) => {
-  const n = Number(valeur)
-  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${montant(String(Math.abs(n)))}`
-}
 
 const TOTAUX: { champ: keyof TotauxMois; libelle: string }[] = [
   { champ: 'agents', libelle: 'Agents payés' },
