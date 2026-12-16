@@ -5,10 +5,14 @@ are there and never computed here."""
 from datetime import date
 from itertools import product
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
 
+from apps.accounts.roles import GROUPS
 from apps.agents.models import Sanction
 from apps.audit.models import EntreeAudit
 from apps.referentiels.models import TypeSanction
@@ -599,3 +603,140 @@ class EcritureTests(SaisieBase):
         saisies.retirer(saisie, self.agent_rem)
         item.nature = "retenue"
         item.save()
+
+
+class ApiTests(SaisieBase):
+    """P1 to P4, and what « Éléments du mois » and « Calcul » show (D26 to D28)."""
+
+    URL = "/api/paie/elements/"
+    AUTEURS = ("Rémunération", "Chef de service — Rémunération")
+
+    def api(self, user) -> APIClient:
+        client = APIClient()
+        if user is not None:
+            client.force_authenticate(user)
+        return client
+
+    def corps(self, agents, rubrique=None, **data) -> dict:
+        data.setdefault("motif", "Décision du DG")
+        return {
+            "mois": "2026-11", "rubrique": (rubrique or self.prime).pk,
+            "agents": [a.pk for a in agents], **data,
+        }  # fmt: skip
+
+    def test_type_list_correct_and_remove(self):
+        premier, deuxieme = self.engager(), self.engager()
+        api = self.api(self.agent_rem)
+        reponse = api.post(self.URL, self.corps([premier, deuxieme], montant="100"), format="json")
+        self.assertEqual((reponse.status_code, reponse.json()), (201, {"saisies": 2}))
+        api.post(self.URL, self.corps([premier], self.jours, quantite="3", taux_unitaire="12.5"),
+                 format="json")  # fmt: skip
+        corps = api.get(self.URL + "?mois=2026-11").json()
+        self.assertEqual((corps["mois"], corps["blocage"]), ("2026-11", ""))
+        self.assertEqual(
+            [(s["agent"], s["rubrique_code"], s["montant"], s["quantite"], s["total"])
+             for s in corps["saisies"]],
+            [(premier.pk, "PRX", "100.00", None, "100.00"),
+             (premier.pk, "JRS", None, "3.00", "37.50"),
+             (deuxieme.pk, "PRX", "100.00", None, "100.00")],
+        )  # fmt: skip
+        self.assertEqual(
+            [(t["code"], t["saisies"], t["montant"]) for t in corps["totaux"]],
+            [("PRX", 2, "200.00"), ("JRS", 1, "37.50")],
+        )
+        self.assertEqual([r["code"] for r in corps["rubriques"]], ["PRX", "JRS", "AVA"])
+        url = f"{self.URL}{corps['saisies'][0]['id']}/"
+        self.assertEqual(
+            api.patch(url, {"montant": "80", "motif": "Erreur"}, format="json").json()["total"],
+            "80.00",
+        )
+        self.assertEqual(api.delete(url).status_code, 204)
+        self.assertEqual(api.delete(url).status_code, 404)
+
+    def test_the_refusals_are_on_their_field(self):
+        agent = self.engager()
+        api = self.api(self.agent_rem)
+
+        def refus(**corps):
+            reponse = api.post(self.URL, corps, format="json")
+            self.assertEqual(reponse.status_code, 400)
+            return reponse.json()
+
+        self.assertEqual(
+            refus(mois="2026-11"),
+            {"rubrique": ["Choisissez une rubrique."], "agents": [saisies.SANS_AGENT]},
+        )
+        self.saisir(agent, montant="1")
+        corps = refus(**self.corps([agent], montant="0", motif=""))
+        self.assertEqual(corps["montant"], [SAISIE_POSITIVE])
+        self.assertEqual(corps["motif"], [SAISIE_MOTIF])
+        self.assertIn("Déjà une saisie", corps["agents"][0])
+        self.transmettre(NOV)
+        periodes.soumettre(self.periode, self.agent_rem)
+        corps = refus(**self.corps([self.engager()], montant="1"))
+        self.assertEqual(corps, {"non_field_errors": [periodes.EN_CIRCUIT]})
+        self.assertEqual(api.get(self.URL + "?mois=2026-11").json()["blocage"], periodes.EN_CIRCUIT)
+        self.assertEqual(api.get(self.URL + "?mois=2027-11").status_code, 404)
+
+    def test_who_reads_and_who_types(self):
+        """P1 to P3."""
+        agent = self.engager()
+        (saisie,) = self.saisir(agent, montant="100")
+        for groupe in GROUPS:
+            user = get_user_model().objects.create_user(f"p-{groupe}", password="x")
+            user.groups.set(Group.objects.filter(name=groupe))
+            api = self.api(user)
+            lecture = groupe in (*self.AUTEURS, "Direction RH")
+            with self.subTest(groupe=groupe):
+                self.assertEqual(api.get(self.URL + "?mois=2026-11").status_code,
+                                 200 if lecture else 403)  # fmt: skip
+                url = f"{self.URL}{saisie.pk}/"
+                codes = [
+                    api.post(self.URL, {}, format="json").status_code,
+                    api.patch(url, {}, format="json").status_code,
+                ]
+                if groupe in self.AUTEURS:
+                    self.assertEqual(codes, [400, 400])
+                else:
+                    self.assertEqual([*codes, api.delete(url).status_code], [403, 403, 403])
+        self.assertEqual(self.api(None).get(self.URL + "?mois=2026-11").status_code, 401)
+        self.assertTrue(SaisiePaie.objects.filter(pk=saisie.pk).exists())
+
+    def test_the_calculation_shows_them(self):
+        """S3 and P4."""
+        self.par_grade("FON", ordre=40)
+        self.au_taux("AVN", "5", nature="avantage_legal")
+        self.item("PV", "bareme_grade", nature="cotisation_patronale")
+        premier, deuxieme, parti = self.engager(), self.engager(), self.engager()
+        self.saisir([premier, deuxieme, parti], montant="100")
+        self.saisir(premier, RubriquePaie.objects.get(code="AVA"), montant="200")
+        self.sortir(parti, date(2026, 10, 31))
+        traces = EntreeAudit.objects.count()
+        api = self.api(self.agent_rem)
+        corps = api.get("/api/paie/calcul/?mois=2026-11").json()
+        self.assertEqual(
+            [(e["code"], e["nature"], e["montant"]) for e in corps["elements"]],
+            [("FON", "gain", "120.00"), ("PRX", "gain", "200.00"), ("AVA", "retenue", "200.00"),
+             ("AVN", "avantage_legal", "78.00"), ("PV", "cotisation_patronale", None)],
+        )  # fmt: skip
+        lignes = {a["agent"]: a for a in corps["agents"]}
+        ligne = lignes[premier.pk]
+        self.assertEqual(
+            [ligne[c] for c in ("autres_gains", "autres_avantages", "autres_retenues", "net")],
+            ["160.00", "39.00", "200.00", "1020.80"],
+        )
+        for champ, total in corps["total"].items():
+            calculees = [a for a in corps["agents"] if not a["problemes"]]
+            self.assertAlmostEqual(sum(float(a[champ]) for a in calculees), float(total), 2, champ)
+        self.assertEqual(
+            corps["saisies_sans_service"],
+            [{"agent": parti.pk, "matricule": parti.matricule, "agent_nom": "Paye",
+              "rubrique": "Rubrique PRX", "montant": "100.00"}],
+        )  # fmt: skip
+        detail = api.get(f"/api/paie/calcul/{premier.pk}/?mois=2026-11").json()
+        self.assertEqual(
+            [(e["code"], e["jours"], e["base"], e["motif"]) for e in detail["elements"]],
+            [("FON", 26, None, ""), ("AVN", None, "780.00", ""), ("PRX", None, None,
+             "Décision du DG"), ("PV", None, None, ""), ("AVA", None, None, "Décision du DG")],
+        )  # fmt: skip
+        self.assertEqual(EntreeAudit.objects.count(), traces)

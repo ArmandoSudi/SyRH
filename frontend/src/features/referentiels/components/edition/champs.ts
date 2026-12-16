@@ -638,13 +638,13 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         nom: 'imposable',
         libelle: 'Imposable',
         genre: 'oui-non',
-        aide: 'Comptée dans la base de l’IPR.',
+        aide: 'Sans effet sur une rubrique ajoutée : l’IPR porte sur le seul salaire de base.',
       },
       {
         nom: 'cotisable',
         libelle: 'Cotisable',
         genre: 'oui-non',
-        aide: 'Comptée dans la base de la CNSS.',
+        aide: 'Sans effet sur une rubrique ajoutée : la CNSS porte sur le seul salaire de base.',
       },
       {
         nom: 'ordre',

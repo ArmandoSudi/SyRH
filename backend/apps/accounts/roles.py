@@ -191,6 +191,11 @@ PERIODE_PAIE_PERMISSIONS = (
 # Direction RH (base salary D14).
 CALCUL_PAIE_READ_PERMISSIONS = ("paie.view_calcul",)
 
+# The entries of the month: typed by Rémunération and its chef, read by them and the Direction RH
+# (typed items D29). They are validated with the month's closing.
+SAISIE_PAIE_READ_PERMISSIONS = ("paie.view_saisiepaie",)
+SAISIE_PAIE_PERMISSIONS = SAISIE_PAIE_READ_PERMISSIONS + ("paie.saisir_elements",)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -387,6 +392,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + RUBRIQUE_PAIE_EDIT_PERMISSIONS
         + PERIODE_PAIE_PERMISSIONS
         + CALCUL_PAIE_READ_PERMISSIONS
+        + SAISIE_PAIE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -397,6 +403,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + RUBRIQUE_PAIE_EDIT_PERMISSIONS
         + PERIODE_PAIE_PERMISSIONS
         + CALCUL_PAIE_READ_PERMISSIONS
+        + SAISIE_PAIE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -410,6 +417,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + NAISSANCE_READ_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + CALCUL_PAIE_READ_PERMISSIONS
+        + SAISIE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
         + CONTACT_STAGIAIRE_READ_PERMISSIONS
         + DOCUMENT_STAGIAIRE_READ_PERMISSIONS

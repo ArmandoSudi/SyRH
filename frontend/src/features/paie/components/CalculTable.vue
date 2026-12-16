@@ -125,6 +125,8 @@ const totaux = computed(() => {
   const c = calcul.value
   if (!c) return []
   const t = c.total
+  const ajoutes = (nature: string) =>
+    c.elements.filter((e) => e.nature === nature).map((e) => ({ ...e, cle: e.code }))
   return [
     { cle: 'salaire_base', libelle: 'Salaires de base', montant: t.salaire_base },
     { cle: 'prime_anciennete', libelle: "Primes d'ancienneté", montant: t.prime_anciennete },
@@ -134,15 +136,19 @@ const totaux = computed(() => {
     ...(c.scolarite
       ? [{ cle: 'prime_scolarite', libelle: 'Prime de scolarité', montant: t.prime_scolarite }]
       : []),
+    ...ajoutes('gain'),
     { cle: 'total_brut', libelle: 'Total brut', montant: t.total_brut },
     { cle: 'logement', libelle: 'Logement', montant: t.logement },
     { cle: 'transport', libelle: 'Transport payé', montant: t.transport },
+    ...ajoutes('avantage_legal'),
     { cle: 'retenue', libelle: 'Retenues pour absence', montant: t.retenue },
     ...c.retenues.map((r) => ({ ...r, cle: r.code })),
     { cle: 'retenue_decision', libelle: 'Retenues sur décision', montant: t.retenue_decision },
+    ...ajoutes('retenue'),
     { cle: 'total_retenues', libelle: 'Total des retenues', montant: t.total_retenues },
     { cle: 'net', libelle: 'Net à payer', montant: t.net },
     ...c.patronales.map((r) => ({ ...r, cle: r.code })),
+    ...ajoutes('cotisation_patronale'),
   ]
 })
 </script>
@@ -195,10 +201,10 @@ const totaux = computed(() => {
     <p class="sy-muted note" data-test="calcul-note">
       Calcul du jour, non enregistré : il suit les dossiers, le relevé du mois et les barèmes. Le
       total brut réunit le salaire de base, la prime d'ancienneté, les primes d'intérim, les heures
-      supplémentaires, les allocations familiales et la prime de scolarité, avant les retenues. Le
-      transport n'est pas payé pendant la maladie et la maternité. La CNSS, l'IPR et la cotisation
-      syndicale se calculent sur le salaire de base moins les absences injustifiées ; la CNSS est
-      nulle tant que l'agent n'a pas de numéro.
+      supplémentaires, les allocations familiales, la prime de scolarité et les gains ajoutés dans «
+      Rubriques », avant les retenues. Le transport n'est pas payé pendant la maladie et la
+      maternité. La CNSS, l'IPR et la cotisation syndicale se calculent sur le salaire de base moins
+      les absences injustifiées ; la CNSS est nulle tant que l'agent n'a pas de numéro.
     </p>
 
     <template v-if="calcul">
@@ -238,12 +244,27 @@ const totaux = computed(() => {
       </Message>
     </template>
 
+    <Message
+      v-if="calcul?.saisies_sans_service.length"
+      severity="warn"
+      :closable="false"
+      class="source"
+      data-test="calcul-saisies-sans-service"
+    >
+      Éléments du mois non comptés, l'agent n'étant pas en service ce mois :
+      {{
+        calcul.saisies_sans_service
+          .map((s) => `${s.agent_nom} (${s.matricule}), ${s.rubrique}, ${montant(s.montant)} USD`)
+          .join(' ; ')
+      }}.
+    </Message>
+
     <dl v-if="calcul" class="totaux" data-test="calcul-totaux">
       <div v-for="t in totaux" :key="t.cle">
         <dt class="sy-muted">{{ t.libelle }}</dt>
         <dd class="sy-num" :data-test="`total-${t.cle}`">
           <template v-if="t.montant !== null">{{ montant(t.montant) }} USD</template>
-          <span v-else class="sy-muted">taux à renseigner</span>
+          <span v-else class="sy-muted">{{ 'nature' in t ? 'montant' : 'taux' }} à renseigner</span>
         </dd>
       </div>
       <p v-if="calcul.problemes" class="sy-muted hors-total" data-test="calcul-hors-total">
@@ -302,7 +323,9 @@ const totaux = computed(() => {
       </Column>
       <Column header="Variables" class="droite">
         <template #body="{ data }">
-          <span class="sy-num">{{ montant(somme(data.prime_interim, data.heures_sup)) }}</span>
+          <span class="sy-num">{{
+            montant(somme(data.prime_interim, data.heures_sup, data.autres_gains))
+          }}</span>
           <div
             v-if="Number(data.prime_interim)"
             class="sy-muted petit ligne"
@@ -316,6 +339,13 @@ const totaux = computed(() => {
             data-test="calcul-heures"
           >
             <span class="sy-num">{{ montant(data.heures_sup) }}</span> h. sup.
+          </div>
+          <div
+            v-if="Number(data.autres_gains)"
+            class="sy-muted petit ligne"
+            data-test="calcul-autres-gains"
+          >
+            <span class="sy-num">{{ montant(data.autres_gains) }}</span> autres
           </div>
         </template>
       </Column>
@@ -336,20 +366,24 @@ const totaux = computed(() => {
           <span class="sy-num">{{ montant(data.total_brut) }}</span>
         </template>
       </Column>
-      <Column header="Logement" class="droite">
+      <Column header="Avantages" class="droite">
         <template #body="{ data }">
-          <span class="sy-num">{{ montant(data.logement) }}</span>
-        </template>
-      </Column>
-      <Column header="Transport" class="droite">
-        <template #body="{ data }">
-          <span class="sy-num">{{ montant(data.transport) }}</span>
+          <span class="sy-num" data-test="calcul-avantages-ligne">{{
+            montant(somme(data.logement, data.transport, data.autres_avantages))
+          }}</span>
           <div
             v-if="Number(data.transport_retenu)"
             class="sy-muted petit"
             data-test="calcul-transport-retenu"
           >
-            {{ montant(data.transport_retenu) }} retenu
+            transport : <span class="sy-num">{{ montant(data.transport_retenu) }}</span> retenu
+          </div>
+          <div
+            v-if="Number(data.autres_avantages)"
+            class="sy-muted petit ligne"
+            data-test="calcul-autres-avantages"
+          >
+            dont <span class="sy-num">{{ montant(data.autres_avantages) }}</span> autres
           </div>
         </template>
       </Column>
@@ -369,6 +403,13 @@ const totaux = computed(() => {
             data-test="calcul-retenue-decision"
           >
             dont <span class="sy-num">{{ montant(data.retenue_decision) }}</span> décision
+          </div>
+          <div
+            v-if="Number(data.autres_retenues)"
+            class="sy-muted petit"
+            data-test="calcul-autres-retenues"
+          >
+            dont <span class="sy-num">{{ montant(data.autres_retenues) }}</span> autres
           </div>
         </template>
       </Column>
@@ -470,7 +511,7 @@ const totaux = computed(() => {
   margin-top: var(--sy-space-3);
 }
 
-/* Twelve columns: tighter cells keep them all on a laptop screen. */
+/* Eleven columns: tighter cells keep them all on a laptop screen. */
 .calcul :deep(.p-datatable-thead > tr > th),
 .calcul :deep(.p-datatable-tbody > tr > td) {
   padding-inline: 0.3rem;

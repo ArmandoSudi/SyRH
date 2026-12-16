@@ -7,7 +7,9 @@ specs/2026-12-15-family-allowances (D10, D12): how many dependants, never their 
 deductions, the net pay and the employer shares, specs/2026-12-15-deductions (D12 to D15); the
 overtime, the interims, the deductions by decision and the corrections of the statement,
 specs/2026-12-15-variable-items (D6, D7, D20, D24, D25): of a sanction, only the dates, the rate and
-the amount."""
+the amount; the items added by Rémunération, specs/2026-12-15-typed-items (D25, D27, D28)."""
+
+from collections import defaultdict
 
 from django.http import Http404
 from rest_framework import serializers
@@ -21,7 +23,8 @@ from apps.referentiels.models import EffetPaie, ParametreManquant, TrancheHeures
 from apps.validations.serializers import nom_agent
 
 from .cotisations import Cotisation
-from .models import EtatPeriode, PeriodePaie
+from .elements import Element, Saisies
+from .models import EtatPeriode, NatureRubrique, PeriodePaie
 from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, calculer
 from .variables import Correction, Variables
 from .views import MoisSerializer
@@ -29,9 +32,9 @@ from .views import MoisSerializer
 MOIS_CLOTURE = "Ce mois est clôturé : son calcul n'a pas été enregistré, il n'est plus affiché."
 TOTAUX = (
     "salaire_base", "prime_anciennete", "prime_interim", "heures_sup", "allocations",
-    "prime_scolarite", "total_brut",
-    "logement", "transport", "transport_retenu", "retenue", "prestation",
-    "retenue_decision", "total_retenues", "net",
+    "prime_scolarite", "autres_gains", "total_brut",
+    "logement", "transport", "transport_retenu", "autres_avantages", "retenue", "prestation",
+    "retenue_decision", "autres_retenues", "total_retenues", "net",
 )  # fmt: skip
 
 
@@ -72,13 +75,16 @@ def _ligne(p: Prestation) -> dict:
         "heures_sup": _texte(p.heures_sup),
         "allocations": _texte(p.allocations),
         "prime_scolarite": _texte(p.prime_scolarite),
+        "autres_gains": _texte(p.autres_gains),
         "total_brut": _texte(p.total_brut),
         "logement": _texte(p.logement),
         "transport": _texte(p.transport),
         "transport_retenu": _texte(p.transport_retenu),
+        "autres_avantages": _texte(p.autres_avantages),
         "retenue": _texte(p.retenue),
         "prestation": _texte(p.prestation),
         "retenue_decision": _texte(p.retenue_decision),
+        "autres_retenues": _texte(p.autres_retenues),
         "cnss_en_attente": not p.numero_cnss,
         "total_retenues": _texte(p.total_retenues),
         "net": _texte(p.net),
@@ -136,6 +142,47 @@ def _par_rubrique(lignes: list[Prestation], champ: str) -> list[dict]:
     ]
 
 
+def _element(e: Element) -> dict:
+    return {
+        "code": e.rubrique.code,
+        "libelle": e.rubrique.libelle,
+        "nature": e.rubrique.nature,
+        "du": e.du,
+        "au": e.au,
+        "jours": e.jours,
+        "motif": e.motif,
+        **{
+            champ: _texte(getattr(e, champ))
+            for champ in ("mensuel", "base", "taux", "quantite", "taux_unitaire", "montant")
+        },
+    }
+
+
+def _par_element(lignes: list[Prestation]) -> list[dict]:
+    """The total of each added item, which only some agents have, in payslip order (D27). None
+    when the amount of a grade is missing, for an employer share."""
+    groupes: dict[int, list[Element]] = defaultdict(list)
+    for p in lignes:
+        for e in p.elements:
+            groupes[e.rubrique.pk].append(e)
+    rang = NatureRubrique.values.index
+    totaux = sorted(
+        groupes.values(),
+        key=lambda g: (rang(g[0].rubrique.nature), g[0].rubrique.ordre, g[0].rubrique.code),
+    )
+    return [
+        {
+            "code": g[0].rubrique.code,
+            "libelle": g[0].rubrique.libelle,
+            "nature": g[0].rubrique.nature,
+            "montant": None
+            if any(e.montant is None for e in g)
+            else f"{sum(e.montant for e in g):.2f}",
+        }
+        for g in totaux
+    ]
+
+
 def _scolarite(s: Scolarite | None) -> dict | None:
     if s is None:
         return None
@@ -168,12 +215,23 @@ def _sans_service(variables: Variables, lignes: list[Prestation]) -> list[dict]:
     ]  # fmt: skip
 
 
+def _saisies_sans_service(saisies: Saisies, lignes: list[Prestation]) -> list[dict]:
+    """The entries of agents with no day in service in the month, which it does not pay (D25)."""
+    return [
+        {"agent": s.agent_id, "matricule": s.agent.matricule, "agent_nom": nom_agent(s.agent),
+         "rubrique": s.rubrique.libelle, "montant": _texte(s.total)}
+        for s in saisies.sans_service(p.agent.pk for p in lignes)
+    ]  # fmt: skip
+
+
 class CalculView(APIView):
     """GET ?mois=YYYY-MM: a row per agent, by name, with the totals of those computed."""
 
     permission_classes = [CalculPermission]
 
-    def calculer(self, request, agents=None) -> tuple[PeriodePaie, Variables, list[Prestation]]:
+    def calculer(
+        self, request, agents=None
+    ) -> tuple[PeriodePaie, Variables, Saisies, list[Prestation]]:
         filtre = MoisSerializer(data=request.query_params)
         filtre.is_valid(raise_exception=True)
         periode = (
@@ -188,12 +246,14 @@ class CalculView(APIView):
             raise serializers.ValidationError({"mois": [MOIS_CLOTURE]})
         try:
             variables = Variables(periode.mois, agents)
-            return periode, variables, calculer(periode.mois, agents, variables)
+            saisies = Saisies(periode.mois, agents)
+            lignes = calculer(periode.mois, agents, variables, saisies)
+            return periode, variables, saisies, lignes
         except ParametreManquant as error:
             raise serializers.ValidationError({"mois": [str(error)]}) from error
 
     def get(self, request):
-        periode, variables, lignes = self.calculer(request)
+        periode, variables, saisies, lignes = self.calculer(request)
         calculees = [p for p in lignes if not p.problemes]
         return Response({
             "mois": periode.mois.strftime("%Y-%m"),
@@ -202,6 +262,7 @@ class CalculView(APIView):
             "source": variables.source,
             "corrections": len(variables.corrections),
             "heures_sans_service": _sans_service(variables, lignes),
+            "saisies_sans_service": _saisies_sans_service(saisies, lignes),
             "agents": [_ligne(p) for p in lignes],
             "problemes": len(lignes) - len(calculees),
             "total": {
@@ -211,6 +272,7 @@ class CalculView(APIView):
             "affiliations_en_attente": sum(not p.numero_cnss for p in lignes),
             "retenues": _par_rubrique(calculees, "retenues"),
             "patronales": _par_rubrique(calculees, "patronales"),
+            "elements": _par_element(calculees),
         })  # fmt: skip
 
 
@@ -218,7 +280,7 @@ class CalculAgentView(CalculView):
     """GET <agent>/?mois=: the same row, with its periods and its absences."""
 
     def get(self, request, pk):
-        _, variables, lignes = self.calculer(request, [pk])
+        _, variables, _, lignes = self.calculer(request, [pk])
         if not lignes:
             raise Http404
         p = lignes[0]
@@ -234,6 +296,7 @@ class CalculAgentView(CalculView):
             "base_cotisations": _texte(p.base_cotisations),
             "retenues": [_cotisation(c) for c in p.retenues],
             "patronales": [_cotisation(c) for c in p.patronales],
+            "elements": [_element(e) for e in p.elements],
             "source": variables.source,
             "taux_horaire": None if p.taux_horaire is None else f"{p.taux_horaire:.4f}",
             "heures": [
