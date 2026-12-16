@@ -201,6 +201,12 @@ SAISIE_PAIE_PERMISSIONS = SAISIE_PAIE_READ_PERMISSIONS + ("paie.saisir_elements"
 # itself is read with the calculation (control report D12, D16).
 JUSTIFICATION_ECART_PERMISSIONS = ("paie.justifier_ecarts",)
 
+# The transfer orders: made by Rémunération and its chef, read by them and the Direction RH. Only
+# the chef marks a returned transfer, which allows a second payment (bank transfer D17, D20).
+VIREMENT_READ_PERMISSIONS = ("paie.view_ordrevirement",)
+VIREMENT_PERMISSIONS = VIREMENT_READ_PERMISSIONS + ("paie.creer_virement",)
+RETOUR_VIREMENT_PERMISSIONS = ("paie.signaler_retour",)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -399,6 +405,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + CALCUL_PAIE_READ_PERMISSIONS
         + SAISIE_PAIE_PERMISSIONS
         + JUSTIFICATION_ECART_PERMISSIONS
+        + VIREMENT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -411,6 +418,8 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + CALCUL_PAIE_READ_PERMISSIONS
         + SAISIE_PAIE_PERMISSIONS
         + JUSTIFICATION_ECART_PERMISSIONS
+        + VIREMENT_PERMISSIONS
+        + RETOUR_VIREMENT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -424,6 +433,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + NAISSANCE_READ_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + CALCUL_PAIE_READ_PERMISSIONS
+        + VIREMENT_READ_PERMISSIONS
         + SAISIE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
         + CONTACT_STAGIAIRE_READ_PERMISSIONS

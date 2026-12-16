@@ -7,6 +7,12 @@ from .controle_views import ControleFichierView, ControleView, JustificationView
 from .impression_views import BulletinsView, EnTeteViewSet
 from .saisie_views import SaisiePaieViewSet
 from .views import BaremeViewSet, PeriodePaieViewSet, RubriquePaieViewSet
+from .virement_views import (
+    OrdreFichierView,
+    OrdreView,
+    RetourView,
+    VirementView,
+)
 
 router = DefaultRouter()
 router.register("baremes", BaremeViewSet, basename="paie-bareme")
@@ -28,5 +34,13 @@ urlpatterns = [
         "controle/justifications/<int:pk>/", JustificationView.as_view(), name="paie-justification"
     ),
     path("controle/<str:format_>/", ControleFichierView.as_view(), name="paie-controle-fichier"),
+    path("virements/", VirementView.as_view(), name="paie-virements"),
+    path("virements/<int:pk>/", OrdreView.as_view(), name="paie-ordre"),
+    path(
+        "virements/<int:pk>/fichiers/<int:banque>/",
+        OrdreFichierView.as_view(),
+        name="paie-ordre-fichier",
+    ),
+    path("virements/retours/<int:pk>/", RetourView.as_view(), name="paie-retour"),
     *router.urls,
 ]

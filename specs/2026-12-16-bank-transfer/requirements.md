@@ -58,12 +58,14 @@ each in one place in the code.
 
 ### Who is paid
 
-- **D8 — An order is for a closed month with saved figures.** Before, the page shows what it would hold.
+- **D8 — An order is for a closed month with saved figures.** From its submission, the page shows what the order would
+  hold. Making it is refused if this has changed since the page was read: the order is what its author saw.
 - **D9 — The account is the one in force on the day of the order**, even for an earlier month: that is the day the
   money leaves.
 - **D10 — The order pays the saved net pay** of every agent of the month not yet paid. It is never computed again.
-- **D11 — Left out, with the reason**: no validated account; a new one waiting for its validation, when there is no
-  other; a bank closed on that day. The others are paid without waiting. **(asked)**
+- **D11 — Left out, with the reason**: no account; one waiting for its validation, rejected or valid from a later day,
+  when there is no other; a bank closed on that day; a returned transfer (D17). The others are paid without waiting.
+  **(asked)**
 - **D12 — A change that waits does not hold the pay**: the agent is paid on the validated account, and the page
   says that another one is waiting.
 - **D13 — A net pay of zero** is not in any file. It is counted apart.
@@ -74,8 +76,10 @@ each in one place in the code.
   name, the matricule, the bank, the account number and the amount as they were.
 - **D15 — An agent is paid once per month.** The database refuses a second active line for the same payslip.
 - **D16 — Who paid what adds up**: net pay of the month = transferred + left to pay. The page shows the three.
-- **D17 — A returned transfer** is marked on its line, with a reason of 10 to 500 characters. The agent can then be
-  in a new order. Only the Chef de service — Rémunération marks it, since it allows a second payment.
+- **D17 — A returned transfer** is marked on its line, with a reason of 10 to 500 characters. The agent is to be paid
+  again, but waits for a new validated account: the next order must not send the money to the same place. If the
+  number was right, the same one is entered again and validated. Only the Chef de service — Rémunération marks a
+  return, since it allows a second payment, and can undo it until the agent is in a new order.
 
 ### The files
 
