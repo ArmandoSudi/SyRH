@@ -101,6 +101,22 @@ each in one place in the code.
 - **D20 — Everything is in the audit log.** The module is Paie.
 - **D21 — The number of queries is fixed**, whatever the number of agents and of loans.
 
+## Findings
+
+- **Demo data**: a loan of 900.00 over 3 months, entered, validated, suspended in January and repaid by 300.00, gave
+  300.00 in December, nothing in January, 300.00 in February and nothing in March. The payslips print the net pay of
+  « Calcul » and what is left, 0.00 on the last one. An advance of 900.00 on a net pay of 814.22 left 0.00 to pay and
+  85.78 for the next month.
+- **Volume**, 497 loans over six closed months: « Prêts et avances » in 0.15 s, « Calcul » in 0.70 s (0.68 without
+  the loans), the submissions in 1.3 to 5.4 s. What is left is the amount less what was withheld for every loan, and
+  no net pay is negative.
+- **In the ten minutes after a closing**, « Calcul » took 4.7 s, above the limit of 3: the closed months are looked
+  at again, as in 6.14. The loans add nothing to it.
+- **Migration**: the 680 payslip lines of the scratch database are unchanged, and its two closed months read the same
+  as with the code of `main`, agent by agent.
+- **A recorded advance has its own item**, « Remboursement d'avance » (`REM-AVA`), not « Avance sur salaire » (`AVA`),
+  which stays for the amounts typed by hand. One item cannot be both typed and computed.
+
 ## To confirm with the ARPTC
 
 - **`Q63` — Loans and advances.** Who may have one, up to what amount or share of the pay, and can there be several at

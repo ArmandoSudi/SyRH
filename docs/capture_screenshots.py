@@ -5,7 +5,7 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
 create_demo_calcul, create_demo_periodes, create_demo_elements,
-create_demo_virements) and Google Chrome;
+create_demo_virements, create_demo_prets) and Google Chrome;
 pdftoppm (Poppler) for the payslip.
 From the repository root:
 
@@ -351,6 +351,44 @@ with sync_playwright() as p:
         page.locator("[data-test=retour-ouvrir]").first.click()
         page.locator("[data-test=retour-motif]").fill("Numéro inconnu, selon l'avis de la banque.")
         shot(page, "154-paie-virement-retour")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The loans and the advances (advances and loans, roadmap 6.15). Nothing is submitted.
+    prets = {"157-paie-prets", "158-paie-pret-saisir", "159-paie-pret-changer",
+             "160-paie-calcul-prets"}  # fmt: skip
+    if not only or prets & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-prets]").click()
+        page.locator("[data-test=prets] tbody tr", has_text="Kalala").first.wait_for()
+        shot(page, "157-paie-prets")
+        page.locator("[data-test=prets-ajouter]").click()
+        page.locator("[data-test=pret-agent]").click()
+        page.get_by_role("option", name=re.compile("Lokwa")).click()
+        page.locator("#pret-montant").fill("1000")
+        page.locator("#pret-mois").fill("3")
+        page.locator("[data-test=pret-motif]").fill("Prêt social, décision DEC/DG/2026/210")
+        shot(page, "158-paie-pret-saisir")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=prets-recherche]").fill("Mwamba")
+        page.locator("[data-test=pret-voir]").first.click()
+        page.locator("[data-test=pret-changer]").click()
+        page.locator("[data-test=changement-genre]").click()
+        page.get_by_role("option", name="Remboursement anticipé").click()
+        page.locator("#changement-montant").fill("500")
+        page.locator("[data-test=changement-motif]").fill("Versement à la caisse, reçu 0412")
+        shot(page, "159-paie-pret-changer")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-search]").fill("Kalala")
+        page.locator("[data-test=calcul-voir]").first.click()
+        page.locator("[data-test=calcul-pret]").first.wait_for()
+        page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
+        shot(page, "160-paie-calcul-prets")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")

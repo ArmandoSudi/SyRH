@@ -95,7 +95,13 @@ async function retirer() {
   <Dialog
     :visible="pret !== null"
     modal
-    :header="changement ? 'Corriger le changement rejeté' : 'Changer le prêt'"
+    :header="
+      changement
+        ? 'Corriger le changement rejeté'
+        : pret?.nature === 'avance'
+          ? 'Changer l\'avance'
+          : 'Changer le prêt'
+    "
     :draggable="false"
     :style="{ width: '34rem' }"
     :breakpoints="{ '640px': '94vw' }"
@@ -158,7 +164,7 @@ async function retirer() {
         </div>
       </div>
       <p v-if="form.genre === 'suspension' && reprise" class="sy-muted" data-test="reprise">
-        La retenue reprend en {{ nomMois(reprise) }}. Le prêt finit plus tard d'autant.
+        La retenue reprend en {{ nomMois(reprise) }}. La dernière retenue est reportée d'autant.
       </p>
 
       <template v-if="form.genre === 'remboursement'">
@@ -192,7 +198,7 @@ async function retirer() {
             <small v-for="m in erreur('recu_le')" :key="m" class="erreur">{{ m }}</small>
           </div>
         </div>
-        <p class="sy-muted">La mensualité ne change pas : le prêt finit plus tôt.</p>
+        <p class="sy-muted">La mensualité ne change pas : la dernière retenue vient plus tôt.</p>
       </template>
 
       <p v-if="form.genre === 'arret'" class="sy-muted">

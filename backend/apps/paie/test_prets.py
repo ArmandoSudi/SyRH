@@ -4,10 +4,14 @@ here."""
 
 from datetime import date, timedelta
 from decimal import Decimal
+from io import StringIO
 from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -23,6 +27,7 @@ from .models import (
     MONTANT_POSITIF,
     PRET_FIGE,
     ChangementPret,
+    GenreChangement,
     LigneBulletin,
     Pret,
     RubriquePaie,
@@ -656,3 +661,31 @@ class ApiTests(PretsBase):
         for agent in agents[2:]:
             self.changer(self.preter(agent), "suspension", premier_mois=JAN, nombre_mois=1)
         self.assertEqual([requetes(c) for c in chemins], avant)
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Plan 4.1."""
+
+    def lancer(self, commande="create_demo_prets", **options) -> str:
+        out = StringIO()
+        call_command(commande, stdout=out, **options)
+        return out.getvalue()
+
+    def test_loaded_once(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            self.lancer()
+        self.lancer("create_demo_users", password="demo-test")
+        self.lancer("create_demo_agents")
+        with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
+            self.lancer()
+        self.lancer("create_demo_periodes")
+        self.assertIn("6 créés", self.lancer())
+        traces = EntreeAudit.objects.count()
+        self.assertIn("0 créés", self.lancer())
+        self.assertEqual(EntreeAudit.objects.count(), traces)
+        self.assertEqual(
+            sorted(Pret.objects.values_list("operation__statut", flat=True)),
+            ["rejetee", "soumise", "validee", "validee", "validee", "validee"],
+        )
+        self.assertEqual(ChangementPret.objects.get().genre, GenreChangement.SUSPENSION)

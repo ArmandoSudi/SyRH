@@ -151,7 +151,7 @@ const changeable = (p: Pret) =>
 
       <div v-if="peutSaisir && changeable(pret)" class="actions">
         <Button
-          label="Changer le prêt"
+          :label="pret.nature === 'avance' ? 'Changer l\'avance' : 'Changer le prêt'"
           icon="pi pi-pencil"
           severity="secondary"
           outlined

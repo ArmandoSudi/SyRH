@@ -234,6 +234,12 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : REM-06, REM-08, roadmap 6.14.
   - Hypothèse en attendant : retenu dès la paie suivante, dans la limite du net à payer, le reste attendant
     les mois d'après ; CNSS, IPR et cotisation syndicale du mois concerné ; aucune limite dans le passé.
+- [ ] **Q63 — Prêts et avances.** Qui peut en recevoir, jusqu'à quel montant ou quelle part du salaire, et
+  peut-on en avoir plusieurs à la fois ? Y a-t-il des intérêts ? La Direction RH approuve-t-elle chaque prêt ?
+  Comment l'argent est-il remis à l'agent ? Que devient le reste quand l'agent quitte l'ARPTC ou décède ?
+  - Concerne : REM-05, roadmap 6.15 et 6.16.
+  - Hypothèse en attendant : aucun plafond ni intérêt, plusieurs prêts possibles ; le supérieur valide, sans
+    approbation de la Direction RH ; la retenue ne fait jamais descendre le net à payer sous zéro.
 
 ## 4. Social
 

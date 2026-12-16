@@ -148,7 +148,7 @@ function fait(texte: string) {
       </label>
       <Button
         v-if="peutSaisir"
-        label="Enregistrer un prêt"
+        label="Nouveau prêt ou avance"
         icon="pi pi-plus"
         class="ajouter"
         data-test="prets-ajouter"

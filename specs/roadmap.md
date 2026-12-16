@@ -204,11 +204,11 @@ in SyRH.
   monthly statements (6.9), and a promotion entered late. Each closed month is computed again; the difference
   goes on the next payslip item by item, naming the month, at that month's rates. What the net pay cannot bear
   waits for the next one (`Q62`).
-- [ ] **6.15 Advances and internal loans** — a loan granted by ARPTC, deducted from the pay
-  each month over the agreed period until it is repaid (`REM-05`). An advance taken back in one month
-  can already be typed in « Éléments du mois » (6.21).
+- [x] **6.15 Advances and internal loans** (`REM-05`) — « Paie › Prêts et avances »: a loan or an advance granted by
+  ARPTC, validated, then withheld each month within the net pay until it is repaid. It can be suspended, repaid early
+  or stopped (`Q63`).
 - [ ] **6.16 Final settlement** on exit (`REM-08`) — with the adjustments of an agent no longer in service, which
-  « Calcul » names (6.14).
+  « Calcul » names (6.14), and what is left of their loans, which « Prêts et avances » names (6.15).
 - [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
 - [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
   changes the bank that receives their pay: what remains due is deducted from their pay and

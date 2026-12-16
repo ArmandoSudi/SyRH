@@ -177,6 +177,11 @@ specs/              this constitution
   agents whose files changed: **a phase that computes the pay from a new table adds it there**, and the test
   `test_nobody_is_missed` covers it. **A phase that changes how a month is computed must keep the former rule
   for the closed months**, or everyone gets an adjustment.
+  Loans and advances (roadmap 6.15): a `Pret` and its `ChangementPret` (suspension, repayment, end) each have
+  their `Operation` and never change once validated. **What is left is never stored**: `prets.comptes()` takes it
+  from the `LigneBulletin` rows with a `pret`, of the closings submitted or validated, less the repayments.
+  `Prets.retenir()` withholds last, after the adjustments, within the net pay. `prets.verrouiller()` keeps an
+  entry, a change and a closing apart. A closed month computed again ignores the loans.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.
