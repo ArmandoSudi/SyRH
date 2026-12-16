@@ -27,7 +27,15 @@ the work is merged.
   as the net pay allows (`Q51` to confirm with the ARPTC).
 - Run `migrate`. The months already closed have no figures and give no CNSS catch-up; a closing still in
   the circuit must be rejected, then submitted again.
-<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e -->
+- Payslips as PDF (roadmap 6.11), in French and English with the ARPTC's logo, for an agent or the whole staff,
+  from « Calcul » and « Périodes ». They print the saved figures, so a reprint gives the same content.
+- Until the Direction RH approves the closing, a payslip is marked « PROVISOIRE », and so is its file name.
+- « Paie › En-tête du bulletin »: Rémunération enters the address and, if needed, another logo, by date, with a
+  preview. A closed month locks its header.
+- Run `uv sync` (ReportLab) and `migrate`, sign in again for the new rights, then enter the ARPTC's address:
+  payslips print without one until then (`Q58`, `Q59` to confirm with the ARPTC).
+- `create_demo_periodes` also loads a header with an example address.
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 -->
 
 ## 2026-12-15
 
