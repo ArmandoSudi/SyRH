@@ -22,18 +22,24 @@ export interface LigneCalcul {
   allocations: string | null
   /** Zero outside its month (family D7). */
   prime_scolarite: string | null
+  /** The gains added by Rémunération: per grade, a rate or typed (typed items D1). */
+  autres_gains: string | null
   /** The gains above, before deductions and without transport (bonus D7, family D10). */
   total_brut: string | null
   logement: string | null
   /** What is paid, without the days of sickness and maternity. */
   transport: string | null
   transport_retenu: string | null
+  /** The benefits added by Rémunération, outside the gross total. */
+  autres_avantages: string | null
   retenue: string | null
   prestation: string | null
   /** No CNSS number yet on the first of the month: the agent's share is zero (deductions D3). */
   cnss_en_attente: boolean
   /** Decided by a sanction, which Rémunération does not read (variable items D20). */
   retenue_decision: string | null
+  /** The added deductions, per grade or typed: an advance. The rates are in `retenues`. */
+  autres_retenues: string | null
   /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
   total_retenues: string | null
   net: string | null
@@ -55,6 +61,22 @@ export interface Cotisation extends TotalRubrique {
   en_attente: boolean
 }
 
+/** A line of an item added by Rémunération (typed items D28): the days and the monthly amount of a
+ * grade, the base and the rate, or what was typed. The fields its mode does not use are null. */
+export interface ElementCalcul extends TotalRubrique {
+  nature: string
+  du: string | null
+  au: string | null
+  jours: number | null
+  mensuel: string | null
+  base: string | null
+  taux: string | null
+  quantite: string | null
+  taux_unitaire: string | null
+  /** The reason of an entry, else "". */
+  motif: string
+}
+
 /** Where the month's absences and overtime come from (variable items D1, D2, D5): its validated
  * statement, today's records, or today's records of a month that will never have a statement. */
 export type SourceCalcul = 'valide' | 'provisoire' | 'anterieur'
@@ -70,6 +92,14 @@ export interface Calcul {
   corrections: number
   /** Overtime of agents with no day in service in the month, which it does not pay. */
   heures_sans_service: { agent: number; matricule: string; agent_nom: string; minutes: number }[]
+  /** The entries of agents with no day in service in the month, which it does not pay. */
+  saisies_sans_service: {
+    agent: number
+    matricule: string
+    agent_nom: string
+    rubrique: string
+    montant: string
+  }[]
   agents: LigneCalcul[]
   /** How many agents have a problem: they are left out of the totals. */
   problemes: number
@@ -80,13 +110,16 @@ export interface Calcul {
     heures_sup: string
     allocations: string
     prime_scolarite: string
+    autres_gains: string
     total_brut: string
     logement: string
     transport: string
     transport_retenu: string
+    autres_avantages: string
     retenue: string
     prestation: string
     retenue_decision: string
+    autres_retenues: string
     total_retenues: string
     net: string
   }
@@ -94,6 +127,8 @@ export interface Calcul {
   /** In the order of the items; the absence is in `total.retenue`. */
   retenues: TotalRubrique[]
   patronales: TotalRubrique[]
+  /** The added items, but the rates among the deductions and the employer shares. */
+  elements: (TotalRubrique & { nature: string })[]
 }
 
 /** Days in service in a row with the same amounts (D4). */
@@ -139,6 +174,8 @@ export interface CalculAgent extends LigneCalcul {
   base_cotisations: string | null
   retenues: Cotisation[]
   patronales: Cotisation[]
+  /** In the order of the items. */
+  elements: ElementCalcul[]
   source: SourceCalcul
   /** In USD with four decimals; null without overtime. */
   taux_horaire: string | null

@@ -181,9 +181,10 @@ in SyRH.
   into the period (`REM-02`). Absences and overtime come from the month's validated statement, which
   the closing waits for; overtime at base salary / 26 / 8 (`Q52`), interims on the holder's grade
   (`Q53`), and deductions decided by a sanction (`Q54`); corrections shown, paid from 6.14.
-- [ ] **6.21 Typed items and bonuses** — items Rémunération types each month, « Quantité × taux »,
-  « Taux × base » gains and benefits, items per grade added by Rémunération, and the bonus of a
-  distinction (`Q55`). Left out of 6.9; before 6.10.
+- [x] **6.21 Typed items and bonuses** — every item added in « Rubriques » is paid or withheld
+  (`REM-01`, `REM-07`, `REM-24`): amounts and quantities typed in « Paie › Éléments du mois », locked and
+  validated with the month; « Taux × base » gains and benefits; items per grade, by days due (`Q57`).
+  The CNSS and the IPR stay on the base salary (`Q56`). Deductions above the pay are told, not cut.
 - [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
   (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`).
 - [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
@@ -194,7 +195,8 @@ in SyRH.
 - [ ] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the
   monthly statements (6.9), and a promotion entered late.
 - [ ] **6.15 Advances and internal loans** — a loan granted by ARPTC, deducted from the pay
-  each month over the agreed period until it is repaid (`REM-05`).
+  each month over the agreed period until it is repaid (`REM-05`). An advance taken back in one month
+  can already be typed in « Éléments du mois » (6.21).
 - [ ] **6.16 Final settlement** on exit (`REM-08`).
 - [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
 - [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
@@ -205,6 +207,8 @@ in SyRH.
   password stored encrypted (Rémunération, 2026-12-14).
 - [ ] **6.18 Parallel run** — two months compared with the official payroll before switching
   over.
+- [ ] **6.22 Bonus of a distinction** — recorded in Congolese francs, paid in USD with the salary
+  (`CAR-11`), once the ARPTC answers `Q55`. Until then, typed in USD in « Éléments du mois » (6.21).
 
 ## Milestone 7 — Social
 

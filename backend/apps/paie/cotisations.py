@@ -1,5 +1,6 @@
-"""CNSS, IPR, the « Taux × base » deductions and the employer shares of a month (deductions D5 to
-D13, specs/2026-12-15-deductions). The items, the rates and the brackets are those in force on the
+"""CNSS, IPR and every « Taux × base » item of a month (deductions D5 to D13,
+specs/2026-12-15-deductions; gains and benefits: typed items D8 to D11,
+specs/2026-12-15-typed-items). The items, the rates and the brackets are those in force on the
 first of the month, for everyone (D9); each amount is rounded once (D10)."""
 
 from dataclasses import dataclass
@@ -55,18 +56,18 @@ class Cotisations:
         )
         rubriques = list(
             RubriquePaie.objects.ouvertes(mois)
-            .filter(
-                Q(role__in=roles)
-                | Q(
-                    mode_calcul=ModeCalcul.TAUX_BASE,
-                    nature__in=(NatureRubrique.RETENUE, NatureRubrique.COTISATION_PATRONALE),
-                )
-            )
+            .filter(Q(role__in=roles) | Q(mode_calcul=ModeCalcul.TAUX_BASE))
             .order_by("ordre", "code")
             .prefetch_related(Prefetch("baremes", versions))
         )
-        self.retenues = [r for r in rubriques if r.nature != NatureRubrique.COTISATION_PATRONALE]
-        self.patronales = [r for r in rubriques if r.nature == NatureRubrique.COTISATION_PATRONALE]
+
+        def de(nature):
+            return [r for r in rubriques if r.nature == nature]
+
+        self.gains = de(NatureRubrique.GAIN)
+        self.avantages = de(NatureRubrique.AVANTAGE_LEGAL)
+        self.retenues = de(NatureRubrique.RETENUE)
+        self.patronales = de(NatureRubrique.COTISATION_PATRONALE)
         self.versions = {r.pk: next(reversed(r.baremes.all()), None) for r in rubriques}
         tenus = {r.role for r in self.retenues}
         self.problemes = [
@@ -77,9 +78,20 @@ class Cotisations:
             (SANS_TRANCHES if r.role == RoleRubrique.IPR else SANS_TAUX).format(
                 rubrique=r.libelle, jour=fr(mois)
             )
-            for r in self.retenues
+            for r in (*self.gains, *self.avantages, *self.retenues)
             if self.versions[r.pk] is None
         ]
+
+    def calculer_gains(self, salaire: Decimal, brut: Decimal) -> list[Cotisation]:
+        """The gains, `brut` being the gross total without them. One that is a rate of the gross
+        total counts those on the base salary, never another like itself (typed items D10)."""
+        fixes = [r for r in self.gains if r.base != BaseCalcul.BRUT]
+        lignes = {r.pk: self._ligne(r, salaire, brut, True) for r in fixes}
+        brut += sum(ligne.montant for ligne in lignes.values())
+        return [lignes.get(r.pk) or self._ligne(r, salaire, brut, True) for r in self.gains]
+
+    def calculer_avantages(self, salaire: Decimal, brut: Decimal) -> list[Cotisation]:
+        return [self._ligne(r, salaire, brut, True) for r in self.avantages]
 
     def calculer(
         self, salaire: Decimal, brut: Decimal, affilie: bool

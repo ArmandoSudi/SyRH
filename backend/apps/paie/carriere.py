@@ -19,8 +19,9 @@ from .cotisations import arrondi
 
 
 @dataclass(frozen=True)
-class PartInterim:
-    """Days of interim in a row with the same monthly amount (D14)."""
+class PartMensuelle:
+    """Days in a row with the same monthly amount: of an interim (D14), or of an item per grade
+    (typed items D4)."""
 
     du: date
     au: date
@@ -85,10 +86,10 @@ def _longue(jours: Sequence[int]) -> int:
     return max(range(len(jours)), key=lambda n: (jours[n], n))
 
 
-def prime_interim(
+def parts_mensuelles(
     montants: list[tuple[date, Decimal]], service: int, dus: int, base: int
-) -> list[PartInterim]:
-    """D12, D14: the bonus of the days covered, each with its monthly amount, for an agent with
+) -> list[PartMensuelle]:
+    """D12, D14: what the days covered give, each with its monthly amount, for an agent with
     `service` counted days in service and `dus` days due. Covered all along, they get the days due;
     otherwise the days counted, one less than the days due at most."""
     if not montants:
@@ -99,7 +100,7 @@ def prime_interim(
     voulu = dus if total == service else max(1, min(total, dus - 1))
     jours[_longue(jours)] += voulu - total
     return [
-        PartInterim(g[0][0], g[-1][0], g[0][1], n, arrondi(g[0][1] * n / base))
+        PartMensuelle(g[0][0], g[-1][0], g[0][1], n, arrondi(g[0][1] * n / base))
         for g, n in zip(groupes, jours, strict=True)
     ]
 

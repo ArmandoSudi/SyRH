@@ -7,6 +7,7 @@ import {
   fetchCalculAgent,
   montant,
   type CalculAgent,
+  type ElementCalcul,
   type PeriodeCalcul,
 } from '@/features/paie/api/calcul'
 import { formatMinutes } from '@/features/agents/api/heuresSup'
@@ -62,6 +63,29 @@ const correction = (c: CalculAgent['corrections'][number]) =>
     ),
   ].join(', ')
 
+/** The lines of the added items of a nature, in their order (typed items D28). */
+const elements = (nature: string) =>
+  (detail.value?.elements ?? []).filter((e) => e.nature === nature)
+
+/** How an added item reaches its amount. */
+function origine(e: ElementCalcul): string {
+  if (e.jours !== null) {
+    const du = `du ${formatDate(e.du!)} au ${formatDate(e.au!)}`
+    return `${montant(e.mensuel)} par mois, ${e.jours} / ${detail.value!.base} jours, ${du}`
+  }
+  if (e.taux !== null) return `${pourcent(e.taux)} de ${montant(e.base)}`
+  if (e.quantite !== null) {
+    const quantite = Number(e.quantite).toLocaleString('fr-FR')
+    return `${quantite} × ${montant(e.taux_unitaire)} · ${e.motif}`
+  }
+  return e.motif
+}
+
+const avantages = computed(() => {
+  const d = detail.value!
+  return Number(d.logement) + Number(d.transport)
+})
+
 const gains = computed(() => {
   const d = detail.value
   if (!d) return ''
@@ -72,6 +96,7 @@ const gains = computed(() => {
     d.heures.length ? 'heures supplémentaires' : '',
     'allocations',
     d.scolarite ? 'scolarité' : '',
+    elements('gain').length ? 'autres gains' : '',
   ]
     .filter(Boolean)
     .join(' + ')
@@ -274,6 +299,17 @@ const calculFamille = (p: PeriodeCalcul) => {
           </span>
           <span class="sy-num">{{ montant(detail.prime_scolarite) }} USD</span>
         </p>
+        <p
+          v-for="(e, n) in elements('gain')"
+          :key="`gain-${n}`"
+          class="total"
+          data-test="calcul-element-gain"
+        >
+          <span>
+            {{ e.libelle }} <span class="sy-muted petit">{{ origine(e) }}</span>
+          </span>
+          <span class="sy-num">{{ montant(e.montant) }} USD</span>
+        </p>
         <p class="total" data-test="calcul-brut">
           <span>
             Total brut
@@ -286,8 +322,19 @@ const calculFamille = (p: PeriodeCalcul) => {
         <p class="total">
           <span>Logement et transport</span>
           <span class="sy-num" data-test="calcul-avantages">
-            {{ montant(String(Number(detail.logement) + Number(detail.transport))) }} USD
+            {{ montant(String(avantages)) }} USD
           </span>
+        </p>
+        <p
+          v-for="(e, n) in elements('avantage_legal')"
+          :key="`avantage-${n}`"
+          class="total"
+          data-test="calcul-element-avantage"
+        >
+          <span>
+            {{ e.libelle }} <span class="sy-muted petit">{{ origine(e) }}</span>
+          </span>
+          <span class="sy-num">{{ montant(e.montant) }} USD</span>
         </p>
       </div>
 
@@ -331,6 +378,17 @@ const calculFamille = (p: PeriodeCalcul) => {
               <td class="droite sy-num">{{ d.taux }} %</td>
               <td class="droite sy-num">{{ montant(d.montant) }}</td>
             </tr>
+            <tr
+              v-for="(e, n) in elements('retenue')"
+              :key="`retenue-${n}`"
+              data-test="calcul-element-retenue"
+            >
+              <td colspan="3">
+                {{ e.libelle }}
+                <div class="sy-muted petit">{{ origine(e) }}</div>
+              </td>
+              <td class="droite sy-num">{{ montant(e.montant) }}</td>
+            </tr>
           </tbody>
         </table>
         <p class="total net" data-test="calcul-total-retenues">
@@ -340,7 +398,12 @@ const calculFamille = (p: PeriodeCalcul) => {
         <p class="total" data-test="calcul-net">
           <span>
             Net à payer
-            <span class="sy-muted petit">total brut + logement + transport − retenues</span>
+            <span class="sy-muted petit"
+              >total brut + logement + transport<template v-if="elements('avantage_legal').length">
+                + autres avantages</template
+              >
+              − retenues</span
+            >
           </span>
           <strong class="sy-num">{{ montant(detail.net) }} USD</strong>
         </p>
@@ -353,7 +416,7 @@ const calculFamille = (p: PeriodeCalcul) => {
         </p>
       </section>
 
-      <section v-if="detail.patronales.length">
+      <section v-if="detail.patronales.length || elements('cotisation_patronale').length">
         <h3>À la charge de l'ARPTC, non retenu</h3>
         <p v-for="c in detail.patronales" :key="c.code" class="total" data-test="calcul-patronale">
           <span>
@@ -364,6 +427,18 @@ const calculFamille = (p: PeriodeCalcul) => {
           </span>
           <span v-if="c.montant !== null" class="sy-num">{{ montant(c.montant) }} USD</span>
           <span v-else class="sy-muted">taux à renseigner</span>
+        </p>
+        <p
+          v-for="(e, n) in elements('cotisation_patronale')"
+          :key="`patronale-${n}`"
+          class="total"
+          data-test="calcul-element-patronale"
+        >
+          <span>
+            {{ e.libelle }} <span class="sy-muted petit">{{ origine(e) }}</span>
+          </span>
+          <span v-if="e.montant !== null" class="sy-num">{{ montant(e.montant) }} USD</span>
+          <span v-else class="sy-muted">montant à renseigner</span>
         </p>
       </section>
 

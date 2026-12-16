@@ -3,6 +3,21 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-16
+
+- Typed items and bonuses (roadmap 6.21): every item added in « Paie › Rubriques » now counts in the pay,
+  whatever its mode: an amount per grade by days due, a rate of the base salary or of the gross total,
+  or an amount or a quantity × rate typed for the month.
+- « Paie › Éléments du mois »: Rémunération types bonuses, allowances and advances, for one or several agents
+  at once; the Direction RH reads them. They are locked when the closing is submitted and validated with it.
+- « Calcul » shows the added items in « Variables », « Avantages » (housing, transport and added benefits) and
+  « Retenues ». Deductions above the pay make the agent « À compléter », with the excess.
+- The CNSS, the IPR and the union dues stay on the base salary only (`Q56`, `Q57` to confirm with the ARPTC).
+- Run `migrate`. Then check « Rubriques » and « Barèmes »: an item already open and without a scale makes the
+  agents « À compléter »; close it or enter its scale.
+- `create_demo_elements` loads four items and five entries; run `create_demo_calcul` first.
+<!-- commits: 175063f 9c94d44 7adad95 67957cf -->
+
 ## 2026-12-15
 
 - Pay scales: each pay item that takes values gets dated versions — an amount per grade, a rate,
@@ -49,7 +64,7 @@ the work is merged.
   Enter the interim scale and the overtime rates, or the agents concerned are « À compléter ».
 - Corrections of earlier months are shown, not paid yet (6.14). Open questions Q52 to Q55 added.
 - `create_demo_calcul` adds a sixth agent, with overtime, an interim and a deduction by decision.
-<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 a43be04 6c9c3e7 75c79af 8199f42 ce81f4d c7ffb34 1d764e3 e76741a c5bf953 3e0bbc3 69b3a22 -->
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 a43be04 6c9c3e7 75c79af 8199f42 ce81f4d c7ffb34 1d764e3 e76741a c5bf953 3e0bbc3 69b3a22 053869f -->
 
 ## 2026-12-14
 

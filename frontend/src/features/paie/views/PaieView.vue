@@ -11,11 +11,14 @@ import BaremesTable from '@/features/paie/components/BaremesTable.vue'
 import CalculTable from '@/features/paie/components/CalculTable.vue'
 import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
 import RubriquesTable from '@/features/paie/components/RubriquesTable.vue'
+import SaisiesTable from '@/features/paie/components/SaisiesTable.vue'
 
-// The months of pay and their calculation, then one tab per pay table: the items and their scales
-// (pay period D10, base salary D11, pay items D10, pay scales D10).
+// The months of pay, their calculation and what is typed for them, then one tab per pay table: the
+// items and their scales (pay period D10, base salary D11, typed items D26, pay items D10, pay
+// scales D10).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
+const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
 
 const onglet = ref('periodes')
 </script>
@@ -33,6 +36,7 @@ const onglet = ref('periodes')
       <TabList>
         <Tab value="periodes" data-test="tab-periodes">Périodes</Tab>
         <Tab v-if="voitCalcul" value="calcul" data-test="tab-calcul">Calcul</Tab>
+        <Tab v-if="voitSaisies" value="elements" data-test="tab-elements">Éléments du mois</Tab>
         <Tab value="rubriques" data-test="tab-rubriques">Rubriques</Tab>
         <Tab value="baremes" data-test="tab-baremes">Barèmes</Tab>
       </TabList>
@@ -42,6 +46,9 @@ const onglet = ref('periodes')
         </TabPanel>
         <TabPanel v-if="voitCalcul" value="calcul">
           <CalculTable />
+        </TabPanel>
+        <TabPanel v-if="voitSaisies" value="elements">
+          <SaisiesTable />
         </TabPanel>
         <TabPanel value="rubriques">
           <RubriquesTable />

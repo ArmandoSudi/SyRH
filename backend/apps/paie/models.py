@@ -2,6 +2,8 @@
 specs/2026-12-14-pay-items). The scales of phase 6.2 give the amounts and rates; the phases 6.4
 to 6.10 compute the items."""
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
@@ -101,13 +103,18 @@ ROLE_REQUIS = "Choisissez ce que SyRH calcule pour cette rubrique."
 ROLE_INUTILE = "Un rôle ne sert qu'au mode « Calculé par SyRH »."
 ROLE_PRIS = "Une autre rubrique tient déjà ce rôle sur une partie de cette période."
 ORDRE_MIN = "L'ordre commence à 1."
+RUBRIQUE_SAISIE = (
+    "Cette rubrique a déjà des saisies du mois : {regle} ne peut plus changer. Fermez-la et "
+    "ouvrez-en une autre."
+)
 
 
 class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
     """An item of the payslip, such as Cotisation syndicale (pay items D1 to D8).
 
-    Nature, mode, role and base are the rules a payroll follows: once a payroll uses the
-    item (phase 6.10 adds the relation), they change only through a successor (D8).
+    Nature, mode, role and base are the rules a payroll follows: once the item has an entry of
+    a month (typed items D20) or a payroll uses it (phase 6.10 adds the relation), they change
+    only through a successor (D8).
     Labels, flags and order are corrected in place.
     """
 
@@ -119,8 +126,8 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
         "role": "son rôle",
         "base": "sa base",
     }
-    OBJETS = "paies"
-    RELATION = ""  # the payroll lines of phase 6.10
+    RELATION = "saisies"  # and the payroll lines of phase 6.10
+    MESSAGE = RUBRIQUE_SAISIE
 
     code = models.CharField("code", max_length=20)
     libelle = models.CharField("libellé", max_length=150)
@@ -144,10 +151,15 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
         help_text="Ce à quoi s'applique le taux, pour le mode « Taux × base ».",
     )
     imposable = models.BooleanField(
-        "imposable", default=False, help_text="Compté dans la base de l'IPR."
+        "imposable",
+        default=False,
+        help_text="Sans effet sur une rubrique ajoutée : l'IPR porte sur le seul salaire de base.",
     )
     cotisable = models.BooleanField(
-        "cotisable", default=False, help_text="Compté dans la base de la CNSS."
+        "cotisable",
+        default=False,
+        help_text="Sans effet sur une rubrique ajoutée : la CNSS porte sur le seul salaire de "
+        "base.",
     )
     ordre = models.PositiveSmallIntegerField(
         "ordre",
@@ -209,6 +221,11 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
 
     def __str__(self):
         return f"{self.code} — {self.libelle}"
+
+    def ouverte_le(self, jour) -> bool:
+        return self.date_ouverture <= jour and (
+            self.date_fermeture is None or jour < self.date_fermeture
+        )
 
     @property
     def genre_bareme(self) -> str:
@@ -528,6 +545,97 @@ class VersementScolarite(BaseModel):
             raise PermissionError(SCOLARITE_FIGEE)
         self._verifier_ouvert()
         self.annee = self.periode.mois.year
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._verifier_ouvert()
+        return super().delete(*args, **kwargs)
+
+
+# What Rémunération types for one month (typed items, specs/2026-12-15-typed-items).
+
+MODES_SAISIS = (ModeCalcul.MONTANT_SAISI, ModeCalcul.QUANTITE_TAUX)
+SAISIE_EN_DOUBLE = "Cet agent a déjà une saisie de cette rubrique pour ce mois : corrigez-la."
+SAISIE_POSITIVE = "Indiquez un nombre supérieur à zéro."
+SAISIE_SELON_MODE = "Saisissez un montant, ou une quantité et un taux, selon la rubrique."
+SAISIE_FIGEE = "Seuls les valeurs et le motif d'une saisie se corrigent."
+SAISIE_MOTIF = "Indiquez le motif, en 3 caractères au moins."
+
+
+class SaisiePaie(BaseModel):
+    """An amount, or a quantity and its unit rate, typed for an agent and a month (D12, D13).
+    Written through apps.paie.saisies, which holds the month's lock (D16)."""
+
+    module = "paie"
+
+    periode = models.ForeignKey(
+        PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="saisies"
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="saisies_paie"
+    )
+    rubrique = models.ForeignKey(
+        RubriquePaie, verbose_name="rubrique", on_delete=models.PROTECT, related_name="saisies"
+    )
+    montant = models.DecimalField("montant (USD)", null=True, blank=True, **MONTANT)
+    quantite = models.DecimalField(
+        "quantité", null=True, blank=True, max_digits=7, decimal_places=2
+    )
+    taux_unitaire = models.DecimalField("taux unitaire (USD)", null=True, blank=True, **MONTANT)
+    motif = models.CharField("motif", max_length=255)
+
+    class Meta:
+        verbose_name = "saisie de paie"
+        verbose_name_plural = "saisies de paie"
+        ordering = ["-periode__mois", "rubrique__ordre", "rubrique__code", "agent__nom", "pk"]
+        default_permissions = ("view",)
+        permissions = [("saisir_elements", "Peut saisir les éléments de paie du mois")]  # D29
+        constraints = [
+            models.UniqueConstraint(
+                fields=["periode", "agent", "rubrique"],
+                name="saisiepaie_une_par_agent_rubrique_mois",
+                violation_error_message=SAISIE_EN_DOUBLE,
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    montant__isnull=False, quantite__isnull=True, taux_unitaire__isnull=True
+                )
+                | Q(montant__isnull=True, quantite__isnull=False, taux_unitaire__isnull=False),
+                name="saisiepaie_montant_ou_quantite",
+                violation_error_message=SAISIE_SELON_MODE,
+            ),
+            models.CheckConstraint(
+                condition=(Q(montant__isnull=True) | Q(montant__gt=0))
+                & (Q(quantite__isnull=True) | Q(quantite__gt=0))
+                & (Q(taux_unitaire__isnull=True) | Q(taux_unitaire__gt=0)),
+                name="saisiepaie_valeurs_positives",
+                violation_error_message=SAISIE_POSITIVE,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.rubrique.code}, {self.agent.matricule}, paie {self.periode.mois:%m/%Y}"
+
+    @property
+    def total(self) -> Decimal:
+        """What the entry pays or withholds, rounded once (D14)."""
+        if self.montant is not None:
+            return self.montant
+        return (self.quantite * self.taux_unitaire).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+    def _verifier_ouvert(self) -> None:
+        if PeriodePaie.objects.get(pk=self.periode_id).etat == EtatPeriode.CLOTUREE:
+            raise PermissionError(PERIODE_CLOTUREE)
+
+    def save(self, **kwargs):
+        self._verifier_ouvert()
+        if not self._state.adding:
+            avant = type(self).objects.get(pk=self.pk)
+            if any(
+                getattr(avant, champ) != getattr(self, champ)
+                for champ in ("periode_id", "agent_id", "rubrique_id")
+            ):
+                raise PermissionError(SAISIE_FIGEE)
         super().save(**kwargs)
 
     def delete(self, *args, **kwargs):

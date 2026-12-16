@@ -53,14 +53,17 @@ const KABEYA: LigneCalcul = {
   heures_sup: '0.00',
   allocations: '70.00',
   prime_scolarite: '0.00',
+  autres_gains: '0.00',
   total_brut: '2035.54',
   logement: '281.54',
   transport: '113.85',
   transport_retenu: '0.00',
+  autres_avantages: '0.00',
   retenue: '84.62',
   prestation: '1927.69',
   cnss_en_attente: false,
   retenue_decision: '0.00',
+  autres_retenues: '0.00',
   total_retenues: '430.00',
   net: '2000.93',
   problemes: [],
@@ -78,14 +81,17 @@ const NGOY: LigneCalcul = {
   heures_sup: null,
   allocations: null,
   prime_scolarite: null,
+  autres_gains: null,
   total_brut: null,
   logement: null,
   transport: null,
   transport_retenu: null,
+  autres_avantages: null,
   retenue: null,
   prestation: null,
   cnss_en_attente: true,
   retenue_decision: null,
+  autres_retenues: null,
   total_retenues: null,
   net: null,
   problemes: ['Aucun classement au 01/12/2026.'],
@@ -97,6 +103,7 @@ const CALCUL: Calcul = {
   source: 'valide',
   corrections: 0,
   heures_sans_service: [],
+  saisies_sans_service: [],
   agents: [KABEYA, NGOY],
   problemes: 1,
   total: {
@@ -106,13 +113,16 @@ const CALCUL: Calcul = {
     heures_sup: '0.00',
     allocations: '70.00',
     prime_scolarite: '0.00',
+    autres_gains: '0.00',
     total_brut: '2035.54',
     logement: '281.54',
     transport: '113.85',
     transport_retenu: '0.00',
+    autres_avantages: '0.00',
     retenue: '84.62',
     prestation: '1927.69',
     retenue_decision: '0.00',
+    autres_retenues: '0.00',
     total_retenues: '430.00',
     net: '2000.93',
   },
@@ -122,6 +132,7 @@ const CALCUL: Calcul = {
     { code: 'IPR', libelle: 'Impôt professionnel', montant: '217.04' },
   ],
   patronales: [{ code: 'CNSS-P', libelle: 'CNSS, part patronale', montant: null }],
+  elements: [],
 }
 const PERIODE = {
   du: '2026-12-01',
@@ -166,6 +177,7 @@ const DETAIL: CalculAgent = {
   patronales: [
     { ...COTISATION, code: 'CNSS-P', libelle: 'Part patronale', taux: null, montant: null },
   ],
+  elements: [],
   source: 'valide',
   taux_horaire: null,
   heures: [],
@@ -320,7 +332,7 @@ describe('CalculTable', () => {
   it('shows the housing, the transport paid and what sickness withholds', async () => {
     let wrapper = await mountTable()
     expect(texteDe(wrapper, 'total-logement')).toBe('281,54 USD')
-    expect(lisible(lignes(wrapper)[0]!)).toContain('281,54')
+    expect(texteDe(wrapper, 'calcul-avantages-ligne')).toBe('395,39')
     expect(texteDe(wrapper, 'calcul-injustifie')).toBe('dont 2 injustifiés')
     expect(wrapper.find('[data-test="calcul-transport-retenu"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="calcul-maladie"]').exists()).toBe(false)
@@ -345,7 +357,7 @@ describe('CalculTable', () => {
     wrapper = await mountTable()
     expect(texteDe(wrapper, 'calcul-note')).not.toContain('en entier')
     expect(texteDe(wrapper, 'calcul-maladie')).toBe('dont 5 maladie ou maternité')
-    expect(texteDe(wrapper, 'calcul-transport-retenu')).toBe('25,00 retenu')
+    expect(texteDe(wrapper, 'calcul-transport-retenu')).toBe('transport : 25,00 retenu')
     await wrapper.get('[data-test="calcul-voir"]').trigger('click')
     await flushPromises()
     expect(texteDe(wrapper, 'calcul-sans-transport')).toBe(
@@ -553,6 +565,89 @@ describe('CalculTable', () => {
     })) {
       for (const attendu of attendus) expect(texteDe(wrapper, nom)).toContain(attendu)
     }
+  })
+
+  it('shows the items added by Rémunération', async () => {
+    const ligne: LigneCalcul = {
+      ...KABEYA,
+      prime_interim: '130.00',
+      autres_gains: '60.00',
+      autres_avantages: '50.00',
+      autres_retenues: '200.00',
+    }
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      agents: [ligne],
+      elements: [
+        { code: 'FON', libelle: 'Prime de fonction', nature: 'gain', montant: '60.00' },
+        { code: 'AVA', libelle: 'Avance sur salaire', nature: 'retenue', montant: '200.00' },
+        { code: 'PV', libelle: 'Part', nature: 'cotisation_patronale', montant: null },
+      ],
+      saisies_sans_service: [
+        {
+          agent: 9,
+          matricule: 'ARPTC/0013/2022',
+          agent_nom: 'Parti Jean',
+          rubrique: 'Prime de fonction',
+          montant: '10.00',
+        },
+      ],
+    })
+    const element: api.ElementCalcul = {
+      code: 'FON',
+      libelle: 'Prime de fonction',
+      nature: 'gain',
+      du: '2026-12-01',
+      au: '2026-12-31',
+      jours: 26,
+      mensuel: '60.00',
+      base: null,
+      taux: null,
+      quantite: null,
+      taux_unitaire: null,
+      motif: '',
+      montant: '60.00',
+    }
+    const vide = { du: null, au: null, jours: null, mensuel: null }
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      ...ligne,
+      elements: [
+        element,
+        { ...element, ...vide, nature: 'avantage_legal', base: '1000.00', taux: '5.00' },
+        {
+          ...element,
+          ...vide,
+          nature: 'retenue',
+          quantite: '1.50',
+          taux_unitaire: '3.35',
+          motif: 'Casse',
+          montant: '5.03',
+        },
+        { ...element, ...vide, nature: 'cotisation_patronale', montant: null },
+      ],
+    })
+    const wrapper = await mountTable()
+    expect(lisible(lignes(wrapper)[0]!)).toContain('190,00')
+    expect(texteDe(wrapper, 'calcul-autres-gains')).toBe('60,00 autres')
+    expect(texteDe(wrapper, 'calcul-avantages-ligne')).toBe('445,39')
+    expect(texteDe(wrapper, 'calcul-autres-avantages')).toBe('dont 50,00 autres')
+    expect(texteDe(wrapper, 'calcul-autres-retenues')).toBe('dont 200,00 autres')
+    expect(texteDe(wrapper, 'total-AVA')).toBe('200,00 USD')
+    expect(texteDe(wrapper, 'total-PV')).toBe('montant à renseigner')
+    expect(texteDe(wrapper, 'calcul-saisies-sans-service')).toContain(
+      'Parti Jean (ARPTC/0013/2022), Prime de fonction, 10,00 USD.',
+    )
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    expect(texteDe(wrapper, 'calcul-element-gain')).toContain(
+      '60,00 par mois, 26 / 26 jours, du 01/12/2026 au 31/12/2026',
+    )
+    expect(texteDe(wrapper, 'calcul-element-avantage')).toContain('5 % de 1 000,00')
+    expect(texteDe(wrapper, 'calcul-element-retenue')).toContain('1,5 × 3,35 · Casse')
+    expect(texteDe(wrapper, 'calcul-element-patronale')).toContain('montant à renseigner')
+    expect(texteDe(wrapper, 'calcul-brut')).toContain('autres gains')
+    expect(texteDe(wrapper, 'calcul-net')).toContain('+ autres avantages')
   })
 
   it('keeps the last month chosen when an earlier answer comes late', async () => {

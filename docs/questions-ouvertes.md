@@ -187,8 +187,19 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     ne changent pas ; la retenue s'arrête avant que le net devienne négatif.
 - [ ] **Q55 — Prime d'une distinction.** Enregistrée en francs congolais, est-elle payée avec le
   salaire, et à quel taux de change ?
-  - Concerne : CAR-11, roadmap 6.21.
-  - État du SIRH (15 décembre 2026) : elle n'entre pas dans la paie.
+  - Concerne : CAR-11, roadmap 6.22.
+  - État du SIRH (16 décembre 2026) : elle n'entre pas dans la paie. La Rémunération peut la saisir en
+    USD dans « Éléments du mois » (phase 6.21).
+- [ ] **Q56 — CNSS et IPR sur les primes ajoutées.** Les primes que la Rémunération ajoute (gratification,
+  treizième mois, prime de fin d'année) sont-elles soumises à la CNSS, à l'IPR et à la cotisation
+  syndicale ?
+  - Concerne : REM-01, REM-03, REM-07, roadmap 6.21.
+  - Hypothèse en attendant : non. Les trois portent sur le seul salaire de base (phase 6.21).
+- [ ] **Q57 — Prime par grade et mois incomplet.** Une prime fixée par grade est-elle réduite par les
+  absences injustifiées ? L'est-elle pour un agent engagé ou parti pendant le mois ?
+  - Concerne : REM-07, REM-24, roadmap 6.21.
+  - Hypothèse en attendant : elle suit les jours dus, comme le logement ; les absences ne la réduisent
+    pas.
 
 ## 4. Social
 
