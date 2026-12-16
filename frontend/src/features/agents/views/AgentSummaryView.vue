@@ -71,6 +71,8 @@ const introuvable = ref(false)
 const error = ref<string | null>(null)
 
 const voitPaie = computed(() => auth.can(MODULE_PERMISSIONS.paie))
+// An account that waits for its validation, or was rejected (bank transfer D1).
+const compteOuvert = computed(() => comptes.value?.comptes.find((c) => c.statut !== 'validee'))
 // Contact details: the Direction RH only (stakeholders, 2026-11-26, Q35).
 const voitCoordonnees = computed(() => auth.can('agents.view_coordonnees'))
 
@@ -505,6 +507,11 @@ const coordonnees = computed<[string, string][]>(() => {
             <dd class="sy-num">{{ formatDate(comptes.compte_actuel.date_effet) }}</dd>
           </dl>
           <p v-else class="sy-muted">Aucun compte en vigueur.</p>
+          <p v-if="compteOuvert" class="sy-muted" data-test="fiche-compte-attente">
+            Nouveau compte : {{ compteOuvert.banque_code }}
+            <span class="sy-num">{{ compteOuvert.numero }}</span
+            >, {{ compteOuvert.statut_libelle.toLowerCase() }}
+          </p>
         </section>
         <CarriereCard :agent-id="agent.id" @change="charger(agent.id)" />
         <AbsencesCard

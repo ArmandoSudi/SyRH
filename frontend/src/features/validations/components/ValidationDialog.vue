@@ -5,6 +5,7 @@ import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 
 import { valider, type Operation } from '@/features/validations/api/validations'
+import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
 import { objetOperation } from '@/features/validations/components/objet'
 import { messagesErreur } from '@/features/validations/components/statuts'
 
@@ -53,6 +54,10 @@ async function confirmer() {
         {{ operation.type_libelle }} : <strong>{{ objetOperation(operation) }}</strong
         >, saisie par {{ operation.auteur?.nom ?? '—' }}.
       </p>
+      <template v-if="operation.compte">
+        <CompteSaisi :compte="operation.compte" />
+        <p class="sy-muted">Comparez le numéro avec le document de la banque.</p>
+      </template>
       <p v-if="approbation" class="sy-muted">
         Vous approuvez pour la Direction RH : la saisie entre en vigueur.
       </p>
