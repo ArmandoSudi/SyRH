@@ -9,18 +9,21 @@ from unittest.mock import patch
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
+from apps.accounts.roles import GROUPS
 from apps.agents import absences
 from apps.agents.models import Classement, Contrat, Enfant, FinDependance, Reprise
 from apps.referentiels.models import JourFerie, MajorationHeures, TypeSanction
 from apps.validations.models import StatutOperation as S
 from apps.validations.models import TypeOperation as T
 
-from . import periodes, rappels
+from . import impression, justifications, periodes, rappels
 from . import test_prestation as cas
 from .calcul_mois import PaieDuMois
 from .models import RubriquePaie
 from .test_bulletins import BulletinsBase
+from .test_periodes import message
 from .test_prestation import D2015, DEC, NOV, le
+from .testing import rangees
 
 OCT, JAN = date(2026, 10, 1), date(2027, 1, 1)
 ZERO = Decimal("0.00")
@@ -445,3 +448,139 @@ class TouchesTests(RappelsBase):
             self.promouvoir(autre, OCT)
             self.enfant(autre, date(2026, 10, 5))
         self.assertEqual(compter(), peu)
+
+
+class PaiementTests(RappelsBase):
+    """B8, B9, S1, P1 to P3: the payslip, the control report and « Calcul »."""
+
+    def imprimer(self, agent) -> str:
+        return " ".join(rangees(impression.imprimer(self.periode, agent.pk).contenu))
+
+    def test_the_payslip(self):
+        agent = self.engager()
+        self.fermer(NOV)
+        self.ouvrir()
+        self.promouvoir(agent)
+        self.soumettre()
+        texte, position = self.imprimer(agent), 0
+        for attendu in (
+            "Salaire de base / Basic salary 26 j / d 38,4615 1 000,00",
+            "Rappel, Salaire de base, novembre 2026 / Adjustment, Basic salary, November 2026 "
+            "220,00",
+            "Total brut / Gross total 1 220,00",
+            "Cotisation CNSS / Social security (CNSS) 1 000,00 × 5 % 50,00",
+            "Rappel, Cotisation CNSS, novembre 2026 / Adjustment, Social security (CNSS), "
+            "November 2026 220,00 × 5 % 11,00",
+            "Base imposable / Taxable base 1 000,00",
+            "Total des retenues / Total deductions 291,80",
+            "Rappel, Transport, novembre 2026 / Adjustment, Transport, November 2026 -30,00",
+            "Total des avantages / Total benefits 410,00",
+            "Net à payer / Net pay 1 338,20 USD",
+        ):
+            trouve = texte.find(attendu, position)
+            self.assertGreater(trouve, 0, (attendu, texte))
+            position = trouve
+
+    def test_a_trop_percu(self):
+        """R9 and R10 on paper, in the report and in « Calcul »."""
+        agent = self.engager()
+        self.fermer(OCT, NOV)
+        self.ouvrir()
+        self.absent(agent, OCT, date(2026, 11, 30))
+        cloture = self.soumettre()
+        texte = self.imprimer(agent)
+        self.assertIn(
+            "Trop-perçu, reporté à la paie suivante / Overpayment, carried to the next pay -501,80",
+            texte,
+        )
+        self.assertIn("Net à payer / Net pay 0,00 USD", texte)
+        ligne = next(li for li in cloture.controle["agents"] if li["agent"] == agent.pk)
+        causes = {c["code"]: c for c in ligne["causes"]}
+        self.assertEqual(causes["trop_percu"]["detail"], "Retenu : 0,00 USD, reste dû : 501,80 USD")
+        self.assertEqual(
+            causes["rappel"]["detail"],
+            "−1 523,60 USD ; octobre 2026, novembre 2026 : Jours d'absence injustifiée : 0 → 26",
+        )
+        self.assertFalse(any(c["anomalie"] for c in ligne["causes"]))
+        self.approuver(cloture)
+        self.ouvrir(JAN)
+        self.soumettre()
+        self.assertIn("Trop-perçu / Overpayment 501,80", self.imprimer(agent))
+
+    def test_calcul(self):
+        """S1, computed then saved."""
+        agent, parti = self.engager(), self.engager()
+        self.fermer(NOV)
+        self.ouvrir()
+        self.promouvoir(agent)
+        self.sortir(parti, date(2026, 10, 31), **self.DECISION, **self.validee(parti, T.SORTIE))
+        corps = self.calcul(mois="2026-12")
+        self.assertEqual((corps["rappels"], corps["total"]["total_rappels"]), (1, "158.20"))
+        self.assertEqual(
+            [(r["matricule"], r["net"], r["mois"]) for r in corps["rappels_sans_paie"]],
+            [(parti.matricule, "-1021.80", ["2026-11"])],
+        )
+        detail = self.calcul(agent, mois="2026-12")
+        (rappel,) = detail["rappels"]
+        self.assertEqual((rappel["mois"], rappel["net"]), ("2026-11", "158.20"))
+        self.assertEqual(
+            rappel["causes"],
+            [{"code": "grade", "libelle": "Changement de grade",
+              "detail": "Grade GA → GB, promotion au 01/11/2026", "anomalie": False}],
+        )  # fmt: skip
+        self.assertEqual(rappel["lignes"][0]["montant"], "220.00")
+        self.assertIsNone(detail["trop_percu"])
+        self.soumettre()
+        apres = self.calcul(mois="2026-12")
+        for c in (corps, apres):
+            c.pop("enregistre")
+        self.assertEqual(apres, {**corps, "source": apres["source"]})
+        self.assertEqual(self.calcul(agent, mois="2026-12")["rappels"], detail["rappels"])
+
+    def test_a_file_altered_by_hand_stops_the_closing(self):
+        """B8."""
+        agent = self.engager()
+        self.fermer(NOV)
+        self.ouvrir()
+        self.enfant(agent, date(2026, 10, 10))
+        self.assertIn("1 écart sans cause enregistrée", message(self.soumettre))
+        justifications.justifier(
+            self.periode, agent, "rappel", "Enfant oublié à l'engagement.", self.agent_rem
+        )
+        self.soumettre()
+
+    def test_who_reads(self):
+        """P1, P2."""
+        agent = self.engager()
+        self.fermer(NOV)
+        self.ouvrir()
+        lisent = {"Rémunération", "Chef de service — Rémunération", "Direction RH"}
+        for groupe in [*GROUPS, None]:
+            client = self.api(self.compte(groupe) if groupe else None)
+            attendu = 401 if groupe is None else 200 if groupe in lisent else 403
+            for url in ("calcul/", f"calcul/{agent.pk}/", "controle/"):
+                url = f"/api/paie/{url}?mois=2026-12"
+                self.assertEqual(client.get(url).status_code, attendu, (groupe, url))
+                refus = {401, 403, 405}
+                for ecrire in (client.post, client.put, client.delete):
+                    self.assertIn(ecrire(url).status_code, refus, (groupe, url))
+
+    def test_no_secret_in_a_cause(self):
+        """P3."""
+        agent = self.engager()
+        self.type_sanction = TypeSanction.objects.create(
+            code="TRET", nom="Blâme secret", type_document=self.dec, retenue=True,
+            date_ouverture=D2015,
+        )  # fmt: skip
+        self.fermer(NOV)
+        self.ouvrir()
+        self.famille(agent)
+        cas.CarriereTests.sanction(self, agent, 20)
+        suspension = self.suspendre(agent, date(2026, 11, 20), date(2027, 11, 19))
+        Reprise.objects.create(
+            agent=agent, suspension=suspension, date_reprise=date(2026, 11, 27), **self.DECISION
+        )
+        (rappel,) = self.calcul(agent, mois="2026-12")["rappels"]
+        self.assertTrue(rappel["causes"])
+        for secret in ("Enfant N", "Epouse", "secret", "Retards", "isponibilit"):
+            self.assertNotIn(secret, str(rappel["causes"]))
