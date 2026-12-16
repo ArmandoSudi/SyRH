@@ -23,6 +23,7 @@ from apps.validations.models import Operation, RegleApprobation, StatutOperation
 from apps.validations.testing import Hierarchie, unite
 
 from . import controle, periodes
+from .calcul_mois import PaieDuMois
 from .models import (
     PERIODE_CLOTUREE,
     PERIODE_EXISTE,
@@ -669,6 +670,21 @@ class DemoTests(TestCase):
             if c["anomalie"]
         ]  # fmt: skip
         self.assertEqual(anomalies, [("ARPTC/0013/2019", "rappel")])
+        # Retroactive adjustments plan 4.1: a promotion decided late, and that hiring date.
+        rappels = {
+            p.agent.matricule: [(r.mois, c.detail) for r in p.rappels for c in r.constats]
+            for p in PaieDuMois.calculer(premier).lignes
+            if p.rappels
+        }
+        dernier = closes[0].mois
+        self.assertEqual(
+            rappels["ARPTC/0007/2015"],
+            [(dernier, f"Grade AEP → AGM, promotion au {dernier:%d/%m/%Y}")],
+        )
+        self.assertEqual(
+            [m for m, _ in rappels["ARPTC/0013/2019"]], [closes[1].mois, closes[0].mois]
+        )
+        self.assertEqual(set(rappels), {"ARPTC/0007/2015", "ARPTC/0013/2019"})
         # Payslip plan 4.1: their header, once.
         self.assertEqual(EnTeteBulletin.objects.get().date_effet, closes[-1].mois)
         with override_settings(DEBUG=False), self.assertRaises(CommandError):
