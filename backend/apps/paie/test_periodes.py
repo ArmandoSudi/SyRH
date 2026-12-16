@@ -31,6 +31,7 @@ from .models import (
     PeriodePaie,
     VersementScolarite,
 )
+from .prestation import calculer
 from .testing import soumettre_releve, transmettre
 from .variables import mois_transmis
 
@@ -51,7 +52,16 @@ def message(call) -> str:
 
 
 class PaieHierarchie(Hierarchie):
-    """The service Rémunération under the DRH: its chef and an attaché."""
+    """The service Rémunération under the DRH: its chef and an attaché. Its closings pay nobody:
+    the staff has no grade, and test_bulletins.py checks what they save (payroll run)."""
+
+    PAYE = False
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not cls.PAYE:
+            cls.enterClassContext(patch("apps.paie.reponses.calculer", return_value=[]))
 
     @classmethod
     def setUpTestData(cls):
@@ -410,7 +420,11 @@ class ConcurrentSubmissionTests(TransactionTestCase):
             finally:
                 connection.close()
 
-        with patch.object(periodes.services, "soumettre", circuit):
+        with (
+            patch.object(periodes.services, "soumettre", circuit),
+            patch.object(periodes, "sans_releve", return_value=""),
+            patch("apps.paie.reponses.calculer", return_value=[]),
+        ):
             fils = [Thread(target=soumettre) for _ in range(2)]
             for fil in fils:
                 fil.start()
@@ -633,6 +647,12 @@ class DemoTests(TestCase):
         self.assertEqual(mois, [E.EN_COURS, E.CLOTUREE, E.CLOTUREE])
         premier = PeriodePaie.objects.first().mois
         self.assertEqual(premier, timezone.localdate().replace(day=1))
+        # Payroll run plan 4.1: the closed months have their figures, and the CNSS of both is
+        # caught up for the agent affiliated this month.
+        closes = [p for p in PeriodePaie.objects.all() if p.etat == E.CLOTUREE]
+        self.assertTrue(all(p.cloture.fait_foi and p.cloture.net for p in closes))
+        rattrapes = {p.agent.matricule[6:10]: len(p.rattrapages) for p in calculer(premier)}
+        self.assertEqual({m: n for m, n in rattrapes.items() if n}, {"0021": 2})
         call_command("create_demo_periodes", stdout=out)
         self.assertIn("0 créés", out.getvalue())
         self.assertEqual(PeriodePaie.objects.count(), 3)

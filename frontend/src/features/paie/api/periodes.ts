@@ -4,6 +4,14 @@ import { request } from '@/shared/utils/http'
 /** The states of a month of pay (pay period D2). */
 export type EtatPeriode = 'ouverte' | 'en_cours' | 'cloturee'
 
+/** The totals saved with a closing (payroll run D23). */
+export interface ChiffresPaie {
+  agents: number
+  total_brut: string
+  total_retenues: string
+  net: string
+}
+
 export interface PeriodePaie {
   id: number
   /** YYYY-MM. */
@@ -27,6 +35,9 @@ export interface PeriodePaie {
   releve_manquant: boolean
   /** The year's school bonus is paid with this month. */
   prime_scolarite: boolean
+  /** null while the month has no saved figures that count: not submitted, rejected, or closed before
+   * they were saved. */
+  chiffres: ChiffresPaie | null
 }
 
 export interface PeriodePaieDetail extends PeriodePaie {

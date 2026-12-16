@@ -1,5 +1,6 @@
 """Demo months of pay (pay period plan 4.2): the two months before this one closed through the
-real circuit, and this one in progress. Loads the demo statement first, which the closing needs.
+real circuit, with their figures, and this one in progress. Loads first what the closing needs: the
+demo scales, the agents of create_demo_calcul and the statement (payroll run plan 4.1).
 Refuses to run when DEBUG is off; does nothing once a month of pay exists, so running it twice
 changes nothing."""
 
@@ -47,6 +48,8 @@ class Command(BaseCommand):
             )
         auteur, chef, directeur = (comptes[nom] for nom in COMPTES)
 
+        call_command("create_demo_baremes", stdout=self.stdout)
+        call_command("create_demo_calcul", stdout=self.stdout)
         # Last month closes once its statement is validated (variable items D4).
         call_command("create_demo_releves", stdout=self.stdout)
         mois = timezone.localdate().replace(day=1)

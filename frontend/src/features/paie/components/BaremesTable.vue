@@ -192,7 +192,15 @@ onMounted(load)
         </Column>
         <Column v-if="peutCorriger" class="actions-col">
           <template #body="{ data }">
+            <span
+              v-if="data.correction_refusee"
+              class="sy-muted petit"
+              :title="data.correction_refusee"
+              data-test="version-verrouillee"
+              >Verrouillée</span
+            >
             <Button
+              v-else
               icon="pi pi-pencil"
               text
               severity="secondary"

@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Q, Value, When
@@ -20,7 +21,7 @@ from apps.referentiels.models import (
     closing_after_opening,
     unique_per_period,
 )
-from apps.validations.models import StatutOperation
+from apps.validations.models import EN_COURS, StatutOperation
 
 
 class NatureRubrique(models.TextChoices):
@@ -107,14 +108,18 @@ RUBRIQUE_SAISIE = (
     "Cette rubrique a déjà des saisies du mois : {regle} ne peut plus changer. Fermez-la et "
     "ouvrez-en une autre."
 )
+RUBRIQUE_PAYEE = (
+    "Une paie enregistrée utilise cette rubrique : {regle} ne peut plus changer. Fermez-la et "
+    "ouvrez-en une autre."
+)
 
 
 class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
     """An item of the payslip, such as Cotisation syndicale (pay items D1 to D8).
 
     Nature, mode, role and base are the rules a payroll follows: once the item has an entry of
-    a month (typed items D20) or a payroll uses it (phase 6.10 adds the relation), they change
-    only through a successor (D8).
+    a month (typed items D20) or a month in the circuit or closed holds it (payroll run D13),
+    they change only through a successor (D8).
     Labels, flags and order are corrected in place.
     """
 
@@ -126,7 +131,7 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
         "role": "son rôle",
         "base": "sa base",
     }
-    RELATION = "saisies"  # and the payroll lines of phase 6.10
+    RELATION = "saisies"
     MESSAGE = RUBRIQUE_SAISIE
 
     code = models.CharField("code", max_length=20)
@@ -221,6 +226,14 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
 
     def __str__(self):
         return f"{self.code} — {self.libelle}"
+
+    def message_regle(self) -> str:
+        if message := super().message_regle():
+            return message
+        payee = LigneBulletin.objects.filter(
+            CHIFFRES_RETENUS, rubrique=self, bulletin__cloture__remplace=False
+        )
+        return RUBRIQUE_PAYEE if payee.exists() else ""
 
     def ouverte_le(self, jour) -> bool:
         return self.date_ouverture <= jour and (
@@ -409,6 +422,13 @@ SCOLARITE_EN_DOUBLE = "La prime de scolarité est déjà versée cette année-l�
 SCOLARITE_FIGEE = "Le mois de la prime de scolarité se choisit ou se retire, il ne se modifie pas."
 CLOTURE_FIGEE = "Une demande de clôture ne se modifie pas et n'est jamais supprimée."
 CLOTURE_EN_DOUBLE = "Ce mois a déjà une demande de clôture."
+BULLETIN_FIGE = "Un bulletin enregistré ne se modifie pas et n'est jamais supprimé."
+BULLETIN_FAUX = "Le net à payer n'est pas le total brut + les avantages − les retenues."
+
+# The figures that count are those of a month in the circuit or closed (payroll run D4, D12).
+STATUTS_RETENUS = (*EN_COURS, StatutOperation.VALIDEE)
+CHIFFRES_RETENUS = Q(bulletin__cloture__operation__statut__in=STATUTS_RETENUS)
+TOTAL = {"max_digits": 14, "decimal_places": 2}
 
 
 class PeriodePaie(BaseModel):
@@ -473,9 +493,14 @@ class PeriodePaie(BaseModel):
 
 class CloturePaie(BaseModel):
     """One submission of a month's closing to the circuit (D5, D6). A rejected one is kept and
-    marked `remplace` when the month is submitted again."""
+    marked `remplace` when the month is submitted again.
+
+    It carries the month's figures, saved with it (payroll run D1, D9, D11): the four totals, and
+    the answer of « Calcul » without its agents. They are None for a month closed before phase
+    6.10. The agents' are in BulletinPaie."""
 
     module = "paie"
+    HORS_AUDIT = ("calcul",)
 
     periode = models.ForeignKey(
         PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="clotures"
@@ -487,6 +512,15 @@ class CloturePaie(BaseModel):
         related_name="cloture_paie",
     )
     remplace = models.BooleanField("remplacée", default=False, editable=False)
+    nombre_agents = models.PositiveIntegerField("agents payés", null=True, editable=False)
+    total_brut = models.DecimalField("total brut (USD)", null=True, editable=False, **TOTAL)
+    total_retenues = models.DecimalField(
+        "total des retenues (USD)", null=True, editable=False, **TOTAL
+    )
+    net = models.DecimalField("net à payer (USD)", null=True, editable=False, **TOTAL)
+    calcul = models.JSONField(
+        "calcul du mois", null=True, editable=False, encoder=DjangoJSONEncoder
+    )
 
     class Meta:
         verbose_name = "clôture de la paie"
@@ -504,6 +538,11 @@ class CloturePaie(BaseModel):
 
     def __str__(self):
         return f"Clôture de la paie {self.periode.mois:%m/%Y}"
+
+    @property
+    def fait_foi(self) -> bool:
+        """Whether these are the month's figures: saved, and not rejected (payroll run D4)."""
+        return self.calcul is not None and self.operation.statut in STATUTS_RETENUS
 
     def save(self, **kwargs):
         if not self._state.adding and set(kwargs.get("update_fields") or ()) != {"remplace"}:
@@ -641,3 +680,123 @@ class SaisiePaie(BaseModel):
     def delete(self, *args, **kwargs):
         self._verifier_ouvert()
         return super().delete(*args, **kwargs)
+
+
+class BulletinFige(BaseModel):
+    """Written once, in bulk, with the closing that audits it (payroll run D10, D11)."""
+
+    module = "paie"
+
+    class Meta:
+        abstract = True
+
+    def save(self, **kwargs):
+        raise PermissionError(BULLETIN_FIGE)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(BULLETIN_FIGE)
+
+
+class BulletinPaie(BulletinFige):
+    """What the month pays an agent, as submitted (payroll run D6 to D9): who they were then, the
+    totals, and the detail of « Calcul », which serves the display only."""
+
+    cloture = models.ForeignKey(
+        CloturePaie, verbose_name="clôture", on_delete=models.PROTECT, related_name="bulletins"
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="bulletins"
+    )
+    matricule = models.CharField("matricule", max_length=20)
+    nom = models.CharField("nom", max_length=310)
+    numero_cnss = models.CharField("numéro CNSS", max_length=40, blank=True)
+    date_engagement = models.DateField("date d'engagement", null=True)
+    annees = models.PositiveSmallIntegerField("années d'ancienneté")
+    # On the last day in service of the month.
+    grade = models.ForeignKey(
+        "referentiels.Grade", verbose_name="grade", on_delete=models.PROTECT, related_name="+"
+    )
+    grade_code = models.CharField("code du grade", max_length=20)
+    grade_nom = models.CharField("nom du grade", max_length=150)
+    echelon = models.PositiveSmallIntegerField("échelon")
+    fonction = models.CharField("fonction", max_length=150, blank=True)
+    unite = models.ForeignKey(
+        "referentiels.UniteOrganisationnelle",
+        verbose_name="unité",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="+",
+    )
+    unite_nom = models.CharField("nom de l'unité", max_length=200, blank=True)
+    epouse = models.BooleanField("épouse à charge")
+    enfants = models.PositiveSmallIntegerField("enfants à charge")
+
+    jours_dus = models.PositiveSmallIntegerField("jours dus")
+    base_cotisations = models.DecimalField("base des cotisations (USD)", **MONTANT)
+    total_brut = models.DecimalField("total brut (USD)", **MONTANT)
+    avantages = models.DecimalField("avantages légaux (USD)", **MONTANT)
+    total_retenues = models.DecimalField("total des retenues (USD)", **MONTANT)
+    net = models.DecimalField("net à payer (USD)", **MONTANT)
+    detail = models.JSONField("détail du calcul", encoder=DjangoJSONEncoder)
+
+    class Meta:
+        verbose_name = "bulletin de paie"
+        verbose_name_plural = "bulletins de paie"
+        ordering = ["pk"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["cloture", "agent"], name="bulletinpaie_unique"),
+            models.CheckConstraint(
+                condition=Q(net=F("total_brut") + F("avantages") - F("total_retenues"), net__gte=0),
+                name="bulletinpaie_net_exact",
+                violation_error_message=BULLETIN_FAUX,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.matricule} {self.cloture.periode.mois:%m/%Y}"
+
+
+class LigneBulletin(BulletinFige):
+    """A line of the payslip (payroll run D7), with its item as it was. Days go with a monthly
+    amount, a quantity with a unit rate, a base with a rate in percent."""
+
+    bulletin = models.ForeignKey(
+        BulletinPaie, verbose_name="bulletin", on_delete=models.PROTECT, related_name="lignes"
+    )
+    rubrique = models.ForeignKey(
+        RubriquePaie, verbose_name="rubrique", on_delete=models.PROTECT, related_name="+"
+    )
+    libelle = models.CharField("libellé", max_length=150)
+    libelle_en = models.CharField("libellé anglais", max_length=150)
+    nature = models.CharField("nature", max_length=30, choices=NatureRubrique.choices)
+    ordre = models.PositiveSmallIntegerField("ordre")
+    precision = models.CharField("précision", max_length=50, blank=True)  # a band of overtime
+
+    jours = models.PositiveSmallIntegerField("jours", null=True)
+    mensuel = models.DecimalField("montant mensuel (USD)", null=True, **MONTANT)
+    quantite = models.DecimalField("quantité", null=True, **MONTANT)
+    taux_unitaire = models.DecimalField("taux unitaire (USD)", null=True, **MONTANT)
+    base = models.DecimalField("base (USD)", null=True, **MONTANT)
+    taux = models.DecimalField("taux (%)", null=True, max_digits=7, decimal_places=2)
+    montant = models.DecimalField("montant (USD)", **MONTANT)
+    # The CNSS of an agent whose affiliation is pending: zero, caught up later (D15).
+    en_attente = models.BooleanField("affiliation en cours", default=False)
+    # The past month whose CNSS this line catches up (D18); null for this month's own lines.
+    mois = models.DateField("mois rattrapé", null=True)
+
+    class Meta:
+        verbose_name = "ligne de bulletin"
+        verbose_name_plural = "lignes de bulletin"
+        ordering = ["pk"]
+        default_permissions = ()
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(montant__gt=0) | Q(montant=0, en_attente=True),
+                name="lignebulletin_montant_positif",
+            ),
+            models.UniqueConstraint(fields=["bulletin", "mois"], name="lignebulletin_mois_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.libelle} : {self.montant}"

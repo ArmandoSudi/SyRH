@@ -1,6 +1,7 @@
 """Saving and reading pay scale versions (pay scales D1 to D8, specs/2026-12-15-pay-scales).
 
 enregistrer() creates or corrects a version with all its lines in one transaction, after checking
+that no saved month uses the one corrected (payroll run D12, specs/2026-12-16-payroll-run), and
 them against the item's kind of scale; refusals are French ValidationErrors keyed by field
 ("montants" and "tranches" name the grade or the line). valeur_au() is what the pay engine of
 phases 6.4 to 6.10 reads.
@@ -12,16 +13,21 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Max
 
+from apps.agents.jours_paie import fin_du_mois
+from apps.agents.releves import du_mois
 from apps.referentiels.models import Grade, fr
 
 from .models import (
     MONTANT_NEGATIF,
+    STATUTS_RETENUS,
     TAUX_HORS_BORNES,
     VERSION_EXISTE,
     Bareme,
     GenreBareme,
     MontantGrade,
+    PeriodePaie,
     RubriquePaie,
     TrancheIPR,
 )
@@ -39,6 +45,10 @@ TRANCHE_MONTANTE = "Tranche {n} : le plafond doit dépasser celui de la tranche 
 TRANCHE_APRES_OUVERTE = "Tranche {n} : seule la dernière tranche est sans plafond."
 DERNIERE_OUVERTE = "La dernière tranche doit être sans plafond."
 TRANCHE_TAUX = "Tranche {n} : un taux va de 0 à 100 %."
+VERSION_PAYEE = (
+    "La paie {mois} est enregistrée : une version en vigueur avant la fin de ce mois ne se corrige "
+    "plus. Ajoutez une nouvelle version."
+)
 TRANCHE_TAUX_REQUIS = "Tranche {n} : indiquez le taux."
 
 
@@ -52,6 +62,21 @@ class Tranche:
 class Allocations:
     enfant: Decimal
     epouse: Decimal
+
+
+def dernier_mois_paye() -> date | None:
+    """The last month whose saved figures count: in the circuit or closed (payroll run D12)."""
+    return PeriodePaie.objects.filter(
+        clotures__remplace=False, clotures__calcul__isnull=False,
+        clotures__operation__statut__in=STATUTS_RETENUS,
+    ).aggregate(mois=Max("mois"))["mois"]  # fmt: skip
+
+
+def correction_refusee(bareme: Bareme, paye: date | None) -> str:
+    """Why a version is no longer corrected, or ""; `paye` is dernier_mois_paye()."""
+    if paye is None or bareme.date_effet > fin_du_mois(paye):
+        return ""
+    return VERSION_PAYEE.format(mois=du_mois(paye))
 
 
 def version_au(rubrique: RubriquePaie, jour: date) -> Bareme | None:
@@ -169,6 +194,7 @@ def _tranches(lignes, errors) -> list[tuple[Decimal | None, Decimal]]:
     return retenues
 
 
+@transaction.atomic
 def enregistrer(rubrique: RubriquePaie, data: dict, auteur, bareme: Bareme | None = None) -> Bareme:
     """Create a version of rubrique, or correct bareme, with all its lines (D1 to D7).
 
@@ -176,6 +202,12 @@ def enregistrer(rubrique: RubriquePaie, data: dict, auteur, bareme: Bareme | Non
     [{"grade": id, "montant": ...}]; tranches as [{"plafond": ... or None, "taux": ...}] in
     order.
     """
+    if bareme is not None:
+        # Wait for a submission under way: it holds its month's lock (periodes.soumettre()).
+        list(PeriodePaie.objects.select_for_update().values_list("pk"))
+        actuelle = Bareme.objects.get(pk=bareme.pk)
+        if motif := correction_refusee(actuelle, dernier_mois_paye()):
+            raise ValidationError(motif)
     genre = rubrique.genre_bareme
     if not genre:
         raise ValidationError(

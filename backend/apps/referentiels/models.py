@@ -1242,15 +1242,19 @@ class RegleFixeMixin:
             return
         old = type(self)._base_manager.filter(pk=self.pk).values(*self.REGLES_FIXES).first()
         changed = [f for f in self.REGLES_FIXES if old and old[f] != getattr(self, f)]
-        # The records may come in a later phase (absence types D7): no relation, nothing used.
-        records = getattr(self, self.RELATION, None)
-        if changed and records is not None and records.exists():
+        if changed and (message := self.message_regle()):
             raise ValidationError({
                 f.removesuffix("_id"): [
-                    self.MESSAGE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
+                    message.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
                 ]
                 for f in changed
             })  # fmt: skip
+
+    def message_regle(self) -> str:
+        """Why the rules are fixed now, or "" while nothing uses them."""
+        # The records may come in a later phase (absence types D7): no relation, nothing used.
+        records = getattr(self, self.RELATION, None)
+        return self.MESSAGE if records is not None and records.exists() else ""
 
     def clean(self):
         super().clean()

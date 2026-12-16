@@ -16,7 +16,18 @@ the work is merged.
 - Run `migrate`. Then check « Rubriques » and « Barèmes »: an item already open and without a scale makes the
   agents « À compléter »; close it or enter its scale.
 - `create_demo_elements` loads four items and five entries; run `create_demo_calcul` first.
-<!-- commits: 175063f 9c94d44 7adad95 67957cf -->
+- Payroll run (roadmap 6.10): submitting the closing of a month saves the figures of every agent, a payslip
+  with its lines, and the circuit approves them. It is refused while an agent is « À compléter ». A
+  rejected month is computed live again.
+- « Calcul » offers the closed months and says whether it shows a simulation or saved figures;
+  « Périodes » and « Soumettre la clôture » show the agents paid, the gross, the deductions and the net.
+- A submitted month locks the scale versions dated before its end, and the rules of the items it paid:
+  enter a new version instead.
+- The CNSS of the months paid before an agent's affiliation is withheld with the first pay after it, as far
+  as the net pay allows (`Q51` to confirm with the ARPTC).
+- Run `migrate`. The months already closed have no figures and give no CNSS catch-up; a closing still in
+  the circuit must be rejected, then submitted again.
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e -->
 
 ## 2026-12-15
 

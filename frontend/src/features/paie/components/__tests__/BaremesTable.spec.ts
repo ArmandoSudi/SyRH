@@ -27,7 +27,14 @@ vi.mock('@/features/paie/api/baremes', async (original) => ({
 vi.mock('@/features/referentiels/api/referentiels')
 
 const PERIODE = { date_ouverture: '2015-01-01', date_fermeture: null }
-const VIDE = { taux: null, montant_enfant: null, montant_epouse: null, montants: [], tranches: [] }
+const VIDE = {
+  taux: null,
+  montant_enfant: null,
+  montant_epouse: null,
+  montants: [],
+  tranches: [],
+  correction_refusee: '',
+}
 
 const SAL_2015: Bareme = {
   ...VIDE,
@@ -197,6 +204,20 @@ describe('Paie › Barèmes', () => {
     await voir(wrapper, 'SYN')
     expect(wrapper.find('[data-test="bareme-nouvelle"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="version-corriger"]').exists()).toBe(true)
+  })
+
+  it('explains why a version already paid is not corrected', async () => {
+    signIn(...EDITEUR)
+    const refus = 'La paie de novembre 2026 est enregistrée.'
+    vi.mocked(baremesApi.fetchBaremes).mockResolvedValue([
+      { ...SYN_2015, id: 30, date_effet: '2026-12-01' },
+      { ...SYN_2015, correction_refusee: refus },
+    ])
+    const wrapper = await mountTable()
+    await voir(wrapper, 'SYN')
+    expect(wrapper.findAll('[data-test="version-corriger"]')).toHaveLength(1)
+    expect(wrapper.get('[data-test="version-verrouillee"]').attributes('title')).toBe(refus)
+    expect(wrapper.find('[data-test="bareme-nouvelle"]').exists()).toBe(true)
   })
 
   it('prefills a new amount-per-grade version from the one in force, for the open grades', async () => {

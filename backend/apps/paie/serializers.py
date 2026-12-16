@@ -7,7 +7,7 @@ from apps.referentiels.edition import ModelRulesSerializerMixin
 from apps.validations.models import StatutOperation
 from apps.validations.serializers import DecisionSerializer, nom_utilisateur
 
-from .baremes import version_au
+from .baremes import correction_refusee, version_au
 from .models import Bareme, EtatPeriode, MontantGrade, PeriodePaie, RubriquePaie, TrancheIPR
 from .periodes import blocage, blocage_demarrage, sans_releve
 
@@ -29,18 +29,23 @@ class TrancheIPRSerializer(serializers.ModelSerializer):
 
 class BaremeSerializer(BaseModelSerializer):
     """A scale version with its lines (pay scales D10); the values its kind does not use are
-    null or empty."""
+    null or empty. `correction_refusee` says why it is no longer corrected, "" when it is; the
+    view gives the last saved month (`paye`), without which it is not told."""
 
     rubrique_code = serializers.CharField(source="rubrique.code", read_only=True)
     montants = MontantGradeSerializer(many=True, read_only=True)
     tranches = TrancheIPRSerializer(many=True, read_only=True)
+    correction_refusee = serializers.SerializerMethodField()
 
     class Meta:
         model = Bareme
         fields = [
             "id", "rubrique", "rubrique_code", "date_effet", "taux", "montant_enfant",
-            "montant_epouse", "montants", "tranches", *BASE_FIELDS,
+            "montant_epouse", "montants", "tranches", "correction_refusee", *BASE_FIELDS,
         ]  # fmt: skip
+
+    def get_correction_refusee(self, bareme) -> str:
+        return correction_refusee(bareme, self.context.get("paye"))
 
 
 class RubriquePaieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
@@ -69,7 +74,8 @@ class PeriodePaieSerializer(BaseModelSerializer):
     """A month of pay, its state and its closing (pay period D2, D10). `blocage_demarrage` and
     `blocage_cloture` say why it cannot start or be submitted now, "" when it can; the view puts
     the month before each one and the months whose statement is validated in the context
-    (`precedentes`, `transmis`)."""
+    (`precedentes`, `transmis`). `chiffres` are the totals saved with the closing, None
+    while there are none that count (payroll run D23)."""
 
     mois = serializers.SerializerMethodField()
     etat = serializers.CharField(read_only=True)
@@ -81,13 +87,14 @@ class PeriodePaieSerializer(BaseModelSerializer):
     blocage_cloture = serializers.SerializerMethodField()
     releve_manquant = serializers.SerializerMethodField()
     prime_scolarite = serializers.SerializerMethodField()
+    chiffres = serializers.SerializerMethodField()
 
     class Meta:
         model = PeriodePaie
         fields = [
             "id", "mois", "etat", "etat_libelle", "demarree_le", "demarree_par", "cloture",
             "cloturee_le", "blocage_demarrage", "blocage_cloture", "releve_manquant",
-            "prime_scolarite", *BASE_FIELDS,
+            "prime_scolarite", "chiffres", *BASE_FIELDS,
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -133,6 +140,17 @@ class PeriodePaieSerializer(BaseModelSerializer):
     def get_prime_scolarite(self, periode) -> bool:
         """Whether the year's school bonus is paid with the month (family D13)."""
         return hasattr(periode, "scolarite")
+
+    def get_chiffres(self, periode) -> dict | None:
+        cloture = periode.cloture
+        if cloture is None or not cloture.fait_foi:
+            return None
+        return {
+            "agents": cloture.nombre_agents,
+            "total_brut": str(cloture.total_brut),
+            "total_retenues": str(cloture.total_retenues),
+            "net": str(cloture.net),
+        }
 
 
 class PeriodePaieDetailSerializer(PeriodePaieSerializer):

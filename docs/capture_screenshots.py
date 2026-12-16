@@ -4,7 +4,7 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
-create_demo_periodes, create_demo_calcul, create_demo_elements) and Google Chrome.
+create_demo_calcul, create_demo_periodes, create_demo_elements) and Google Chrome.
 From the repository root:
 
     uv run --no-project --with playwright python docs/capture_screenshots.py
@@ -168,6 +168,19 @@ with sync_playwright() as p:
     page.locator("[data-test=calcul-brut]").scroll_into_view_if_needed()
     shot(page, "138-paie-calcul-variables")
     page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    # The CNSS of the months before the affiliation, then a closed month (payroll run, roadmap 6.10).
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Tshimanga Kalonji")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
+    shot(page, "143-paie-calcul-rattrapage")
+    page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    page.locator("[data-test=calcul-mois]").click()
+    page.get_by_role("option", name=re.compile("clôturée")).first.click()
+    page.locator("[data-test=calcul-nature]", has_text="Chiffres enregistrés").wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "142-paie-calcul-enregistre")
 
     # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
     page.locator("[data-test=tab-rubriques]").click()
@@ -230,8 +243,9 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
-    # 137 needs the month's statement not validated, 130 needs it validated: the demo data only
-    # allow the first, so 130 is skipped until the statement goes through the circuit by hand.
+    # 137 needs the month's statement not validated, 130 needs it validated and every agent
+    # completed (Mulongo has no grade): the demo data only allow the first, so 130 is skipped until
+    # both are done by hand.
     if not only or {"130-paie-soumettre-cloture", "137-paie-cloture-releve"} & only:
         logout(page)
         login(page, "demo.remuneration")
@@ -242,7 +256,7 @@ with sync_playwright() as p:
             shot(page, "137-paie-cloture-releve")
         else:
             page.locator("[data-test=periode-soumettre]").click()
-            page.locator("[data-test=periode-dialog]").wait_for()
+            page.locator("[data-test=chiffres-mois]").last.wait_for()
             shot(page, "130-paie-soumettre-cloture")
             page.keyboard.press("Escape")
         logout(page)

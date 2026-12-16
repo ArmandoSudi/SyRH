@@ -32,7 +32,8 @@ globalThis.ResizeObserver ??= class {
 }
 
 const mois = (nom: string, etat: PeriodePaie['etat'], libelle: string) =>
-  ({ id: 1, mois: nom, etat, etat_libelle: libelle }) as PeriodePaie
+  ({ id: 1, mois: nom, etat, etat_libelle: libelle, chiffres: null }) as PeriodePaie
+const CHIFFRES = { agents: 2, total_brut: '1.00', total_retenues: '0.00', net: '1.00' }
 const PERIODES = [
   mois('2027-01', 'ouverte', 'Ouverte'),
   mois('2026-12', 'en_cours', 'En cours'),
@@ -64,6 +65,7 @@ const KABEYA: LigneCalcul = {
   cnss_en_attente: false,
   retenue_decision: '0.00',
   autres_retenues: '0.00',
+  rattrapage_cnss: '0.00',
   total_retenues: '430.00',
   net: '2000.93',
   problemes: [],
@@ -92,6 +94,7 @@ const NGOY: LigneCalcul = {
   cnss_en_attente: true,
   retenue_decision: null,
   autres_retenues: null,
+  rattrapage_cnss: null,
   total_retenues: null,
   net: null,
   problemes: ['Aucun classement au 01/12/2026.'],
@@ -99,6 +102,7 @@ const NGOY: LigneCalcul = {
 const CALCUL: Calcul = {
   mois: '2026-12',
   etat: 'en_cours',
+  enregistre: null,
   scolarite: false,
   source: 'valide',
   corrections: 0,
@@ -123,6 +127,7 @@ const CALCUL: Calcul = {
     prestation: '1927.69',
     retenue_decision: '0.00',
     autres_retenues: '0.00',
+    rattrapage_cnss: '0.00',
     total_retenues: '430.00',
     net: '2000.93',
   },
@@ -178,6 +183,8 @@ const DETAIL: CalculAgent = {
     { ...COTISATION, code: 'CNSS-P', libelle: 'Part patronale', taux: null, montant: null },
   ],
   elements: [],
+  rattrapages: [],
+  rattrapages_reportes: [],
   source: 'valide',
   taux_horaire: null,
   heures: [],
@@ -210,7 +217,7 @@ window.matchMedia ??= (query: string) =>
 /** The narrow no-break spaces of French numbers, as plain ones. */
 const lisible = (texte: string) => texte.replace(/[  ]/g, ' ')
 
-async function mountTable() {
+async function mountTable(moisDemande: string | null = null) {
   const vide = { template: '<div />' }
   const router = createRouter({
     history: createMemoryHistory(),
@@ -220,6 +227,7 @@ async function mountTable() {
     ],
   })
   const wrapper = mount(CalculTable, {
+    props: { moisDemande },
     global: { plugins: [PrimeVue, router], stubs: { teleport: true } },
     attachTo: document.body,
   })
@@ -240,12 +248,38 @@ beforeEach(() => {
 })
 
 describe('CalculTable', () => {
-  it('opens on the month in progress and never offers a closed one', async () => {
+  it('opens on the month in progress, a simulation, and offers the closed ones', async () => {
     const wrapper = await mountTable()
     expect(api.fetchCalcul).toHaveBeenCalledWith('2026-12')
     const options = wrapper.getComponent(Select).props('options') as { value: string }[]
-    expect(options.map((o) => o.value)).toEqual(['2027-01', '2026-12'])
-    expect(texteDe(wrapper, 'calcul-note')).toContain('non enregistré')
+    expect(options.map((o) => o.value)).toEqual(['2027-01', '2026-12', '2026-11'])
+    expect(texteDe(wrapper, 'calcul-nature')).toContain('Simulation du jour, non enregistrée')
+  })
+
+  it('opens on the month asked for, and says when and how its figures were saved', async () => {
+    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([
+      PERIODES[1]!,
+      { ...PERIODES[2]!, chiffres: CHIFFRES },
+    ])
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      enregistre: { le: '2026-11-28T12:00:00Z', statut: 'validee', statut_libelle: 'Validée' },
+    })
+    const wrapper = await mountTable('2026-11')
+    expect(api.fetchCalcul).toHaveBeenCalledExactlyOnceWith('2026-11')
+    const nature = texteDe(wrapper, 'calcul-nature')
+    expect(nature).toContain('Chiffres enregistrés le 28/11/2026')
+    expect(nature).toContain('(validée)')
+    expect(nature).not.toContain('Simulation')
+    expect(lignes(wrapper)).toHaveLength(2)
+  })
+
+  it('says when a closed month has no figures', async () => {
+    const wrapper = await mountTable('2026-11')
+    expect(api.fetchCalcul).not.toHaveBeenCalled()
+    expect(texteDe(wrapper, 'calcul-sans-chiffres')).toContain("il n'en a pas")
+    expect(wrapper.find('[data-test="calcul"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-error"]').exists()).toBe(false)
   })
 
   it('lists the agents, the totals and who is left out', async () => {
@@ -466,6 +500,40 @@ describe('CalculTable', () => {
     }
   })
 
+  it('shows the CNSS of past months withheld now, and what waits', async () => {
+    const mois = (nom: string) => ({
+      mois: nom,
+      libelle: 'Cotisation CNSS',
+      base: '780.00',
+      taux: '5.00',
+      montant: '39.00',
+    })
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      agents: [{ ...KABEYA, rattrapage_cnss: '39.00' }],
+      total: { ...CALCUL.total, rattrapage_cnss: '39.00' },
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      rattrapages: [mois('2026-09')],
+      rattrapages_reportes: [mois('2026-10'), mois('2026-11')],
+    })
+    let wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-rattrapage')).toBe('dont 39,00 CNSS passée')
+    expect(texteDe(wrapper, 'total-rattrapage_cnss')).toBe('39,00 USD')
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    for (const attendu of ['Cotisation CNSS, septembre 2026', '780,00', '5 %', '39,00'])
+      expect(texteDe(wrapper, 'calcul-rattrapage-ligne')).toContain(attendu)
+    expect(texteDe(wrapper, 'calcul-rattrapage-reporte')).toContain('2 mois passés (78,00 USD)')
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalcul).mockResolvedValue(CALCUL)
+    wrapper = await mountTable()
+    expect(wrapper.find('[data-test="total-rattrapage_cnss"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-rattrapage"]').exists()).toBe(false)
+  })
+
   it('says where the absences and the overtime come from', async () => {
     let wrapper = await mountTable()
     expect(texteDe(wrapper, 'calcul-source')).toContain('relevé validé')
@@ -664,7 +732,7 @@ describe('CalculTable', () => {
   })
 
   it('has nothing to show without an open month, and shows a refusal', async () => {
-    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([PERIODES[2]!])
+    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([])
     let wrapper = await mountTable()
     expect(wrapper.find('[data-test="calcul-vide"]').exists()).toBe(true)
     expect(api.fetchCalcul).not.toHaveBeenCalled()

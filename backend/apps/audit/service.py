@@ -19,8 +19,9 @@ SKIPPED_FIELDS = frozenset({*BASE_FIELDS, "last_login"})
 
 
 def _logged_fields(model, only=None):
+    hors_audit = getattr(model, "HORS_AUDIT", ())  # accounts are not BaseModels
     for field in model._meta.concrete_fields:
-        if field.primary_key or field.name in SKIPPED_FIELDS:
+        if field.primary_key or field.name in SKIPPED_FIELDS or field.name in hors_audit:
             continue
         if only is not None and field.name not in only and field.attname not in only:
             continue

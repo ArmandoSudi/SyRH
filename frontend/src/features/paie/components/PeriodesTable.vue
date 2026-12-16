@@ -23,11 +23,15 @@ import {
   type PeriodePaie,
   type PeriodePaieDetail,
 } from '@/features/paie/api/periodes'
+import { fetchCalcul, type Calcul } from '@/features/paie/api/calcul'
 import { messagesErreur, statutOperationSeverity } from '@/features/validations/components/statuts'
+import ChiffresMois from '@/features/paie/components/ChiffresMois.vue'
 import { decalerMois, formatDate, localDate, nomMois } from '@/shared/utils/dates'
 
 // The months of pay, newest first, and the one chosen with its circuit (pay period D10).
-// Rémunération and its chef open, start and submit; the circuit closes.
+// Rémunération and its chef open, start and submit; the circuit closes. The closing shows the month's
+// four figures first, then saves them (payroll run D22, D23).
+const emit = defineEmits<{ calcul: [mois: string] }>()
 const auth = useAuthStore()
 const toast = useToast()
 const route = useRoute()
@@ -148,8 +152,34 @@ const APPELS = {
   retirer: retirerScolarite,
 }
 
+/** What the closing would save, computed when its dialog opens. */
+const simulation = ref<Calcul | null>(null)
+const aSoumettre = computed(() =>
+  simulation.value
+    ? {
+        agents: simulation.value.agents.length,
+        total_brut: simulation.value.total.total_brut,
+        total_retenues: simulation.value.total.total_retenues,
+        net: simulation.value.total.net,
+      }
+    : null,
+)
+const peutConfirmer = computed(
+  () => action.value !== 'soumettre' || simulation.value?.problemes === 0,
+)
+
+async function simuler(mois: string) {
+  simulation.value = null
+  try {
+    simulation.value = await fetchCalcul(mois)
+  } catch (e) {
+    refus.value = messagesErreur(e).join(' ')
+  }
+}
+
 function demander(quoi: Action) {
   action.value = quoi
+  if (quoi === 'soumettre') simuler(choisie.value!.mois)
   refus.value = null
   const now = new Date()
   premierMois.value = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -157,6 +187,7 @@ function demander(quoi: Action) {
 }
 
 async function confirmer() {
+  if (!peutConfirmer.value) return
   if (!moisVise.value) {
     refus.value = 'Indiquez le mois.'
     return
@@ -316,6 +347,19 @@ async function confirmer() {
       >
     </p>
 
+    <div v-if="choisie.chiffres" class="chiffres" data-test="periode-chiffres">
+      <ChiffresMois :chiffres="choisie.chiffres" />
+      <Button
+        v-if="auth.can('paie.view_calcul')"
+        label="Voir le calcul"
+        icon="pi pi-calculator"
+        text
+        size="small"
+        data-test="periode-lien-calcul"
+        @click="emit('calcul', choisie.mois)"
+      />
+    </div>
+
     <p v-if="choisie.prime_scolarite" class="sy-muted note" data-test="periode-note-scolarite">
       La prime de scolarité de {{ choisie.mois.slice(0, 4) }} est versée avec ce mois.
     </p>
@@ -386,11 +430,33 @@ async function confirmer() {
         Retirer la prime de scolarité de la paie de <strong>{{ nomMois(choisie.mois) }}</strong> ?
         Vous pourrez la verser avec un autre mois.
       </p>
-      <p v-else-if="choisie">
-        Soumettre la clôture de la paie de <strong>{{ nomMois(choisie.mois) }}</strong> à votre
-        supérieur ? Le mois ne peut plus être modifié pendant la validation. Une fois clôturé, il ne
-        peut pas être rouvert.
-      </p>
+      <template v-else-if="choisie">
+        <p>
+          Soumettre la clôture de la paie de <strong>{{ nomMois(choisie.mois) }}</strong> à votre
+          supérieur ? Les chiffres du mois s'enregistrent et ne peuvent plus être modifiés pendant
+          la validation. Une fois clôturé, le mois ne peut pas être rouvert.
+        </p>
+        <p v-if="!simulation && !refus" class="sy-muted" data-test="periode-simulation">
+          Calcul du mois…
+        </p>
+        <Message
+          v-else-if="simulation?.problemes"
+          severity="warn"
+          :closable="false"
+          data-test="periode-a-completer"
+        >
+          {{ simulation.problemes }} agent{{ simulation.problemes > 1 ? 's' : '' }} à compléter
+          avant la clôture.
+          <Button
+            label="Voir le calcul"
+            link
+            size="small"
+            data-test="periode-vers-calcul"
+            @click="emit('calcul', choisie.mois)"
+          />
+        </Message>
+        <ChiffresMois v-else-if="aSoumettre" :chiffres="aSoumettre" />
+      </template>
 
       <div class="actions">
         <Button
@@ -406,6 +472,7 @@ async function confirmer() {
           :label="TEXTES[action].bouton"
           icon="pi pi-check"
           :loading="saving"
+          :disabled="!peutConfirmer"
           data-test="periode-confirmer"
         />
       </div>
@@ -469,6 +536,14 @@ async function confirmer() {
 
 .note {
   margin: var(--sy-space-2) 0 0;
+}
+
+.chiffres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sy-space-3);
+  margin-top: var(--sy-space-3);
 }
 
 .historique {

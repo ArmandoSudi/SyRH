@@ -28,6 +28,8 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
 - The items added by Rémunération follow their mode and their nature (typed items D1 to D25,
   specs/2026-12-15-typed-items, in elements.py and cotisations.py). When the deductions exceed the
   pay, the agent is a gap: SyRH does not choose which one to reduce (D23).
+- The CNSS of the past months paid while the affiliation was pending is withheld last, once the
+  agent has a number, as far as the net pay allows (payroll run D15 to D19, in rattrapage.py).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -45,6 +47,7 @@ from apps.agents.models import VALIDEE, Agent, Classement
 from apps.agents.service import JoursDeService, dernier, par_agent
 from apps.referentiels.models import (
     Cle,
+    Echelon,
     EffetPaie,
     Grade,
     JourFerie,
@@ -73,6 +76,7 @@ from .models import (
     RubriquePaie,
     VersementScolarite,
 )
+from .rattrapage import Rattrapage, a_rattraper, repartir
 from .variables import Correction, Variables
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
@@ -193,7 +197,8 @@ class Prestation:
 
     agent: Agent
     base: int
-    grade: Grade | None  # on the last day in service
+    echelon: Echelon | None  # on the last day in service
+    dernier_jour: date  # the last counted day in service
     jours_service: int
     jours_dus: int
     effets: dict[str, int]  # days of absence by effect on pay
@@ -212,12 +217,18 @@ class Prestation:
     decisions: list[RetenueDecision] = field(default_factory=list)  # (variables D17)
     corrections: list[Correction] = field(default_factory=list)  # shown, not paid (variables D6)
     elements: list[Element] = field(default_factory=list)  # the added items (typed items D1)
+    rattrapages: list[Rattrapage] = field(default_factory=list)  # the CNSS of past months (D18)
+    reportes: list[Rattrapage] = field(default_factory=list)  # those that wait for the next pay
 
     def refuser(self, raison: str) -> None:
         """A gap found once computed: no amounts are left but the reason."""
         self.problemes.append(raison)
         self.periodes, self.retenues, self.patronales, self.elements = [], [], [], []
         self.heures, self.interims, self.decisions, self.taux_horaire = [], [], [], None
+
+    @property
+    def grade(self) -> Grade | None:
+        return self.echelon.grade if self.echelon else None
 
     @property
     def jours_absence(self) -> int:
@@ -286,6 +297,13 @@ class Prestation:
             return None
         return sum((d.montant for d in self.decisions), Decimal("0.00"))
 
+    @property
+    def rattrapage_cnss(self) -> Decimal | None:
+        """The CNSS of past months withheld now (payroll run D18)."""
+        if self.problemes:
+            return None
+        return sum((r.montant for r in self.rattrapages), Decimal("0.00"))
+
     def _elements(self, nature: str) -> Decimal | None:
         return None if self.problemes else total(self.elements, nature)
 
@@ -319,6 +337,13 @@ class Prestation:
         )
 
     @property
+    def avantages(self) -> Decimal | None:
+        """What the net pay adds to the gross total: the statutory benefits paid."""
+        if self.problemes:
+            return None
+        return self.logement + self.transport + self.autres_avantages
+
+    @property
     def prestation(self) -> Decimal | None:
         if self.problemes:
             return None
@@ -340,14 +365,14 @@ class Prestation:
             + sum(c.montant for c in self.retenues)
             + self.retenue_decision
             + self.autres_retenues
+            + self.rattrapage_cnss
         )
 
     @property
     def net(self) -> Decimal | None:
         if self.problemes:
             return None
-        avantages = self.logement + self.transport + self.autres_avantages
-        return self.total_brut + avantages - self.total_retenues
+        return self.total_brut + self.avantages - self.total_retenues
 
 
 class Montants:
@@ -569,6 +594,7 @@ def calculer(
     carriere = Carriere(mois, fin, presents)
     cotisations = Cotisations(mois)
     tarif_heures = TarifHeures(mois, base)
+    arrieres = a_rattraper(mois, presents)
     limite = limite_enfant(mois)
     mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
     maximum, sans_maximum = None, ""
@@ -617,7 +643,8 @@ def calculer(
         ligne = Prestation(
             agent=agent,
             base=base,
-            grade=dernier_classement.echelon.grade if dernier_classement else None,
+            echelon=dernier_classement.echelon if dernier_classement else None,
+            dernier_jour=jours[-1],
             jours_service=len(jours),
             jours_dus=dus,
             effets=effets,
@@ -713,6 +740,8 @@ def calculer(
             )
             if ligne.net < 0:
                 ligne.refuser(SOUS_ZERO.format(exces=f"{-ligne.net:.2f}".replace(".", ",")))
+            elif ligne.numero_cnss:
+                ligne.rattrapages, ligne.reportes = repartir(arrieres.get(agent.pk, []), ligne.net)
             ligne.elements.sort(key=lambda e: (e.rubrique.ordre, e.rubrique.code))
         resultat.append(ligne)
     return resultat

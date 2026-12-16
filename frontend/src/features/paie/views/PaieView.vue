@@ -21,6 +21,13 @@ const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
 
 const onglet = ref('periodes')
+// « Périodes » leads to the figures of a month (payroll run D22, D23).
+const moisCalcul = ref<string | null>(null)
+
+function voirCalcul(mois: string) {
+  moisCalcul.value = mois
+  onglet.value = 'calcul'
+}
 </script>
 
 <template>
@@ -42,10 +49,10 @@ const onglet = ref('periodes')
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="periodes">
-          <PeriodesTable />
+          <PeriodesTable @calcul="voirCalcul" />
         </TabPanel>
         <TabPanel v-if="voitCalcul" value="calcul">
-          <CalculTable />
+          <CalculTable :mois-demande="moisCalcul" />
         </TabPanel>
         <TabPanel v-if="voitSaisies" value="elements">
           <SaisiesTable />

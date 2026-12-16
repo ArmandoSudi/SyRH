@@ -6,6 +6,8 @@ import ToastService from 'primevue/toastservice'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
+import * as calculApi from '@/features/paie/api/calcul'
+import type { Calcul } from '@/features/paie/api/calcul'
 import * as api from '@/features/paie/api/periodes'
 import type { PeriodePaieDetail } from '@/features/paie/api/periodes'
 import type { Decision } from '@/features/validations/api/validations'
@@ -14,6 +16,10 @@ import { ApiError } from '@/shared/utils/http'
 import PeriodesTable from '../PeriodesTable.vue'
 
 vi.mock('@/features/paie/api/periodes')
+vi.mock('@/features/paie/api/calcul', async (original) => ({
+  ...(await original<typeof calculApi>()),
+  fetchCalcul: vi.fn<typeof calculApi.fetchCalcul>(),
+}))
 
 const EN_CIRCUIT = 'La clôture de ce mois est en cours de validation.'
 const PRECEDENT = "Le mois de décembre 2026 doit d'abord être clôturé."
@@ -50,6 +56,7 @@ const NOVEMBRE: PeriodePaieDetail = {
   blocage_cloture: 'Ce mois de paie est clôturé : il ne peut plus être modifié.',
   releve_manquant: false,
   prime_scolarite: false,
+  chiffres: { agents: 24, total_brut: '30000.00', total_retenues: '5000.50', net: '26000.00' },
   decisions: [decision(1, 'Soumise', 'Ilunga Rose'), decision(2, 'Approuvée', 'Mukendi Patrick')],
 }
 const DECEMBRE: PeriodePaieDetail = {
@@ -61,12 +68,14 @@ const DECEMBRE: PeriodePaieDetail = {
   cloture: null,
   cloturee_le: null,
   blocage_cloture: '',
+  chiffres: null,
   decisions: [],
 }
 const SOUMIS: PeriodePaieDetail = {
   ...DECEMBRE,
   cloture: { ...NOVEMBRE.cloture!, statut: 'a_approuver', statut_libelle: 'À approuver' },
   blocage_cloture: EN_CIRCUIT,
+  chiffres: NOVEMBRE.chiffres,
 }
 const REJETE: PeriodePaieDetail = {
   ...DECEMBRE,
@@ -87,6 +96,17 @@ const JANVIER: PeriodePaieDetail = {
   blocage_demarrage: '',
   blocage_cloture: "Le traitement de ce mois n'a pas démarré.",
 }
+
+/** What « Calcul » answers for the month to submit; only its totals are read. */
+const SIMULATION = {
+  mois: '2026-12',
+  agents: [{}, {}, {}],
+  problemes: 0,
+  total: { total_brut: '3510.00', total_retenues: '444.60', net: '3065.40' },
+} as Calcul
+
+/** French numbers use no-break spaces. */
+const lisible = (texte: string) => texte.replace(/[\u202f\u00a0]/g, ' ')
 
 const EDITEUR = ['paie.add_periodepaie', 'paie.change_periodepaie', 'paie.soumettre_cloture']
 
@@ -142,6 +162,7 @@ describe('Paie › Périodes', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.resetAllMocks()
+    vi.mocked(calculApi.fetchCalcul).mockResolvedValue(SIMULATION)
     vi.stubGlobal(
       'matchMedia',
       vi.fn<() => Partial<MediaQueryList>>(() => ({
@@ -279,6 +300,44 @@ describe('Paie › Périodes', () => {
     await flushPromises()
     expect(api.soumettreCloture).toHaveBeenCalledWith(2)
     expect(boutons(wrapper)).not.toContain('soumettre')
+  })
+
+  it('shows the four figures before submitting, and none to confirm while agents are incomplete', async () => {
+    signIn(...EDITEUR)
+    let wrapper = await mountTable([DECEMBRE])
+    await wrapper.get('[data-test="periode-soumettre"]').trigger('click')
+    await flushPromises()
+    expect(calculApi.fetchCalcul).toHaveBeenCalledWith('2026-12')
+    const chiffres = lisible(
+      wrapper.get('[data-test="periode-dialog"] [data-test="chiffres-mois"]').text(),
+    )
+    for (const attendu of ['3', '3 510,00 USD', '444,60 USD', '3 065,40 USD'])
+      expect(chiffres).toContain(attendu)
+    wrapper.unmount()
+
+    vi.mocked(calculApi.fetchCalcul).mockResolvedValue({ ...SIMULATION, problemes: 2 })
+    wrapper = await mountTable([DECEMBRE])
+    await confirmer(wrapper, 'soumettre')
+    expect(wrapper.get('[data-test="periode-a-completer"]').text()).toContain(
+      '2 agents à compléter',
+    )
+    expect(wrapper.get('[data-test="periode-confirmer"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-test="chiffres-mois"]').exists()).toBe(false)
+    expect(api.soumettreCloture).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="periode-vers-calcul"]').trigger('click')
+    expect(wrapper.emitted('calcul')).toEqual([['2026-12']])
+  })
+
+  it('shows the figures saved with a month, and leads to them', async () => {
+    signIn('paie.view_calcul')
+    let wrapper = await mountTable([NOVEMBRE])
+    expect(lisible(wrapper.get('[data-test="periode-chiffres"]').text())).toContain('26 000,00 USD')
+    await wrapper.get('[data-test="periode-lien-calcul"]').trigger('click')
+    expect(wrapper.emitted('calcul')).toEqual([['2026-11']])
+    wrapper.unmount()
+
+    wrapper = await mountTable([REJETE])
+    expect(wrapper.find('[data-test="periode-chiffres"]').exists()).toBe(false)
   })
 
   it("shows the server's refusal in the dialog, which stays open", async () => {

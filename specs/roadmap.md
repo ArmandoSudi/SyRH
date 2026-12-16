@@ -185,8 +185,10 @@ in SyRH.
   (`REM-01`, `REM-07`, `REM-24`): amounts and quantities typed in « Paie › Éléments du mois », locked and
   validated with the month; « Taux × base » gains and benefits; items per grade, by days due (`Q57`).
   The CNSS and the IPR stay on the base salary (`Q56`). Deductions above the pay are told, not cut.
-- [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
-  (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`).
+- [x] **6.10 Payroll run** — compute every agent for a period; simulation before closing
+  (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`). The
+  submission saves the figures, a payslip per agent with its lines, and the circuit approves them; it
+  is refused while an agent is « À compléter ». The catch-up comes in one go, never below zero.
 - [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
 - [ ] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
   unexplained variances block closing (`REM-12` to `REM-17`).
