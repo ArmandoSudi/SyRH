@@ -25,6 +25,7 @@ import {
 } from '@/features/paie/api/periodes'
 import { fetchCalcul, type Calcul } from '@/features/paie/api/calcul'
 import { messagesErreur, statutOperationSeverity } from '@/features/validations/components/statuts'
+import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import ChiffresMois from '@/features/paie/components/ChiffresMois.vue'
 import { decalerMois, formatDate, localDate, nomMois } from '@/shared/utils/dates'
 
@@ -358,6 +359,7 @@ async function confirmer() {
         data-test="periode-lien-calcul"
         @click="emit('calcul', choisie.mois)"
       />
+      <BulletinButton v-if="auth.can('paie.view_calcul')" :mois="choisie.mois" />
     </div>
 
     <p v-if="choisie.prime_scolarite" class="sy-muted note" data-test="periode-note-scolarite">

@@ -178,6 +178,14 @@ describe('Paie › Périodes', () => {
     document.body.innerHTML = ''
   })
 
+  it('offers the payslips of a month with figures only', async () => {
+    signIn('paie.view_calcul')
+    expect((await mountTable([SOUMIS])).find('[data-test="bulletins"]').exists()).toBe(true)
+    expect((await mountTable([REJETE])).find('[data-test="bulletins"]').exists()).toBe(false)
+    signIn()
+    expect((await mountTable([SOUMIS])).find('[data-test="bulletins"]').exists()).toBe(false)
+  })
+
   it('lists the months with their state and where the closing waits', async () => {
     signIn()
     const wrapper = await mountTable([SOUMIS, NOVEMBRE])
