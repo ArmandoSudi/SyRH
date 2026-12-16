@@ -96,6 +96,16 @@ each in one place in the code.
 - **D21 — Every entry is in the audit log**: accounts, orders, returned transfers. The module is Paie.
 - **D22 — The number of queries is fixed**, whatever the number of agents.
 
+## Findings
+
+- **Demo month of November 2026**: five files, 23 528.29 USD in all, and 4 045.35 left to pay for four agents: the
+  month's net pay, 27 573.64, to the cent.
+- **Volume**, 500 agents, 470 of them with an account: 0.3 s for the page of the month, 0.2 s to make the order, under
+  0.1 s for each of the six files and for the list of accounts. The files add up to the order.
+- **Migration**: the 19 accounts of the scratch database are unchanged and count as validated.
+- **A failing test can hide** behind « cannot pickle 'traceback' object » when the backend tests run with
+  `--parallel`. `uv run --with tblib python manage.py test --parallel` names it.
+
 ## To confirm with the ARPTC
 
 - **`Q61` — Transfer files.** Does each bank accept the header row, and does it want a total, a reference or the

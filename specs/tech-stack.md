@@ -163,6 +163,12 @@ specs/              this constitution
   cause to `CauseEcart` and to `ecarts.py`**; forgotten, it shows as « Sans cause trouvée » and stops the
   closing. `justifications.py` writes why an anomaly is accepted; `periodes.controler()` refuses the
   closing without it.
+  Bank transfer (roadmap 6.13): an account is written by `apps/agents/comptes.py` only, which submits it;
+  `Agent.compte_bancaire_au()` reads the validated ones, and a validated row refuses any change.
+  `virements.lire(cloture)` says who is paid, who can be and who is left out, from the saved payslips;
+  `creer()` freezes an `OrdreVirement` with its `LigneVirement` rows, under the lock of the month. **What an
+  agent was paid is their active lines** (`retour_le` empty): a later phase that corrects a closed month
+  starts from there.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

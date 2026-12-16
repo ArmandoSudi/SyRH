@@ -4,14 +4,16 @@ validation.md, written as they are there and never computed here."""
 import io
 from datetime import date, timedelta
 from decimal import Decimal
+from io import StringIO
 from threading import Barrier, Thread
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.models import QuerySet
-from django.test import TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from openpyxl import load_workbook
@@ -28,8 +30,10 @@ from . import periodes, reponses, virements
 from .models import (
     BulletinPaie,
     CloturePaie,
+    EtatPeriode,
     LigneVirement,
     OrdreVirement,
+    PeriodePaie,
 )
 from .test_comptes import ComptesBase
 from .test_prestation import D2015, DEC, NOV
@@ -432,3 +436,40 @@ class ConcurrentOrderTests(TransactionTestCase):
             fil.join(timeout=20)
         self.assertCountEqual(resultats, ["créé", virements.PERSONNE])
         self.assertEqual(LigneVirement.objects.count(), 1)
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Plan 4.1."""
+
+    def lancer(self, commande="create_demo_virements", **options) -> str:
+        out = StringIO()
+        call_command(commande, stdout=out, **options)
+        return out.getvalue()
+
+    def test_loaded_once(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            self.lancer()
+        self.lancer("create_demo_users", password="demo-test")
+        self.lancer("create_demo_agents")
+        with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
+            self.lancer()
+        self.lancer("create_demo_periodes")
+        self.assertIn("5 comptes saisis, 1 ordre", self.lancer())
+        traces = EntreeAudit.objects.count()
+        self.assertIn("0 comptes saisis, 0 ordre", self.lancer())
+        self.assertEqual(EntreeAudit.objects.count(), traces)
+        ancien, dernier = (
+            p for p in PeriodePaie.objects.order_by("mois") if p.etat == EtatPeriode.CLOTUREE
+        )
+        motifs = {
+            p.bulletin.matricule[6:10]: str(p.motif)
+            for p in virements.lire(dernier.cloture).ecartes
+        }
+        self.assertEqual(
+            motifs,
+            {"0009": "retour", "0021": "sans_compte", "0022": "en_validation", "0023": "rejete"},
+        )
+        v = virements.lire(ancien.cloture)
+        self.assertEqual((v.a_payer, v.vires), ([], OrdreVirement.objects.get().agents - 1))
+        self.assertEqual(v.total, v.vire + virements.somme(v.ecartes))

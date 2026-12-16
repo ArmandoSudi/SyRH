@@ -196,8 +196,10 @@ in SyRH.
   unexplained variances block closing (`REM-12` to `REM-17`). A file changed after the last paid month
   with no validated event is an anomaly: corrected, or justified in writing. The report is saved with the
   closing, for those who approve it; PDF and Excel (`Q60`).
-- [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
-  (`REM-20`, `Q16`).
+- [x] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
+  (`REM-20`, `Q16`). Accounts go through the circuit, and only a validated one is paid (`REM-28`). A closed
+  month has a first transfer order, then additional ones for the agents left out; nobody is paid twice, and a
+  transfer sent back by the bank can be marked (`Q61`).
 - [ ] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the
   monthly statements (6.9), and a promotion entered late.
 - [ ] **6.15 Advances and internal loans** — a loan granted by ARPTC, deducted from the pay

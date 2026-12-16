@@ -511,8 +511,8 @@ is entered. SyRH starts with two: stage académique and stage professionnel.
 
 The **Banques** tab lists the banks agents can be paid through, in alphabetical order, with their
 code, name and **SWIFT/BIC** code, the international identifier used in bank transfers. A dash
-means the SWIFT/BIC has not been recorded. Each agent's bank and account number will be recorded
-in a later version.
+means the SWIFT/BIC has not been recorded. Each agent's bank and account number are in
+[Paie → Comptes bancaires](#bank-accounts-comptes-bancaires).
 
 ![The Banques tab](./screenshots/14l-banques.png)
 
@@ -1737,7 +1737,8 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 ## 8. Validations
 
 Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
-advancement, wife, child, end of a dependant's status and internship entered in SyRH is a **saisie** (an entry) that goes through these steps:
+advancement, wife, child, end of a dependant's status, internship and
+[bank account](#bank-accounts-comptes-bancaires) entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.
@@ -1913,7 +1914,8 @@ their closing, the **calculation** of the month's pay, the
 [**control report**](#the-control-report-état-de-contrôle) that says why it changed, the **items typed** for the month (éléments du
 mois), the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
 (barèmes): the amounts and rates each item takes, by date. It also prints the
-[payslips](#payslips-bulletins-de-paie) and keeps their **header** (en-tête du bulletin).
+[payslips](#payslips-bulletins-de-paie), keeps their **header** (en-tête du bulletin), and makes the
+[files of the banks](#bank-transfers-virements) from the agents' [accounts](#bank-accounts-comptes-bancaires).
 
 ### Months of pay (Périodes)
 
@@ -2266,6 +2268,66 @@ scales have changed: only **Imprimé le** differs. On the page:
 - the share ARPTC pays to the CNSS is not printed.
 
 The downloaded files hold salaries: keep them where only the people concerned can open them.
+
+### Bank accounts (Comptes bancaires)
+
+The **Comptes bancaires** tab shows where each agent is paid: the account in force, and the new one when there
+is one. Search by name, matricule or account number, or use **Compte** to see only the agents without a
+validated account, those waiting or those to correct.
+
+![The agents' bank accounts](./screenshots/151-paie-comptes.png)
+
+**A second person validates each account.** Rémunération and its Chef de service enter; the Direction RH reads.
+
+1. Click **Enregistrer** on the agent's row, or **Changer** for a new bank or number.
+2. Choose the bank, type the number as on the bank's document, and give the first day of pay on this account.
+3. **Soumettre** sends it to your superior, who finds it in [Validations](#8-validations) with the account it
+   replaces.
+
+![Entering an account](./screenshots/152-paie-compte-saisir.png)
+
+Until it is validated, the agent is paid on the former account, or not at all without one. If it is rejected,
+the reason shows in the list: **Corriger** submits it again, **Retirer la saisie** drops it. An agent has one
+entry at a time.
+
+A validated account no longer changes: enter the next one, from its date. The accounts recorded before this
+check existed count as validated.
+
+### Bank transfers (Virements)
+
+Once a month is closed, the **Virements** tab makes the **transfer order** (ordre de virement) and one Excel file
+per bank. SyRH sends nothing to the banks: you give them the files. Rémunération and its Chef de service make the
+orders; the Direction RH reads them and downloads the files.
+
+![The transfers of a month](./screenshots/153-paie-virements.png)
+
+The first table says where the month's net pay is: already in an order, to transfer now, or waiting. The three add
+up to the month's net pay.
+
+1. Choose the month. Read **À virer maintenant** and **En attente**.
+2. Click **Créer l'ordre de virement**, check the amount, then **Créer l'ordre**. If an account has changed since
+   the page was opened, SyRH asks you to read the figures again.
+3. Download the **Excel** file of each bank: name, account number, amount.
+
+An order never changes, and an agent is paid once per month. The files can be downloaded again at any time: they
+hold the names, accounts and amounts of that day.
+
+**The agents left out** are listed under **En attente** with the reason: no account, an account waiting, rejected
+or valid from a later day, a closed bank. Once their account is validated, **Créer un ordre complémentaire** pays
+them, and only them.
+
+#### A transfer sent back by the bank
+
+Open the order with **Voir les virements**, then click **Signaler un retour** on the agent's row and write what the
+bank's notice says. Only the Chef de service of Rémunération can, since the agent is then paid again.
+
+![Marking a returned transfer](./screenshots/154-paie-virement-retour.png)
+
+The agent goes back to **En attente** until a **new account** is validated, so that the money does not leave for the
+same place. If the number was right, enter the same one again, from today. A mistake is undone with **Annuler le
+retour**, until the agent is in a new order.
+
+These files hold names, accounts and salaries: keep them where only the people concerned can open them.
 
 ### Items of the month (Éléments du mois)
 

@@ -220,6 +220,13 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : REM-12 à REM-17, roadmap 6.12.
   - Hypothèse en attendant : un événement validé en retard explique l'écart, avec la mention
     « enregistré après la paie de… » ; seule une modification sans événement validé est à justifier.
+- [ ] **Q61 — Fichiers de virement.** Chaque banque accepte-t-elle une ligne d'en-tête, et veut-elle un
+  total, une référence ou le matricule de l'agent ? SyRH doit-il aussi imprimer la lettre de l'ordre de
+  virement ? Qui signale un virement retourné par la banque ?
+  - Concerne : REM-20, REM-28, roadmap 6.13.
+  - Hypothèse en attendant : une ligne d'en-tête, puis le nom, le numéro de compte et le montant, sans
+    total ; pas de lettre ; seul le chef de service de la Rémunération signale un retour, car l'agent est
+    alors payé à nouveau, sur un nouveau compte validé.
 
 ## 4. Social
 
@@ -383,8 +390,8 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   agent, et la Gestion de carrière doit-elle le saisir à l'engagement ?
   - Concerne : REM-20, REM-28, roadmap 2.5 et 2.11.
   - Hypothèse en attendant : lettres majuscules, chiffres, espaces et tirets, de 5 à 34
-    caractères ; la Rémunération et son chef de service saisissent les comptes ; la validation
-    vient avec la roadmap 2.11.
+    caractères ; la Rémunération et son chef de service saisissent les comptes . Depuis la
+    roadmap 6.13, leur supérieur hiérarchique valide chaque compte avant tout virement.
 - [x] **Q37 — Pièces confidentielles.** Quels types de pièce sont confidentiels (certificat
   médical, pièce d'identité, autres) et quels profils doivent les lire ? Le nom du fichier
   déposé peut-il apparaître dans le journal d'audit pour tous ses lecteurs ?
