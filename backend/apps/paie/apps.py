@@ -9,6 +9,8 @@ class PaieConfig(AppConfig):
         from apps.validations import services
 
         from .periodes import verifier_cloture
+        from .prets import verifier_pret
 
-        if verifier_cloture not in services.verifications:
-            services.verifications.append(verifier_cloture)
+        for verifier in (verifier_cloture, verifier_pret):
+            if verifier not in services.verifications:
+                services.verifications.append(verifier)
