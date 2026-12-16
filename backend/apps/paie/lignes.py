@@ -116,6 +116,10 @@ def lignes_du_bulletin(p: Prestation, mois: date, roles: RubriquesParRole) -> li
             Ligne(p.trop_percu.rubrique, N.RETENUE, p.trop_percu.montant,
                   {"reporte": p.trop_percu.montant < 0})
         )  # fmt: skip
+    for r in p.prets:
+        lignes.append(
+            Ligne(r.rubrique, N.RETENUE, r.montant, {"pret": r.pret, "reste": r.reste})
+        )  # fmt: skip
     lignes = [ligne for ligne in lignes if ligne.montant or ligne.valeurs.get("en_attente")]
     rang = N.values.index
     # An adjustment follows the month's own line, the oldest month first (adjustments D15).

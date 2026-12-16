@@ -23,6 +23,7 @@ from .variables import Correction, Variables
 
 if TYPE_CHECKING:
     from .calcul_mois import PaieDuMois
+    from .prets import RetenuePret
     from .rappels import Rappel
 
 TOTAUX = (
@@ -30,7 +31,7 @@ TOTAUX = (
     "prime_scolarite", "autres_gains", "total_brut",
     "logement", "transport", "transport_retenu", "autres_avantages", "retenue", "prestation",
     "retenue_decision", "autres_retenues", "rattrapage_cnss",
-    "total_rappels", "retenue_trop_percu", "total_retenues", "net",
+    "total_rappels", "retenue_trop_percu", "retenue_prets", "total_retenues", "net",
 )  # fmt: skip
 
 # What the table shows of an agent; the rest is in the detail.
@@ -82,6 +83,7 @@ def reponse_ligne(p: Prestation) -> dict:
         "rattrapage_cnss": _texte(p.rattrapage_cnss),
         "total_rappels": _texte(p.total_rappels),
         "retenue_trop_percu": _texte(p.retenue_trop_percu),
+        "retenue_prets": _texte(p.retenue_prets),
         "cnss_en_attente": not p.numero_cnss,
         "total_retenues": _texte(p.total_retenues),
         "net": _texte(p.net),
@@ -161,6 +163,22 @@ def _trop_percu(t: TropPercu | None) -> dict | None:
     if t is None:
         return None
     return {champ: _texte(getattr(t, champ)) for champ in ("avant", "repris", "reporte", "reste")}
+
+
+def _pret(r: "RetenuePret") -> dict:
+    """A loan in the agent's month, withheld or not (advances and loans D17)."""
+    return {
+        "pret": r.pret.pk,
+        "nature": r.pret.nature,
+        "libelle": r.pret.get_nature_display(),
+        "total": _texte(r.pret.montant),
+        "du": _texte(r.du),
+        "avant": _texte(r.avant),
+        "montant": _texte(r.montant),
+        "reste": _texte(r.reste),
+        "suspendu": r.suspendu,
+        "reduite": r.reduite,
+    }
 
 
 def _par_rubrique(lignes: list[Prestation], champ: str) -> list[dict]:
@@ -301,6 +319,7 @@ def reponse_agent(source: str, p: Prestation) -> dict:
         "rattrapages_reportes": [_rattrapage(r) for r in p.reportes],
         "rappels": [_rappel(r) for r in p.rappels],
         "trop_percu": _trop_percu(p.trop_percu),
+        "prets": [_pret(r) for r in p.prets],
         "source": source,
         "taux_horaire": None if p.taux_horaire is None else f"{p.taux_horaire:.4f}",
         "heures": [

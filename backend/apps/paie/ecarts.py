@@ -113,6 +113,7 @@ class Etat:
         # Absent from what was saved before phase 6.14.
         self.rappels = detail.get("rappels") or []
         self.trop_percu = detail.get("trop_percu")
+        self.prets = {p["pret"]: p for p in detail.get("prets") or []}  # since phase 6.15
         self.saisies: dict[str, list[str]] = {}
         for e in detail["elements"]:
             if e["motif"]:
@@ -294,6 +295,8 @@ class Comparaison:
             return [(C.RAPPEL, "")]
         if nom == R.TROP_PERCU:
             return [(C.TROP_PERCU, self._trop_percu())]
+        if nom in (R.PRET, R.AVANCE):
+            return self._prets(nom)
         poste = self._apres.postes.get(nom) or self._avant.postes[nom]
         if poste.rubrique.mode_calcul in MODES_SAISIS:
             return self._saisie(poste)
@@ -378,6 +381,39 @@ class Comparaison:
         if trop is None:
             return f"Réglé {nom_paie(self._tarifs.avant.mois)}"
         return f"Retenu : {nombre(trop['repris'])} USD, reste dû : {nombre(trop['reste'])} USD"
+
+    def _prets(self, role: str) -> list[Vue]:
+        """What happened to each loan of the item (advances and loans D18)."""
+        a, b = self._a.prets, self._b.prets
+        vues = []
+        for pk in dict.fromkeys([*a, *b]):
+            avant, apres = a.get(pk), b.get(pk)
+            pret = apres or avant
+            if (R.AVANCE if pret["nature"] == "avance" else R.PRET) != role:
+                continue
+            if (avant and avant["montant"]) != (apres and apres["montant"]):
+                nom = f"{pret['libelle']} de {nombre(pret['total'])} USD"
+                vues.append((C.PRET, f"{nom} : {self._pret(avant, apres)}"))
+        return vues
+
+    def _pret(self, avant: dict | None, apres: dict | None) -> str:
+        if apres is None:
+            if not Decimal(avant["reste"]):
+                return f"remboursé {nom_paie(self._tarifs.avant.mois)}"
+            return "remboursé ou arrêté"
+        reste = f"reste {nombre(apres['reste'])} USD"
+        if apres["suspendu"]:
+            return f"retenue suspendue, {reste}"
+        if apres["reduite"]:
+            return (
+                f"{nombre(apres['montant'])} USD retenus au lieu de {nombre(apres['du'])}, "
+                f"limite du net à payer, {reste}"
+            )
+        if not Decimal(apres["reste"]):
+            return "dernière retenue"
+        if avant is None:
+            return f"nouvelle retenue, {reste}"
+        return f"{nombre(avant['montant'])} → {nombre(apres['montant'])} USD, {reste}"
 
     def _base(self) -> list[Vue]:
         a, b = self._a.base, self._b.base

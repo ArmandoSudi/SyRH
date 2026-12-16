@@ -1695,7 +1695,7 @@ class ApiTests(Base):
             "autres_avantages": "0.00", "autres_retenues": "0.00", "rattrapage_cnss": "0.00",
             "retenue": "105.00", "prestation": "800.00", "problemes": [],
             "cnss_en_attente": False, "retenue_decision": "0.00", "total_retenues": "236.10",
-            "total_rappels": "0.00", "retenue_trop_percu": "0.00",
+            "total_rappels": "0.00", "retenue_trop_percu": "0.00", "retenue_prets": "0.00",
             "net": "1050.90",
         })  # fmt: skip
         self.assertEqual(lignes[autre.pk]["prestation"], "1100.00")
@@ -1710,7 +1710,7 @@ class ApiTests(Base):
             "autres_avantages": "0.00", "autres_retenues": "0.00", "rattrapage_cnss": "0.00",
             "logement": "560.00", "transport": "225.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "1900.00", "total_retenues": "406.10",
-            "total_rappels": "0.00", "retenue_trop_percu": "0.00",
+            "total_rappels": "0.00", "retenue_trop_percu": "0.00", "retenue_prets": "0.00",
             "net": "2280.90",
         })  # fmt: skip
         # The other agent's affiliation is pending, and the employer share has no rate (D13).

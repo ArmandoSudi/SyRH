@@ -19,6 +19,7 @@ from apps.accounts.permissions import HasModuleAccess
 from apps.accounts.roles import module_permission
 from apps.agents.comptes import pour_validations
 from apps.core.mixins import request_author
+from apps.paie import prets
 from apps.referentiels.edition import as_drf_errors
 
 from . import circuit, services
@@ -33,7 +34,7 @@ from .serializers import (
 LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "stage__stagiaire",
          "changement_stage__stage__stagiaire", "engagement_journalier__journalier",
          "changement_engagement__engagement__journalier", "cloture_paie__periode",
-         "compte_bancaire__banque")  # fmt: skip
+         "compte_bancaire__banque", "pret", "changement_pret__pret")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
@@ -96,6 +97,10 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
                                                          if o.statut in EN_COURS])},
             # A bank account, for the pay profiles only (bank transfer D7).
             "comptes": pour_validations(operations)
+            if user.has_perm(module_permission("paie"))
+            else {},
+            # A loan or its change, for the same ones (advances and loans D19).
+            "prets": prets.pour_validations(operations)
             if user.has_perm(module_permission("paie"))
             else {},
             "postes": {pk: circuit.poste(auteur, jour) for pk, auteur in auteurs.items()},

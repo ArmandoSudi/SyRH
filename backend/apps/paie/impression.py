@@ -173,6 +173,8 @@ def _taux(ligne: LigneBulletin, jours_mois: int | None) -> str:
         return nombre(ligne.mensuel / Decimal(jours_mois), 4) if jours_mois else ""
     if ligne.taux_unitaire is not None:
         return nombre(ligne.taux_unitaire)
+    if ligne.pret_id is not None:  # what is left to repay (advances and loans D16)
+        return f"reste / left {nombre(ligne.reste)}"
     if ligne.taux is None:
         return ""
     taux = f"{_court(ligne.taux)}\xa0%"
