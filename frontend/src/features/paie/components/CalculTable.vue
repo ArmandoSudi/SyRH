@@ -18,8 +18,10 @@ import CalculAgentDialog from '@/features/paie/components/CalculAgentDialog.vue'
 import {
   fetchCalcul,
   montant,
+  signe,
   type Calcul,
   type LigneCalcul,
+  type RappelSansPaie,
   type SourceCalcul,
 } from '@/features/paie/api/calcul'
 import { fetchPeriodes, type PeriodePaie } from '@/features/paie/api/periodes'
@@ -28,7 +30,7 @@ import { formatDate, localDate, nomMois } from '@/shared/utils/dates'
 
 // The month's gains, benefits, deductions and net pay, agent by agent (base salary D11 to D13,
 // seniority bonus D9, housing and transport D10, family D12, deductions D14, variable items D6, D7,
-// D24): computed at each display until the closing is submitted, then as it saved them (payroll
+// D24, retroactive adjustments D18): computed at each display until the closing is submitted, then as it saved them (payroll
 // run D21).
 const props = defineProps<{ moisDemande?: string | null }>()
 const auth = useAuthStore()
@@ -116,6 +118,12 @@ const SOURCES: Record<SourceCalcul, { severity: string; texte: string }> = {
   },
 }
 
+const sansPaie = (r: RappelSansPaie) => {
+  const combien = r.problemes.length ? 'à compléter' : `${signe(r.net)} USD`
+  const de = r.mois.length ? `, ${r.mois.map(nomMois).join(', ')}` : ''
+  return `${r.agent_nom} (${r.matricule}), ${combien}${de}`
+}
+
 /** A date and time of the API as a local dd/mm/yyyy. */
 const jour = (iso: string) => formatDate(localDate(new Date(iso)))
 
@@ -137,6 +145,9 @@ const visibles = computed<LigneCalcul[]>(() => {
     return mots.every((mot) => contenu.includes(mot))
   })
 })
+
+/** Those that may be negative. */
+const SIGNES = ['total_rappels', 'retenue_trop_percu']
 
 /** The totals in the order of the payslip; an employer share without a rate has none. */
 const totaux = computed(() => {
@@ -172,8 +183,14 @@ const totaux = computed(() => {
       : []),
     { cle: 'retenue_decision', libelle: 'Retenues sur décision', montant: t.retenue_decision },
     ...ajoutes('retenue'),
+    ...(Number(t.retenue_trop_percu)
+      ? [{ cle: 'retenue_trop_percu', libelle: 'Trop-perçu', montant: t.retenue_trop_percu! }]
+      : []),
     { cle: 'total_retenues', libelle: 'Total des retenues', montant: t.total_retenues },
     { cle: 'net', libelle: 'Net à payer', montant: t.net },
+    ...(Number(t.total_rappels) || c.rappels
+      ? [{ cle: 'total_rappels', libelle: 'dont rappels', montant: t.total_rappels! }]
+      : []),
     ...c.patronales.map((r) => ({ ...r, cle: r.code })),
     ...ajoutes('cotisation_patronale'),
   ]
@@ -278,7 +295,12 @@ const totaux = computed(() => {
           Il corrige aussi des mois passés pour {{ calcul.corrections }} agent{{
             calcul.corrections > 1 ? 's' : ''
           }}
-          : ces corrections ne sont pas encore payées.
+          :
+          {{
+            calcul.rappels === undefined
+              ? 'ces corrections ne sont pas payées avec ce mois.'
+              : 'leur différence est réglée en rappels.'
+          }}
         </template>
         <RouterLink
           v-if="mois && auth.can('agents.view_absences_paie')"
@@ -303,6 +325,22 @@ const totaux = computed(() => {
       </Message>
     </template>
 
+    <p v-if="calcul?.rappels" class="sy-muted note" data-test="calcul-rappels">
+      Les rappels règlent ce que des décisions tardives changent aux mois clôturés, pour
+      {{ calcul.rappels }} agent{{ calcul.rappels > 1 ? 's' : '' }}. Les totaux les comprennent ;
+      «&nbsp;Voir&nbsp;» en donne les mois, les lignes et les causes.
+    </p>
+    <Message
+      v-if="calcul?.rappels_sans_paie?.length"
+      severity="warn"
+      :closable="false"
+      class="source"
+      data-test="calcul-rappels-sans-paie"
+    >
+      Rappels non réglés, l'agent n'étant plus payé ce mois ; ils reviennent au solde de tout compte
+      :
+      {{ calcul.rappels_sans_paie.map(sansPaie).join(' ; ') }}.
+    </Message>
     <Message
       v-if="calcul?.saisies_sans_service.length"
       severity="warn"
@@ -322,7 +360,9 @@ const totaux = computed(() => {
       <div v-for="t in totaux" :key="t.cle">
         <dt class="sy-muted">{{ t.libelle }}</dt>
         <dd class="sy-num" :data-test="`total-${t.cle}`">
-          <template v-if="t.montant !== null">{{ montant(t.montant) }} USD</template>
+          <template v-if="t.montant !== null"
+            >{{ SIGNES.includes(t.cle) ? signe(t.montant) : montant(t.montant) }} USD</template
+          >
           <span v-else class="sy-muted">{{ 'nature' in t ? 'montant' : 'taux' }} à renseigner</span>
         </dd>
       </div>
@@ -478,6 +518,13 @@ const totaux = computed(() => {
           >
             dont <span class="sy-num">{{ montant(data.autres_retenues) }}</span> autres
           </div>
+          <div
+            v-if="Number(data.retenue_trop_percu)"
+            class="sy-muted petit"
+            data-test="calcul-trop-percu"
+          >
+            dont <span class="sy-num">{{ signe(data.retenue_trop_percu) }}</span> trop-perçu
+          </div>
         </template>
       </Column>
       <Column header="Net à payer" class="droite">
@@ -489,7 +536,12 @@ const totaux = computed(() => {
             :title="data.problemes.join('\n')"
             data-test="calcul-a-completer"
           />
-          <strong v-else class="sy-num">{{ montant(data.net) }}</strong>
+          <template v-else>
+            <strong class="sy-num">{{ montant(data.net) }}</strong>
+            <div v-if="Number(data.total_rappels)" class="sy-muted petit" data-test="calcul-rappel">
+              dont <span class="sy-num">{{ signe(data.total_rappels) }}</span> rappels
+            </div>
+          </template>
         </template>
       </Column>
       <Column class="actions-col">

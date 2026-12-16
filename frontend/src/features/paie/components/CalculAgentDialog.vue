@@ -6,16 +6,19 @@ import Message from 'primevue/message'
 import {
   fetchCalculAgent,
   montant,
+  signe,
   type CalculAgent,
   type ElementCalcul,
   type PeriodeCalcul,
+  type Rappel,
 } from '@/features/paie/api/calcul'
 import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import { formatMinutes } from '@/features/agents/api/heuresSup'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, nomMois } from '@/shared/utils/dates'
 
-// How an agent's amounts are reached: the periods, the rates and the absences (base salary D11).
+// How an agent's amounts are reached: the periods, the rates and the absences (base salary D11),
+// and what it settles of the closed months (retroactive adjustments D18).
 const props = defineProps<{
   agent: { id: number; nom: string } | null
   mois: string
@@ -59,13 +62,13 @@ const famille = computed(() => {
 })
 
 /** « + 3 jours », « − 2 h 30 » */
-const signe = (n: number, texte: string) => `${n < 0 ? '−' : '+'} ${texte}`
+const ecart = (n: number, texte: string) => `${n < 0 ? '−' : '+'} ${texte}`
 
 const correction = (c: CalculAgent['corrections'][number]) =>
   [
-    ...c.jours.map((j) => `${signe(j.jours, jours(Math.abs(j.jours)))} (${j.effet.toLowerCase()})`),
+    ...c.jours.map((j) => `${ecart(j.jours, jours(Math.abs(j.jours)))} (${j.effet.toLowerCase()})`),
     ...c.heures.map(
-      (h) => `${signe(h.minutes, formatMinutes(Math.abs(h.minutes)))} (${h.tranche.toLowerCase()})`,
+      (h) => `${ecart(h.minutes, formatMinutes(Math.abs(h.minutes)))} (${h.tranche.toLowerCase()})`,
     ),
   ].join(', ')
 
@@ -87,6 +90,26 @@ function origine(e: ElementCalcul): string {
   return e.motif
 }
 
+/** The adjustments of a nature, all months together, so that the totals can be followed. */
+const rappelsDe = (nature: string) =>
+  (detail.value?.rappels ?? [])
+    .flatMap((r) => r.lignes)
+    .filter((l) => l.nature === nature)
+    .reduce((somme, l) => somme + Number(l.montant), 0)
+
+/** On the net pay; null for the employer's share, which is not in it. */
+function effet(ligne: Rappel['lignes'][number]): number | null {
+  if (ligne.nature === 'cotisation_patronale') return null
+  return Number(ligne.montant) * (ligne.nature === 'retenue' ? -1 : 1)
+}
+
+const reporte = computed(() => {
+  const t = detail.value?.trop_percu
+  if (!t) return ''
+  if (Number(t.reste)) return `il restera ${montant(t.reste)} USD à retenir avec la paie suivante`
+  return 'soldé avec cette paie'
+})
+
 const avantages = computed(() => {
   const d = detail.value!
   return Number(d.logement) + Number(d.transport)
@@ -103,6 +126,7 @@ const gains = computed(() => {
     'allocations',
     d.scolarite ? 'scolarité' : '',
     elements('gain').length ? 'autres gains' : '',
+    rappelsDe('gain') ? 'rappels' : '',
   ]
     .filter(Boolean)
     .join(' + ')
@@ -325,6 +349,10 @@ const calculFamille = (p: PeriodeCalcul) => {
           </span>
           <span class="sy-num">{{ montant(e.montant) }} USD</span>
         </p>
+        <p v-if="rappelsDe('gain')" class="total" data-test="calcul-rappels-gain">
+          <span>Rappels <span class="sy-muted petit">gains de mois clôturés</span></span>
+          <span class="sy-num">{{ signe(rappelsDe('gain')) }} USD</span>
+        </p>
         <p class="total" data-test="calcul-brut">
           <span>
             Total brut
@@ -350,6 +378,10 @@ const calculFamille = (p: PeriodeCalcul) => {
             {{ e.libelle }} <span class="sy-muted petit">{{ origine(e) }}</span>
           </span>
           <span class="sy-num">{{ montant(e.montant) }} USD</span>
+        </p>
+        <p v-if="rappelsDe('avantage_legal')" class="total" data-test="calcul-rappels-avantage">
+          <span>Rappels <span class="sy-muted petit">avantages de mois clôturés</span></span>
+          <span class="sy-num">{{ signe(rappelsDe('avantage_legal')) }} USD</span>
         </p>
       </div>
 
@@ -413,6 +445,20 @@ const calculFamille = (p: PeriodeCalcul) => {
               </td>
               <td class="droite sy-num">{{ montant(e.montant) }}</td>
             </tr>
+            <tr v-if="rappelsDe('retenue')" data-test="calcul-rappels-retenue">
+              <td colspan="3">
+                Rappels
+                <div class="sy-muted petit">retenues de mois clôturés</div>
+              </td>
+              <td class="droite sy-num">{{ signe(rappelsDe('retenue')) }}</td>
+            </tr>
+            <tr v-if="detail.trop_percu" data-test="calcul-trop-percu-detail">
+              <td colspan="3">
+                Trop-perçu
+                <div class="sy-muted petit">{{ reporte }}</div>
+              </td>
+              <td class="droite sy-num">{{ signe(detail.retenue_trop_percu ?? 0) }}</td>
+            </tr>
           </tbody>
         </table>
         <p v-if="reportes" class="sy-muted petit" data-test="calcul-rattrapage-reporte">
@@ -428,8 +474,7 @@ const calculFamille = (p: PeriodeCalcul) => {
             <span class="sy-muted petit"
               >total brut + logement + transport<template v-if="elements('avantage_legal').length">
                 + autres avantages</template
-              >
-              − retenues</span
+              ><template v-if="rappelsDe('avantage_legal')"> + rappels</template> − retenues</span
             >
           </span>
           <strong class="sy-num">{{ montant(detail.net) }} USD</strong>
@@ -469,6 +514,54 @@ const calculFamille = (p: PeriodeCalcul) => {
         </p>
       </section>
 
+      <section
+        v-for="r in detail.rappels"
+        :key="r.mois"
+        class="periode"
+        data-test="calcul-rappel-mois"
+      >
+        <h3>
+          Rappel, {{ nomMois(r.mois) }}
+          <span class="sy-muted">· {{ signe(r.net) }} USD sur le net</span>
+        </h3>
+        <ul class="absences causes">
+          <li v-for="c in r.causes" :key="c.code">
+            {{ c.detail }}
+            <span v-if="c.anomalie" class="sy-muted">(à justifier dans « État de contrôle »)</span>
+          </li>
+        </ul>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Rubrique</th>
+              <th scope="col" class="droite">Sur le net (USD)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="l in r.lignes"
+              :key="`${l.code}-${l.nature}`"
+              data-test="calcul-rappel-ligne"
+            >
+              <td>
+                {{ l.libelle }}
+                <div v-if="l.en_attente" class="sy-muted petit">
+                  retenue quand l'agent aura son numéro CNSS, {{ pourcent(l.taux!) }} de
+                  {{ montant(l.base) }}
+                </div>
+                <div v-else-if="l.taux" class="sy-muted petit">
+                  {{ pourcent(l.taux) }} de {{ montant(l.base) }}
+                </div>
+                <div v-if="effet(l) === null" class="sy-muted petit">
+                  {{ signe(l.montant) }} à la charge de l'ARPTC
+                </div>
+              </td>
+              <td class="droite sy-num">{{ effet(l) === null ? '—' : signe(effet(l)!) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <section v-if="detail.absences.length">
         <h3>Absences qui comptent pour la paie</h3>
         <ul class="absences">
@@ -481,7 +574,11 @@ const calculFamille = (p: PeriodeCalcul) => {
       </section>
 
       <section v-if="detail.corrections.length">
-        <h3>Corrections de mois passés, pas encore payées</h3>
+        <h3>
+          Corrections du relevé pour des mois passés<template v-if="!detail.rappels"
+            >, pas payées avec ce mois</template
+          >
+        </h3>
         <ul class="absences">
           <li v-for="c in detail.corrections" :key="c.mois" data-test="calcul-correction">
             {{ nomMois(c.mois) }} : {{ correction(c) }}
@@ -552,6 +649,10 @@ th {
 .absences {
   margin: 0;
   padding-left: 1.2rem;
+}
+
+.causes {
+  margin-bottom: var(--sy-space-2);
 }
 
 .petit {
