@@ -228,7 +228,9 @@ class Base(Hierarchie):
             if not p.problemes:
                 retenues = p.retenue + sum(c.montant for c in p.retenues)
                 retenues += sum(d.montant for d in p.decisions)
-                self.assertEqual(p.net, p.total_brut + p.logement + p.transport - retenues)
+                retenues += sum(e.montant for e in p.elements if e.rubrique.nature == "retenue")
+                avantages = p.logement + p.transport + p.autres_avantages
+                self.assertEqual(p.net, p.total_brut + avantages - retenues)
                 self.assertGreaterEqual(p.net, 0)
                 self.assertGreaterEqual(p.base_cotisations, 0)
             if p.agent == agent:

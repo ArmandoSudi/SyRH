@@ -210,6 +210,11 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
     def __str__(self):
         return f"{self.code} — {self.libelle}"
 
+    def ouverte_le(self, jour) -> bool:
+        return self.date_ouverture <= jour and (
+            self.date_fermeture is None or jour < self.date_fermeture
+        )
+
     @property
     def genre_bareme(self) -> str:
         """The kind of scale the item takes, or "" when it takes none (pay scales D2)."""

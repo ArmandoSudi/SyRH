@@ -25,6 +25,9 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
 - The interim bonus is the amount of the agent's own grade / 26 × the days of interim; no absence
   reduces it. A deduction decided by a sanction is its rate × the base salary of the days it
   covers, after the contributions (variable items D11 to D18, in carriere.py).
+- The items added by Rémunération follow their mode and their nature (typed items D1 to D25,
+  specs/2026-12-15-typed-items, in elements.py and cotisations.py). When the deductions exceed the
+  pay, the agent is a gap: SyRH does not choose which one to reduce (D23).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -34,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 
 from apps.agents.durees import anciennete_au, avec_anciennete, avec_famille, limite_enfant
 from apps.agents.jours_paie import Compte, ajuster, fin_du_mois
@@ -51,10 +54,25 @@ from apps.referentiels.models import (
 )
 
 from .baremes import Allocations
-from .carriere import Carriere, PartInterim, RetenueDecision, prime_interim, retenues_decision
+from .carriere import (
+    Carriere,
+    PartMensuelle,
+    RetenueDecision,
+    parts_mensuelles,
+    retenues_decision,
+)
 from .cotisations import SANS_RUBRIQUE, Cotisation, Cotisations, arrondi
+from .elements import Element, total, tous_les_grades
 from .heures import HeuresPayees, TarifHeures
-from .models import Bareme, MontantGrade, RoleRubrique, RubriquePaie, VersementScolarite
+from .models import (
+    Bareme,
+    ModeCalcul,
+    MontantGrade,
+    NatureRubrique,
+    RoleRubrique,
+    RubriquePaie,
+    VersementScolarite,
+)
 from .variables import Correction, Variables
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
@@ -64,6 +82,7 @@ SANS_TRANSPORT = (EffetPaie.TRANSPORT_RETENU, EffetPaie.RETENUE_SALAIRE)
 SANS_CLASSEMENT = "Aucun classement au {jour}."
 SANS_MONTANT = "Pas de montant « {rubrique} » pour le grade {grade} au {jour}."
 SANS_ALLOCATIONS = "Pas de montant « {rubrique} » au {jour}."
+SOUS_ZERO = "Les retenues dépassent la paie du mois de {exces} USD : réduisez-en une."
 
 
 @dataclass(frozen=True)
@@ -189,9 +208,16 @@ class Prestation:
     patronales: list[Cotisation] = field(default_factory=list)
     heures: list[HeuresPayees] = field(default_factory=list)  # by band (variables D9)
     taux_horaire: Decimal | None = None  # None without overtime
-    interims: list[PartInterim] = field(default_factory=list)  # (variables D14)
+    interims: list[PartMensuelle] = field(default_factory=list)  # (variables D14)
     decisions: list[RetenueDecision] = field(default_factory=list)  # (variables D17)
     corrections: list[Correction] = field(default_factory=list)  # shown, not paid (variables D6)
+    elements: list[Element] = field(default_factory=list)  # the added items (typed items D1)
+
+    def refuser(self, raison: str) -> None:
+        """A gap found once computed: no amounts are left but the reason."""
+        self.problemes.append(raison)
+        self.periodes, self.retenues, self.patronales, self.elements = [], [], [], []
+        self.heures, self.interims, self.decisions, self.taux_horaire = [], [], [], None
 
     @property
     def jours_absence(self) -> int:
@@ -260,10 +286,26 @@ class Prestation:
             return None
         return sum((d.montant for d in self.decisions), Decimal("0.00"))
 
+    def _elements(self, nature: str) -> Decimal | None:
+        return None if self.problemes else total(self.elements, nature)
+
+    @property
+    def autres_gains(self) -> Decimal | None:
+        return self._elements(NatureRubrique.GAIN)
+
+    @property
+    def autres_avantages(self) -> Decimal | None:
+        return self._elements(NatureRubrique.AVANTAGE_LEGAL)
+
+    @property
+    def autres_retenues(self) -> Decimal | None:
+        """Without the « Taux × base » ones, which are in `retenues`."""
+        return self._elements(NatureRubrique.RETENUE)
+
     @property
     def total_brut(self) -> Decimal | None:
         """The gains before deductions, without transport, a statutory benefit (bonus D7,
-        family D10, variables D22)."""
+        family D10, variables D22, typed items D1)."""
         if self.problemes:
             return None
         return (
@@ -273,6 +315,7 @@ class Prestation:
             + self.heures_sup
             + self.allocations
             + self.prime_scolarite
+            + self.autres_gains
         )
 
     @property
@@ -292,27 +335,37 @@ class Prestation:
     def total_retenues(self) -> Decimal | None:
         if self.problemes:
             return None
-        return self.retenue + sum(c.montant for c in self.retenues) + self.retenue_decision
+        return (
+            self.retenue
+            + sum(c.montant for c in self.retenues)
+            + self.retenue_decision
+            + self.autres_retenues
+        )
 
     @property
     def net(self) -> Decimal | None:
         if self.problemes:
             return None
-        return self.total_brut + self.logement + self.transport - self.total_retenues
+        avantages = self.logement + self.transport + self.autres_avantages
+        return self.total_brut + avantages - self.total_retenues
 
 
 class Montants:
-    """The amounts of the items the engine finds by role, read in one go: per grade, or for the
-    family; the same answer as baremes.valeur_au()."""
+    """The amounts of the items per grade and of those the engine finds by role, read in one go:
+    per grade, or for the family; the same answer as baremes.valeur_au()."""
 
     def __init__(self, roles: Iterable[str], fin: date):
         versions = Bareme.objects.filter(date_effet__lte=fin).order_by("date_effet")
         lignes = Prefetch("montants", MontantGrade.objects.order_by("pk"))
         self._rubriques = list(
-            RubriquePaie.objects.filter(role__in=roles, date_ouverture__lte=fin).prefetch_related(
-                Prefetch("baremes", versions.prefetch_related(lignes))
+            RubriquePaie.objects.filter(
+                Q(role__in=roles) | Q(mode_calcul=ModeCalcul.BAREME_GRADE),
+                date_ouverture__lte=fin,
             )
+            .order_by("ordre", "code")
+            .prefetch_related(Prefetch("baremes", versions.prefetch_related(lignes)))
         )
+        self.par_grade = [r for r in self._rubriques if r.mode_calcul == ModeCalcul.BAREME_GRADE]
         self._valeurs = {
             version.pk: {ligne.grade_id: ligne.montant for ligne in version.montants.all()}
             for rubrique in self._rubriques
@@ -320,22 +373,18 @@ class Montants:
         }
 
     def rubrique(self, role: str, jour: date) -> RubriquePaie | None:
-        return next(
-            (
-                r
-                for r in self._rubriques
-                if r.role == role
-                and r.date_ouverture <= jour
-                and (r.date_fermeture is None or jour < r.date_fermeture)
-            ),
-            None,
-        )
+        return next((r for r in self._rubriques if r.role == role and r.ouverte_le(jour)), None)
 
     def lire(self, role: str, jour: date, grade: Grade) -> tuple[Decimal | None, str]:
         """The amount, or None and the reason (D9)."""
         rubrique = self.rubrique(role, jour)
         if rubrique is None:
             return None, SANS_RUBRIQUE.format(role=RoleRubrique(role).label, jour=fr(jour))
+        return self.montant(rubrique, jour, grade)
+
+    def montant(
+        self, rubrique: RubriquePaie, jour: date, grade: Grade
+    ) -> tuple[Decimal | None, str]:
         version = dernier(list(rubrique.baremes.all()), jour)
         montant = self._valeurs[version.pk].get(grade.pk) if version else None
         if montant is None:
@@ -608,6 +657,14 @@ def calculer(
             ligne.problemes.append(
                 SANS_RUBRIQUE.format(role=RoleRubrique.DECISION.label, jour=fr(sans_item))
             )
+        # A day without a grade is already told by _decouper().
+        grades = [
+            (j, classement.echelon.grade)
+            for j in jours
+            if (classement := dernier(classements.get(agent.pk, []), j))
+        ]
+        elements, manques = tous_les_grades(montants.par_grade, grades, montants, dus, base)
+        ligne.problemes.extend(manques)
         minutes = variables.minutes.get(agent.pk, {})
         ligne.problemes.extend(tarif_heures.problemes(minutes))
         ligne.problemes.extend(cotisations.problemes)
@@ -627,9 +684,15 @@ def calculer(
                 mensuel = ligne.periodes[0].salaire_mensuel
                 ligne.heures = tarif_heures.calculer(minutes, mensuel)
                 ligne.taux_horaire = tarif_heures.taux_horaire(mensuel)
-            ligne.interims = prime_interim(primes, len(jours), dus, base)
+            ligne.interims = parts_mensuelles(primes, len(jours), dus, base)
             salaire = ligne.base_cotisations
-            brut = ligne.total_brut - (ligne.salaire_base - salaire)
+            perdu = ligne.salaire_base - salaire
+            ligne.elements = elements
+            ligne.elements += map(
+                Element.du_taux, cotisations.calculer_gains(salaire, ligne.total_brut - perdu)
+            )
+            brut = ligne.total_brut - perdu
+            ligne.elements += map(Element.du_taux, cotisations.calculer_avantages(salaire, brut))
             ligne.retenues, ligne.patronales = cotisations.calculer(
                 salaire, brut, affilie=bool(ligne.numero_cnss)
             )
@@ -637,5 +700,8 @@ def calculer(
             ligne.decisions = retenues_decision(
                 retenues, ligne.periodes, sans_absence, base, maximum
             )
+            if ligne.net < 0:
+                ligne.refuser(SOUS_ZERO.format(exces=f"{-ligne.net:.2f}".replace(".", ",")))
+            ligne.elements.sort(key=lambda e: (e.rubrique.ordre, e.rubrique.code))
         resultat.append(ligne)
     return resultat
