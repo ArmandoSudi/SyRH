@@ -32,7 +32,8 @@ globalThis.ResizeObserver ??= class {
 }
 
 const mois = (nom: string, etat: PeriodePaie['etat'], libelle: string) =>
-  ({ id: 1, mois: nom, etat, etat_libelle: libelle }) as PeriodePaie
+  ({ id: 1, mois: nom, etat, etat_libelle: libelle, chiffres: null }) as PeriodePaie
+const CHIFFRES = { agents: 2, total_brut: '1.00', total_retenues: '0.00', net: '1.00' }
 const PERIODES = [
   mois('2027-01', 'ouverte', 'Ouverte'),
   mois('2026-12', 'en_cours', 'En cours'),
@@ -99,6 +100,7 @@ const NGOY: LigneCalcul = {
 const CALCUL: Calcul = {
   mois: '2026-12',
   etat: 'en_cours',
+  enregistre: null,
   scolarite: false,
   source: 'valide',
   corrections: 0,
@@ -210,7 +212,7 @@ window.matchMedia ??= (query: string) =>
 /** The narrow no-break spaces of French numbers, as plain ones. */
 const lisible = (texte: string) => texte.replace(/[  ]/g, ' ')
 
-async function mountTable() {
+async function mountTable(moisDemande: string | null = null) {
   const vide = { template: '<div />' }
   const router = createRouter({
     history: createMemoryHistory(),
@@ -220,6 +222,7 @@ async function mountTable() {
     ],
   })
   const wrapper = mount(CalculTable, {
+    props: { moisDemande },
     global: { plugins: [PrimeVue, router], stubs: { teleport: true } },
     attachTo: document.body,
   })
@@ -240,12 +243,38 @@ beforeEach(() => {
 })
 
 describe('CalculTable', () => {
-  it('opens on the month in progress and never offers a closed one', async () => {
+  it('opens on the month in progress, a simulation, and offers the closed ones', async () => {
     const wrapper = await mountTable()
     expect(api.fetchCalcul).toHaveBeenCalledWith('2026-12')
     const options = wrapper.getComponent(Select).props('options') as { value: string }[]
-    expect(options.map((o) => o.value)).toEqual(['2027-01', '2026-12'])
-    expect(texteDe(wrapper, 'calcul-note')).toContain('non enregistré')
+    expect(options.map((o) => o.value)).toEqual(['2027-01', '2026-12', '2026-11'])
+    expect(texteDe(wrapper, 'calcul-nature')).toContain('Simulation du jour, non enregistrée')
+  })
+
+  it('opens on the month asked for, and says when and how its figures were saved', async () => {
+    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([
+      PERIODES[1]!,
+      { ...PERIODES[2]!, chiffres: CHIFFRES },
+    ])
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      enregistre: { le: '2026-11-28T12:00:00Z', statut: 'validee', statut_libelle: 'Validée' },
+    })
+    const wrapper = await mountTable('2026-11')
+    expect(api.fetchCalcul).toHaveBeenCalledExactlyOnceWith('2026-11')
+    const nature = texteDe(wrapper, 'calcul-nature')
+    expect(nature).toContain('Chiffres enregistrés le 28/11/2026')
+    expect(nature).toContain('(validée)')
+    expect(nature).not.toContain('Simulation')
+    expect(lignes(wrapper)).toHaveLength(2)
+  })
+
+  it('says when a closed month has no figures', async () => {
+    const wrapper = await mountTable('2026-11')
+    expect(api.fetchCalcul).not.toHaveBeenCalled()
+    expect(texteDe(wrapper, 'calcul-sans-chiffres')).toContain("il n'en a pas")
+    expect(wrapper.find('[data-test="calcul"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-error"]').exists()).toBe(false)
   })
 
   it('lists the agents, the totals and who is left out', async () => {
@@ -664,7 +693,7 @@ describe('CalculTable', () => {
   })
 
   it('has nothing to show without an open month, and shows a refusal', async () => {
-    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([PERIODES[2]!])
+    vi.mocked(periodesApi.fetchPeriodes).mockResolvedValue([])
     let wrapper = await mountTable()
     expect(wrapper.find('[data-test="calcul-vide"]').exists()).toBe(true)
     expect(api.fetchCalcul).not.toHaveBeenCalled()

@@ -35,6 +35,8 @@ export interface Bareme {
   montant_epouse: string | null
   montants: MontantGrade[]
   tranches: TrancheIPR[]
+  /** Why it is no longer corrected (payroll run D12); "" when it is. */
+  correction_refusee: string
 }
 
 /** What a new or corrected version sends: its date and the values of its kind. */

@@ -1,4 +1,5 @@
 import type { EtatPeriode } from '@/features/paie/api/periodes'
+import type { StatutOperation } from '@/features/validations/api/validations'
 import { request } from '@/shared/utils/http'
 
 /** An agent's month (base salary D11). Amounts are decimal strings in USD, null when
@@ -85,6 +86,9 @@ export interface Calcul {
   /** YYYY-MM. */
   mois: string
   etat: EtatPeriode
+  /** The closing that saved these figures (payroll run D21); null when they are computed at the
+   * call. */
+  enregistre: { le: string; statut: StatutOperation; statut_libelle: string } | null
   /** The year's school bonus is paid with this month. */
   scolarite: boolean
   source: SourceCalcul
@@ -212,7 +216,7 @@ export interface CalculAgent extends LigneCalcul {
 
 const BASE = '/api/paie/calcul/'
 
-/** Every agent's month, computed at the call and stored nowhere. */
+/** Every agent's month: what its closing saved, or else computed at the call. */
 export function fetchCalcul(mois: string): Promise<Calcul> {
   return request<Calcul>(`${BASE}?mois=${mois}`)
 }

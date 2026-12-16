@@ -21,17 +21,18 @@ import {
   type LigneCalcul,
   type SourceCalcul,
 } from '@/features/paie/api/calcul'
-import { fetchPeriodes } from '@/features/paie/api/periodes'
+import { fetchPeriodes, type PeriodePaie } from '@/features/paie/api/periodes'
 import { messagesErreur } from '@/features/validations/components/statuts'
-import { nomMois } from '@/shared/utils/dates'
+import { formatDate, localDate, nomMois } from '@/shared/utils/dates'
 
-// The month's gains, benefits, deductions and net pay, agent by agent, computed at each display
-// (base salary D11 to D13, seniority bonus D9, housing and transport D10, family D12,
-// deductions D14, variable items D6, D7, D24). A closed month is not offered: it has no stored
-// figures.
+// The month's gains, benefits, deductions and net pay, agent by agent (base salary D11 to D13,
+// seniority bonus D9, housing and transport D10, family D12, deductions D14, variable items D6, D7,
+// D24): computed at each display until the closing is submitted, then as it saved them (payroll
+// run D21).
+const props = defineProps<{ moisDemande?: string | null }>()
 const auth = useAuthStore()
 const mois = ref<string | null>(null)
-const choix = ref<{ value: string; label: string }[]>([])
+const periodes = ref<PeriodePaie[]>([])
 const calcul = ref<Calcul | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -40,18 +41,30 @@ const problemesSeuls = ref(false)
 const attentesSeules = ref(false)
 const ouvert = ref<{ id: number; nom: string } | null>(null)
 
+const choix = computed(() =>
+  periodes.value.map((p) => ({
+    value: p.mois,
+    label: `${capitale(nomMois(p.mois))} (${p.etat_libelle.toLowerCase()})`,
+  })),
+)
+/** Closed before the figures were saved (payroll run D5). */
+const sansChiffres = computed(() => {
+  const periode = periodes.value.find((p) => p.mois === mois.value)
+  return periode?.etat === 'cloturee' && periode.chiffres === null
+})
+
 function capitale(nom: string) {
   return nom.charAt(0).toUpperCase() + nom.slice(1)
 }
 
 onMounted(async () => {
   try {
-    const periodes = (await fetchPeriodes()).filter((p) => p.etat !== 'cloturee')
-    choix.value = periodes.map((p) => ({
-      value: p.mois,
-      label: `${capitale(nomMois(p.mois))} (${p.etat_libelle.toLowerCase()})`,
-    }))
-    mois.value = (periodes.find((p) => p.etat === 'en_cours') ?? periodes[0])?.mois ?? null
+    periodes.value = await fetchPeriodes()
+    const choisie =
+      periodes.value.find((p) => p.mois === props.moisDemande) ??
+      periodes.value.find((p) => p.etat === 'en_cours') ??
+      periodes.value[0]
+    mois.value = choisie?.mois ?? null
   } catch (e) {
     error.value = messagesErreur(e).join(' ')
   }
@@ -61,9 +74,10 @@ onMounted(async () => {
 async function load() {
   const demande = mois.value
   if (!demande) return
-  loading.value = true
   error.value = null
   calcul.value = null
+  loading.value = !sansChiffres.value
+  if (sansChiffres.value) return
   try {
     const recu = await fetchCalcul(demande)
     if (mois.value === demande) calcul.value = recu
@@ -100,6 +114,9 @@ const SOURCES: Record<SourceCalcul, { severity: string; texte: string }> = {
       'supplémentaires sont celles du jour.',
   },
 }
+
+/** A date and time of the API as a local dd/mm/yyyy. */
+const jour = (iso: string) => formatDate(localDate(new Date(iso)))
 
 const somme = (...montants: (string | null)[]) =>
   montants.includes(null) ? null : String(montants.reduce((total, m) => total + Number(m), 0))
@@ -159,7 +176,7 @@ const totaux = computed(() => {
   </Message>
 
   <p v-if="!loading && !error && !choix.length" class="sy-muted empty" data-test="calcul-vide">
-    Aucun mois de paie n'est ouvert ou en cours. Le calcul d'un mois clôturé n'est pas affiché.
+    Aucun mois de paie n'est ouvert.
   </p>
 
   <template v-if="choix.length">
@@ -198,11 +215,36 @@ const totaux = computed(() => {
       </label>
     </div>
 
-    <p class="sy-muted note" data-test="calcul-note">
-      Calcul du jour, non enregistré : il suit les dossiers, le relevé du mois et les barèmes. Le
-      total brut réunit le salaire de base, la prime d'ancienneté, les primes d'intérim, les heures
-      supplémentaires, les allocations familiales, la prime de scolarité et les gains ajoutés dans «
-      Rubriques », avant les retenues. Le transport n'est pas payé pendant la maladie et la
+    <p v-if="sansChiffres" class="sy-muted empty" data-test="calcul-sans-chiffres">
+      Ce mois a été clôturé avant l'enregistrement des chiffres : il n'en a pas.
+    </p>
+    <Message
+      v-else-if="calcul?.enregistre"
+      severity="success"
+      icon="pi pi-lock"
+      :closable="false"
+      class="source"
+      data-test="calcul-nature"
+    >
+      <strong>Chiffres enregistrés</strong> le {{ jour(calcul.enregistre.le) }}, à la soumission de
+      la clôture ({{ calcul.enregistre.statut_libelle.toLowerCase() }}). Ils ne suivent plus les
+      dossiers ni les barèmes.
+    </Message>
+    <Message
+      v-else-if="calcul"
+      severity="info"
+      :closable="false"
+      class="source"
+      data-test="calcul-nature"
+    >
+      <strong>Simulation</strong> du jour, non enregistrée : elle suit les dossiers, le relevé du
+      mois et les barèmes. Les chiffres s'enregistrent quand la clôture est soumise.
+    </Message>
+
+    <p v-if="!sansChiffres" class="sy-muted note" data-test="calcul-note">
+      Le total brut réunit le salaire de base, la prime d'ancienneté, les primes d'intérim, les
+      heures supplémentaires, les allocations familiales, la prime de scolarité et les gains ajoutés
+      dans « Rubriques », avant les retenues. Le transport n'est pas payé pendant la maladie et la
       maternité. La CNSS, l'IPR et la cotisation syndicale se calculent sur le salaire de base moins
       les absences injustifiées ; la CNSS est nulle tant que l'agent n'a pas de numéro.
     </p>
@@ -273,6 +315,7 @@ const totaux = computed(() => {
     </dl>
 
     <DataTable
+      v-if="!sansChiffres"
       :value="visibles"
       :loading="loading"
       data-key="agent"
