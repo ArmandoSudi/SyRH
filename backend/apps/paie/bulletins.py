@@ -69,9 +69,7 @@ def chiffres(paie: PaieDuMois) -> dict:
     }
 
 
-def construire(
-    paie: PaieDuMois, cloture: CloturePaie | None = None, auteur=None
-) -> list[tuple[BulletinPaie, list[LigneBulletin]]]:
+def construire(paie: PaieDuMois, auteur=None) -> list[tuple[BulletinPaie, list[LigneBulletin]]]:
     """The payslips of the agents computed, with their lines, none saved: those of the closing, and
     those the control report compares (control report D3)."""
     qui = {"cree_par": auteur, "modifie_par": auteur}
@@ -89,7 +87,7 @@ def construire(
     for p in payes:
         affectation = dernier(affectations.get(p.agent.pk, []), p.dernier_jour)
         bulletin = BulletinPaie(
-            cloture=cloture, detail=reponse_agent(paie, p), **qui,
+            detail=reponse_agent(paie, p), **qui,
             **identite(p, affectation), **totaux(p),
         )  # fmt: skip
         lignes = lignes_du_bulletin(p, paie.mois, roles)
@@ -99,8 +97,12 @@ def construire(
     return resultat
 
 
-def enregistrer(construits: list[tuple[BulletinPaie, list[LigneBulletin]]]) -> None:
-    """Call it in the transaction of the submission, with the payslips of its closing."""
+def enregistrer(
+    cloture: CloturePaie, construits: list[tuple[BulletinPaie, list[LigneBulletin]]]
+) -> None:
+    """Call it in the transaction of the submission, right after the closing is created."""
+    for bulletin, _ in construits:
+        bulletin.cloture = cloture
     BulletinPaie.objects.bulk_create([b for b, _ in construits], batch_size=LOT)
     lignes = []
     for bulletin, siennes in construits:

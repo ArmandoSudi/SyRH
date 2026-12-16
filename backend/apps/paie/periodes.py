@@ -13,10 +13,11 @@ from django.utils import timezone
 
 from apps.agents.jours_paie import mois_suivant
 from apps.agents.releves import du_mois
+from apps.referentiels.models import ParametreManquant
 from apps.validations import services
 from apps.validations.models import EN_COURS, Operation, StatutOperation, TypeOperation
 
-from . import bulletins
+from . import bulletins, controle
 from .models import (
     PERIODE_CLOTUREE,
     PERIODE_EXISTE,
@@ -46,6 +47,10 @@ SCOLARITE_ABSENTE = "La prime de scolarité n'est pas versée avec ce mois."
 SANS_CHIFFRES = (
     "Cette clôture a été soumise avant l'enregistrement des chiffres de la paie : rejetez-la, puis "
     "soumettez-la à nouveau."
+)
+A_JUSTIFIER = (
+    "{nombre} à corriger ou à justifier avant la clôture : {agents}. Voyez « Paie › État de "
+    "contrôle »."
 )
 REJETEE = "Cette demande rejetée est conservée : soumettez la clôture depuis « Paie › Périodes »."
 
@@ -162,6 +167,27 @@ def retirer_scolarite(periode: PeriodePaie, auteur) -> PeriodePaie:
     return periode
 
 
+def controler(periode: PeriodePaie, paie, construits) -> dict | None:
+    """The control report to save, or why the month cannot be closed (control report D14)."""
+    try:
+        rapport = controle.avant_cloture(periode, paie, construits)
+    except ParametreManquant as error:
+        raise ValidationError(str(error)) from error
+    if rapport is None:
+        return None
+    if restants := controle.a_justifier(rapport):
+        matricules = list(dict.fromkeys(ligne["matricule"] for ligne, _ in restants))
+        pluriel = "s" if len(restants) > 1 else ""
+        raise ValidationError(
+            A_JUSTIFIER.format(
+                nombre=f"{len(restants)} écart{pluriel} sans cause enregistrée",
+                agents=", ".join(matricules[: bulletins.CITES])
+                + ("…" if len(matricules) > bulletins.CITES else ""),
+            )
+        )
+    return rapport
+
+
 @transaction.atomic
 def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
     """Save the month's figures (payroll run D1) and send its closing to the author's superior
@@ -170,6 +196,8 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
     if motif := sans_releve(periode):
         raise ValidationError(motif)
     paie = bulletins.calculer(periode.mois)
+    construits = bulletins.construire(paie, auteur)
+    rapport = controler(periode, paie, construits)
     rejetee = periode.cloture
     if rejetee is not None:
         rejetee.remplace = True
@@ -180,9 +208,9 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
         type_operation=TypeOperation.CLOTURE_PAIE, auteur=auteur, **qui
     )
     cloture = CloturePaie.objects.create(
-        periode=periode, operation=operation, **qui, **bulletins.chiffres(paie)
+        periode=periode, operation=operation, controle=rapport, **qui, **bulletins.chiffres(paie)
     )
-    bulletins.enregistrer(bulletins.construire(paie, cloture, auteur))
+    bulletins.enregistrer(cloture, construits)
     cloture.operation = services.soumettre(operation, auteur)
     return cloture
 

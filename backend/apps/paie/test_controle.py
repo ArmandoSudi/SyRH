@@ -1,23 +1,30 @@
 """The control report (specs/2026-12-16-control-report). The expected amounts of CasTests are the
 hand-worked ones of validation.md, written as they are there and never computed here."""
 
+import io
 from datetime import date
 from decimal import Decimal
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from openpyxl import load_workbook
 
-from apps.agents.models import Classement, Contrat, Enfant
+from apps.accounts.roles import GROUPS
+from apps.agents.models import Affectation, Classement, Contrat, Enfant
+from apps.audit.models import EntreeAudit
 from apps.referentiels.models import Cle, MajorationHeures, Parametre, TypeSanction
 from apps.validations.models import StatutOperation as S
 from apps.validations.models import TypeOperation as T
 
-from . import controle, periodes, saisies
+from . import controle, justifications, periodes, saisies
 from . import test_prestation as cas
 from .baremes import enregistrer
+from .models import Bareme, JustificationEcart, MontantGrade
 from .reponses import PaieDuMois
 from .test_bulletins import BulletinsBase
+from .test_periodes import message
 from .test_prestation import D2015, DEC, NOV
+from .testing import rangees
 
 JAN = date(2027, 1, 1)
 PRIMO, NOV_30 = date(2026, 12, 1), date(2026, 11, 30)
@@ -385,3 +392,282 @@ class MelangeTests(ControleBase):
             agent = self.famille(self.engager(debut=PRIMO))
         self.assertTrue(Enfant.objects.filter(agent=agent).exists())
         self.assertEqual(compter(), peu)
+
+
+class ClotureBase(ControleBase):
+    """December has an anomaly: an agent whose grade was corrected by hand."""
+
+    URL = "/api/paie/controle/"
+    MOTIF = "Grade saisi par erreur à l'engagement, décision DRH 12/2026."
+
+    def anomalie(self):
+        agent = self.engager()
+        self.ouvrir_decembre()
+        self.corriger(agent, self.eb)
+        return agent
+
+    def corriger(self, agent, ech):
+        classement = Classement.objects.get(agent=agent)
+        classement.echelon = ech
+        classement.save()
+
+    def lire(self, user=None, code=200, **filtres) -> dict:
+        reponse = self.api(user or self.agent_rem).get(self.URL, {"mois": "2026-12", **filtres})
+        self.assertEqual(reponse.status_code, code, reponse.content)
+        return reponse.json()
+
+    def justifier(self, agent, motif=MOTIF, user=None, code=200, cause="grade", mois="2026-12"):
+        reponse = self.api(user or self.agent_rem).post(
+            f"{self.URL}justifications/",
+            {"mois": mois, "agent": agent.pk, "cause": cause, "motif": motif},
+        )
+        self.assertEqual(reponse.status_code, code, reponse.content)
+        return reponse.json()
+
+    def retirer(self, pk, user=None):
+        return self.api(user or self.agent_rem).delete(f"{self.URL}justifications/{pk}/")
+
+
+class ClotureTests(ClotureBase):
+    """B4 to B9."""
+
+    def test_the_first_month_closes_without_a_report(self):
+        self.engager()
+        corps = self.lire(mois="2026-11")
+        self.assertEqual((corps["rapport"], corps["references"]), (None, []))
+        self.assertIsNone(self.soumettre().controle)
+
+    def test_an_anomaly_stops_the_closing_until_it_is_justified(self):
+        agent = self.anomalie()
+        refus = message(self.soumettre)
+        self.assertEqual(
+            refus,
+            f"1 écart sans cause enregistrée à corriger ou à justifier avant la clôture : "
+            f"{agent.matricule}. Voyez « Paie › État de contrôle ».",
+        )
+        self.assertEqual(self.periode.clotures.count(), 0)
+        avant = self.lire()
+        self.assertEqual((avant["rapport"]["anomalies"], avant["rapport"]["a_justifier"]), (1, 1))
+        self.assertTrue(avant["modifiable"])
+        ecrite = self.justifier(agent)
+        self.assertEqual((ecrite["motif"], ecrite["valable"]), (self.MOTIF, True))
+        avant = self.lire()["rapport"]
+        self.assertEqual((avant["anomalies"], avant["a_justifier"]), (1, 0))
+        cloture = self.soumettre()
+        apres = self.lire()
+        self.assertEqual(apres["rapport"], avant)  # B3
+        self.assertEqual((apres["enregistre"], apres["modifiable"]), (True, False))
+        (cause,) = self.de(agent, cloture.controle)["causes"]
+        self.assertEqual(cause["justification"]["motif"], self.MOTIF)
+
+    def test_correcting_the_file_is_enough(self):
+        agent = self.anomalie()
+        self.corriger(agent, self.ea)
+        self.soumettre()
+
+    def test_the_saved_report_never_changes(self):
+        """B8."""
+        agent = self.anomalie()
+        self.justifier(agent)
+        self.soumettre()
+        fige = self.lire()["rapport"]
+        self.corriger(agent, self.ea)
+        self.engager(debut=PRIMO)
+        self.assertEqual(self.lire()["rapport"], fige)
+
+    def test_a_justification_holds_for_what_it_describes(self):
+        """B6."""
+        agent = self.anomalie()
+        self.justifier(agent)
+        autre = grade_c(self)
+        self.corriger(agent, autre)
+        (cause,) = self.de(agent, self.lire()["rapport"])["causes"]
+        self.assertEqual(cause["justification"]["valable"], False)
+        self.assertIn("1 écart", message(self.soumettre))
+        self.justifier(agent, "Nouvelle correction du grade, même décision.")
+        self.assertEqual(JustificationEcart.objects.count(), 1)
+        self.soumettre()
+
+    def test_what_is_refused(self):
+        """B6."""
+        agent, sans = self.anomalie(), self.engager(debut=PRIMO)
+        self.assertIn("10 caractères", str(self.justifier(agent, "  Erreur  ", code=400)["motif"]))
+        self.assertIn("500", str(self.justifier(agent, "x" * 501, code=400)["motif"]))
+        for qui, cause in ((sans, "entree"), (agent, "jours")):
+            refus = self.justifier(qui, code=400, cause=cause)
+            self.assertIn(justifications.PAS_D_ANOMALIE, str(refus))
+        self.justifier(agent, mois="2027-03", code=404)
+        pk = self.justifier(agent)["id"]
+        self.soumettre()
+        self.assertIn(periodes.EN_CIRCUIT, str(self.justifier(agent, code=400)))
+        reponse = self.retirer(pk)
+        self.assertEqual(reponse.status_code, 400)
+        self.assertIn(periodes.EN_CIRCUIT, str(reponse.json()))
+
+    def test_withdrawn_it_stops_the_closing_again(self):
+        agent = self.anomalie()
+        pk = self.justifier(agent)["id"]
+        self.assertEqual(self.retirer(pk).status_code, 204)
+        self.assertEqual(self.retirer(pk).status_code, 404)
+        self.assertIn("1 écart", message(self.soumettre))
+
+    def test_after_a_rejection(self):
+        """B7."""
+        agent = self.anomalie()
+        self.justifier(agent)
+        self.rejeter(self.soumettre())
+        corps = self.lire()
+        self.assertEqual((corps["enregistre"], corps["modifiable"]), (False, True))
+        self.assertEqual(corps["rapport"]["a_justifier"], 0)
+        self.assertEqual(corps["rapport"]["anomalies"], 1)
+        self.approuver(self.soumettre())
+
+    def test_any_two_months(self):
+        """B9."""
+        agent = self.anomalie()
+        self.justifier(agent)
+        self.approuver(self.soumettre())
+        self.periode = self.demarrer(JAN)
+        corps = self.lire(mois="2027-01")
+        self.assertEqual(corps["references"], ["2026-12", "2026-11"])
+        self.assertIsNone(self.de(agent, corps["rapport"]))
+        corps = self.lire(mois="2027-01", reference="2026-11")
+        self.assertEqual((corps["habituelle"], corps["modifiable"]), (False, False))
+        (cause,) = self.de(agent, corps["rapport"])["causes"]
+        self.assertEqual((cause["anomalie"], cause["justification"]), (True, None))
+        self.soumettre()  # these anomalies stop nothing
+        for reference in ("2026-12", "2027-01", "2026-10"):
+            corps = self.lire(mois="2026-12", reference=reference, code=400)
+            self.assertIn(controle.REFERENCE_REFUSEE, str(corps))
+
+    def test_a_closing_from_before_the_report(self):
+        """D15: computed when it is read."""
+        agent = self.anomalie()
+        self.justifier(agent)
+        cloture = self.soumettre()
+        fige = self.lire()["rapport"]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE paie_cloturepaie SET controle = NULL WHERE id = %s", [cloture.pk]
+            )
+        corps = self.lire()
+        self.assertFalse(corps["enregistre"])
+        self.assertEqual(corps["rapport"], fige)
+
+    def test_the_audit(self):
+        """P4."""
+        agent = self.anomalie()
+        pk = self.justifier(agent)["id"]
+        self.justifier(agent, "Une autre explication du même écart.")
+        self.retirer(pk)
+        entrees = EntreeAudit.objects.filter(module="paie", objet_id=pk).order_by("pk")
+        entrees = entrees.filter(table__model="justificationecart")
+        self.assertEqual([e.action for e in entrees], ["creation", "modification", "suppression"])
+        self.assertEqual({e.auteur for e in entrees}, {self.agent_rem})
+
+
+class FiltresTests(ClotureBase):
+    """B11."""
+
+    def preparer(self):
+        self.change, self.monte = self.engager(), self.engager()
+        self.ouvrir_decembre()
+        self.corriger(self.change, self.eb)
+        Affectation.objects.create(
+            agent=self.monte, unite=self.bcar, fonction=self.f_atb, date_effet=PRIMO
+        )
+        self.absent(self.monte, date(2026, 12, 8))
+        self.entre = self.engager(debut=PRIMO)
+
+    def noms(self, **filtres):
+        return {li["agent"] for li in self.lire(**filtres)["rapport"]["agents"]}
+
+    def test_the_filters(self):
+        self.preparer()
+        tous = {self.change.pk, self.monte.pk, self.entre.pk}
+        self.assertEqual(self.noms(), tous)
+        self.assertEqual(self.noms(cause="anomalies"), {self.change.pk})
+        self.assertEqual(self.noms(cause="absence"), {self.monte.pk})
+        self.assertEqual(self.noms(cause="entree"), {self.entre.pk})
+        self.assertEqual(self.noms(minimum="158.20"), {self.change.pk, self.entre.pk})
+        self.assertEqual(self.noms(minimum="158.21"), {self.entre.pk})
+        self.assertEqual(self.noms(unite=self.bcar.pk), {self.monte.pk})
+        self.assertEqual(self.noms(unite=self.drh.pk), {self.monte.pk})  # with the units under it
+        self.assertEqual(self.noms(unite=self.srem.pk), set())
+        corps = self.lire(cause="absence")["rapport"]
+        self.assertEqual((corps["nombre"], corps["anomalies"]), (3, 1))
+        for faux in ({"cause": "x"}, {"minimum": "-1"}, {"unite": 0}, {"reference": "2026-13"}):
+            self.lire(code=400, **faux)
+
+    def fichier(self, format_, user=None, **filtres):
+        return self.api(user or self.agent_rem).get(
+            f"{self.URL}{format_}/", {"mois": "2026-12", **filtres}
+        )
+
+    def test_the_pdf(self):
+        self.preparer()
+        self.justifier(self.change, "<b>Erreur</b> de saisie & correction")
+        reponse = self.fichier("pdf")
+        self.assertEqual(reponse["Content-Type"], "application/pdf")
+        self.assertIn("etat-de-controle-2026-12.pdf", reponse["Content-Disposition"])
+        texte = " ".join(rangees(reponse.content))
+        for attendu in ("décembre 2026 comparé à novembre 2026", "PROVISOIRE", "+158,20",
+                        self.change.matricule, "Changement de grade", "Page 1"):  # fmt: skip
+            self.assertIn(attendu, texte)
+        self.assertIn("<b>Erreur</b>", texte.replace(" <", "<").replace("< ", "<"))
+        texte = " ".join(rangees(self.fichier("pdf", cause="absence").content))
+        self.assertNotIn(self.change.matricule, texte)
+        self.assertIn("cause : Absence injustifiée", texte)
+        self.assertEqual(self.fichier("csv").status_code, 404)
+        self.assertEqual(self.fichier("pdf", mois="2026-11").status_code, 404)
+
+    def test_the_excel_file(self):
+        self.preparer()
+        self.justifier(self.change, "=1+1 Erreur de saisie")
+        wb = load_workbook(io.BytesIO(self.fichier("excel", cause="anomalies").content))
+        self.assertEqual(wb.sheetnames, ["Totaux", "Agents", "Rubriques"])
+        rangs = list(wb["Agents"].iter_rows(min_row=3, values_only=True))
+        self.assertEqual([r[0] for r in rangs], [self.change.matricule])
+        self.assertEqual(round(rangs[0][6], 2), 158.2)
+        self.assertIn("=1+1 Erreur", rangs[0][9])
+        self.assertEqual(wb["Rubriques"].max_row, 2 + 6)
+        self.assertIn(
+            ("cause", "anomalies seulement"), [("cause", c.value) for c in wb["Totaux"]["A"]]
+        )
+        for feuille in wb:
+            for row in feuille.iter_rows():
+                self.assertFalse([c for c in row if c.data_type == "f"])
+
+
+class AccesTests(ClotureBase):
+    """P1 to P3."""
+
+    def test_who_reads_and_who_justifies(self):
+        agent = self.anomalie()
+        lisent = {"Rémunération", "Chef de service — Rémunération", "Direction RH"}
+        for groupe in GROUPS:
+            user = self.compte(groupe)
+            attendu = 200 if groupe in lisent else 403
+            for chemin in ("", "pdf/", "excel/"):
+                reponse = self.api(user).get(f"{self.URL}{chemin}?mois=2026-12")
+                self.assertEqual(reponse.status_code, attendu, (groupe, chemin))
+            ecrit = groupe in lisent - {"Direction RH"}
+            reponse = self.api(user).post(
+                f"{self.URL}justifications/",
+                {"mois": "2026-12", "agent": agent.pk, "cause": "grade", "motif": self.MOTIF},
+            )
+            self.assertEqual(reponse.status_code, 200 if ecrit else 403, groupe)
+            pk = JustificationEcart.objects.get().pk if JustificationEcart.objects.exists() else 1
+            self.assertEqual(self.retirer(pk, user).status_code, 204 if ecrit else 403, groupe)
+        self.assertEqual(self.api().get(f"{self.URL}?mois=2026-12").status_code, 401)
+        self.assertEqual(self.api().get(f"{self.URL}pdf/?mois=2026-12").status_code, 401)
+
+
+def grade_c(test):
+    """A third grade, with its scales from now on."""
+    c = cas.grade("GC", test.a.categorie, 3)
+    ech = cas.echelon(c, 1)
+    for code, montant in (("SAL-BASE", "1200"), ("TRA", "100"), ("ANC", "12"), ("LOG", "300")):
+        version = Bareme.objects.get(rubrique__code=code, date_effet=D2015)
+        MontantGrade.objects.create(bareme=version, grade=c, montant=montant)
+    return ech

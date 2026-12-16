@@ -1,26 +1,33 @@
 """The control report of a month: each agent's pay against another month's, with the entries, the
 exits and the totals (control report D1 to D5, D9 to D11, specs/2026-12-16-control-report).
 
-comparer() returns plain values, ready for the API, the files and the closing that keeps them."""
+comparer() returns plain values, ready for the API, the files and the closing that keeps them.
+lire() gives the report of a month, saved or computed, with its justifications."""
 
 import json
 from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.agents.releves import du_mois
+from apps.validations.serializers import nom_agent, nom_utilisateur
 
 from . import bulletins
 from .ecarts import MODIFIE, TARDIF, Comparaison, Constat, Etat, Fiche
 from .evenements import Evenements
-from .models import CauseEcart, CloturePaie, PeriodePaie
+from .models import CauseEcart, CloturePaie, EtatPeriode, JustificationEcart, PeriodePaie
 from .reponses import PaieDuMois, reponse_agent
 from .tarifs import Mois, Tarifs
 
 C = CauseEcart
 VARIATION, ENTREE, SORTIE = "variation", "entree", "sortie"
 TOTAUX = ("total_brut", "avantages", "total_retenues", "net")
+MOIS_CLOTURE = "Ce mois a été clôturé avant l'enregistrement des chiffres : il n'en a pas."
+REFERENCE_REFUSEE = "Choisissez un mois antérieur dont les chiffres sont enregistrés."
 SANS_EVENEMENT = "Aucun événement enregistré entre les deux mois"
 
 
@@ -34,6 +41,86 @@ def reference(periode: PeriodePaie) -> CloturePaie | None:
     )
     cloture = avant.cloture if avant else None
     return cloture if cloture is not None and cloture.fait_foi else None
+
+
+def references(periode: PeriodePaie) -> list[CloturePaie]:
+    """The closings with figures a month can be compared with, the latest first (D2)."""
+    avant = (
+        PeriodePaie.objects.prefetch_related("clotures__operation")
+        .filter(mois__lt=periode.mois)
+        .order_by("-mois")
+    )
+    return [p.cloture for p in avant if p.cloture is not None and p.cloture.fait_foi]
+
+
+@dataclass(frozen=True)
+class Lecture:
+    """A report as it is shown. `rapport` is None when the month has nothing to be compared with."""
+
+    rapport: dict | None
+    habituelle: bool = True  # against the month just before: the one that counts (D2)
+    enregistre: bool = False  # as submitted (D15)
+
+
+def lire(
+    periode: PeriodePaie, mois: date | None = None, agents: Iterable[int] | None = None
+) -> Lecture:
+    """The report of a month against `mois`, else the month just before. A ValidationError when the
+    reference cannot be, or when the month was closed without figures."""
+    habituelle = reference(periode)
+    avant = habituelle
+    if mois is not None and (habituelle is None or habituelle.periode.mois != mois):
+        avant = next((c for c in references(periode) if c.periode.mois == mois), None)
+        if avant is None:
+            raise ValidationError({"reference": [REFERENCE_REFUSEE]})
+    if avant is None:
+        return Lecture(None)
+    principal = avant == habituelle
+    apres = periode.cloture
+    if apres is not None and apres.fait_foi:
+        if principal and apres.controle is not None and agents is None:
+            return Lecture(apres.controle, enregistre=True)
+        rapport = de_la_cloture(avant, apres, agents)
+    elif periode.etat == EtatPeriode.CLOTUREE:
+        raise ValidationError({"mois": [MOIS_CLOTURE]})
+    else:
+        rapport = du_mois_calcule(avant, PaieDuMois.calculer(periode.mois, agents), agents)
+    if principal:
+        joindre(rapport, periode)
+    return Lecture(rapport, habituelle=principal)
+
+
+def reponse_justification(justification: JustificationEcart, detail: str) -> dict:
+    """`valable` is False once the anomaly reads otherwise (D13)."""
+    return {
+        "id": justification.pk,
+        "motif": justification.motif,
+        "auteur": nom_utilisateur(justification.modifie_par),
+        "le": justification.date_modification.isoformat(),
+        "valable": justification.constat == detail,
+    }
+
+
+def joindre(rapport: dict, periode: PeriodePaie) -> None:
+    """Put the month's justifications beside their anomalies."""
+    ecrites = {
+        (j.agent_id, j.cause): j
+        for j in JustificationEcart.objects.filter(periode=periode).select_related(
+            "modifie_par__agent"
+        )
+    }
+    for ligne, cause in anomalies(rapport):
+        if trouvee := ecrites.get((ligne["agent"], cause["code"])):
+            cause["justification"] = reponse_justification(trouvee, cause["detail"])
+
+
+def a_justifier(rapport: dict) -> list[tuple[dict, dict]]:
+    """The anomalies that stop the closing (D14)."""
+    return [
+        (ligne, cause)
+        for ligne, cause in anomalies(rapport)
+        if not (cause["justification"] and cause["justification"]["valable"])
+    ]
 
 
 def _simple(detail: dict) -> dict:
@@ -54,11 +141,24 @@ def fiches_calculees(construits: Iterable[tuple]) -> list[Fiche]:
 
 
 def du_mois_calcule(
-    avant: CloturePaie, paie: PaieDuMois, agents: Iterable[int] | None = None
+    avant: CloturePaie,
+    paie: PaieDuMois,
+    agents: Iterable[int] | None = None,
+    construits: Iterable[tuple] | None = None,
 ) -> dict:
     """The report of a month in progress."""
-    fiches = fiches_calculees(bulletins.construire(paie))
+    fiches = fiches_calculees(construits or bulletins.construire(paie))
     return comparer(avant, Mois(paie.mois), fiches, _incomplets(paie), agents)
+
+
+def avant_cloture(periode: PeriodePaie, paie: PaieDuMois, construits) -> dict | None:
+    """The report the closing saves, or None without a reference (D1, D15)."""
+    avant = reference(periode)
+    if avant is None:
+        return None
+    rapport = du_mois_calcule(avant, paie, construits=construits)
+    joindre(rapport, periode)
+    return rapport
 
 
 def de_la_cloture(
@@ -72,7 +172,7 @@ def de_la_cloture(
 def _incomplets(paie: PaieDuMois) -> list[dict]:
     return [
         {"agent": p.agent.pk, "matricule": p.agent.matricule,
-         "agent_nom": bulletins.nom_agent(p.agent), "problemes": p.problemes}
+         "agent_nom": nom_agent(p.agent), "problemes": p.problemes}
         for p in paie.incompletes
     ]  # fmt: skip
 
