@@ -462,18 +462,13 @@ class CoordonneesAdmin(BaseModelAdmin, admin.ModelAdmin):
 
 @admin.register(CompteBancaire)
 class CompteBancaireAdmin(BaseModelAdmin, admin.ModelAdmin):
-    """Bank accounts on their own page, for Rémunération (bank account D17).
+    """Bank accounts, to read only: they are entered in « Paie › Comptes bancaires », through the
+    circuit (bank account D17, bank transfer D6)."""
 
-    Rémunération cannot change agents, so the accounts are not an inline of the
-    agent page. The agent is picked by autocomplete and fixed once saved (D4);
-    an account is never deleted (D14).
-    """
-
-    list_display = ["matricule", "agent", "banque", "numero", "date_effet"]
+    list_display = ["matricule", "agent", "banque", "numero", "date_effet", "statut"]
     list_filter = ["banque"]
-    list_select_related = ["agent", "banque"]
+    list_select_related = ["agent", "banque", "operation"]
     search_fields = ["agent__matricule", "agent__nom", "agent__postnom", "agent__prenom", "numero"]
-    autocomplete_fields = ["agent"]
     fields = ["agent", "banque", "numero", "date_effet"]
     ordering = ["agent__matricule", "date_effet"]
 
@@ -481,9 +476,17 @@ class CompteBancaireAdmin(BaseModelAdmin, admin.ModelAdmin):
     def matricule(self, obj):
         return obj.agent.matricule
 
-    def get_readonly_fields(self, request, obj=None):
-        fields = list(super().get_readonly_fields(request, obj))
-        return ["agent", *fields] if obj is not None else fields
+    @admin.display(description="statut")
+    def statut(self, obj):
+        if obj.retire:
+            return "Retiré"
+        return obj.operation.get_statut_display() if obj.operation_id else "Validée"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

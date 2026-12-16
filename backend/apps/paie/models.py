@@ -5,6 +5,7 @@ to 6.10 compute the items."""
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
@@ -926,3 +927,113 @@ class EnTeteBulletin(BaseModel):
 
     def __str__(self):
         return f"En-tête du bulletin au {self.date_effet:%d/%m/%Y}"
+
+
+ORDRE_FIGE = "Un ordre de virement ne change plus et n'est jamais supprimé."
+DEJA_PAYE = "Un agent n'est payé qu'une fois par mois."
+CHAMPS_RETOUR = {"retour_motif", "retour_le", "retour_par"}
+
+
+class OrdreVirement(BaseModel):
+    """What the banks are asked to pay for a closed month (bank transfer D14,
+    specs/2026-12-16-bank-transfer). Made through apps.paie.virements only, then frozen."""
+
+    module = "paie"
+
+    cloture = models.ForeignKey(
+        CloturePaie, verbose_name="clôture", on_delete=models.PROTECT, related_name="ordres"
+    )
+    numero = models.PositiveSmallIntegerField("numéro")
+    jour = models.DateField("jour de l'ordre")
+    agents = models.PositiveIntegerField("agents")
+    montant = models.DecimalField("montant (USD)", **MONTANT)
+
+    class Meta:
+        verbose_name = "ordre de virement"
+        verbose_name_plural = "ordres de virement"
+        ordering = ["numero"]
+        default_permissions = ("view",)
+        permissions = [
+            ("creer_virement", "Créer un ordre de virement"),
+            ("signaler_retour", "Signaler un virement retourné par la banque"),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=["cloture", "numero"], name="ordrevirement_unique"),
+        ]
+
+    def __str__(self):
+        return f"Ordre de virement n° {self.numero}, paie {self.cloture.periode.mois:%m/%Y}"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(ORDRE_FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(ORDRE_FIGE)
+
+
+class LigneVirement(BaseModel):
+    """One agent of an order, with the account and the name as they were (D14). Written in bulk
+    with the order that audits it; only the return of the transfer changes it later (D17)."""
+
+    module = "paie"
+
+    ordre = models.ForeignKey(
+        OrdreVirement, verbose_name="ordre", on_delete=models.PROTECT, related_name="lignes"
+    )
+    bulletin = models.ForeignKey(
+        BulletinPaie, verbose_name="bulletin", on_delete=models.PROTECT, related_name="virements"
+    )
+    matricule = models.CharField("matricule", max_length=20)
+    nom = models.CharField("nom", max_length=310)
+    compte = models.ForeignKey(
+        "agents.CompteBancaire",
+        verbose_name="compte bancaire",
+        on_delete=models.PROTECT,
+        related_name="virements",
+    )
+    banque = models.ForeignKey(
+        "referentiels.Banque", verbose_name="banque", on_delete=models.PROTECT, related_name="+"
+    )
+    banque_code = models.CharField("code de la banque", max_length=20)
+    banque_nom = models.CharField("nom de la banque", max_length=150)
+    numero_compte = models.CharField("numéro de compte", max_length=40)
+    montant = models.DecimalField("montant (USD)", **MONTANT)
+    retour_motif = models.TextField("motif du retour", blank=True)
+    retour_le = models.DateTimeField("retourné le", null=True, editable=False)
+    retour_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name="retour signalé par",
+        on_delete=models.PROTECT,
+        null=True,
+        editable=False,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "ligne de virement"
+        verbose_name_plural = "lignes de virement"
+        ordering = ["pk"]
+        default_permissions = ()
+        constraints = [
+            # An agent is paid once per month (D15).
+            models.UniqueConstraint(
+                fields=["bulletin"],
+                condition=Q(retour_le=None),
+                name="lignevirement_payee_une_fois",
+                violation_error_message=DEJA_PAYE,
+            ),
+            models.CheckConstraint(condition=Q(montant__gt=0), name="lignevirement_montant"),
+        ]
+
+    def __str__(self):
+        return f"{self.matricule} — {self.ordre}"
+
+    def save(self, **kwargs):
+        if self._state.adding or set(kwargs.get("update_fields") or ()) != CHAMPS_RETOUR:
+            raise PermissionError(ORDRE_FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(ORDRE_FIGE)

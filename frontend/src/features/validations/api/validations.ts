@@ -5,6 +5,18 @@ export type StatutOperation = 'brouillon' | 'soumise' | 'a_approuver' | 'validee
 
 export type Boite = 'a_valider' | 'mes_saisies' | 'suivi'
 
+interface CompteBancaire {
+  banque_code: string
+  banque_nom: string
+  numero: string
+  date_effet: string
+}
+
+/** A bank account entered, with the one it replaces (bank transfer D7). */
+export interface CompteOperation extends CompteBancaire {
+  remplace: CompteBancaire | null
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -17,6 +29,8 @@ export interface Operation {
   mois: string | null
   stagiaire: { id: number; nom: string } | null
   journalier: { id: number; nom: string } | null
+  /** Null for the other kinds, and for who does not open Paie. */
+  compte?: CompteOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

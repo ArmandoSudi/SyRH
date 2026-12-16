@@ -1,6 +1,7 @@
 import type { Retraite } from '@/features/agents/api/retraites'
 import type { Interim } from '@/features/agents/api/interims'
 import type { OperationEvenement } from '@/features/agents/api/evenements'
+import type { StatutOperation } from '@/features/validations/api/validations'
 import { request } from '@/shared/utils/http'
 
 export type StatutAgent =
@@ -303,6 +304,8 @@ export interface CompteBancaire {
   banque_nom: string
   numero: string
   date_effet: string
+  statut: StatutOperation
+  statut_libelle: string
 }
 
 /** The agent's bank accounts and the one pay goes to today; pay profiles only (D8). */

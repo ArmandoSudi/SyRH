@@ -130,7 +130,11 @@ class AgentViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         if self.action == "comptes_bancaires":
-            comptes = CompteBancaire.objects.select_related("banque").order_by("date_effet")
+            comptes = (
+                CompteBancaire.objects.filter(retire=False)
+                .select_related("banque", "operation")
+                .order_by("date_effet")
+            )
             return Agent.objects.prefetch_related(Prefetch("comptes_bancaires", queryset=comptes))
         # Each row with its operation: only validated rows are in force (validation D14).
         affectations = Affectation.objects.select_related(

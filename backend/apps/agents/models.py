@@ -292,7 +292,7 @@ class Agent(BaseModel):
     def _au(self, name: str, jour: date, validees: bool = True):
         """The row of a start-dated history in force on a day: the latest one dated on
         or before it (position history D2, D12), among validated rows unless
-        `validees` is False (validation D14; bank accounts are not operations)."""
+        `validees` is False (validation D14)."""
         if self.pk is None:
             return None
         if self._prefetched(name) is not None:
@@ -414,8 +414,9 @@ class Agent(BaseModel):
         return self._au("classements", jour)
 
     def compte_bancaire_au(self, jour: date) -> "CompteBancaire | None":
-        """The bank account pay goes to on a day, or None (bank account D11)."""
-        return self._au("comptes_bancaires", jour, validees=False)
+        """The validated bank account pay goes to on a day, or None (bank account D11, bank
+        transfer D2)."""
+        return self._au("comptes_bancaires", jour)
 
     def normalise(self) -> None:
         if self.matricule:
@@ -3392,7 +3393,9 @@ NUMERO_HELP = "Lettres, chiffres, espaces et tirets, de 5 à 34 caractères."
 NUMERO_PRIS = "Ce numéro de compte appartient déjà à un autre agent dans cette banque."
 COMPTE_DATE_PRISE = "Cet agent a déjà un compte bancaire à cette date."
 COMPTE_AGENT_FIXED = "Un compte bancaire ne peut pas passer à un autre agent."
-COMPTE_NEVER_DELETED = "Un compte bancaire n'est jamais supprimé : corrigez-le."
+COMPTE_NEVER_DELETED = "Un compte bancaire n'est jamais supprimé : enregistrez le suivant."
+COMPTE_FIGE = "Un compte bancaire validé ne change plus : enregistrez le nouveau compte, à sa date."
+COMPTE_RETIRE = "Cette saisie a été retirée."
 BANQUE_FERMEE = "La banque « {ref} » n'est pas ouverte le {jour}."
 
 
@@ -3402,6 +3405,9 @@ class CompteBancaire(BaseModel):
     Only the effective date is stored: a row applies until the agent's next row
     (D2). A bank and number belong to one agent only (D8). Pay data: its audit
     entries are seen by the pay profiles only (D15).
+
+    It counts once its operation is validated, and no longer changes then (bank transfer D1 to
+    D4, specs/2026-12-16-bank-transfer). Written through apps.agents.comptes only.
     """
 
     module = "paie"
@@ -3418,6 +3424,17 @@ class CompteBancaire(BaseModel):
         "date d'effet",
         help_text="Premier jour où la paie est versée sur ce compte ; il court jusqu'au suivant.",
     )
+    # None: recorded before the accounts went through the circuit (bank transfer D2).
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="compte_bancaire",
+    )
+    retire = models.BooleanField("retiré", default=False, editable=False)
 
     class Meta:
         verbose_name = "compte bancaire"
@@ -3427,6 +3444,7 @@ class CompteBancaire(BaseModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["agent", "date_effet"],
+                condition=Q(retire=False),
                 name="compte_bancaire_un_par_date",
                 violation_error_message=COMPTE_DATE_PRISE,
             ),
@@ -3442,6 +3460,7 @@ class CompteBancaire(BaseModel):
                     ("numero", RangeOperators.EQUAL),
                     ("agent", RangeOperators.NOT_EQUAL),
                 ],
+                condition=Q(retire=False),
                 violation_error_message=NUMERO_PRIS,
             ),
         ]
@@ -3459,18 +3478,42 @@ class CompteBancaire(BaseModel):
     def check_rules(self) -> None:
         """Number format and owner, bank open on the date, agent fixed (D7 to D9, D13)."""
         errors: dict[str, list[str]] = {}
+        if self.retire:  # withdrawn: its values no longer matter
+            self._verifier_fige(errors)
+            if errors:
+                raise ValidationError(errors)
+            return
         if self.numero:
             if not re.fullmatch(NUMERO_PATTERN, self.numero):
                 errors["numero"] = [NUMERO_HELP]
             elif self.banque_id and self.agent_id:
-                held = type(self)._base_manager.filter(banque_id=self.banque_id, numero=self.numero)
+                held = type(self)._base_manager.filter(
+                    banque_id=self.banque_id, numero=self.numero, retire=False
+                )
                 if held.exclude(agent_id=self.agent_id).exists():
                     errors["numero"] = [NUMERO_PRIS]
         check_open(self, "banque", BANQUE_FERMEE, lambda banque: banque.code, errors)
         if agent_change(self):
             errors["agent"] = [COMPTE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        self._verifier_fige(errors)
         if errors:
             raise ValidationError(errors)
+
+    def _verifier_fige(self, errors: dict[str, list[str]]) -> None:
+        """Bank transfer D3, D4: a validated or withdrawn account takes no change."""
+        if self.pk is None:
+            return
+        old = type(self)._base_manager.filter(pk=self.pk).select_related("operation").first()
+        if old is None:
+            return
+        if old.retire:
+            errors.setdefault("__all__", []).append(COMPTE_RETIRE)
+        elif validee(old) and any(
+            getattr(old, champ) != getattr(self, champ)
+            for champ in ("banque_id", "numero", "date_effet", "operation_id", "retire")
+        ):
+            errors.setdefault("__all__", []).append(COMPTE_FIGE)
 
     def clean(self):
         super().clean()

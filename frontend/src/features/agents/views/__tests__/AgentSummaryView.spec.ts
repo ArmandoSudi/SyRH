@@ -283,14 +283,26 @@ describe('AgentSummaryView', () => {
       banque_nom: 'Rawbank',
       numero: '05100-0001',
       date_effet: '2008-01-02',
+      statut: 'validee' as const,
+      statut_libelle: 'Validée',
+    }
+    const nouveau = {
+      ...compte,
+      id: 5,
+      numero: '05100-0002',
+      statut: 'soumise' as const,
+      statut_libelle: 'Soumise',
     }
     vi.mocked(api.fetchComptesBancaires).mockResolvedValue({
-      comptes: [compte],
+      comptes: [compte, nouveau],
       compte_actuel: compte,
     })
     ;({ wrapper } = await mountAt('/agents/7'))
     expect(api.fetchComptesBancaires).toHaveBeenCalledWith(7)
     expect(wrapper.find('[data-test="fiche-compte"]').text()).toContain('05100-0001')
+    expect(wrapper.get('[data-test="fiche-compte-attente"]').text()).toContain(
+      '05100-0002, soumise',
+    )
   })
 
   it('groups the timeline by event, newest first, with the pieces state', async () => {

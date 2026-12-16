@@ -44,6 +44,7 @@ class OperationSerializer(serializers.ModelSerializer):
     mois = serializers.SerializerMethodField()
     stagiaire = serializers.SerializerMethodField()
     journalier = serializers.SerializerMethodField()
+    compte = serializers.SerializerMethodField()
     auteur = serializers.SerializerMethodField()
     etape = serializers.SerializerMethodField()
     unite = serializers.SerializerMethodField()
@@ -56,7 +57,7 @@ class OperationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Operation
         fields = ["id", "type_operation", "type_libelle", "statut", "statut_libelle", "agent",
-                  "mois", "stagiaire", "journalier", "auteur", "etape", "unite",
+                  "mois", "stagiaire", "journalier", "compte", "auteur", "etape", "unite",
                   "approbation_requise", "motif_approbation", "date_creation",
                   "date_soumission", "jours_attente", "dernier_motif", "problemes",
                   "peut_decider", "peut_soumettre"]  # fmt: skip
@@ -98,6 +99,10 @@ class OperationSerializer(serializers.ModelSerializer):
         if engagement is None:
             return None
         return {"id": engagement.journalier_id, "nom": nom_agent(engagement.journalier)}
+
+    def get_compte(self, operation) -> dict | None:
+        """A bank account and the one it replaces, for who opens Paie (bank transfer D7)."""
+        return self.context.get("comptes", {}).get(operation.pk)
 
     def get_auteur(self, operation) -> dict | None:
         if operation.auteur is None:

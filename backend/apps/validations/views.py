@@ -16,6 +16,8 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from apps.accounts.permissions import HasModuleAccess
+from apps.accounts.roles import module_permission
+from apps.agents.comptes import pour_validations
 from apps.core.mixins import request_author
 from apps.referentiels.edition import as_drf_errors
 
@@ -30,7 +32,8 @@ from .serializers import (
 
 LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "stage__stagiaire",
          "changement_stage__stage__stagiaire", "engagement_journalier__journalier",
-         "changement_engagement__engagement__journalier", "cloture_paie__periode")  # fmt: skip
+         "changement_engagement__engagement__journalier", "cloture_paie__periode",
+         "compte_bancaire__banque")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
@@ -91,6 +94,10 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
             **self.get_serializer_context(),
             "decideurs": {op.pk for op in a_valider(user, [o for o in operations
                                                          if o.statut in EN_COURS])},
+            # A bank account, for the pay profiles only (bank transfer D7).
+            "comptes": pour_validations(operations)
+            if user.has_perm(module_permission("paie"))
+            else {},
             "postes": {pk: circuit.poste(auteur, jour) for pk, auteur in auteurs.items()},
             "problemes": {
                 op.pk: [p for check in services.verifications for p in check(op)]

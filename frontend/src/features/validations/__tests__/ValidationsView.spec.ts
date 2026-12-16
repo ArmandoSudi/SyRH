@@ -117,6 +117,33 @@ describe('ValidationsView', () => {
     document.body.innerHTML = ''
   })
 
+  it('shows a new bank account beside the one it replaces', async () => {
+    const compte = {
+      banque_code: 'BIK',
+      banque_nom: 'Banque de Kinshasa',
+      numero: '0077-01',
+      date_effet: '2026-12-01',
+    }
+    const remplace = { ...compte, banque_nom: 'Banque du Fleuve', numero: '0012-01' }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'compte_bancaire', compte: { ...compte, remplace } }),
+      operation({ id: 2, compte: { ...compte, remplace: null } }),
+      operation({ id: 3, compte: null }),
+    ])
+    const wrapper = await mountView()
+    const comptes = wrapper.findAll('[data-test="compte-saisi"]').map((c) => c.text())
+    expect(comptes).toHaveLength(2)
+    expect(comptes[0]).toContain('0077-01')
+    expect(comptes[0]).toContain('0012-01')
+    expect(comptes[1]).toContain("Premier compte de l'agent")
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-dialog"]')!.textContent).toContain(
+      '0077-01',
+    )
+    wrapper.unmount()
+  })
+
   it('opens on À valider, with the rows and their actions', async () => {
     const wrapper = await mountView()
     expect(api.listOperations).toHaveBeenCalledWith('a_valider')

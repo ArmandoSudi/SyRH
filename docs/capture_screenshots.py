@@ -4,7 +4,8 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
-create_demo_calcul, create_demo_periodes, create_demo_elements) and Google Chrome;
+create_demo_calcul, create_demo_periodes, create_demo_elements,
+create_demo_virements) and Google Chrome;
 pdftoppm (Poppler) for the payslip.
 From the repository root:
 
@@ -298,6 +299,38 @@ with sync_playwright() as p:
             "Date corrigée par Gestion de carrière."
         )
         shot(page, "148-paie-controle-justifier")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The bank accounts and the transfers (bank transfer, roadmap 6.13). Nothing is submitted.
+    virements = {"151-paie-comptes", "152-paie-compte-saisir", "153-paie-virements",
+                 "154-paie-virement-retour"}  # fmt: skip
+    if not only or virements & only:
+        logout(page)
+        login(page, "demo.chef-remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-comptes]").click()
+        page.locator("[data-test=comptes] tbody tr", has_text="Bahati").wait_for()
+        shot(page, "151-paie-comptes")
+        page.locator("[data-test=comptes-recherche]").fill("Tshimanga Kalonji")
+        page.locator("[data-test=compte-ouvrir]").first.click()
+        page.locator("[data-test=compte-banque]").click()
+        page.get_by_role("option", name=re.compile("Fleuve")).click()
+        page.locator("[data-test=compte-numero]").fill("05100 0210002 18")
+        shot(page, "152-paie-compte-saisir")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-virements]").click()
+        page.locator("[data-test=virements-totaux]").wait_for()
+        shot(page, "153-paie-virements")
+        # The oldest closed month has an order.
+        page.locator("[data-test=virements-mois]").click()
+        page.get_by_role("option", name=re.compile("clôturée")).last.click()
+        page.locator("[data-test=ordre-ouvrir]").first.click()
+        page.locator("[data-test=ordre-recherche]").fill("Mwamba")
+        page.locator("[data-test=retour-ouvrir]").first.click()
+        page.locator("[data-test=retour-motif]").fill("Numéro inconnu, selon l'avis de la banque.")
+        shot(page, "154-paie-virement-retour")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")

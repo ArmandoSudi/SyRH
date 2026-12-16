@@ -19,6 +19,7 @@ import {
   type Operation,
 } from '@/features/validations/api/validations'
 import { objetOperation } from '@/features/validations/components/objet'
+import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
 import RejetDialog from '@/features/validations/components/RejetDialog.vue'
 import ValidationDialog from '@/features/validations/components/ValidationDialog.vue'
 import {
@@ -195,6 +196,7 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
               {{ nomMois(data.mois) }}
             </RouterLink>
             <span v-else-if="data.mois" data-test="validation-mois">{{ nomMois(data.mois) }}</span>
+            <CompteSaisi v-if="data.compte" :compte="data.compte" />
             <span
               v-if="data.motif_approbation"
               class="motif-approbation"

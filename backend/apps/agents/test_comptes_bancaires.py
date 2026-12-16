@@ -13,6 +13,7 @@ from apps.referentiels.models import Banque
 from .models import (
     COMPTE_AGENT_FIXED,
     COMPTE_DATE_PRISE,
+    COMPTE_FIGE,
     NUMERO_HELP,
     NUMERO_PRIS,
     Agent,
@@ -124,12 +125,22 @@ class CompteBancaireTests(Base):
             with self.subTest(jour=jour):
                 self.unsaved(jour).full_clean()
 
-    def test_corrections_are_accepted_but_the_agent_is_fixed(self):
+    def test_a_validated_account_is_frozen(self):
+        """Bank transfer D3: one recorded before the circuit counts as validated."""
         row = self.compte(date(2021, 3, 1))
-        row.banque, row.numero, row.date_effet = self.bik, "888888", date(2021, 4, 1)
         row.full_clean()
-        row.save()
-
+        row.save()  # unchanged
+        for champ, valeur in (
+            ("banque", self.bik), ("numero", "888888"), ("date_effet", date(2021, 4, 1)),
+            ("retire", True),
+        ):  # fmt: skip
+            with self.subTest(champ):
+                row = CompteBancaire.objects.get(pk=row.pk)
+                setattr(row, champ, valeur)
+                self.assertEqual(errors_of(row.full_clean), {"__all__": [COMPTE_FIGE]})
+                with self.assertRaises(ValidationError):
+                    row.save()
+        row = CompteBancaire.objects.get(pk=row.pk)
         row.agent = self.other
         self.assertEqual(errors_of(row.full_clean)["agent"], [COMPTE_AGENT_FIXED])
         with self.assertRaises(ValidationError):
@@ -190,14 +201,12 @@ class CompteBancaireAuTests(Base):
 
 
 class CompteBancaireAuditTests(Base):
-    def test_create_and_correct_are_audited_under_paie_with_label_and_author(self):
+    def test_create_is_audited_under_paie_with_label_and_author(self):
         user = get_user_model().objects.create_user("remuneration", password="x")
         row = CompteBancaire.objects.create(
             agent=self.agent, banque=self.bcf, numero=NUMERO, date_effet=date(2021, 3, 1),
             cree_par=user, modifie_par=user,
         )  # fmt: skip
-        row.numero = "05100 0009999"
-        row.save()
 
         entries = EntreeAudit.objects.filter(table__model="comptebancaire", objet_id=row.pk)
         self.assertEqual(
@@ -205,7 +214,5 @@ class CompteBancaireAuditTests(Base):
             {
                 ("creation", "paie",
                  "BCF — 05100 0001234 depuis le 01/03/2021 — ARPTC/0001/2020", user.pk),
-                ("modification", "paie",
-                 "BCF — 05100 0009999 depuis le 01/03/2021 — ARPTC/0001/2020", user.pk),
             },
         )  # fmt: skip

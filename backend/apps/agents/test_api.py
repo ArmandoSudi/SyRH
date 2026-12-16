@@ -572,6 +572,7 @@ class CompteBancaireApiTests(TestCase):
                 "id": self.first.pk, "banque": self.bcf.pk, "banque_code": "BCF",
                 "banque_nom": "Banque du Fleuve", "numero": "05100 0001234",
                 "date_effet": "2020-03-01", "cree_par": None, "modifie_par": None,
+                "statut": "validee", "statut_libelle": "Validée",
             },
         )  # fmt: skip
         self.assertEqual(
@@ -579,7 +580,8 @@ class CompteBancaireApiTests(TestCase):
             {
                 "id": self.first.pk, "banque": self.bcf.pk, "banque_code": "BCF",
                 "banque_nom": "Banque du Fleuve", "numero": "05100 0001234",
-                "date_effet": "2020-03-01",
+                "date_effet": "2020-03-01", "statut": "validee",
+                "statut_libelle": "Validée",
             },
         )  # fmt: skip
 

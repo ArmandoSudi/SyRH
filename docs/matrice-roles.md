@@ -44,7 +44,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Distinctions | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | — |
 | Documents scannés et pièces jointes aux événements | ✏️ | ✏️ | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | — |
 | Conjoint, enfants, fin de prise en charge | 👁 | ✏️ | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | — |
-| Comptes bancaires des agents | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Comptes bancaires des agents (validés par le supérieur) | — | — | — | ✏️ | — | — | 👁 | — | — |
 | Reprise des dossiers existants (import) | — | — | — | — | — | — | ✏️ | — | — |
 
 ### Présences et congés
@@ -79,6 +79,8 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | État de contrôle de la paie (écarts, PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Justification des écarts sans cause enregistrée | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Ordres de virement et fichiers Excel des banques | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Virement retourné par la banque | — | — | — | ✏️ chef | — | — | 👁 | — | — |
 | En-tête du bulletin (adresse, logo) | — | — | — | ✏️ | — | — | 👁 | — | — |
 
 ### Validation, alertes, administration
