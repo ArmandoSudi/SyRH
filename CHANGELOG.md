@@ -53,7 +53,16 @@ the work is merged.
   account is validated (`Q61` to confirm with the ARPTC).
 - Run `migrate`, then sign in again for the new rights. The accounts already recorded count as validated: read the
   list before the first real order. `create_demo_virements` loads accounts and an order.
-<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d 6d894a4 35f4e5b ea725d3 82ee47c b182847 -->
+- Retroactive adjustments (roadmap 6.14): what a late decision changes in the closed months is paid, or withheld,
+  with the next pay, item by item, at the rates of the month concerned: a promotion, a birth or an absence
+  recorded late, a scale dated back. The payslip names each month.
+- When an agent owes more than the net pay, it is zero and the rest, the « Trop-perçu », waits for the next pay.
+- « Calcul » shows the adjustments with their causes, and names the agents no longer in service. « État de
+  contrôle » asks for a justification, under « Rappel », when no validated event explains one.
+- Run `migrate`: it adds the item « Trop-perçu » (`TRP`). The first closing afterwards settles every difference since
+  the first month with saved figures: read « Calcul » and « État de contrôle » with care (`Q62` to confirm with the
+  ARPTC).
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d 6d894a4 35f4e5b ea725d3 82ee47c b182847 8f40277 4618e4f db09929 38aeafd 35f3012 13e6885 -->
 
 ## 2026-12-15
 
