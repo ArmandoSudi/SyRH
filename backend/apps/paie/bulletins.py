@@ -69,35 +69,45 @@ def chiffres(paie: PaieDuMois) -> dict:
     }
 
 
-def enregistrer(cloture: CloturePaie, paie: PaieDuMois, auteur) -> None:
-    """Call it in the transaction of the submission, right after the closing is created."""
+def construire(
+    paie: PaieDuMois, cloture: CloturePaie | None = None, auteur=None
+) -> list[tuple[BulletinPaie, list[LigneBulletin]]]:
+    """The payslips of the agents computed, with their lines, none saved: those of the closing, and
+    those the control report compares (control report D3)."""
     qui = {"cree_par": auteur, "modifie_par": auteur}
     fin = fin_du_mois(paie.mois)
     roles = RubriquesParRole(paie.mois, fin)
+    payes = paie.calculees
     affectations = par_agent(
         Affectation.objects.filter(
-            VALIDEE, agent_id__in=[p.agent.pk for p in paie.lignes], date_effet__lte=fin
+            VALIDEE, agent_id__in=[p.agent.pk for p in payes], date_effet__lte=fin
         )
         .select_related("unite", "fonction")
         .order_by("date_effet", "pk")
     )
-    bulletins, lignes = [], []
-    for p in paie.lignes:
+    resultat = []
+    for p in payes:
         affectation = dernier(affectations.get(p.agent.pk, []), p.dernier_jour)
-        bulletins.append(
-            BulletinPaie(cloture=cloture, detail=reponse_agent(paie, p), **qui,
-                         **identite(p, affectation), **totaux(p))
+        bulletin = BulletinPaie(
+            cloture=cloture, detail=reponse_agent(paie, p), **qui,
+            **identite(p, affectation), **totaux(p),
         )  # fmt: skip
-        lignes.append(lignes_du_bulletin(p, paie.mois, roles))
-    BulletinPaie.objects.bulk_create(bulletins, batch_size=LOT)
-    LigneBulletin.objects.bulk_create(
-        (
-            LigneBulletin(bulletin=bulletin, **qui, **ligne.champs())
-            for bulletin, siennes in zip(bulletins, lignes, strict=True)
-            for ligne in siennes
-        ),
-        batch_size=LOT,
-    )
+        lignes = lignes_du_bulletin(p, paie.mois, roles)
+        resultat.append(
+            (bulletin, [LigneBulletin(bulletin=bulletin, **qui, **li.champs()) for li in lignes])
+        )
+    return resultat
+
+
+def enregistrer(construits: list[tuple[BulletinPaie, list[LigneBulletin]]]) -> None:
+    """Call it in the transaction of the submission, with the payslips of its closing."""
+    BulletinPaie.objects.bulk_create([b for b, _ in construits], batch_size=LOT)
+    lignes = []
+    for bulletin, siennes in construits:
+        for ligne in siennes:
+            ligne.bulletin = bulletin  # its number is known now
+            lignes.append(ligne)
+    LigneBulletin.objects.bulk_create(lignes, batch_size=LOT)
 
 
 def identite(p: Prestation, affectation: Affectation | None) -> dict:
@@ -175,7 +185,7 @@ class Ligne:
 def lignes_du_bulletin(p: Prestation, mois: date, roles: RubriquesParRole) -> list[Ligne]:
     """D7: the lines in the order of the payslip, those at zero left out but a pending CNSS."""
     lignes = _par_jours(p, roles)
-    if p.scolarite:
+    if p.scolarite and p.scolarite.total:
         lignes.append(
             Ligne(roles.lire(R.PRIME_SCOLARITE, p.famille.au), N.GAIN, p.scolarite.total,
                   {"quantite": p.scolarite.enfants, "taux_unitaire": p.scolarite.montant})

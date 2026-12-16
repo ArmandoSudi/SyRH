@@ -182,7 +182,7 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
     cloture = CloturePaie.objects.create(
         periode=periode, operation=operation, **qui, **bulletins.chiffres(paie)
     )
-    bulletins.enregistrer(cloture, paie, auteur)
+    bulletins.enregistrer(bulletins.construire(paie, cloture, auteur))
     cloture.operation = services.soumettre(operation, auteur)
     return cloture
 

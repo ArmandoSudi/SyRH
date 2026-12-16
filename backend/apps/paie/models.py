@@ -808,6 +808,34 @@ class LigneBulletin(BulletinFige):
         return f"{self.libelle} : {self.montant}"
 
 
+# The control report (specs/2026-12-16-control-report).
+
+
+class CauseEcart(models.TextChoices):
+    """Why an agent's pay differs from another month's (control report D6), in display order."""
+
+    ENTREE = "entree", "Entrée"
+    SORTIE = "sortie", "Sortie"
+    JOURS = "jours", "Jours en service"
+    GRADE = "grade", "Changement de grade"
+    ANNUITE = "annuite", "Annuité"
+    DEPENDANTS = "dependants", "Dépendants"
+    ABSENCE = "absence", "Absence injustifiée"
+    MALADIE = "maladie", "Maladie ou maternité"
+    HEURES_SUP = "heures_sup", "Heures supplémentaires"
+    INTERIM = "interim", "Intérim"
+    DECISION = "decision", "Retenue sur décision"
+    SCOLARITE = "scolarite", "Prime de scolarité"
+    AFFILIATION = "affiliation", "Affiliation CNSS"
+    RATTRAPAGE = "rattrapage", "Rattrapage CNSS"
+    SAISIE = "saisie", "Élément saisi"
+    BAREME = "bareme", "Barème"
+    RUBRIQUE = "rubrique", "Rubrique"
+    PARAMETRE = "parametre", "Paramètre"
+    ARRONDI = "arrondi", "Arrondi"
+    SANS_CAUSE = "sans_cause", "Sans cause trouvée"
+
+
 # The header of the payslip (payslip D16 to D20, specs/2026-12-16-payslip-pdf).
 
 EN_TETE_EXISTE = "Il y a déjà un en-tête à cette date."
