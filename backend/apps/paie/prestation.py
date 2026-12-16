@@ -45,6 +45,7 @@ from apps.agents.models import VALIDEE, Agent, Classement
 from apps.agents.service import JoursDeService, dernier, par_agent
 from apps.referentiels.models import (
     Cle,
+    Echelon,
     EffetPaie,
     Grade,
     JourFerie,
@@ -193,7 +194,8 @@ class Prestation:
 
     agent: Agent
     base: int
-    grade: Grade | None  # on the last day in service
+    echelon: Echelon | None  # on the last day in service
+    dernier_jour: date  # the last counted day in service
     jours_service: int
     jours_dus: int
     effets: dict[str, int]  # days of absence by effect on pay
@@ -218,6 +220,10 @@ class Prestation:
         self.problemes.append(raison)
         self.periodes, self.retenues, self.patronales, self.elements = [], [], [], []
         self.heures, self.interims, self.decisions, self.taux_horaire = [], [], [], None
+
+    @property
+    def grade(self) -> Grade | None:
+        return self.echelon.grade if self.echelon else None
 
     @property
     def jours_absence(self) -> int:
@@ -319,6 +325,13 @@ class Prestation:
         )
 
     @property
+    def avantages(self) -> Decimal | None:
+        """What the net pay adds to the gross total: the statutory benefits paid."""
+        if self.problemes:
+            return None
+        return self.logement + self.transport + self.autres_avantages
+
+    @property
     def prestation(self) -> Decimal | None:
         if self.problemes:
             return None
@@ -346,8 +359,7 @@ class Prestation:
     def net(self) -> Decimal | None:
         if self.problemes:
             return None
-        avantages = self.logement + self.transport + self.autres_avantages
-        return self.total_brut + avantages - self.total_retenues
+        return self.total_brut + self.avantages - self.total_retenues
 
 
 class Montants:
@@ -617,7 +629,8 @@ def calculer(
         ligne = Prestation(
             agent=agent,
             base=base,
-            grade=dernier_classement.echelon.grade if dernier_classement else None,
+            echelon=dernier_classement.echelon if dernier_classement else None,
+            dernier_jour=jours[-1],
             jours_service=len(jours),
             jours_dus=dus,
             effets=effets,

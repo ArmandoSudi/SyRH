@@ -1911,7 +1911,7 @@ class DemoTests(TestCase):
         with patch("apps.paie.management.commands.create_demo_calcul.timezone") as horloge:
             horloge.localdate.return_value = premier
             call_command("create_demo_calcul", stdout=out)
-        self.assertIn("calcul : 6 créés", out.getvalue())
+        self.assertIn("calcul : 7 créés", out.getvalue())
         mois = {p.agent.matricule[6:10]: p for p in calculer(premier)}
         entree, sortie, promue, fete, mere, variables = (
             mois[n] for n in ("0018", "0019", "0020", "0021", "0022", "0023")
@@ -1927,7 +1927,11 @@ class DemoTests(TestCase):
         self.assertEqual((entree.annees, fete.annees), (0, 5))
         self.assertGreater(promue.prime_anciennete, 0)
         self.assertEqual((mere.famille.enfants, str(mere.allocations)), (7, "140.00"))
-        self.assertEqual([m for m, p in mois.items() if not p.numero_cnss], ["0018"])
+        self.assertCountEqual([m for m, p in mois.items() if not p.numero_cnss], ["0018", "0024"])
+        # The only one that stops the closing, this month and not the one before (payroll run).
+        self.assertEqual([m for m, p in mois.items() if p.problemes], ["0024"])
+        avant = (premier - timedelta(days=1)).replace(day=1)
+        self.assertEqual([p.agent for p in calculer(avant) if p.problemes], [])
         # The interim covers part of the month, the deduction all of it.
         self.assertLess(variables.interims[0].jours, 20)
         self.assertGreater(variables.prime_interim, 0)

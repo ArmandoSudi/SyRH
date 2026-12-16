@@ -74,6 +74,9 @@ class BaremeViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(rubrique_id=rubrique)
         return queryset.order_by("rubrique__code", "-date_effet")
 
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "paye": baremes.dernier_mois_paye()}
+
     def enregistrer(self, rubrique, bareme=None):
         date_effet = serializers.DateField(required=False, allow_null=True)
         try:

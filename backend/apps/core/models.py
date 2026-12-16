@@ -69,6 +69,8 @@ class BaseModel(models.Model):
     module: str = ""
     # The scope of its audit entries when narrower than the module (contact details).
     audit_module: str = ""
+    # Fields too large to copy into an audit entry (payroll run D11).
+    HORS_AUDIT: tuple[str, ...] = ()
 
     date_creation = models.DateTimeField("date de création", auto_now_add=True)
     date_modification = models.DateTimeField("date de modification", auto_now=True)

@@ -16,6 +16,7 @@ from apps.agents.releves import du_mois
 from apps.validations import services
 from apps.validations.models import EN_COURS, Operation, StatutOperation, TypeOperation
 
+from . import bulletins
 from .models import (
     PERIODE_CLOTUREE,
     PERIODE_EXISTE,
@@ -42,6 +43,10 @@ EN_CIRCUIT = "La clôture de ce mois est en cours de validation."
 SCOLARITE_AUTRE = "La prime de scolarité de {annee} est déjà versée avec la paie {mois}."
 SCOLARITE_DEJA = "La prime de scolarité est déjà versée avec ce mois."
 SCOLARITE_ABSENTE = "La prime de scolarité n'est pas versée avec ce mois."
+SANS_CHIFFRES = (
+    "Cette clôture a été soumise avant l'enregistrement des chiffres de la paie : rejetez-la, puis "
+    "soumettez-la à nouveau."
+)
 REJETEE = "Cette demande rejetée est conservée : soumettez la clôture depuis « Paie › Périodes »."
 
 
@@ -159,8 +164,12 @@ def retirer_scolarite(periode: PeriodePaie, auteur) -> PeriodePaie:
 
 @transaction.atomic
 def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
-    """Send the month's closing to the author's superior (D5, D6)."""
+    """Save the month's figures (payroll run D1) and send its closing to the author's superior
+    (D5, D6)."""
     periode = verifier_modifiable(periode)
+    if motif := sans_releve(periode):
+        raise ValidationError(motif)
+    paie = bulletins.calculer(periode.mois)
     rejetee = periode.cloture
     if rejetee is not None:
         rejetee.remplace = True
@@ -170,18 +179,23 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
     operation = Operation.objects.create(
         type_operation=TypeOperation.CLOTURE_PAIE, auteur=auteur, **qui
     )
-    cloture = CloturePaie.objects.create(periode=periode, operation=operation, **qui)
+    cloture = CloturePaie.objects.create(
+        periode=periode, operation=operation, **qui, **bulletins.chiffres(paie)
+    )
+    bulletins.enregistrer(cloture, paie, auteur)
     cloture.operation = services.soumettre(operation, auteur)
     return cloture
 
 
 def verifier_cloture(operation: Operation) -> list[str]:
-    """What stops a closing at its submission, validation and approval (D7,
-    variable items D4)."""
+    """What stops a closing at its submission, validation and approval (D7, variable items D4,
+    payroll run D5)."""
     if operation.type_operation != TypeOperation.CLOTURE_PAIE:
         return []
     if operation.statut == StatutOperation.REJETEE:
         return [REJETEE]
+    if operation.cloture_paie.calcul is None:
+        return [SANS_CHIFFRES]
     periode = operation.cloture_paie.periode
     motif = sans_releve(periode) if periode.demarree_le else NON_DEMARREE
     return [motif] if motif else []

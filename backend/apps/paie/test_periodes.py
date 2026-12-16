@@ -51,7 +51,16 @@ def message(call) -> str:
 
 
 class PaieHierarchie(Hierarchie):
-    """The service Rémunération under the DRH: its chef and an attaché."""
+    """The service Rémunération under the DRH: its chef and an attaché. Its closings pay nobody:
+    the staff has no grade, and test_bulletins.py checks what they save (payroll run)."""
+
+    PAYE = False
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not cls.PAYE:
+            cls.enterClassContext(patch("apps.paie.reponses.calculer", return_value=[]))
 
     @classmethod
     def setUpTestData(cls):
@@ -410,7 +419,11 @@ class ConcurrentSubmissionTests(TransactionTestCase):
             finally:
                 connection.close()
 
-        with patch.object(periodes.services, "soumettre", circuit):
+        with (
+            patch.object(periodes.services, "soumettre", circuit),
+            patch.object(periodes, "sans_releve", return_value=""),
+            patch("apps.paie.reponses.calculer", return_value=[]),
+        ):
             fils = [Thread(target=soumettre) for _ in range(2)]
             for fil in fils:
                 fil.start()

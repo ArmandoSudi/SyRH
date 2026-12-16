@@ -6,11 +6,14 @@ allowances plan 4.1, deductions plan 4.1, variable items plan 5.1). In the curre
 - one reaches six years of seniority on the 20th, one has seven children;
 - one has an interim from the 10th to the 24th, 10 % withheld by a decision for two months, and an
   evening of overtime in two bands. Overtime cannot be in the future: before the first Thursday is
-  over, there is none.
+  over, there is none;
+- one is hired on the 1st without a grade: « À compléter », so the month cannot be closed before
+  Gestion de carrière gives them one (payroll run plan 4.1).
 
-Every demo agent has a CNSS number but the one just hired. The other cases (sickness, maternity, a
-wife, a missing amount) are in the demo agents already. Refuses to run when DEBUG is off; running it
-twice changes nothing."""
+Every demo agent can be computed in the earlier months. Every one has a CNSS number but the one just
+hired; that of the sixth anniversary starts this month, so the months before are caught up (payroll
+run D15). The other cases (sickness, maternity, a wife) are in the demo agents already. Refuses to
+run when DEBUG is off; running it twice changes nothing."""
 
 from datetime import date, time, timedelta
 
@@ -69,14 +72,17 @@ PROMOTION = "ATP"
 VARIABLES = (
     "0023", ("Ilunga", "Banza", "Béatrice"), "F", date(1988, 10, 2), date(2016, 5, 2), "AT1",
 )  # fmt: skip
+SANS_GRADE = ("0024", ("Mulongo", "Kabwe", "Rachel"), "F", date(1997, 1, 15))
+REFORME = date(2025, 1, 1)  # the new grid of create_demo_classification
 
 
 class Command(BaseCommand):
     help = (
-        "Charge six agents fictifs pour la paie du mois : une entrée, une sortie, une "
+        "Charge sept agents fictifs pour la paie du mois : une entrée, une sortie, une "
         "promotion avec deux jours d'absence injustifiée, un anniversaire d'engagement, une mère "
         "de sept enfants, un agent avec des heures supplémentaires, un intérim et une retenue sur "
-        "décision. Donne un numéro CNSS aux agents fictifs, sauf au dernier engagé. Exécute "
+        "décision, une agente encore sans grade. Donne un numéro CNSS aux agents fictifs, sauf "
+        "aux deux derniers engagés. Exécute "
         "d'abord create_demo_heures_sup et create_demo_sanctions. Développement "
         "uniquement : refuse de s'exécuter quand DEBUG est désactivé."
     )
@@ -120,17 +126,33 @@ class Command(BaseCommand):
                 self.remplacer(agent, mois)
                 self.retenir(agent, mois)
             crees += 1
+        if not Agent.objects.filter(matricule__startswith=f"ARPTC/{SANS_GRADE[0]}/").exists():
+            with transaction.atomic():
+                self.agent(mois, *SANS_GRADE, mois, None)
+            crees += 1
+        self.reclasser()
         self.heures(mois)
-        numeros = self.affilier()
+        numeros = self.affilier(mois)
         self.stdout.write(
             self.style.SUCCESS(
                 f"Agents de démonstration pour le calcul : {crees} créés, {numeros} numéros CNSS."
             )
         )
 
-    def affilier(self) -> int:
+    def reclasser(self) -> None:
+        """Into the grid of 2025, the demo agents who held only a grade it closed."""
+        for agent in Agent.objects.filter(matricule__in=[ligne[0] for ligne in AUTRES_AGENTS]):
+            classement = agent.classement_au(timezone.localdate())
+            if classement is None or classement.echelon.grade.date_fermeture is None:
+                continue
+            Classement.objects.create(
+                agent=agent, echelon=self.echelon(classement.echelon.grade.code, REFORME),
+                date_effet=REFORME, reference_decision="DEC/DG/2025/001", date_decision=REFORME,
+            )  # fmt: skip
+
+    def affilier(self, mois: date) -> int:
         """A number from the hiring date to every demo agent with a contract, never to another:
-        the one hired this month (the first of AGENTS) stays pending."""
+        the one hired this month (the first of AGENTS) stays pending, and so does SANS_GRADE."""
         anciens = [ligne[0] for ligne in AUTRES_AGENTS]
         nouveaux = [ligne[0] for ligne in (*AGENTS[1:], ANNIVERSAIRE, PARENT, VARIABLES)]
         agents = [
@@ -144,9 +166,10 @@ class Command(BaseCommand):
                 if agent.date_engagement is None:
                     continue
                 _, numero, annee = agent.matricule.split("/")
+                tardive = numero == ANNIVERSAIRE[0]
                 AffiliationCNSS.objects.create(
                     agent=agent, numero=f"01-{annee}-{numero}",
-                    date_affiliation=agent.date_engagement,
+                    date_affiliation=mois if tardive else agent.date_engagement,
                 )  # fmt: skip
                 numeros += 1
         return numeros
@@ -171,16 +194,17 @@ class Command(BaseCommand):
             fonction=Fonction.objects.ouvertes(debut).get(code="CPT"),
             date_effet=debut,
         )
+        self.stdout.write(f"créé  {agent}")
+        if grade is None:
+            return agent
         # The grid changed in 2025: an agent hired before holds an échelon of the new one.
         Classement.objects.create(agent=agent, echelon=self.echelon(grade, debut), date_effet=debut)
-        reforme = date(2025, 1, 1)
-        if debut < reforme:
-            nouvel = self.echelon(grade, reforme)
+        if debut < REFORME:
+            nouvel = self.echelon(grade, REFORME)
             if nouvel.pk != self.echelon(grade, debut).pk:
-                Classement.objects.create(agent=agent, echelon=nouvel, date_effet=reforme,
+                Classement.objects.create(agent=agent, echelon=nouvel, date_effet=REFORME,
                                           reference_decision="DEC/DG/2025/001",
-                                          date_decision=reforme)  # fmt: skip
-        self.stdout.write(f"créé  {agent}")
+                                          date_decision=REFORME)  # fmt: skip
         return agent
 
     def sortir(self, agent: Agent, mois: date) -> None:

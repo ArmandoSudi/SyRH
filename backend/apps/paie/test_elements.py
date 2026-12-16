@@ -16,7 +16,7 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.accounts.roles import GROUPS
-from apps.agents.models import Sanction
+from apps.agents.models import Agent, Classement, Sanction
 from apps.audit.models import EntreeAudit
 from apps.referentiels.models import TypeSanction
 from apps.referentiels.test_classification import echelon, grade
@@ -316,6 +316,8 @@ class CommunTests(ElementsBase):
 class SaisieBase(ElementsBase, PaieHierarchie):
     """November in progress, with items to type."""
 
+    PAYE = True
+
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
@@ -324,6 +326,12 @@ class SaisieBase(ElementsBase, PaieHierarchie):
 
     def setUp(self):
         self.periode = periodes.demarrer(periodes.ouvrir(NOV, self.agent_rem), self.agent_rem)
+
+    def transmettre(self, mois=NOV) -> None:
+        """What the closing waits for: the statement, and a grade for the staff (payroll run D2)."""
+        for agent in Agent.objects.filter(classements=None):
+            Classement.objects.create(agent=agent, echelon=self.ea, date_effet=D2015)
+        super().transmettre(mois)
 
     def saisir(self, agents, rubrique=None, auteur=None, **data):
         agents = agents if isinstance(agents, list) else [agents]
