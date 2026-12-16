@@ -419,7 +419,7 @@ class VerrouTests(BulletinsBase):
         corriger()
         cloture = self.soumettre()
         refus = message(corriger)
-        self.assertIn("La paie de novembre 2026 utilise cette version", refus)
+        self.assertIn("La paie de novembre 2026 est enregistrée", refus)
         reponse = self.api(self.agent_rem).get(f"/api/paie/baremes/?rubrique={item.pk}").json()
         self.assertEqual(reponse[0]["correction_refusee"], refus)
         self.rejeter(cloture)

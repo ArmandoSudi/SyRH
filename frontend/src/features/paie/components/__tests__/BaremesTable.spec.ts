@@ -208,7 +208,7 @@ describe('Paie › Barèmes', () => {
 
   it('explains why a version already paid is not corrected', async () => {
     signIn(...EDITEUR)
-    const refus = 'La paie de novembre 2026 utilise cette version.'
+    const refus = 'La paie de novembre 2026 est enregistrée.'
     vi.mocked(baremesApi.fetchBaremes).mockResolvedValue([
       { ...SYN_2015, id: 30, date_effet: '2026-12-01' },
       { ...SYN_2015, correction_refusee: refus },
@@ -216,7 +216,7 @@ describe('Paie › Barèmes', () => {
     const wrapper = await mountTable()
     await voir(wrapper, 'SYN')
     expect(wrapper.findAll('[data-test="version-corriger"]')).toHaveLength(1)
-    expect(wrapper.get('[data-test="version-payee"]').attributes('title')).toBe(refus)
+    expect(wrapper.get('[data-test="version-verrouillee"]').attributes('title')).toBe(refus)
     expect(wrapper.find('[data-test="bareme-nouvelle"]').exists()).toBe(true)
   })
 

@@ -144,3 +144,19 @@ each in one place in the code.
   it before the submission, and `Q51` can spread it.
 - **The months closed before this phase** give no catch-up. Rémunération can withhold them with an item « Montant
   saisi » of nature « Retenue ».
+
+## Findings
+
+Noted while building, 2026-12-16:
+
+- **With 500 agents**, on the development machine: « Calcul » live in 3.0 s, the submission in 1.7 s, a saved
+  month in less than 0.1 s. The 500 net pays add up to the total shown.
+- **The lock on the scales goes by date** (D12): a version replaced before the first month paid is locked too.
+  The message says so, rather than « used by the month ».
+- **A failed submission saves nothing**: the lines of each payslip are added up again before they are saved,
+  and one that does not agree with its totals stops the submission.
+- **The demo agent « À compléter »** is a new hire without a grade (Mulongo). Kanku, who was the missing case,
+  moved to the grid of 2025: otherwise the past months could not close.
+- **`create_demo_periodes` loads the scales and the agents of `create_demo_calcul` itself**, so it runs in any
+  order. On a database that already had its closed months, they stay without figures.
+- **The migrations** left the net pay of every agent of the scratch database unchanged.

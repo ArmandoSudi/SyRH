@@ -196,8 +196,8 @@ onMounted(load)
               v-if="data.correction_refusee"
               class="sy-muted petit"
               :title="data.correction_refusee"
-              data-test="version-payee"
-              >Déjà payée</span
+              data-test="version-verrouillee"
+              >Verrouillée</span
             >
             <Button
               v-else

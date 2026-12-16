@@ -139,6 +139,14 @@ specs/              this constitution
   `SaisiePaie` holds what is typed for an agent and a month, written only through `saisies.py`;
   `elements.py` gives the lines per grade and the entries, `cotisations.py` every rate. A new kind of gain
   goes before the gains that are a rate of the gross total.
+  Payroll run (roadmap 6.10): `bulletins.py` saves the month in bulk when its closing is submitted: a
+  `BulletinPaie` per agent (who they were, the totals, the detail of « Calcul » as JSON, for the display
+  only) and its `LigneBulletin` rows. Both refuse any save. The later phases (payslip, control report, bank
+  file, declarations) read these rows, never the JSON nor `calculer()`, and only those of a closing whose
+  `fait_foi` is true: submitted or validated. `reponses.py` builds the answers of « Calcul », live or to
+  save. `rattrapage.py` finds the pending CNSS of closed months; `LigneBulletin.mois` is the month a line
+  catches up. `baremes.correction_refusee()` locks a scale version that a saved month used. A large field
+  that the audit log must not copy goes in the model's `HORS_AUDIT`.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

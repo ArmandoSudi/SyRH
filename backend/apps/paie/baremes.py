@@ -46,7 +46,8 @@ TRANCHE_APRES_OUVERTE = "Tranche {n} : seule la dernière tranche est sans plafo
 DERNIERE_OUVERTE = "La dernière tranche doit être sans plafond."
 TRANCHE_TAUX = "Tranche {n} : un taux va de 0 à 100 %."
 VERSION_PAYEE = (
-    "La paie {mois} utilise cette version : elle ne se corrige plus. Ajoutez une nouvelle version."
+    "La paie {mois} est enregistrée : une version en vigueur avant la fin de ce mois ne se corrige "
+    "plus. Ajoutez une nouvelle version."
 )
 TRANCHE_TAUX_REQUIS = "Tranche {n} : indiquez le taux."
 

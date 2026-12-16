@@ -167,8 +167,9 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
 - [ ] **Q51 — Affiliation à la CNSS en cours.** Pendant cette période, l'ARPTC doit-elle sa propre
   part ? La part de l'agent non retenue est-elle rattrapée en un mois ou en plusieurs ?
   - Concerne : REM-03, roadmap 6.8 et 6.10.
-  - Hypothèse en attendant : la part de l'ARPTC est calculée pour tous ; le rattrapage viendra avec
-    le traitement de la paie (phase 6.10).
+  - Hypothèse en attendant : la part de l'ARPTC est calculée pour tous. La part de l'agent est
+    rattrapée en une fois, avec la première paie qui suit l'affiliation, sans que le net passe sous
+    zéro : le reste attend la paie suivante (phase 6.10).
 - [ ] **Q52 — Taux horaire des heures supplémentaires.** Combien d'heures compte un jour de paie ? Le
   taux horaire se calcule-t-il sur le seul salaire de base ? Les directeurs et les autres cadres
   sont-ils payés pour leurs heures supplémentaires ?

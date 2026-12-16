@@ -1924,7 +1924,7 @@ The **Périodes** tab lists the months of pay, newest first. A month is:
 **Voir** shows a month's history: who started it, submitted, validated, rejected or approved its
 closing, when, and the reason of a rejection.
 
-![A closed month and its history](./screenshots/129-paie-periodes.png)
+![A closed month, its figures and its history](./screenshots/129-paie-periodes.png)
 
 **From opening to closing (Rémunération).**
 
@@ -1936,8 +1936,10 @@ closing, when, and the reason of a rejection.
    usually September or October. The month then carries the mark **Prime de scolarité**. SyRH refuses
    a second month in the same calendar year. **Retirer la prime de scolarité** takes it off, until
    the closing is submitted.
-4. **Soumettre la clôture** sends the month to the validation circuit, after a confirmation. The
-   month is then locked. The month's
+4. **Soumettre la clôture** shows the month's four figures first: the agents paid, the gross total, the
+   deductions and the net pay. Confirming **saves the figures** of every agent and sends the month to the
+   validation circuit. The month is then locked. While an agent is **À compléter**, the window gives their
+   number and **Voir le calcul** instead, and the month cannot be submitted. The month's
    [statement for pay](#the-monthly-statement-for-pay-relevé-pour-la-paie) must be validated first:
    until then, the page says so, with a link to it, and the button is not shown.
 
@@ -1948,16 +1950,27 @@ closing, when, and the reason of a rejection.
 ![Submitting the closing of a month](./screenshots/130-paie-soumettre-cloture.png)
 
 The Chef de service — Rémunération validates the closing in **Validations**, then the directeur
-approves it for the Direction RH, which closes the month. A rejection, with its reason, makes the
-month editable again: correct it, then submit it again from **Périodes**. The account that submits
+approves it for the Direction RH, which closes the month. They approve the figures saved at the submission:
+**Validations** shows no amount, and its link opens the month in **Périodes**, with its four figures and
+**Voir le calcul**. A rejection, with its reason, makes the month editable again, and its calculation
+follows the files again: correct it, then submit it again from **Périodes**. The account that submits
 must be linked to an agent, as for every entry to validate.
 
-A closed month cannot be reopened by anyone: a correction goes through the next month. SyRH does
-not store the computed pay yet, so closing a month does not check any amount.
+A closed month cannot be reopened by anyone: a correction goes through the next month.
+
+**What the saved figures lock.** Once a month is submitted, its figures no longer follow the files: a change
+of name, grade or dependant, or a new scale, leaves them as they are. In the same way:
+
+- a [scale](#pay-scales-barèmes) version dated before the end of the month is no longer corrected:
+  **Barèmes** shows **Verrouillée** instead of the pencil. Enter a new version;
+- a [pay item](#pay-items-rubriques) on one of its payslips keeps its nature, mode, role and base. Its labels,
+  its order and its closing date can still change.
+
+A rejection unlocks both, unless an earlier month used them.
 
 ### The month's calculation (Calcul)
 
-The **Calcul** tab shows, for a month that is **Ouverte** or **En cours**, what each agent in
+The **Calcul** tab shows, for any month of pay, what each agent in
 service is due: the base salary, the seniority bonus, the interims and overtime, the family
 allowances, the school bonus in its month, the housing, the transport, the deductions and the net pay. It opens on the month in
 progress. Rémunération, its Chef de service and the Direction RH read it.
@@ -1975,9 +1988,17 @@ Three sums are shown:
 
 ![The calculation of a month](./screenshots/131-paie-calcul.png)
 
-Nothing here is typed, and nothing is stored: the figures are computed when the page opens, from
-the agents' files, the month's statement, the [items of the month](#items-of-the-month-éléments-du-mois) and the scales. To change a figure, correct its source.
-A closed month is not offered, since its figures were not stored.
+Nothing here is typed. A message says what the page shows:
+
+- **Simulation**: the figures of today, computed when the page opens, from the agents' files, the month's
+  statement, the [items of the month](#items-of-the-month-éléments-du-mois) and the scales. To change a
+  figure, correct its source.
+- **Chiffres enregistrés**: the figures saved when the closing was submitted, with the day and the state of
+  the closing. They no longer change.
+
+A month closed before SyRH saved the figures has none, and the page says so.
+
+![A closed month in Calcul](./screenshots/142-paie-calcul-enregistre.png)
 
 **Where the absences and the overtime come from.** A message above the totals says it:
 
@@ -2088,7 +2109,18 @@ affiliation: the CNSS is 0.00, and the other deductions are taken. The page give
 these agents; tick **sans numéro CNSS** to list them. Rémunération and its Chef de service enter
 the numbers in Django admin, under **Affiliations à la CNSS**: the agent, the number and the
 affiliation date. An agent affiliated on the 1st, or by their first day of work when hired later in
-the month, pays the CNSS that month; otherwise, from the next month. SyRH does not recover the CNSS of the earlier months yet.
+the month, pays the CNSS that month; otherwise, from the next month.
+
+**The CNSS of the earlier months** is withheld with the first pay after the affiliation, for every closed
+month where it was pending. Each month has its own line, such as **Cotisation CNSS, octobre 2026**, at the
+base and the rate of that month, whatever the salary is today. It does not change the IPR, the union dues or
+what the ARPTC pays. It never takes the net pay below zero: the oldest months go first, whole, and **Voir**
+says how many wait for the next pay. A month closed without figures is not recovered.
+
+![The CNSS of two earlier months](./screenshots/143-paie-calcul-rattrapage.png)
+
+In this example, Tshimanga was affiliated on 1 December. October and November were paid before: the CNSS of
+both is withheld with December, on top of December's own.
 
 ![An agent whose CNSS affiliation is pending](./screenshots/136-paie-calcul-cnss.png)
 
@@ -2098,7 +2130,8 @@ is 394.62 + 32.61 of [added gains](#the-items-added-by-rémunération) + 117.69 
 transport − 47.35 = 556.42.
 
 **Agents to complete.** An agent whose grade is not recorded, or whose grade has no amount in the
-scales, or whose overtime has no band rate, or whose deductions exceed the pay, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
+scales, or whose overtime has no band rate, or whose deductions exceed the pay, is marked **À compléter** and left
+out of the totals. The month cannot be submitted until every one is completed. Tick **agents à compléter** to list
 them, and open one to read what is missing.
 
 **Housing and transport.** Both are amounts per grade, paid by days due. No absence reduces the
@@ -2236,7 +2269,8 @@ recorded today for 1 January keeps the current values until 31 December.
 force: choose the **Date d'effet** and change what changes. For an amount per grade, the form
 lists the grades open on that date, each one required (zero is allowed). For the IPR, **Ajouter
 une tranche** adds a bracket before the last one, which has no upper limit; each bracket's
-**Plafond** must be above the previous one. The pencil at the end of a version corrects it. A
+**Plafond** must be above the previous one. The pencil at the end of a version corrects it, until a
+month from its date on is submitted (**Verrouillée**). A
 version is never deleted, and every change is in the audit log.
 
 ![A new version of the base salary](./screenshots/128-bareme-nouvelle-version.png)
