@@ -1909,7 +1909,8 @@ recorded in the audit log.
 
 The **Paie** module is open to Rémunération, its Chef de service and the Direction RH. It will
 compute the monthly pay; for now it holds the **months of pay** (périodes), from their opening to
-their closing, the **calculation** of the month's pay, the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
+their closing, the **calculation** of the month's pay, the **items typed** for the month (éléments du
+mois), the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
 (barèmes): the amounts and rates each item takes, by date.
 
 ### Months of pay (Périodes)
@@ -1964,17 +1965,18 @@ progress. Rémunération, its Chef de service and the Direction RH read it.
 Three sums are shown:
 
 - **Total brut**: base salary + seniority bonus + interims + overtime + family allowances + school
-  bonus, before any deduction. Housing and transport are statutory benefits and are not in it.
-- **Retenues**: the deduction for unjustified absence, the CNSS, the IPR, the union dues and the
-  deductions by decision.
-- **Net à payer**: total brut + housing + transport paid − deductions.
+  bonus + the gains [added by Rémunération](#the-items-added-by-rémunération), before any deduction.
+  Housing and transport are statutory benefits and are not in it.
+- **Retenues**: the deduction for unjustified absence, the CNSS, the IPR, the union dues, the
+  deductions by decision and the added deductions, such as an advance.
+- **Net à payer**: total brut + housing + transport paid + added benefits − deductions.
 
 **Voir** also gives the **Prestation**: base salary + transport paid − deduction for absence.
 
 ![The calculation of a month](./screenshots/131-paie-calcul.png)
 
 Nothing here is typed, and nothing is stored: the figures are computed when the page opens, from
-the agents' files, the month's statement and the scales. To change a figure, correct its source.
+the agents' files, the month's statement, the [items of the month](#items-of-the-month-éléments-du-mois) and the scales. To change a figure, correct its source.
 A closed month is not offered, since its figures were not stored.
 
 **Where the absences and the overtime come from.** A message above the totals says it:
@@ -2009,7 +2011,8 @@ the amount per year of the agent's grade × their completed years of seniority.
   changes grade in the month.
 - Absences, sickness and maternity do not reduce it.
 
-**The variables** column adds the interim bonus and the overtime, each shown below the sum.
+**The variables** column adds the interim bonus, the overtime and the added gains (**autres**), each shown
+below the sum.
 
 - **Interim bonus (Prime d'intérim)**: the amount of the agent's own grade, not of the post they hold by
   interim, for the days of the interim. A full month gives the whole amount. Absences do not reduce it.
@@ -2018,7 +2021,7 @@ the amount per year of the agent's grade × their completed years of seniority.
   The salary is that of the first day of work in the month: a promotion raises the hourly rate from the next
   month.
 
-Neither changes the CNSS, the IPR or the union dues.
+None of them changes the CNSS, the IPR or the union dues.
 
 ![Overtime, an interim and a deduction by decision](./screenshots/138-paie-calcul-variables.png)
 
@@ -2091,21 +2094,88 @@ the month, pays the CNSS that month; otherwise, from the next month. SyRH does n
 
 In this example, Kitenge was hired on 10 December and has no CNSS number yet. The base is 570 / 26 ×
 18 days = 394.62, in the first bracket: IPR 39.46 and union dues 7.89, so 47.35 in all. The net pay
-is 394.62 + 117.69 of housing + 58.85 of transport − 47.35 = 523.81.
+is 394.62 + 32.61 of [added gains](#the-items-added-by-rémunération) + 117.69 of housing + 58.85 of
+transport − 47.35 = 556.42.
 
 **Agents to complete.** An agent whose grade is not recorded, or whose grade has no amount in the
-scales, or whose overtime has no band rate, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
+scales, or whose overtime has no band rate, or whose deductions exceed the pay, is marked **À compléter** and left out of the totals. Tick **agents à compléter** to list
 them, and open one to read what is missing.
 
 **Housing and transport.** Both are amounts per grade, paid by days due. No absence reduces the
-housing. The **Transport** column shows what is paid, with what sickness or maternity withholds
-below it; **Jours dus** gives the days of absence below the days due.
+housing. The **Avantages** column adds both and the benefits added by Rémunération. Below it are the
+transport that sickness or maternity withholds, and the part of the added benefits. **Voir** gives each
+amount; **Jours dus** gives the days of absence below the days due.
 
 ![An agent on sick leave during the month](./screenshots/133-paie-calcul-maladie.png)
 
 In this example, Bahati is sick from 1 to 23 December, 20 counted days. Six days of transport are
 paid: 180 / 26 × 6 = 41.54, and 138.46 is withheld. The base salary, the bonus and the housing are
 whole. The ARPTC still has to confirm that sick leave withholds the transport only.
+
+#### The items added by Rémunération
+
+Every open item of [Rubriques](#pay-items-rubriques) counts in the calculation. Its **mode** says how the
+amount is found, and its **nature** where it goes: a gain in the gross total, a benefit in the net pay only,
+a deduction in the deductions, an employer contribution in what the ARPTC pays on top.
+
+- **Barème par grade**: the amount of the agent's grade, by days due. Absences do not reduce it. A grade
+  at 0 in the scale gets nothing.
+- **Taux × base**: the rate and the item in force on the 1st of the month. The base salary is the one
+  really paid, less the unjustified absence. A gain on the **Total brut** does not count itself, nor
+  another gain of the same kind.
+- **Montant saisi** and **Quantité × taux**: what is typed in
+  [Éléments du mois](#items-of-the-month-éléments-du-mois), in full.
+
+None of them changes the CNSS, the IPR or the union dues, which are on the base salary only.
+
+**A bonus paid once, such as a thirteenth month or a year-end bonus.** Either type it for the agents
+concerned, or, for everyone by grade, add an item **Barème par grade** opened on the 1st of the month and
+closed on the 1st of the next one, then enter its scale.
+
+**When a scale is missing**, every agent concerned becomes **À compléter**: enter it as soon as the item is
+added. **When the deductions exceed the pay**, the agent is **À compléter** too, with the excess in USD. SyRH
+does not choose which deduction to reduce: correct one of them.
+
+![The added items in an agent's calculation](./screenshots/140-paie-calcul-elements.png)
+
+In this example, Mbala is an AT1, at 990 USD: the **Prime de fonction** of the grade is 50.00, the **Prime de
+rendement** is 3 % of 990 = 29.70, and the **Gratification** typed for the month is 100.00. An advance of
+150.00 is withheld.
+
+### Items of the month (Éléments du mois)
+
+The **Éléments du mois** tab holds what Rémunération types for one month: a bonus, an allowance, an
+advance. It opens on the month in progress. Rémunération and its Chef de service type; the Direction RH
+reads.
+
+![The items of the month](./screenshots/139-paie-elements.png)
+
+Above the list is the total of each item. Search by matricule, name or reason, or pick a **Rubrique**.
+
+**Adding (Rémunération).** **Ajouter** asks for:
+
+1. the **Rubrique**, among the items computed as **Montant saisi** or **Quantité × taux** and open on the 1st
+   of the month;
+2. one or several **Agents**, who all get the same values. If one of them cannot have the entry, nothing is
+   saved, and the message names them;
+3. the **Montant**, or the **Quantité** and the **Taux unitaire**, in USD, above zero;
+4. the **Motif**: the decision or the reason.
+
+![Typing the same bonus for several agents](./screenshots/141-paie-element-ajouter.png)
+
+An agent has one entry per item and month: correct it rather than adding a second one. The agent must have
+a day in service in the month. The amount is paid or withheld in full, even for an incomplete month.
+
+The pencil **corrects** the values and the reason, and the bin **removes** the entry, which the audit log
+keeps.
+
+**Who checks.** The entries have no validation of their own: they are validated with the month's
+closing, by the Chef de service — Rémunération then the directeur. Once the closing is submitted, the page
+says so and nothing can be changed; a rejection opens the entries again. Read the list and its totals
+before submitting or validating.
+
+If an agent has no day in service left in the month, for example after an exit entered late, **Calcul**
+names them with the entry, which is not paid.
 
 ### Pay items (Rubriques)
 
@@ -2119,12 +2189,13 @@ Each item shows:
 - how it is **computed** (**Calcul**):
   - **Barème par grade**: an amount per grade;
   - **Taux × base**: a rate times the base shown below it, the base salary or the gross total;
-  - **Quantité × taux**: days or hours times a rate;
-  - **Montant saisi**: an amount entered for the month, such as an advance;
+  - **Quantité × taux**: days or hours times a rate, both typed in
+    [Éléments du mois](#items-of-the-month-éléments-du-mois);
+  - **Montant saisi**: an amount typed there, such as an advance;
   - **Calculé par SyRH**: computed by SyRH itself; what it computes is shown below, such as the
     IPR or the family allowances;
-- the **Imposable** tag when the item counts in the IPR base, and **Cotisable** when it counts in
-  the CNSS base. Only the base salary carries both.
+- the **Imposable** and **Cotisable** tags. Only the base salary carries both. On an added item they have no
+  effect: the IPR and the CNSS are on the base salary only.
 
 ![The pay items](./screenshots/126-paie-rubriques.png)
 
@@ -2136,7 +2207,8 @@ labels, the nature, the calculation mode, the two tags and the **Ordre**, the it
 payslip among the items of the same nature. **Taux × base** asks for its **Base**, and **Calculé
 par SyRH** for its **Rôle**; only one open item may hold a role. The menu at the end of a row
 corrects an item, **replaces it at a date** (the old item stops on that date and the new one
-starts, with its values unless you change them) or closes it. An item is never deleted, and every change
+starts, with its values unless you change them) or closes it. An item that has entries in
+**Éléments du mois** keeps its nature, mode and base. An item is never deleted, and every change
 is recorded in the audit log. The Direction RH reads the list without these buttons.
 
 ### Pay scales (Barèmes)

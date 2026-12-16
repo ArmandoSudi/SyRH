@@ -135,6 +135,10 @@ specs/              this constitution
   validated records; pay reads them nowhere else. `heures.py` prices the overtime, `carriere.py` the
   interims and the deductions decided by a sanction; the pay API never gives the sanction itself.
   `periodes.verifier_cloture()` refuses the closing of a month whose statement is not validated.
+  Typed items (roadmap 6.21): an item without a role is found by its mode and its nature.
+  `SaisiePaie` holds what is typed for an agent and a month, written only through `saisies.py`;
+  `elements.py` gives the lines per grade and the entries, `cotisations.py` every rate. A new kind of gain
+  goes before the gains that are a rate of the gross total.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

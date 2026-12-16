@@ -22,9 +22,9 @@ passing and is committed on its own.
 
 ## 2. Typed items
 
-1. `ElementPaie` (D12, D13) with its database checks, its migration and its audit; the items keep their rules
+1. `SaisiePaie` (D12, D13) with its database checks, its migration and its audit; the items keep their rules
    once used (D20).
-2. `elements.py`: `enregistrer()` for one or several agents, `corriger()` and `retirer()`, each through
+2. `saisies.py`: `enregistrer()` for one or several agents, `corriger()` and `retirer()`, each through
    `verifier_modifiable()` (D15 to D18).
 3. The calculation: the typed lines, an item closed since, the agents with no day in service (D14, D24, D25).
 4. Tests: cases T1 to T8, every refusal, the lock at each state of the month, all or none.

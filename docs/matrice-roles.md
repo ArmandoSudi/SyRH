@@ -71,6 +71,12 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Contacts et documents des journaliers | — | ✏️ | ✏️ | — | — | — | 👁 | — | — |
 | Corriger l'identité d'un journalier validé | — | — | ✏️ | — | — | — | ✏️ | — | — |
 
+### Paie
+
+| Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
+|---|---|---|---|---|---|---|---|---|---|
+| Éléments du mois (primes, avances et autres saisies) | — | — | — | ✏️ | — | — | 👁 | — | — |
+
 ### Validation, alertes, administration
 
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |

@@ -157,3 +157,16 @@ working rules, each in one place in the code.
 - **`Q56` can change the net pay** of every agent with a bonus. The bases stay in one place, `cotisations.py`.
 - **The entries are typed by hand.** The only control before the closing is the list and its totals; the
   comparison with the month before comes in 6.12.
+
+## Findings
+
+Noted while building, 2026-12-16:
+
+- **The writes are in `saisies.py`**, not in `elements.py`: the calculation imports the second, and the API the
+  first.
+- **« Avantages » replaces « Logement » and « Transport »** in the table of « Calcul », to stay readable at
+  1280 pixels. The detail of an agent still gives each amount.
+- **An item per grade stops every agent until it has a scale**: opening one on the scratch database turned 19
+  agents « À compléter », and entering its scale brought them back. The guide says to enter it at once.
+- **« Imposable » and « Cotisable »** have no effect on an added item (D21): the form says so under each box.
+- **The migration** left the net pay of every agent of the scratch database unchanged.

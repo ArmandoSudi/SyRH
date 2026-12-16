@@ -3,12 +3,15 @@ of GradeTests, TauxTests and SaisieTests are the hand-worked ones of validation.
 are there and never computed here."""
 
 from datetime import date
+from io import StringIO
 from itertools import product
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
@@ -740,3 +743,30 @@ class ApiTests(SaisieBase):
              "Décision du DG"), ("PV", None, None, ""), ("AVA", None, None, "Décision du DG")],
         )  # fmt: skip
         self.assertEqual(EntreeAudit.objects.count(), traces)
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Plan 4.1."""
+
+    def lancer(self, commande="create_demo_elements", **options) -> str:
+        out = StringIO()
+        call_command(commande, stdout=out, **options)
+        return out.getvalue()
+
+    def test_loaded_once(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            self.lancer()
+        with self.assertRaisesMessage(CommandError, "Lancez d'abord create_demo_users"):
+            self.lancer()
+        self.lancer("create_demo_users", password="demo-test")
+        for commande in ("agents", "baremes", "calcul", "periodes"):
+            self.lancer(f"create_demo_{commande}")
+        self.assertIn("4 rubriques et 5 saisies", self.lancer())
+        self.assertIn("0 rubriques et 0 saisies", self.lancer())
+        mois = SaisiePaie.objects.first().periode.mois
+        lignes = {p.agent.nom: p for p in calculer(mois)}
+        self.assertEqual(lignes["Mbala"].problemes, [])
+        self.assertEqual(
+            [e.rubrique.code for e in lignes["Mbala"].elements], ["AVA", "FON", "REND", "GRAT"]
+        )
