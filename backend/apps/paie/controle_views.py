@@ -80,6 +80,18 @@ def filtrer(lignes: list[dict], filtres: dict) -> list[dict]:
     return lignes
 
 
+def avec_unites(lignes: list[dict]) -> list[dict]:
+    """Each row with its unit and those above it, for the filter of the screen."""
+    parents = dict(UniteOrganisationnelle.objects.values_list("pk", "parent_id"))
+
+    def chaine(unite):
+        while unite is not None:
+            yield unite
+            unite = parents.get(unite)
+
+    return [{**li, "unites": list(chaine(li["unite"]))} for li in lignes]
+
+
 class ControleView(CalculView):
     permission_classes = [ControlePermission]
 
@@ -113,7 +125,7 @@ class ControleView(CalculView):
                 "nombre": len(rapport["agents"]),
                 "anomalies": len(controle.anomalies(rapport)),
                 "a_justifier": len(controle.a_justifier(rapport)),
-                "agents": filtrer(rapport["agents"], filtres),
+                "agents": avec_unites(filtrer(rapport["agents"], filtres)),
             }
         return Response(corps)
 

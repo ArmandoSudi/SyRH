@@ -16,12 +16,13 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus.doctemplate import LayoutError
 
-from apps.agents.releves import MOIS
 from apps.referentiels.models import fr
 
 # bulletin_pdf registers the fonts.
 from .bulletin_pdf import ARPTC, BLEU, ENCRE, GRAS, LOGO_ARPTC, TEXTE, nombre
+from .ecarts import nom_mois
 
 GENRES = {"variation": "Variation", "entree": "Entrée", "sortie": "Sortie"}
 TOTAUX = (
@@ -39,9 +40,12 @@ def signe(valeur: Decimal) -> str:
     return ("+" if valeur > 0 else "−" if valeur < 0 else "") + nombre(abs(valeur))
 
 
-def nom_mois(mois: str) -> str:
-    annee, numero = mois.split("-")
-    return f"{MOIS[int(numero) - 1]} {annee}"
+def balise(texte: str) -> str:
+    """Text for a Paragraph. The font of SyRH has no arrow: a font every PDF reader has draws it.
+    A line breaks neither inside « » nor before a colon."""
+    for signe_, colle in (("« ", "«\xa0"), (" »", "\xa0»"), (" :", "\xa0:"), (" ;", "\xa0;")):
+        texte = texte.replace(signe_, colle)
+    return escape(texte).replace("→", '<font face="Symbol">→</font>')
 
 
 def justification(cause: dict) -> str:
@@ -66,6 +70,12 @@ class Fichier:
     # The PDF.
 
     def pdf(self) -> bytes:
+        try:
+            return self._pdf(coupe=0)
+        except LayoutError:  # an agent taller than a page
+            return self._pdf(coupe=1)
+
+    def _pdf(self, coupe: int) -> bytes:
         base = ParagraphStyle("base", fontName=TEXTE, fontSize=7.5, leading=9.5, textColor=ENCRE)
         self._texte = base
         self._fin = ParagraphStyle("fin", base, alignment=TA_RIGHT)
@@ -84,12 +94,12 @@ class Fichier:
         if self.filtres:
             texte = "Filtres — " + ", ".join(self.filtres) + ". Les totaux ne les suivent pas."
             corps += [Spacer(1, 6), self._p(texte)]
-        corps += [self._p("Écarts par agent, en USD", self._titre2), self._agents()]
+        corps += [self._p("Écarts par agent, en USD", self._titre2), self._agents(coupe)]
         document.build(corps, onFirstPage=self._page, onLaterPages=self._page)
         return sortie.getvalue()
 
     def _p(self, texte: str, style: ParagraphStyle | None = None) -> Paragraph:
-        return Paragraph(escape(str(texte)), style or self._texte)
+        return Paragraph(balise(str(texte)), style or self._texte)
 
     def _page(self, canvas, document) -> None:
         largeur, hauteur = document.pagesize
@@ -149,7 +159,7 @@ class Fichier:
         noms = ", ".join(f"{i['matricule']} {i['agent_nom']}" for i in self.rapport["incomplets"])
         return [Spacer(1, 6), self._p(f"À compléter, non comparés : {noms}.")]
 
-    def _agents(self):
+    def _agents(self, coupe: int):
         p, fin, gras, gras_fin = self._p, self._fin, self._gras, self._gras_fin
         if not self.rapport["agents"]:
             return p("Aucun écart.")
@@ -161,16 +171,16 @@ class Fichier:
         for li in self.rapport["agents"]:
             rubriques = (
                 "<br/>".join(
-                    f"{escape(r['libelle'])} : {signe(Decimal(r['effet']))}"
+                    balise(f"{r['libelle']} : {signe(Decimal(r['effet']))}")
                     for r in li["rubriques"]
                 )
                 or GENRES[li["genre"]]
             )
             causes = []
             for cause in li["causes"]:
-                texte = f"<b>{escape(cause['libelle'])}</b> — {escape(cause['detail'])}"
+                texte = f"<b>{balise(cause['libelle'])}</b> — {balise(cause['detail'])}"
                 if suite := justification(cause):
-                    texte += f'<br/><font color="{rouge}">{escape(suite)}</font>'
+                    texte += f'<br/><font color="{rouge}">{balise(suite)}</font>'
                 causes.append(texte)
             rangs.append([
                 p(f"{li['matricule']} {li['agent_nom']}"), p(li["unite_nom"]),
@@ -179,7 +189,7 @@ class Fichier:
                 Paragraph(rubriques, self._texte), Paragraph("<br/>".join(causes), self._texte),
             ])  # fmt: skip
         largeurs = [42 * mm, 40 * mm, 19 * mm, 19 * mm, 19 * mm, 54 * mm, 80 * mm]
-        return Table(rangs, largeurs, repeatRows=1, splitInRow=1, style=self._style())
+        return Table(rangs, largeurs, repeatRows=1, splitInRow=coupe, style=self._style())
 
     # What both files read.
 

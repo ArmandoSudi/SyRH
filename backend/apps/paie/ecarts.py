@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from apps.agents.releves import du_mois
+from apps.agents.releves import MOIS, du_mois
 from apps.referentiels.models import Cle
 
 from .evenements import Evenements
@@ -50,6 +50,12 @@ def usd(montant: Decimal) -> str:
     """« +1 021,80 »."""
     signe = "+" if montant >= 0 else "−"
     return signe + f"{abs(montant):,.2f}".replace(",", " ").replace(".", ",")
+
+
+def nom_mois(mois: str) -> str:
+    """« 2026-12 » → « décembre 2026 »."""
+    annee, numero = mois.split("-")
+    return f"{MOIS[int(numero) - 1]} {annee}"
 
 
 @dataclass
@@ -243,7 +249,7 @@ class Comparaison:
     def _causes(self, nom: str) -> list[Vue]:
         if nom == RATTRAPAGE:
             mois = sorted({*self._a.rattrapages, *self._b.rattrapages})
-            return [(C.RATTRAPAGE, "mois rattrapés : " + ", ".join(mois))]
+            return [(C.RATTRAPAGE, "Mois rattrapés : " + ", ".join(map(nom_mois, mois)))]
         poste = self._apres.postes.get(nom) or self._avant.postes[nom]
         if poste.rubrique.mode_calcul in MODES_SAISIS:
             return self._saisie(poste)
@@ -305,7 +311,7 @@ class Comparaison:
 
     def _jours(self) -> list[Vue]:
         a, b = self._a.jours, self._b.jours
-        return [] if a == b else [(C.JOURS, f"Jours en service : {a} → {b}")]
+        return [] if a == b else [(C.JOURS, f"Jours : {a} → {b}")]
 
     def _grade(self) -> list[Vue]:
         a, b = self._a, self._b
@@ -367,7 +373,7 @@ class Comparaison:
             self._grade() + self._base() + self._parametre(Cle.HEURES_JOUR_PAIE)
             + self._bareme(R.SALAIRE_BASE) + majorations
         )  # fmt: skip
-        vue = (C.HEURES_SUP, f"Heures supplémentaires : {total(a.heures)} → {total(b.heures)}")
+        vue = (C.HEURES_SUP, f"Heures : {total(a.heures)} → {total(b.heures)}")
         return self._avec(vue, a.heures, b.heures, autres)
 
     def _absence(self, *baremes: str) -> list[Vue]:

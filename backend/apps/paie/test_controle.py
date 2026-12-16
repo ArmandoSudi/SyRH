@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from openpyxl import load_workbook
+from pypdf import PdfReader
 
 from apps.accounts.roles import GROUPS
 from apps.agents.models import Affectation, Classement, Contrat, Enfant
@@ -19,6 +20,7 @@ from apps.validations.models import TypeOperation as T
 from . import controle, justifications, periodes, saisies
 from . import test_prestation as cas
 from .baremes import enregistrer
+from .controle_fichiers import Fichier
 from .models import Bareme, JustificationEcart, MontantGrade
 from .reponses import PaieDuMois
 from .test_bulletins import BulletinsBase
@@ -595,6 +597,8 @@ class FiltresTests(ClotureBase):
         self.assertEqual(self.noms(unite=self.drh.pk), {self.monte.pk})  # with the units under it
         self.assertEqual(self.noms(unite=self.srem.pk), set())
         corps = self.lire(cause="absence")["rapport"]
+        self.assertEqual(corps["agents"][0]["unites"][0], self.bcar.pk)
+        self.assertIn(self.drh.pk, corps["agents"][0]["unites"])
         self.assertEqual((corps["nombre"], corps["anomalies"]), (3, 1))
         for faux in ({"cause": "x"}, {"minimum": "-1"}, {"unite": 0}, {"reference": "2026-13"}):
             self.lire(code=400, **faux)
@@ -614,12 +618,20 @@ class FiltresTests(ClotureBase):
         for attendu in ("décembre 2026 comparé à novembre 2026", "PROVISOIRE", "+158,20",
                         self.change.matricule, "Changement de grade", "Page 1"):  # fmt: skip
             self.assertIn(attendu, texte)
+        self.assertIn("GA → GB", texte.replace("  ", " "))
         self.assertIn("<b>Erreur</b>", texte.replace(" <", "<").replace("< ", "<"))
         texte = " ".join(rangees(self.fichier("pdf", cause="absence").content))
         self.assertNotIn(self.change.matricule, texte)
         self.assertIn("cause : Absence injustifiée", texte)
         self.assertEqual(self.fichier("csv").status_code, 404)
         self.assertEqual(self.fichier("pdf", mois="2026-11").status_code, 404)
+
+    def test_an_agent_taller_than_a_page(self):
+        self.preparer()
+        rapport = self.lire()["rapport"]
+        rapport["agents"][0]["causes"] *= 80
+        contenu = Fichier(rapport, False, []).pdf()
+        self.assertGreater(len(PdfReader(io.BytesIO(contenu)).pages), 1)
 
     def test_the_excel_file(self):
         self.preparer()

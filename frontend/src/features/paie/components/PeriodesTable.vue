@@ -24,6 +24,7 @@ import {
   type PeriodePaieDetail,
 } from '@/features/paie/api/periodes'
 import { fetchCalcul, type Calcul } from '@/features/paie/api/calcul'
+import { fetchControle, type Controle } from '@/features/paie/api/controle'
 import { messagesErreur, statutOperationSeverity } from '@/features/validations/components/statuts'
 import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import ChiffresMois from '@/features/paie/components/ChiffresMois.vue'
@@ -31,8 +32,9 @@ import { decalerMois, formatDate, localDate, nomMois } from '@/shared/utils/date
 
 // The months of pay, newest first, and the one chosen with its circuit (pay period D10).
 // Rémunération and its chef open, start and submit; the circuit closes. The closing shows the month's
-// four figures first, then saves them (payroll run D22, D23).
-const emit = defineEmits<{ calcul: [mois: string] }>()
+// four figures first, then saves them (payroll run D22, D23); it waits for the anomalies of the
+// control report (control report D14).
+const emit = defineEmits<{ calcul: [mois: string]; controle: [mois: string] }>()
 const auth = useAuthStore()
 const toast = useToast()
 const route = useRoute()
@@ -155,6 +157,8 @@ const APPELS = {
 
 /** What the closing would save, computed when its dialog opens. */
 const simulation = ref<Calcul | null>(null)
+const controle = ref<Controle | null>(null)
+const aJustifier = computed(() => controle.value?.rapport?.a_justifier ?? 0)
 const aSoumettre = computed(() =>
   simulation.value
     ? {
@@ -166,13 +170,17 @@ const aSoumettre = computed(() =>
     : null,
 )
 const peutConfirmer = computed(
-  () => action.value !== 'soumettre' || simulation.value?.problemes === 0,
+  () =>
+    action.value !== 'soumettre' ||
+    (simulation.value?.problemes === 0 && controle.value !== null && !aJustifier.value),
 )
 
 async function simuler(mois: string) {
   simulation.value = null
+  controle.value = null
   try {
     simulation.value = await fetchCalcul(mois)
+    if (!simulation.value.problemes) controle.value = await fetchControle(mois)
   } catch (e) {
     refus.value = messagesErreur(e).join(' ')
   }
@@ -359,6 +367,15 @@ async function confirmer() {
         data-test="periode-lien-calcul"
         @click="emit('calcul', choisie.mois)"
       />
+      <Button
+        v-if="auth.can('paie.view_calcul')"
+        label="Voir l'état de contrôle"
+        icon="pi pi-list-check"
+        text
+        size="small"
+        data-test="periode-lien-controle"
+        @click="emit('controle', choisie.mois)"
+      />
       <BulletinButton v-if="auth.can('paie.view_calcul')" :mois="choisie.mois" />
     </div>
 
@@ -457,7 +474,28 @@ async function confirmer() {
             @click="emit('calcul', choisie.mois)"
           />
         </Message>
-        <ChiffresMois v-else-if="aSoumettre" :chiffres="aSoumettre" />
+        <template v-else-if="aSoumettre">
+          <ChiffresMois :chiffres="aSoumettre" />
+          <p v-if="!controle && !refus" class="sy-muted" data-test="periode-comparaison">
+            Comparaison avec le mois précédent…
+          </p>
+          <Message
+            v-else-if="aJustifier"
+            severity="warn"
+            :closable="false"
+            data-test="periode-a-justifier"
+          >
+            {{ aJustifier }} écart{{ aJustifier > 1 ? 's' : '' }} sans cause enregistrée à corriger
+            ou à justifier avant la clôture.
+            <Button
+              label="Voir l'état de contrôle"
+              link
+              size="small"
+              data-test="periode-vers-controle"
+              @click="emit('controle', choisie.mois)"
+            />
+          </Message>
+        </template>
       </template>
 
       <div class="actions">
