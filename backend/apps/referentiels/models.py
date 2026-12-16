@@ -1235,6 +1235,7 @@ class RegleFixeMixin:
     REGLES_FIXES: dict[str, str] = {}
     OBJETS = ""
     RELATION = ""
+    MESSAGE = REGLE_FIXE
 
     def check_regles(self) -> None:
         if self.pk is None:
@@ -1246,7 +1247,7 @@ class RegleFixeMixin:
         if changed and records is not None and records.exists():
             raise ValidationError({
                 f.removesuffix("_id"): [
-                    REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
+                    self.MESSAGE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
                 ]
                 for f in changed
             })  # fmt: skip

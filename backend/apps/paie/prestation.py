@@ -62,7 +62,7 @@ from .carriere import (
     retenues_decision,
 )
 from .cotisations import SANS_RUBRIQUE, Cotisation, Cotisations, arrondi
-from .elements import Element, total, tous_les_grades
+from .elements import Element, Saisies, total, tous_les_grades
 from .heures import HeuresPayees, TarifHeures
 from .models import (
     Bareme,
@@ -519,23 +519,33 @@ def _repartir_absences(periodes: list[Periode], champ: str, absents: list[date],
         reste -= ajout
 
 
-def calculer(
-    mois: date, agents: Iterable[int] | None = None, variables: Variables | None = None
-) -> list[Prestation]:
-    """The month starting on `mois`, for every agent in service or those given, by name."""
-    variables = variables or Variables(mois, agents)
+def presences(mois: date, service: JoursDeService) -> tuple[list[date], dict[int, list[date]]]:
+    """The counted days of the month, and those of each agent who has one in service (D2)."""
     fin = fin_du_mois(mois)
     feries = JourFerie.objects.dates(mois, fin)
     tous = [mois + timedelta(days=n) for n in range((fin - mois).days + 1)]
     comptables = [jour for jour in tous if jour.weekday() < 6 and jour not in feries]
-    base = Parametre.valeur_au(Cle.JOURS_BASE_PAIE, mois)
-
-    service = JoursDeService(mois, fin, agents)
-    presents = {
+    return comptables, {
         agent_id: jours
         for agent_id in service.agents
         if (jours := [j for j in comptables if service.en_service(agent_id, j)])
     }
+
+
+def calculer(
+    mois: date,
+    agents: Iterable[int] | None = None,
+    variables: Variables | None = None,
+    saisies: Saisies | None = None,
+) -> list[Prestation]:
+    """The month starting on `mois`, for every agent in service or those given, by name."""
+    variables = variables or Variables(mois, agents)
+    saisies = saisies or Saisies(mois, agents)
+    fin = fin_du_mois(mois)
+    base = Parametre.valeur_au(Cle.JOURS_BASE_PAIE, mois)
+
+    service = JoursDeService(mois, fin, agents)
+    comptables, presents = presences(mois, service)
     montants = Montants(
         (
             RoleRubrique.SALAIRE_BASE,
@@ -664,7 +674,8 @@ def calculer(
             if (classement := dernier(classements.get(agent.pk, []), j))
         ]
         elements, manques = tous_les_grades(montants.par_grade, grades, montants, dus, base)
-        ligne.problemes.extend(manques)
+        saisis, fermees = saisies.elements(agent.pk)
+        ligne.problemes.extend(manques + fermees)
         minutes = variables.minutes.get(agent.pk, {})
         ligne.problemes.extend(tarif_heures.problemes(minutes))
         ligne.problemes.extend(cotisations.problemes)
@@ -687,7 +698,7 @@ def calculer(
             ligne.interims = parts_mensuelles(primes, len(jours), dus, base)
             salaire = ligne.base_cotisations
             perdu = ligne.salaire_base - salaire
-            ligne.elements = elements
+            ligne.elements = elements + saisis
             ligne.elements += map(
                 Element.du_taux, cotisations.calculer_gains(salaire, ligne.total_brut - perdu)
             )

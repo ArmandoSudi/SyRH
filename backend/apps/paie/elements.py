@@ -11,9 +11,16 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from django.db.models import Q
+
+from apps.agents.service import par_agent
+from apps.referentiels.models import fr
+
 from .carriere import parts_mensuelles
 from .cotisations import Cotisation
-from .models import NatureRubrique, RubriquePaie
+from .models import NatureRubrique, RubriquePaie, SaisiePaie
+
+RUBRIQUE_FERMEE = "La rubrique « {rubrique} » n'est plus ouverte au {jour} : retirez sa saisie."
 
 
 @dataclass(frozen=True)
@@ -31,9 +38,51 @@ class Element:
     base: Decimal | None = None
     taux: Decimal | None = None
 
+    # An entry of the month (D12, D14): an amount alone, or a quantity and its rate.
+    quantite: Decimal | None = None
+    taux_unitaire: Decimal | None = None
+    motif: str = ""
+
+    @classmethod
+    def de_la_saisie(cls, saisie: SaisiePaie) -> "Element":
+        return cls(
+            saisie.rubrique,
+            saisie.total,
+            quantite=saisie.quantite,
+            taux_unitaire=saisie.taux_unitaire,
+            motif=saisie.motif,
+        )
+
     @classmethod
     def du_taux(cls, ligne: Cotisation) -> "Element":
         return cls(ligne.rubrique, ligne.montant, base=ligne.base, taux=ligne.taux)
+
+
+class Saisies:
+    """The entries of the month starting on `mois`, read once for every agent."""
+
+    def __init__(self, mois: date, agents: Iterable[int] | None = None):
+        choix = Q() if agents is None else Q(agent_id__in=list(agents))
+        self.mois = mois
+        self._par_agent = par_agent(
+            SaisiePaie.objects.filter(choix, periode__mois=mois)
+            .select_related("rubrique", "agent")
+            .order_by("rubrique__ordre", "rubrique__code")
+        )
+
+    def elements(self, agent_id: int) -> tuple[list[Element], list[str]]:
+        """The lines of an agent, and the items that the first of the month no longer has (D24)."""
+        saisies = self._par_agent.get(agent_id, [])
+        return [Element.de_la_saisie(s) for s in saisies], [
+            RUBRIQUE_FERMEE.format(rubrique=s.rubrique.libelle, jour=fr(self.mois))
+            for s in saisies
+            if not s.rubrique.ouverte_le(self.mois)
+        ]
+
+    def sans_service(self, agents: Iterable[int]) -> list[SaisiePaie]:
+        """The entries of the agents who are not among those the month pays (D25)."""
+        payes = set(agents)
+        return [s for pk, saisies in self._par_agent.items() if pk not in payes for s in saisies]
 
 
 def total(elements: Iterable[Element], nature: str) -> Decimal:

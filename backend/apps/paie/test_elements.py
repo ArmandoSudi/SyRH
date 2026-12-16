@@ -5,21 +5,32 @@ are there and never computed here."""
 from datetime import date
 from itertools import product
 
-from django.db import connection
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
+from apps.agents.models import Sanction
+from apps.audit.models import EntreeAudit
+from apps.referentiels.models import TypeSanction
 from apps.referentiels.test_classification import echelon, grade
+from apps.validations import services
+from apps.validations.models import StatutOperation as S
+from apps.validations.models import TypeOperation
 
+from . import periodes, saisies
 from .baremes import enregistrer
-from .models import RubriquePaie
+from .elements import Saisies
+from .models import PERIODE_CLOTUREE, SAISIE_MOTIF, SAISIE_POSITIVE, RubriquePaie, SaisiePaie
 from .prestation import calculer
+from .test_periodes import PaieHierarchie
 from .test_prestation import D2015, DEC, FEV, NOV, RetenuesBase
 
 NATURES = ("gain", "avantage_legal", "retenue", "cotisation_patronale")
 
 
 class ElementsBase(RetenuesBase):
-    def item(self, code, mode, nature="gain", ordre=50, debut=D2015, fin=None, **extra):
+    @classmethod
+    def item(cls, code, mode, nature="gain", ordre=50, debut=D2015, fin=None, **extra):
         return RubriquePaie.objects.create(
             code=code, libelle=f"Rubrique {code}", libelle_en=code, nature=nature,
             mode_calcul=mode, ordre=ordre, date_ouverture=debut, date_fermeture=fin, **extra,
@@ -293,3 +304,298 @@ class CommunTests(ElementsBase):
         for _ in range(18):
             self.engager(self.eb)
         self.assertEqual(compte(), avant)
+
+
+class SaisieBase(ElementsBase, PaieHierarchie):
+    """November in progress, with items to type."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.prime = cls.item("PRX", "montant_saisi")
+        cls.jours = cls.item("JRS", "quantite_taux", ordre=51)
+
+    def setUp(self):
+        self.periode = periodes.demarrer(periodes.ouvrir(NOV, self.agent_rem), self.agent_rem)
+
+    def saisir(self, agents, rubrique=None, auteur=None, **data):
+        agents = agents if isinstance(agents, list) else [agents]
+        data.setdefault("motif", "Décision du DG")
+        return saisies.enregistrer(
+            self.periode, rubrique or self.prime, agents, data, auteur or self.agent_rem
+        )
+
+    def erreurs(self, faire) -> dict:
+        with self.assertRaises(ValidationError) as contexte:
+            faire()
+        erreur = contexte.exception
+        return erreur.message_dict if hasattr(erreur, "error_dict") else {"": erreur.messages}
+
+    def clore(self):
+        self.transmettre(NOV)
+        operation = periodes.soumettre(self.periode, self.agent_rem).operation
+        services.valider(operation, self.chef_rem)
+        services.valider(operation, self.directeur)
+
+
+class SaisieTests(SaisieBase):
+    """B1: T1 to T8, and the calculation of the entries."""
+
+    def test_t1_an_amount(self):
+        agent = self.engager()
+        self.saisir(agent, montant="100")
+        p = self.verifier(agent, "1121.80", ["100.00"])
+        self.assertEqual((p.elements[0].motif, str(p.total_brut)), ("Décision du DG", "880.00"))
+
+    def test_t2_t5_a_quantity_and_its_rate(self):
+        agent, autre = self.engager(), self.engager()
+        self.saisir(agent, self.jours, quantite="3", taux_unitaire="12.50")
+        self.saisir(autre, self.jours, quantite="1.5", taux_unitaire="3.35")
+        self.verifier(agent, "1059.30", ["37.50"])
+        self.verifier(autre, "1026.83", ["5.03"])
+
+    def test_t3_an_advance(self):
+        agent = self.engager()
+        self.saisir(agent, RubriquePaie.objects.get(code="AVA"), montant="200")
+        self.verifier(agent, "821.80", ["200.00"])
+
+    def test_t4_a_benefit(self):
+        agent = self.engager()
+        self.saisir(agent, self.item("AVN", "montant_saisi", "avantage_legal"), montant="50")
+        p = self.verifier(agent, "1071.80", ["50.00"])
+        self.assertEqual(str(p.total_brut), "780.00")
+
+    def test_t6_paid_in_full_to_an_agent_hired_in_the_month(self):
+        """The month of February, whose entry is written before November is closed."""
+        agent = self.engager(debut=date(2027, 2, 15))
+        fevrier = type(self.periode).objects.create(mois=FEV, demarree_le=self.periode.demarree_le)
+        saisies.enregistrer(
+            fevrier, self.prime, [agent], {"montant": "100", "motif": "Accueil"}, self.agent_rem
+        )
+        self.verifier(agent, "650.20", ["100.00"], FEV)
+        self.assertEqual(Saisies(NOV).sans_service([]), [])
+
+    def test_t7_t8_beside_a_deduction_by_decision(self):
+        agent = self.engager()
+        self.decider(agent, 100)
+        avance = RubriquePaie.objects.get(code="AVA")
+        (saisie,) = self.saisir(agent, avance, montant="200")
+        p = self.verifier(agent, "190.00", ["200.00"])
+        self.assertEqual(str(p.retenue_decision), "631.80")
+        saisies.corriger(saisie, {"montant": "400", "motif": "Avance"}, self.agent_rem)
+        self.assertEqual(
+            self.un(agent).problemes,
+            ["Les retenues dépassent la paie du mois de 10,00 USD : réduisez-en une."],
+        )
+
+    def decider(self, agent, taux):
+        type_sanction = TypeSanction.objects.create(
+            code="TRET", nom="Retenue", type_document=self.dec, retenue=True, date_ouverture=D2015
+        )
+        Sanction.objects.create(
+            agent=agent, type=type_sanction, date_effet=NOV, motif="Retards", taux_retenue=taux,
+            mois_retenue=1, **self.DECISION,
+            **self.operation_de(agent, TypeOperation.SANCTION, S.VALIDEE),
+        )  # fmt: skip
+
+    def test_every_nature_lands_where_it_should(self):
+        """B3, for the typed modes."""
+        for mode, data in (("montant_saisi", {"montant": "10"}),
+                           ("quantite_taux", {"quantite": "2", "taux_unitaire": "5"})):  # fmt: skip
+            for n, nature in enumerate(NATURES):
+                with self.subTest(mode=mode, nature=nature):
+                    agent = self.engager()
+                    self.saisir(agent, self.item(f"{mode[0]}{n}".upper(), mode, nature), **data)
+                    net = {"gain": "1031.80", "avantage_legal": "1031.80", "retenue": "1011.80",
+                           "cotisation_patronale": "1021.80"}[nature]  # fmt: skip
+                    self.verifier(agent, net, ["10.00"])
+
+    def test_a_rate_of_the_gross_total_counts_the_entries(self):
+        """R3, typed."""
+        self.au_taux("PCT", "10", "brut", ordre=90)
+        agent = self.engager()
+        self.saisir(agent, montant="100")
+        self.verifier(agent, "1209.80", ["100.00", "88.00"])
+
+    def test_an_item_closed_since(self):
+        """B12."""
+        agent = self.engager()
+        (saisie,) = self.saisir(agent, montant="100")
+        self.prime.date_fermeture = NOV
+        self.prime.save()
+        self.assertEqual(
+            self.un(agent).problemes,
+            ["La rubrique « Rubrique PRX » n'est plus ouverte au 01/11/2026 : retirez sa saisie."],
+        )
+        saisies.retirer(saisie, self.agent_rem)
+        self.verifier(agent, "1021.80", [])
+
+    def test_an_agent_left_without_a_day_in_service(self):
+        """B13."""
+        agent = self.engager()
+        (saisie,) = self.saisir(agent, montant="100")
+        self.sortir(agent, date(2026, 10, 31))
+        payes = [p.agent.pk for p in calculer(NOV)]
+        self.assertNotIn(agent.pk, payes)
+        self.assertEqual(Saisies(NOV).sans_service(payes), [saisie])
+
+    def test_the_same_number_of_queries(self):
+        """B14."""
+
+        def compte():
+            with CaptureQueriesContext(connection) as requetes:
+                calculer(NOV)
+            return len(requetes)
+
+        self.saisir(self.engager(), montant="1")
+        avant = compte()
+        agents = [self.engager() for _ in range(19)]
+        self.saisir(agents, montant="1")
+        self.saisir(agents, self.jours, quantite="1", taux_unitaire="1")
+        self.assertEqual(compte(), avant)
+
+
+class EcritureTests(SaisieBase):
+    """B5 to B9."""
+
+    def test_the_values_are_refused_on_their_field(self):
+        agent = self.engager()
+        cas = [
+            (self.prime, {"montant": ""}, {"montant": [saisies.REQUIS]}),
+            (self.prime, {"montant": "0"}, {"montant": [SAISIE_POSITIVE]}),
+            (self.prime, {"montant": "-1"}, {"montant": [SAISIE_POSITIVE]}),
+            (self.prime, {"montant": "1.005"}, {"montant": [saisies.DEUX_DECIMALES]}),
+            (self.prime, {"montant": "abc"}, {"montant": [saisies.DEUX_DECIMALES]}),
+            (self.prime, {"montant": "NaN"}, {"montant": [saisies.DEUX_DECIMALES]}),
+            (self.prime, {"montant": "1e60"}, {"montant": [saisies.TROP_GRAND]}),
+            (self.prime, {"montant": "1", "quantite": "2"},
+             {"quantite": [saisies.QUANTITE_INUTILE]}),
+            (self.jours, {"quantite": "1", "taux_unitaire": "2", "montant": "3"},
+             {"montant": [saisies.MONTANT_INUTILE]}),
+            (self.jours, {"quantite": "100000"},
+             {"quantite": [saisies.TROP_GRAND], "taux_unitaire": [saisies.REQUIS]}),
+            (self.prime, {"montant": "1", "motif": " a  "}, {"motif": [SAISIE_MOTIF]}),
+            (self.prime, {"montant": "1", "motif": "a" * 256}, {"motif": [saisies.MOTIF_LONG]}),
+        ]  # fmt: skip
+        for rubrique, data, attendu in cas:
+            with self.subTest(data=data):
+                self.assertEqual(
+                    self.erreurs(lambda r=rubrique, d=data: self.saisir(agent, r, **d)), attendu
+                )
+        self.assertFalse(SaisiePaie.objects.exists())
+
+    def test_the_item_must_be_typed_and_open_on_the_first(self):
+        agent = self.engager()
+        calculee = RubriquePaie.objects.get(code="SAL-BASE")
+        self.assertIn("SyRH la calcule", self.erreurs(
+            lambda: self.saisir(agent, calculee, montant="1"))["rubrique"][0])  # fmt: skip
+        for debut, fin in ((self.N16, None), (D2015, NOV)):
+            item = self.item("X", "montant_saisi", debut=debut, fin=fin)
+            self.assertEqual(
+                self.erreurs(lambda i=item: self.saisir(agent, i, montant="1")),
+                {"rubrique": ["La rubrique « Rubrique X » n'est pas ouverte au 01/11/2026."]},
+            )
+            item._meta.model.objects.filter(pk=item.pk)._raw_delete("default")
+
+    def test_several_agents_all_or_none(self):
+        """B7."""
+        premier, deuxieme = self.engager(), self.engager()
+        parti = self.engager()
+        self.sortir(parti, date(2026, 10, 31))
+        self.assertEqual(self.erreurs(lambda: self.saisir([], montant="1")),
+                         {"agents": [saisies.SANS_AGENT]})  # fmt: skip
+        self.saisir(premier, montant="5")
+        self.assertEqual(
+            self.erreurs(lambda: self.saisir([premier, deuxieme, parti], montant="1")),
+            {"agents": [
+                f"Sans jour de service ce mois-ci : {parti.matricule} Paye.",
+                f"Déjà une saisie de cette rubrique ce mois-ci : {premier.matricule} Paye.",
+            ]},
+        )  # fmt: skip
+        self.assertEqual(SaisiePaie.objects.count(), 1)
+        # Twice the same agent is one entry; another item is another entry.
+        self.assertEqual(len(self.saisir([deuxieme, deuxieme], montant="1")), 1)
+        self.saisir(premier, self.jours, quantite="1", taux_unitaire="1")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            SaisiePaie.objects.create(
+                periode=self.periode, agent=premier, rubrique=self.prime, montant=1, motif="abc"
+            )
+
+    def test_corrected_removed_and_audited(self):
+        """B8."""
+        agent = self.engager()
+        (saisie,) = self.saisir(agent, montant="100")
+        corrigee = saisies.corriger(saisie, {"montant": "80", "motif": "Erreur"}, self.chef_rem)
+        self.assertEqual((str(corrigee.montant), corrigee.modifie_par), ("80.00", self.chef_rem))
+        self.assertEqual(
+            self.erreurs(lambda: saisies.corriger(saisie, {"quantite": "2"}, self.agent_rem)),
+            {"montant": [saisies.REQUIS], "quantite": [saisies.QUANTITE_INUTILE],
+             "motif": [SAISIE_MOTIF]},
+        )  # fmt: skip
+        saisies.retirer(saisie, self.agent_rem)
+        self.verifier(agent, "1021.80", [])
+        traces = EntreeAudit.objects.filter(
+            module="paie", objet_libelle=f"PRX, {agent.matricule}, paie 11/2026"
+        ).order_by("pk")
+        self.assertEqual([t.auteur for t in traces],
+                         [self.agent_rem, self.chef_rem, self.agent_rem])  # fmt: skip
+        for faire in (
+            lambda: saisies.retirer(saisie, self.agent_rem),
+            lambda: saisies.corriger(saisie, {"montant": "1"}, self.agent_rem),
+        ):
+            self.assertEqual(self.erreurs(faire), {"": [saisies.DEJA_RETIREE]})
+        corrigee.pk, corrigee._state.adding = None, True
+        corrigee.save()
+        corrigee.agent = self.engager()
+        with self.assertRaises(PermissionError):
+            corrigee.save()
+
+    def test_the_lock_of_the_month(self):
+        """B6."""
+        agent = self.engager()
+        (saisie,) = self.saisir(agent, montant="100")
+
+        def refuse(motif):
+            for faire in (
+                lambda: self.saisir(agent, self.jours, quantite="1", taux_unitaire="1"),
+                lambda: saisies.corriger(saisie, {"montant": "1", "motif": "abc"}, self.agent_rem),
+                lambda: saisies.retirer(saisie, self.agent_rem),
+            ):
+                self.assertEqual(self.erreurs(faire), {"": [motif]})
+
+        decembre = periodes.ouvrir(DEC, self.agent_rem)
+        self.assertEqual(
+            self.erreurs(
+                lambda: saisies.enregistrer(
+                    decembre, self.prime, [agent], {"montant": "1", "motif": "abc"}, self.agent_rem
+                )
+            ),
+            {"": [periodes.NON_DEMARREE]},
+        )
+        self.transmettre(NOV)
+        operation = periodes.soumettre(self.periode, self.agent_rem).operation
+        refuse(periodes.EN_CIRCUIT)
+        services.valider(operation, self.chef_rem)
+        refuse(periodes.EN_CIRCUIT)
+        services.rejeter(operation, self.directeur, "Le total ne correspond pas.")
+        saisies.corriger(saisie, {"montant": "90", "motif": "Erreur"}, self.agent_rem)
+        self.clore()
+        refuse(PERIODE_CLOTUREE)
+        saisie = SaisiePaie.objects.get(pk=saisie.pk)
+        for faire in (saisie.save, saisie.delete):
+            with self.assertRaises(PermissionError):
+                faire()
+
+    def test_an_item_with_entries_keeps_its_rules(self):
+        """B9."""
+        (saisie,) = self.saisir(self.engager(), montant="100")
+        for champ, valeur in (("nature", "retenue"), ("mode_calcul", "quantite_taux")):
+            item = RubriquePaie.objects.get(pk=self.prime.pk)
+            setattr(item, champ, valeur)
+            self.assertIn("a déjà des saisies", self.erreurs(item.save)[champ][0])
+        item = RubriquePaie.objects.get(pk=self.prime.pk)
+        item.libelle, item.ordre = "Gratification", 70
+        item.save()
+        saisies.retirer(saisie, self.agent_rem)
+        item.nature = "retenue"
+        item.save()
