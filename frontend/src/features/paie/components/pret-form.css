@@ -1,0 +1,41 @@
+.sy-form-pret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sy-space-3);
+}
+
+.sy-form-pret p {
+  margin: 0;
+}
+
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sy-space-1);
+  min-width: 0;
+}
+
+.colonnes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: var(--sy-space-3);
+}
+
+.note {
+  font-size: 0.85rem;
+}
+
+.erreur {
+  color: var(--sy-danger);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sy-space-2);
+}
+
+.retirer {
+  margin-right: auto;
+}

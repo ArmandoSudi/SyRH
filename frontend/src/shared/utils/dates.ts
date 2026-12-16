@@ -25,6 +25,12 @@ export function nomMois(mois: string): string {
   return new Date(annee, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
 }
 
+/** « de décembre 2026 », « d'octobre 2026 ». */
+export function deMois(mois: string): string {
+  const nom = nomMois(mois)
+  return /^[aeiou]/.test(nom) ? `d'${nom}` : `de ${nom}`
+}
+
 /** The month YYYY-MM moved by a number of months. */
 export function decalerMois(mois: string, pas: number): string {
   const [annee, m] = mois.split('-').map(Number) as [number, number]

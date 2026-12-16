@@ -17,6 +17,27 @@ export interface CompteOperation extends CompteBancaire {
   remplace: CompteBancaire | null
 }
 
+/** A loan to validate, or the change of one (advances and loans D19). */
+export interface PretOperation {
+  nature_libelle: string
+  montant: string
+  mensualite: string
+  /** YYYY-MM-DD, its first day. */
+  premier_mois: string
+  nombre_mois: number
+  motif: string
+  reste: string
+  dernier_net: { net: string; mois: string } | null
+  changement: {
+    genre_libelle: string
+    premier_mois: string | null
+    nombre_mois: number | null
+    montant: string | null
+    recu_le: string | null
+    motif: string
+  } | null
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -31,6 +52,7 @@ export interface Operation {
   journalier: { id: number; nom: string } | null
   /** Null for the other kinds, and for who does not open Paie. */
   compte?: CompteOperation | null
+  pret?: PretOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

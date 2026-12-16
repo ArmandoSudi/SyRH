@@ -10,6 +10,7 @@ import {
   type CalculAgent,
   type ElementCalcul,
   type PeriodeCalcul,
+  type PretCalcul,
   type Rappel,
 } from '@/features/paie/api/calcul'
 import BulletinButton from '@/features/paie/components/BulletinButton.vue'
@@ -109,6 +110,14 @@ const reporte = computed(() => {
   if (Number(t.reste)) return `il restera ${montant(t.reste)} USD à retenir avec la paie suivante`
   return 'soldé avec cette paie'
 })
+
+/** Why a loan takes what it does, and what is left (advances and loans D17). */
+function etatPret(p: PretCalcul): string {
+  const reste = `il reste ${montant(p.reste)} USD`
+  if (p.suspendu) return `retenue suspendue ce mois, ${reste}`
+  if (p.reduite) return `au lieu de ${montant(p.du)}, limite du net à payer ; ${reste}`
+  return Number(p.reste) ? reste : 'dernière retenue'
+}
 
 const avantages = computed(() => {
   const d = detail.value!
@@ -458,6 +467,13 @@ const calculFamille = (p: PeriodeCalcul) => {
                 <div class="sy-muted petit">{{ reporte }}</div>
               </td>
               <td class="droite sy-num">{{ signe(detail.retenue_trop_percu ?? 0) }}</td>
+            </tr>
+            <tr v-for="p in detail.prets" :key="`pret-${p.pret}`" data-test="calcul-pret">
+              <td colspan="3">
+                {{ p.libelle }} de {{ montant(p.total) }} USD
+                <div class="sy-muted petit">{{ etatPret(p) }}</div>
+              </td>
+              <td class="droite sy-num">{{ montant(p.montant) }}</td>
             </tr>
           </tbody>
         </table>
