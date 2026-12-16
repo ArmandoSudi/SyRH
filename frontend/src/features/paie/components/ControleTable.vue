@@ -372,7 +372,9 @@ async function exporter(format: 'pdf' | 'excel') {
         <Button
           v-if="cause !== ANOMALIES"
           label="Voir les anomalies"
-          link
+          severity="secondary"
+          outlined
+          class="vers"
           size="small"
           data-test="controle-voir-anomalies"
           @click="cause = ANOMALIES"
@@ -385,8 +387,8 @@ async function exporter(format: 'pdf' | 'excel') {
         class="message"
         data-test="controle-etat"
       >
-        Chaque écart a une cause<template v-if="anomalies"
-          >, dont {{ pluriel(anomalies, 'écart') }} justifié{{ anomalies > 1 ? 's' : '' }} par
+        Chaque écart a une cause enregistrée<template v-if="anomalies"
+          >, sauf {{ pluriel(anomalies, 'écart') }} justifié{{ anomalies > 1 ? 's' : '' }} par
           écrit</template
         >.
         <template v-if="controle.enregistre">
@@ -523,7 +525,9 @@ async function exporter(format: 'pdf' | 'excel') {
                   :label="c.justification ? 'Corriger la justification' : 'Justifier'"
                   icon="pi pi-pencil"
                   size="small"
-                  text
+                  severity="secondary"
+                  outlined
+                  class="justifier"
                   :aria-label="`Justifier l'écart de ${data.agent_nom}, ${c.libelle.toLowerCase()}`"
                   data-test="controle-justifier"
                   @click="ouvert = { agent: data, cause: c }"
@@ -610,6 +614,10 @@ async function exporter(format: 'pdf' | 'excel') {
   margin-top: var(--sy-space-3);
 }
 
+.vers {
+  margin-left: var(--sy-space-2);
+}
+
 .empty {
   padding: var(--sy-space-4) 0;
   text-align: center;
@@ -621,6 +629,7 @@ async function exporter(format: 'pdf' | 'excel') {
   align-items: start;
   gap: var(--sy-space-4) var(--sy-space-5, 2rem);
   margin: var(--sy-space-4) 0;
+  overflow-x: auto;
 }
 
 .synthese {
@@ -681,6 +690,10 @@ async function exporter(format: 'pdf' | 'excel') {
 
 .detail {
   margin-left: var(--sy-space-2);
+}
+
+.justifier {
+  margin-top: var(--sy-space-1);
 }
 
 .justification {

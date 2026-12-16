@@ -1,8 +1,9 @@
 """Demo months of pay (pay period plan 4.2): the two months before this one closed through the
 real circuit, with their figures, and this one in progress. Loads first what the closing needs: the
 demo scales, the agents of create_demo_calcul and the statement (payroll run plan 4.1). Adds the
-header of the payslips (payslip plan 4.1). Refuses to run when DEBUG is off; does nothing once a
-month of pay exists, so running it twice changes nothing."""
+header of the payslips (payslip plan 4.1). Once both are closed, the hiring date of one agent is
+corrected by hand: the anomaly of the control report (control report plan 4.1). Refuses to run when
+DEBUG is off; does nothing once a month of pay exists, so running it twice changes nothing."""
 
 from datetime import timedelta
 
@@ -13,10 +14,12 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.agents.models import Contrat
 from apps.paie import periodes
 from apps.paie.models import PeriodePaie
 from apps.validations import services
 
+ENGAGE_PLUS_TOT = "ARPTC/0013/2019"  # hired a year earlier than recorded
 COMPTES = ("demo.remuneration", "demo.chef-remuneration", "demo.direction")
 
 
@@ -63,5 +66,10 @@ class Command(BaseCommand):
                 if operation.statut == services.S.A_APPROUVER:  # unless its rule is off
                     services.valider(operation, directeur)
             periodes.demarrer(periodes.ouvrir(mois, auteur), auteur)
+            contrat = Contrat.objects.filter(agent__matricule=ENGAGE_PLUS_TOT).earliest(
+                "date_debut"
+            )
+            contrat.date_debut = contrat.date_debut.replace(year=contrat.date_debut.year - 1)
+            contrat.save()
         self.stdout.write(self.style.SUCCESS("Mois de paie de démonstration : 3 créés."))
         call_command("create_demo_en_tete", stdout=self.stdout)

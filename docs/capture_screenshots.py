@@ -276,10 +276,37 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The control report and the justification of its anomaly (control report, roadmap 6.12).
+    controle = {"147-paie-controle", "148-paie-controle-justifier", "150-paie-controle-agent"}
+    if not only or controle & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-controle]").click()
+        row = page.locator("[data-test=controle-ecarts] tbody tr", has_text="Lukusa")
+        row.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "147-paie-controle")
+        row.locator("button").first.click()
+        page.locator("[data-test=controle-rubriques]").scroll_into_view_if_needed()
+        shot(page, "150-paie-controle-agent")
+        page.evaluate("window.scrollTo(0, 0)")
+        page.locator("[data-test=controle-voir-anomalies]").click()
+        page.locator("[data-test=controle-justifier]").first.click()
+        page.locator("[data-test=justification-motif]").fill(
+            "Engagée en 2018 selon son premier contrat, retrouvé au dossier. "
+            "Date corrigée par Gestion de carrière."
+        )
+        shot(page, "148-paie-controle-justifier")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
     # 137 needs the month's statement not validated, 130 needs it validated and every agent
     # completed (Mulongo has no grade): the demo data only allow the first, so 130 is skipped until
-    # both are done by hand.
-    if not only or {"130-paie-soumettre-cloture", "137-paie-cloture-releve"} & only:
+    # both are done by hand. 149 needs the same, before the anomaly is justified; 130 comes after.
+    cloture = {"130-paie-soumettre-cloture", "137-paie-cloture-releve", "149-paie-cloture-anomalie"}
+    if not only or cloture & only:
         logout(page)
         login(page, "demo.remuneration")
         page.goto(f"{BASE}/paie")
@@ -290,7 +317,9 @@ with sync_playwright() as p:
         else:
             page.locator("[data-test=periode-soumettre]").click()
             page.locator("[data-test=chiffres-mois]").last.wait_for()
-            shot(page, "130-paie-soumettre-cloture")
+            page.locator("[data-test=periode-comparaison]").wait_for(state="detached")
+            anomalie = page.locator("[data-test=periode-a-justifier]").count()
+            shot(page, "149-paie-cloture-anomalie" if anomalie else "130-paie-soumettre-cloture")
             page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")

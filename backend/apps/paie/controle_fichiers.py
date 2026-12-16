@@ -33,6 +33,7 @@ RAPPROCHEMENT = (("entree", "Entrées"), ("sortie", "Sorties"), ("variation", "V
 TRAIT = HexColor("#C9D2DC")
 FOND = HexColor("#EEF3F8")
 ALERTE = HexColor("#B42318")
+A_JUSTIFIER = "À justifier"
 
 
 def signe(valeur: Decimal) -> str:
@@ -54,7 +55,7 @@ def justification(cause: dict) -> str:
         return ""
     ecrite = cause["justification"]
     if not ecrite or not ecrite["valable"]:
-        return "À justifier"
+        return A_JUSTIFIER
     jour = date.fromisoformat(ecrite["le"][:10])
     return f"Justifié par {ecrite['auteur'] or '—'} le {fr(jour)} : {ecrite['motif']}"
 
@@ -167,7 +168,6 @@ class Fichier:
             [p("Agent", gras), p("Unité", gras), p("Net avant", gras_fin), p("Net après", gras_fin),
              p("Écart", gras_fin), p("Rubriques : effet sur le net", gras), p("Causes", gras)]
         ]  # fmt: skip
-        rouge = f"#{ALERTE.hexval()[2:]}"
         for li in self.rapport["agents"]:
             rubriques = (
                 "<br/>".join(
@@ -180,7 +180,8 @@ class Fichier:
             for cause in li["causes"]:
                 texte = f"<b>{balise(cause['libelle'])}</b> — {balise(cause['detail'])}"
                 if suite := justification(cause):
-                    texte += f'<br/><font color="{rouge}">{balise(suite)}</font>'
+                    couleur = ALERTE if suite == A_JUSTIFIER else BLEU
+                    texte += f'<br/><font color="#{couleur.hexval()[2:]}">{balise(suite)}</font>'
                 causes.append(texte)
             rangs.append([
                 p(f"{li['matricule']} {li['agent_nom']}"), p(li["unite_nom"]),

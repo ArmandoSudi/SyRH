@@ -489,7 +489,8 @@ async function confirmer() {
             ou à justifier avant la clôture.
             <Button
               label="Voir l'état de contrôle"
-              link
+              severity="secondary"
+              outlined
               size="small"
               data-test="periode-vers-controle"
               @click="emit('controle', choisie.mois)"

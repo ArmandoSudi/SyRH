@@ -155,6 +155,14 @@ specs/              this constitution
   (`EnTeteBulletin`) and locks those a closed month prints. `CloturePaie.jours_mois` keeps the days of a
   month of pay, for the daily rates. In the frontend, `fetchFichier()` and `telecharger()` of `http.ts`
   ask for a file made on demand and hand it to the browser.
+  Control report (roadmap 6.12): `controle.lire()` gives the report of a month: the one saved in
+  `CloturePaie.controle`, else computed. `bulletins.construire()` builds the payslips of the month in
+  progress without saving them, so `ecarts.py` compares the same rows on both sides. It reads the causes
+  from the month's detail, `evenements.py` from the files, `tarifs.py` from the scales. A late change is
+  explained only by a row validated through the circuit. **A phase that adds something to the pay adds its
+  cause to `CauseEcart` and to `ecarts.py`**; forgotten, it shows as « Sans cause trouvée » and stops the
+  closing. `justifications.py` writes why an anomaly is accepted; `periodes.controler()` refuses the
+  closing without it.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.
