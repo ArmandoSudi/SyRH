@@ -43,7 +43,17 @@ the work is merged.
 - The report is saved with the closing, for the chef and the Direction RH who approve it (`Q60` to confirm).
 - Run `migrate`, then sign in again for the new rights. In the demo months, one hiring date is now corrected after
   the closing, so there is an anomaly to justify.
-<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d -->
+- Bank accounts (roadmap 6.13): « Paie › Comptes bancaires » lists every agent's account. Rémunération enters one,
+  its superior validates it in « Validations », and only a validated account is paid. A validated account no longer
+  changes: the next one takes over from its date. The administration site only shows them.
+- « Paie › Virements »: the transfer order of a closed month and one Excel file per bank, with the name, the account
+  number and the amount. Agents without a usable account are listed with the reason, then paid by an additional
+  order; nobody is paid twice.
+- The Chef de service of Rémunération can mark a transfer sent back by the bank: the agent is paid again once a new
+  account is validated (`Q61` to confirm with the ARPTC).
+- Run `migrate`, then sign in again for the new rights. The accounts already recorded count as validated: read the
+  list before the first real order. `create_demo_virements` loads accounts and an order.
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d 6d894a4 35f4e5b ea725d3 82ee47c b182847 -->
 
 ## 2026-12-15
 
