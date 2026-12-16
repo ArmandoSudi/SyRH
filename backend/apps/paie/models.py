@@ -2,6 +2,7 @@
 specs/2026-12-14-pay-items). The scales of phase 6.2 give the amounts and rates; the phases 6.4
 to 6.10 compute the items."""
 
+import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -13,6 +14,7 @@ from django.db import models
 from django.db.models import Case, F, Q, Value, When
 
 from apps.core.models import NO_DELETE, BaseModel
+from apps.core.storage import get_document_storage
 from apps.referentiels.models import (
     ClassificationQuerySet,
     DateRange,
@@ -518,6 +520,10 @@ class CloturePaie(BaseModel):
         "total des retenues (USD)", null=True, editable=False, **TOTAL
     )
     net = models.DecimalField("net à payer (USD)", null=True, editable=False, **TOTAL)
+    # The days the monthly amounts are divided by, for the daily rates of the payslip (payslip D7).
+    jours_mois = models.PositiveSmallIntegerField(
+        "jours de paie d'un mois complet", null=True, editable=False
+    )
     calcul = models.JSONField(
         "calcul du mois", null=True, editable=False, encoder=DjangoJSONEncoder
     )
@@ -800,3 +806,37 @@ class LigneBulletin(BulletinFige):
 
     def __str__(self):
         return f"{self.libelle} : {self.montant}"
+
+
+# The header of the payslip (payslip D16 to D20, specs/2026-12-16-payslip-pdf).
+
+EN_TETE_EXISTE = "Il y a déjà un en-tête à cette date."
+
+
+def chemin_logo(instance, filename) -> str:
+    """Never the uploaded name."""
+    return f"paie/logos/{uuid.uuid4().hex}"
+
+
+class EnTeteBulletin(BaseModel):
+    """What heads the payslips from date_effet until the next version: the address and, instead of
+    the logo SyRH comes with, another one. Written through apps.paie.en_tetes, never deleted."""
+
+    module = "paie"
+
+    date_effet = models.DateField(
+        "date d'effet", unique=True, error_messages={"unique": EN_TETE_EXISTE}
+    )
+    adresse = models.CharField("adresse", max_length=330, help_text="Quatre lignes au plus.")
+    logo = models.FileField(
+        "logo", storage=get_document_storage, upload_to=chemin_logo, max_length=100, blank=True
+    )
+
+    class Meta:
+        verbose_name = "en-tête du bulletin"
+        verbose_name_plural = "en-têtes du bulletin"
+        ordering = ["-date_effet"]
+        default_permissions = NO_DELETE
+
+    def __str__(self):
+        return f"En-tête du bulletin au {self.date_effet:%d/%m/%Y}"

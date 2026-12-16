@@ -13,7 +13,7 @@ from django.db.models import Q
 from apps.agents.jours_paie import fin_du_mois
 from apps.agents.models import VALIDEE, Affectation
 from apps.agents.service import dernier, par_agent
-from apps.referentiels.models import ParametreManquant, TrancheHeures
+from apps.referentiels.models import Cle, Parametre, ParametreManquant, TrancheHeures
 from apps.validations.serializers import nom_agent
 
 from .models import (
@@ -64,6 +64,7 @@ def chiffres(paie: PaieDuMois) -> dict:
         "total_brut": somme("total_brut"),
         "total_retenues": somme("total_retenues"),
         "net": somme("net"),
+        "jours_mois": Parametre.valeur_au(Cle.JOURS_BASE_PAIE, paie.mois),
         "calcul": reponse_mois(paie),
     }
 

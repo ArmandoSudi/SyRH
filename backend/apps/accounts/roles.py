@@ -172,7 +172,8 @@ BANQUE_EDIT_PERMISSIONS = tuple(
 # opens Paie reads them in SyRH.
 RUBRIQUE_PAIE_EDIT_PERMISSIONS = tuple(
     f"paie.{action}_{model}"
-    for model in ("rubriquepaie", "bareme")  # and the pay scales (pay scales D11)
+    # and the pay scales (pay scales D11), and the header of the payslip (payslip D26)
+    for model in ("rubriquepaie", "bareme", "entetebulletin")
     for action in ("view", "add", "change")
 )
 
