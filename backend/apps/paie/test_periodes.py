@@ -17,6 +17,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
+from apps.referentiels.models import Cle, Parametre
 from apps.validations import services
 from apps.validations.models import Operation, RegleApprobation, StatutOperation, TypeOperation
 from apps.validations.testing import Hierarchie, unite
@@ -401,6 +402,10 @@ class ConcurrentSubmissionTests(TransactionTestCase):
 
     def test_one_of_two_is_refused(self):
         auteur = get_user_model().objects.create_user("remuneration", password="x")
+        # This kind of test runs on an emptied database: the days saved with the figures.
+        Parametre.objects.get_or_create(
+            cle=Cle.JOURS_BASE_PAIE, defaults={"valeur": 26, "date_ouverture": date(2015, 1, 1)}
+        )
         periode = periodes.demarrer(periodes.ouvrir(NOV, auteur), auteur)
         depart = Barrier(2, timeout=10)
         resultats = []
