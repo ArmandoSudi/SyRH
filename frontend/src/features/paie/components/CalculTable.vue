@@ -160,6 +160,15 @@ const totaux = computed(() => {
     ...ajoutes('avantage_legal'),
     { cle: 'retenue', libelle: 'Retenues pour absence', montant: t.retenue },
     ...c.retenues.map((r) => ({ ...r, cle: r.code })),
+    ...(Number(t.rattrapage_cnss)
+      ? [
+          {
+            cle: 'rattrapage_cnss',
+            libelle: 'CNSS de mois passés',
+            montant: t.rattrapage_cnss,
+          },
+        ]
+      : []),
     { cle: 'retenue_decision', libelle: 'Retenues sur décision', montant: t.retenue_decision },
     ...ajoutes('retenue'),
     { cle: 'total_retenues', libelle: 'Total des retenues', montant: t.total_retenues },
@@ -246,7 +255,8 @@ const totaux = computed(() => {
       heures supplémentaires, les allocations familiales, la prime de scolarité et les gains ajoutés
       dans « Rubriques », avant les retenues. Le transport n'est pas payé pendant la maladie et la
       maternité. La CNSS, l'IPR et la cotisation syndicale se calculent sur le salaire de base moins
-      les absences injustifiées ; la CNSS est nulle tant que l'agent n'a pas de numéro.
+      les absences injustifiées ; la CNSS est nulle tant que l'agent n'a pas de numéro, puis celle
+      des mois passés est retenue.
     </p>
 
     <template v-if="calcul">
@@ -446,6 +456,13 @@ const totaux = computed(() => {
             data-test="calcul-retenue-decision"
           >
             dont <span class="sy-num">{{ montant(data.retenue_decision) }}</span> décision
+          </div>
+          <div
+            v-if="Number(data.rattrapage_cnss)"
+            class="sy-muted petit"
+            data-test="calcul-rattrapage"
+          >
+            dont <span class="sy-num">{{ montant(data.rattrapage_cnss) }}</span> CNSS passée
           </div>
           <div
             v-if="Number(data.autres_retenues)"

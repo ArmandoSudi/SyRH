@@ -207,6 +207,11 @@ def lignes_du_bulletin(p: Prestation, mois: date, roles: RubriquesParRole) -> li
                 Ligne(c.rubrique, nature, c.montant,
                       {"base": c.base, "taux": c.taux, "en_attente": c.en_attente})
             )  # fmt: skip
+    for r in p.rattrapages:
+        lignes.append(
+            Ligne(r.rubrique, N.RETENUE, r.montant,
+                  {"base": r.base, "taux": r.taux, "mois": r.mois})
+        )  # fmt: skip
     lignes = [ligne for ligne in lignes if ligne.montant or ligne.valeurs.get("en_attente")]
     rang = N.values.index
     lignes.sort(key=lambda li: (rang(li.nature), li.rubrique.ordre, li.rubrique.code))

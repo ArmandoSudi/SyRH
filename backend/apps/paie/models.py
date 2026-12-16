@@ -782,6 +782,8 @@ class LigneBulletin(BulletinFige):
     montant = models.DecimalField("montant (USD)", **MONTANT)
     # The CNSS of an agent whose affiliation is pending: zero, caught up later (D15).
     en_attente = models.BooleanField("affiliation en cours", default=False)
+    # The past month whose CNSS this line catches up (D18); null for this month's own lines.
+    mois = models.DateField("mois rattrapé", null=True)
 
     class Meta:
         verbose_name = "ligne de bulletin"
@@ -793,6 +795,7 @@ class LigneBulletin(BulletinFige):
                 condition=Q(montant__gt=0) | Q(montant=0, en_attente=True),
                 name="lignebulletin_montant_positif",
             ),
+            models.UniqueConstraint(fields=["bulletin", "mois"], name="lignebulletin_mois_unique"),
         ]
 
     def __str__(self):

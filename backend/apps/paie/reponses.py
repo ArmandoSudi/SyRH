@@ -17,13 +17,14 @@ from .cotisations import Cotisation
 from .elements import Element, Saisies
 from .models import NatureRubrique, VersementScolarite
 from .prestation import SANS_TRANSPORT, Periode, Prestation, Scolarite, calculer
+from .rattrapage import Rattrapage
 from .variables import Correction, Variables
 
 TOTAUX = (
     "salaire_base", "prime_anciennete", "prime_interim", "heures_sup", "allocations",
     "prime_scolarite", "autres_gains", "total_brut",
     "logement", "transport", "transport_retenu", "autres_avantages", "retenue", "prestation",
-    "retenue_decision", "autres_retenues", "total_retenues", "net",
+    "retenue_decision", "autres_retenues", "rattrapage_cnss", "total_retenues", "net",
 )  # fmt: skip
 
 # What the table shows of an agent; the rest is in the detail.
@@ -99,6 +100,7 @@ def reponse_ligne(p: Prestation) -> dict:
         "prestation": _texte(p.prestation),
         "retenue_decision": _texte(p.retenue_decision),
         "autres_retenues": _texte(p.autres_retenues),
+        "rattrapage_cnss": _texte(p.rattrapage_cnss),
         "cnss_en_attente": not p.numero_cnss,
         "total_retenues": _texte(p.total_retenues),
         "net": _texte(p.net),
@@ -140,6 +142,16 @@ def _cotisation(c: Cotisation) -> dict:
         "taux": _texte(c.taux),
         "montant": _texte(c.montant),
         "en_attente": c.en_attente,
+    }
+
+
+def _rattrapage(r: Rattrapage) -> dict:
+    return {
+        "mois": r.mois.strftime("%Y-%m"),
+        "libelle": r.rubrique.libelle,
+        "base": _texte(r.base),
+        "taux": _texte(r.taux),
+        "montant": _texte(r.montant),
     }
 
 
@@ -275,6 +287,8 @@ def reponse_agent(paie: PaieDuMois, p: Prestation) -> dict:
         "retenues": [_cotisation(c) for c in p.retenues],
         "patronales": [_cotisation(c) for c in p.patronales],
         "elements": [_element(e) for e in p.elements],
+        "rattrapages": [_rattrapage(r) for r in p.rattrapages],
+        "rattrapages_reportes": [_rattrapage(r) for r in p.reportes],
         "source": paie.variables.source,
         "taux_horaire": None if p.taux_horaire is None else f"{p.taux_horaire:.4f}",
         "heures": [

@@ -104,6 +104,15 @@ const gains = computed(() => {
 
 const pourcent = (taux: string) => `${Number(taux).toLocaleString('fr-FR')} %`
 
+/** The past months whose CNSS waits for the next pay (payroll run D19). */
+const reportes = computed(() => {
+  const mois = detail.value?.rattrapages_reportes ?? []
+  if (!mois.length) return ''
+  const total = mois.reduce((somme, r) => somme + Number(r.montant), 0)
+  const combien = `La CNSS de ${mois.length} mois passé${mois.length > 1 ? 's' : ''}`
+  return `${combien} (${montant(String(total))} USD) attend la paie suivante : le net ne suffit pas.`
+})
+
 /** « 2 × 20,00 + 30,00 » */
 const calculFamille = (p: PeriodeCalcul) => {
   const f = detail.value!.famille
@@ -365,6 +374,15 @@ const calculFamille = (p: PeriodeCalcul) => {
               <td class="droite sy-num">{{ c.taux === null ? '—' : pourcent(c.taux) }}</td>
               <td class="droite sy-num">{{ montant(c.montant) }}</td>
             </tr>
+            <tr v-for="r in detail.rattrapages" :key="r.mois" data-test="calcul-rattrapage-ligne">
+              <td>
+                {{ r.libelle }}, {{ nomMois(r.mois) }}
+                <div class="sy-muted petit">mois payé avant l'affiliation</div>
+              </td>
+              <td class="droite sy-num">{{ montant(r.base) }}</td>
+              <td class="droite sy-num">{{ pourcent(r.taux) }}</td>
+              <td class="droite sy-num">{{ montant(r.montant) }}</td>
+            </tr>
             <tr v-for="(d, n) in detail.decisions" :key="n" data-test="calcul-decision">
               <td colspan="2">
                 Retenue sur décision
@@ -391,6 +409,9 @@ const calculFamille = (p: PeriodeCalcul) => {
             </tr>
           </tbody>
         </table>
+        <p v-if="reportes" class="sy-muted petit" data-test="calcul-rattrapage-reporte">
+          {{ reportes }}
+        </p>
         <p class="total net" data-test="calcul-total-retenues">
           <span>Total des retenues</span>
           <strong class="sy-num">{{ montant(detail.total_retenues) }} USD</strong>

@@ -65,6 +65,7 @@ const KABEYA: LigneCalcul = {
   cnss_en_attente: false,
   retenue_decision: '0.00',
   autres_retenues: '0.00',
+  rattrapage_cnss: '0.00',
   total_retenues: '430.00',
   net: '2000.93',
   problemes: [],
@@ -93,6 +94,7 @@ const NGOY: LigneCalcul = {
   cnss_en_attente: true,
   retenue_decision: null,
   autres_retenues: null,
+  rattrapage_cnss: null,
   total_retenues: null,
   net: null,
   problemes: ['Aucun classement au 01/12/2026.'],
@@ -125,6 +127,7 @@ const CALCUL: Calcul = {
     prestation: '1927.69',
     retenue_decision: '0.00',
     autres_retenues: '0.00',
+    rattrapage_cnss: '0.00',
     total_retenues: '430.00',
     net: '2000.93',
   },
@@ -180,6 +183,8 @@ const DETAIL: CalculAgent = {
     { ...COTISATION, code: 'CNSS-P', libelle: 'Part patronale', taux: null, montant: null },
   ],
   elements: [],
+  rattrapages: [],
+  rattrapages_reportes: [],
   source: 'valide',
   taux_horaire: null,
   heures: [],
@@ -493,6 +498,40 @@ describe('CalculTable', () => {
     for (const attendu of ['13 % de 1 833,45', '238,35 USD']) {
       expect(texteDe(wrapper, 'calcul-patronale')).toContain(attendu)
     }
+  })
+
+  it('shows the CNSS of past months withheld now, and what waits', async () => {
+    const mois = (nom: string) => ({
+      mois: nom,
+      libelle: 'Cotisation CNSS',
+      base: '780.00',
+      taux: '5.00',
+      montant: '39.00',
+    })
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      agents: [{ ...KABEYA, rattrapage_cnss: '39.00' }],
+      total: { ...CALCUL.total, rattrapage_cnss: '39.00' },
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      rattrapages: [mois('2026-09')],
+      rattrapages_reportes: [mois('2026-10'), mois('2026-11')],
+    })
+    let wrapper = await mountTable()
+    expect(texteDe(wrapper, 'calcul-rattrapage')).toBe('dont 39,00 CNSS passée')
+    expect(texteDe(wrapper, 'total-rattrapage_cnss')).toBe('39,00 USD')
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    for (const attendu of ['Cotisation CNSS, septembre 2026', '780,00', '5 %', '39,00'])
+      expect(texteDe(wrapper, 'calcul-rattrapage-ligne')).toContain(attendu)
+    expect(texteDe(wrapper, 'calcul-rattrapage-reporte')).toContain('2 mois passés (78,00 USD)')
+    wrapper.unmount()
+
+    vi.mocked(api.fetchCalcul).mockResolvedValue(CALCUL)
+    wrapper = await mountTable()
+    expect(wrapper.find('[data-test="total-rattrapage_cnss"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="calcul-rattrapage"]').exists()).toBe(false)
   })
 
   it('says where the absences and the overtime come from', async () => {

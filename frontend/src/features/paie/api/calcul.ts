@@ -41,6 +41,8 @@ export interface LigneCalcul {
   retenue_decision: string | null
   /** The added deductions, per grade or typed: an advance. The rates are in `retenues`. */
   autres_retenues: string | null
+  /** The CNSS of the months paid while the affiliation was pending (payroll run D18). */
+  rattrapage_cnss: string | null
   /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
   total_retenues: string | null
   net: string | null
@@ -60,6 +62,16 @@ export interface Cotisation extends TotalRubrique {
   taux: string | null
   /** The CNSS of an agent whose affiliation is pending. */
   en_attente: boolean
+}
+
+/** The CNSS of a past month, at the base and the rate saved then (payroll run D17). */
+export interface RattrapageCNSS {
+  /** YYYY-MM. */
+  mois: string
+  libelle: string
+  base: string
+  taux: string
+  montant: string
 }
 
 /** A line of an item added by Rémunération (typed items D28): the days and the monthly amount of a
@@ -124,6 +136,7 @@ export interface Calcul {
     prestation: string
     retenue_decision: string
     autres_retenues: string
+    rattrapage_cnss: string
     total_retenues: string
     net: string
   }
@@ -180,6 +193,10 @@ export interface CalculAgent extends LigneCalcul {
   patronales: Cotisation[]
   /** In the order of the items. */
   elements: ElementCalcul[]
+  /** Withheld with this pay, oldest first. */
+  rattrapages: RattrapageCNSS[]
+  /** Those that do not fit in this net pay and wait for the next (payroll run D19). */
+  rattrapages_reportes: RattrapageCNSS[]
   source: SourceCalcul
   /** In USD with four decimals; null without overtime. */
   taux_horaire: string | null

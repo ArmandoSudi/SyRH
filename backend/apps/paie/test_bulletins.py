@@ -16,7 +16,7 @@ from rest_framework.test import APIClient
 from apps.accounts.roles import GROUPS
 from apps.agents.models import Agent, Classement
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import Cle, MajorationHeures, Parametre, TypeSanction
+from apps.referentiels.models import Cle, JourFerie, MajorationHeures, Parametre, TypeSanction
 from apps.validations import services
 from apps.validations.models import Operation
 
@@ -29,6 +29,7 @@ from .models import (
     BulletinPaie,
     CloturePaie,
     LigneBulletin,
+    PeriodePaie,
     RubriquePaie,
 )
 from .test_elements import ElementsBase
@@ -40,13 +41,30 @@ class BulletinsBase(ElementsBase, PaieHierarchie):
     """A month that can be closed: the staff has a grade and a CNSS number too."""
 
     PAYE = True
+    EN_COURS = NOV  # the month started for every test, or None
+    SEP, OCT = date(2026, 9, 1), date(2026, 10, 1)
 
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
         for agent in Agent.objects.all():
             Classement.objects.create(agent=agent, echelon=cls.ea, date_effet=D2015)
-        cls.periode = periodes.demarrer(periodes.ouvrir(NOV, cls.agent_rem), cls.agent_rem)
+        if cls.EN_COURS:
+            cls.periode = periodes.demarrer(periodes.ouvrir(NOV, cls.agent_rem), cls.agent_rem)
+
+    def en_attente(self, ech=None, jour=NOV, **extra) -> Agent:
+        """An agent whose affiliation is pending until a day."""
+        agent = self.engager(ech, affilie=False, **extra)
+        self.affilier(agent, jour)
+        return agent
+
+    def fermer(self, *mois) -> None:
+        """Months closed with their figures, in order."""
+        for m in mois:
+            self.approuver(self.soumettre(self.demarrer(m)))
+
+    def demarrer(self, mois) -> PeriodePaie:
+        return periodes.demarrer(periodes.ouvrir(mois, self.agent_rem), self.agent_rem)
 
     def soumettre(self, periode=None) -> CloturePaie:
         """With the month's statement, which freezes the absences entered before."""
@@ -236,82 +254,6 @@ class SoumissionTests(BulletinsBase):
         self.assertFalse(BulletinPaie.objects.filter(agent=parti).exists())
         self.assertFalse(LigneBulletin.objects.filter(rubrique__code="PSR").exists())
 
-    def test_the_lines_add_up_over_every_mix(self):
-        """B5."""
-        for tranche, taux in (("jour", 30), ("nuit", 60), ("repos", 100), ("ferie", 100)):
-            MajorationHeures.objects.create(tranche=tranche, taux=taux, date_ouverture=D2015)
-        self.bareme("INT", a="130", b="200")
-        self.bareme("SCO", a="120", b="200")
-        Parametre.objects.filter(cle=Cle.ENFANTS_MAX)._raw_delete("default")
-        Parametre.objects.create(cle=Cle.ENFANTS_MAX, valeur=6, date_ouverture=D2015)
-        self.type_sanction = TypeSanction.objects.create(
-            code="TRET", nom="Retenue sur traitement", type_document=self.dec, retenue=True,
-            date_ouverture=D2015,
-        )  # fmt: skip
-        self.par_grade()
-        self.au_taux("PRB", "10", base="brut")
-        self.au_taux("AVX", "3", nature="avantage_legal")
-        self.au_taux("RTX", "1.5", base="brut", nature="retenue")
-        prime = self.item("PRX", "montant_saisi")
-        jours = self.item("JRS", "quantite_taux", nature="retenue")
-        periodes.verser_scolarite(self.periode, self.agent_rem)
-        agents = [
-            self.engager(debut=date(2019, 11, 10)),
-            self.engager(self.eb),
-            self.engager(debut=date(2026, 11, 12)),
-            self.engager(affilie=False, fin=date(2026, 11, 20)),
-        ]
-        for agent in agents:
-            self.classer(agent, self.eb if agent != agents[1] else self.ea, self.N16)
-            self.famille(agent)
-            cas.CarriereTests.sanction(self, agent, 20, effet=date(2026, 11, 14))
-        cas.CarriereTests.interim(self, agents[0], debut=date(2026, 11, 13))
-        self.heures(agents[0], date(2026, 11, 5), 17, (20, 15))
-        self.heures(agents[1], date(2026, 11, 17), 18, 23)
-        self.absent(agents[0], date(2026, 11, 13), date(2026, 11, 17))
-        self.absent(agents[1], date(2026, 11, 9), date(2026, 11, 11), self.maladie)
-        self.absent(agents[1], date(2026, 11, 24))
-        saisies.enregistrer(
-            self.periode, prime, agents, {"montant": "33.33", "motif": "Prime"}, self.agent_rem
-        )
-        saisies.enregistrer(
-            self.periode, jours, agents,
-            {"quantite": "1.5", "taux_unitaire": "3.35", "motif": "Retenue"}, self.agent_rem,
-        )  # fmt: skip
-        self.transmettre(NOV)
-        avant = self.calcul()
-        self.assertEqual(avant["problemes"], 0, [a["problemes"] for a in avant["agents"]])
-        details = {a.pk: self.calcul(a) for a in agents}
-        cloture = self.soumettre()
-        lus = {li["agent"]: li for li in avant["agents"]}
-        tous = cloture.bulletins.prefetch_related("lignes")
-        self.assertEqual(len(tous), len(lus))
-        for bulletin in tous:
-            sommes = defaultdict(Decimal)
-            for ligne in bulletin.lignes.all():
-                sommes[ligne.nature] += ligne.montant
-            self.assertEqual(
-                (sommes["gain"], sommes["avantage_legal"], sommes["retenue"]),
-                (bulletin.total_brut, bulletin.avantages, bulletin.total_retenues),
-            )
-            lu = lus[bulletin.agent_id]
-            self.assertEqual(
-                (lu["total_brut"], lu["total_retenues"], lu["net"]),
-                tuple(map(str, (bulletin.total_brut, bulletin.total_retenues, bulletin.net))),
-            )
-        codes = set(LigneBulletin.objects.values_list("rubrique__code", flat=True))
-        for code in ("SAL-BASE", "ANC", "INT", "SCO", "FON", "PRB", "PRX", "JRS", "AVX", "RTX"):
-            self.assertIn(code, codes)
-        roles = set(LigneBulletin.objects.values_list("rubrique__role", flat=True))
-        for role in ("heures_sup", "absence", "decision", "allocations_familiales"):
-            self.assertIn(role, roles)
-        # S2: read again as it was.
-        apres = self.calcul()
-        for corps in (avant, apres):
-            corps.pop("enregistre")
-        self.assertEqual(apres, avant)
-        self.assertEqual({a.pk: self.calcul(a) for a in agents}, details)
-
     def test_never_changed(self):
         """B6."""
         agent = self.engager()
@@ -374,6 +316,92 @@ class SoumissionTests(BulletinsBase):
         for _ in range(18):
             self.famille(self.engager())
         self.assertEqual(mesurer(), peu)
+
+
+class MelangeTests(BulletinsBase):
+    EN_COURS = None
+
+    def test_the_lines_add_up_over_every_mix(self):
+        """B5."""
+        tardif = self.en_attente()
+        self.fermer(self.OCT)
+        self.periode = self.demarrer(NOV)
+        for tranche, taux in (("jour", 30), ("nuit", 60), ("repos", 100), ("ferie", 100)):
+            MajorationHeures.objects.create(tranche=tranche, taux=taux, date_ouverture=D2015)
+        self.bareme("INT", a="130", b="200")
+        self.bareme("SCO", a="120", b="200")
+        Parametre.objects.filter(cle=Cle.ENFANTS_MAX)._raw_delete("default")
+        Parametre.objects.create(cle=Cle.ENFANTS_MAX, valeur=6, date_ouverture=D2015)
+        self.type_sanction = TypeSanction.objects.create(
+            code="TRET", nom="Retenue sur traitement", type_document=self.dec, retenue=True,
+            date_ouverture=D2015,
+        )  # fmt: skip
+        self.par_grade()
+        self.au_taux("PRB", "10", base="brut")
+        self.au_taux("AVX", "3", nature="avantage_legal")
+        self.au_taux("RTX", "1.5", base="brut", nature="retenue")
+        prime = self.item("PRX", "montant_saisi")
+        jours = self.item("JRS", "quantite_taux", nature="retenue")
+        periodes.verser_scolarite(self.periode, self.agent_rem)
+        agents = [
+            self.engager(debut=date(2019, 11, 10)),
+            self.engager(self.eb),
+            self.engager(debut=date(2026, 11, 12)),
+            self.engager(affilie=False, fin=date(2026, 11, 20)),
+            tardif,
+        ]
+        for agent in agents:
+            self.classer(agent, self.eb if agent != agents[1] else self.ea, self.N16)
+            self.famille(agent)
+            cas.CarriereTests.sanction(self, agent, 20, effet=date(2026, 11, 14))
+        cas.CarriereTests.interim(self, agents[0], debut=date(2026, 11, 13))
+        self.heures(agents[0], date(2026, 11, 5), 17, (20, 15))
+        self.heures(agents[1], date(2026, 11, 17), 18, 23)
+        self.absent(agents[0], date(2026, 11, 13), date(2026, 11, 17))
+        self.absent(agents[1], date(2026, 11, 9), date(2026, 11, 11), self.maladie)
+        self.absent(agents[1], date(2026, 11, 24))
+        saisies.enregistrer(
+            self.periode, prime, agents, {"montant": "33.33", "motif": "Prime"}, self.agent_rem
+        )
+        saisies.enregistrer(
+            self.periode, jours, agents,
+            {"quantite": "1.5", "taux_unitaire": "3.35", "motif": "Retenue"}, self.agent_rem,
+        )  # fmt: skip
+        self.transmettre(NOV)
+        avant = self.calcul()
+        self.assertEqual(avant["problemes"], 0, [a["problemes"] for a in avant["agents"]])
+        details = {a.pk: self.calcul(a) for a in agents}
+        cloture = self.soumettre()
+        lus = {li["agent"]: li for li in avant["agents"]}
+        tous = cloture.bulletins.prefetch_related("lignes")
+        self.assertEqual(len(tous), len(lus))
+        for bulletin in tous:
+            sommes = defaultdict(Decimal)
+            for ligne in bulletin.lignes.all():
+                sommes[ligne.nature] += ligne.montant
+            self.assertEqual(
+                (sommes["gain"], sommes["avantage_legal"], sommes["retenue"]),
+                (bulletin.total_brut, bulletin.avantages, bulletin.total_retenues),
+            )
+            lu = lus[bulletin.agent_id]
+            self.assertEqual(
+                (lu["total_brut"], lu["total_retenues"], lu["net"]),
+                tuple(map(str, (bulletin.total_brut, bulletin.total_retenues, bulletin.net))),
+            )
+        codes = set(LigneBulletin.objects.values_list("rubrique__code", flat=True))
+        for code in ("SAL-BASE", "ANC", "INT", "SCO", "FON", "PRB", "PRX", "JRS", "AVX", "RTX"):
+            self.assertIn(code, codes)
+        roles = set(LigneBulletin.objects.values_list("rubrique__role", flat=True))
+        for role in ("heures_sup", "absence", "decision", "allocations_familiales"):
+            self.assertIn(role, roles)
+        # The catch-up of October is one of them.
+        self.assertEqual(LigneBulletin.objects.exclude(mois=None).count(), 1)
+        # S2: read again as it was.
+        apres = self.calcul()
+        for corps in (avant, apres):
+            corps.pop("enregistre")
+        self.assertEqual(apres, avant)
+        self.assertEqual({a.pk: self.calcul(a) for a in agents}, details)
 
 
 class VerrouTests(BulletinsBase):
@@ -483,3 +511,124 @@ class LectureTests(BulletinsBase):
         corps = self.api(self.chef_rem).get(f"/api/validations/{cloture.operation_id}/")
         for secret in (str(cloture.net), "total_brut", "net", "calcul"):
             self.assertNotIn(f'"{secret}"', corps.content.decode())
+
+
+class RattrapageTests(BulletinsBase):
+    """B1: K1 to K9. September and October are closed while the affiliation is pending."""
+
+    EN_COURS = None
+
+    def verifier(self, agent, rattrapage, net, mois=NOV, reportes=()):
+        p = self.un(agent, mois)
+        self.assertEqual(p.problemes, [])
+        self.assertEqual((str(p.rattrapage_cnss), str(p.net)), (rattrapage, net))
+        self.assertEqual([str(r.montant) for r in p.reportes], list(reportes))
+        return p
+
+    def test_k1_two_months(self):
+        agent = self.en_attente()
+        self.fermer(self.SEP, self.OCT)
+        p = self.verifier(agent, "78.00", "943.80")
+        self.assertEqual([r.mois for r in p.rattrapages], [self.SEP, self.OCT])
+        montants = {c.rubrique.code: str(c.montant) for c in p.retenues}
+        self.assertEqual(montants, {"CNSS": "39.00", "IPR": "93.60", "SYN": "15.60"})
+        self.assertEqual(str(p.total_retenues), "226.20")
+        part = next(c for c in p.patronales if c.rubrique.code == "CNSS-P")
+        self.assertEqual(str(part.montant), "101.40")  # D20
+
+        # K8: rejected, then submitted again.
+        novembre = self.demarrer(NOV)
+        rejetee = self.soumettre(novembre)
+        self.rejeter(rejetee)
+        self.verifier(agent, "78.00", "943.80")
+        self.approuver(self.soumettre(novembre))
+        bulletin = self.bulletin(agent, novembre.clotures.get(remplace=False))
+        self.assertEqual(
+            list(bulletin.lignes.exclude(mois=None).values_list(
+                "rubrique__code", "mois", "base", "taux", "montant")),
+            [("CNSS", m, Decimal("780.00"), Decimal("5.00"), Decimal("39.00"))
+             for m in (self.SEP, self.OCT)],
+        )  # fmt: skip
+        detail = self.calcul(agent)
+        self.assertEqual(detail["rattrapage_cnss"], "78.00")
+        self.assertEqual(
+            detail["rattrapages"][1],
+            {"mois": "2026-10", "libelle": "Cotisation CNSS", "base": "780.00", "taux": "5.00",
+             "montant": "39.00"},
+        )  # fmt: skip
+        self.assertEqual(self.calcul()["total"]["rattrapage_cnss"], "78.00")
+        self.verifier(agent, "0.00", "1021.80", DEC)  # K7
+
+        # The database refuses the same month twice in a payslip.
+        double = bulletin.lignes.filter(mois=self.OCT).get()
+        double.pk = None
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            LigneBulletin.objects.bulk_create([double])
+
+    def test_k2_after_an_absence(self):
+        agent = self.en_attente()
+        self.absent(agent, date(2026, 10, 5), date(2026, 10, 7))
+        self.fermer(self.OCT)
+        self.verifier(agent, "34.50", "987.30")
+
+    def test_k3_of_another_grade(self):
+        agent = self.en_attente(self.eb)
+        self.classer(agent, self.ea, NOV)
+        self.fermer(self.OCT)
+        self.verifier(agent, "50.00", "971.80")
+
+    def test_k4_at_the_rate_of_then(self):
+        agent = self.en_attente()
+        self.fermer(self.OCT)
+        self.taux("CNSS", "6", NOV)
+        p = self.verifier(agent, "39.00", "975.00")
+        self.assertEqual(str(p.retenues[0].montant), "46.80")
+
+    def test_k5_affiliated_in_the_month(self):
+        agent = self.en_attente(jour=date(2026, 11, 2))
+        self.fermer(self.SEP, self.OCT)
+        self.verifier(agent, "0.00", "1060.80")
+        self.fermer(NOV)
+        self.verifier(agent, "117.00", "904.80", DEC)
+
+    def test_k6_as_far_as_the_net_pay_allows(self):
+        mois = [date(2025, 11, 1), date(2025, 12, 1), *(date(2026, m, 1) for m in range(1, 11))]
+        # 1 November 2025 is a Saturday, here a public holiday: hired the day after, the agent has
+        # twelve full months, and no year of seniority yet on 1 November 2026, a Sunday.
+        JourFerie.objects.create(nom="Fête", jour=1, mois=11, date_ouverture=D2015)
+        agent = self.en_attente(debut=date(2025, 11, 2))
+        self.fermer(*mois)
+        self.type_sanction = TypeSanction.objects.create(
+            code="TRET", nom="Retenue sur traitement", type_document=self.dec, retenue=True,
+            date_ouverture=D2015,
+        )  # fmt: skip
+        cas.CarriereTests.sanction(self, agent, 100)
+        p = self.verifier(agent, "390.00", "0.00", reportes=["39.00", "39.00"])
+        self.assertEqual([r.mois for r in p.rattrapages], mois[:10])
+        self.fermer(NOV)
+        reportes = self.calcul(agent)["rattrapages_reportes"]
+        self.assertEqual([r["mois"] for r in reportes], ["2026-09", "2026-10"])
+        p = self.un(agent, DEC)
+        self.assertEqual(([r.mois for r in p.rattrapages], p.reportes), (mois[10:], []))
+
+    def test_k9_a_month_without_figures(self):
+        agent = self.en_attente()
+        self.fermer(self.SEP, self.OCT)
+        septembre = CloturePaie.objects.get(periode__mois=self.SEP)
+        with connection.cursor() as cursor:
+            for sql in (
+                "DELETE FROM paie_lignebulletin WHERE bulletin_id IN "
+                "(SELECT id FROM paie_bulletinpaie WHERE cloture_id = %s)",
+                "DELETE FROM paie_bulletinpaie WHERE cloture_id = %s",
+                "UPDATE paie_cloturepaie SET calcul = NULL WHERE id = %s",
+            ):
+                cursor.execute(sql, [septembre.pk])
+        self.verifier(agent, "39.00", "982.80")
+
+    def test_never_affiliated_or_not_yet_closed(self):
+        sans = self.engager(affilie=False)
+        agent = self.en_attente()
+        self.soumettre(self.demarrer(self.OCT))
+        self.verifier(agent, "0.00", "1021.80")  # October is still in the circuit
+        p = self.verifier(sans, "0.00", "1060.80")
+        self.assertEqual(p.reportes, [])

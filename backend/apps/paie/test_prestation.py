@@ -229,6 +229,7 @@ class Base(Hierarchie):
                 retenues = p.retenue + sum(c.montant for c in p.retenues)
                 retenues += sum(d.montant for d in p.decisions)
                 retenues += sum(e.montant for e in p.elements if e.rubrique.nature == "retenue")
+                retenues += sum(r.montant for r in p.rattrapages)
                 avantages = p.logement + p.transport + p.autres_avantages
                 self.assertEqual(p.net, p.total_brut + avantages - retenues)
                 self.assertGreaterEqual(p.net, 0)
@@ -1691,7 +1692,7 @@ class ApiTests(Base):
             "heures_sup": "0.00", "allocations": "70.00",
             "prime_scolarite": "0.00", "autres_gains": "0.00", "total_brut": "902.00",
             "logement": "260.00", "transport": "125.00", "transport_retenu": "5.00",
-            "autres_avantages": "0.00", "autres_retenues": "0.00",
+            "autres_avantages": "0.00", "autres_retenues": "0.00", "rattrapage_cnss": "0.00",
             "retenue": "105.00", "prestation": "800.00", "problemes": [],
             "cnss_en_attente": False, "retenue_decision": "0.00", "total_retenues": "236.10",
             "net": "1050.90",
@@ -1705,7 +1706,7 @@ class ApiTests(Base):
             "salaire_base": "1780.00", "prime_anciennete": "52.00", "prime_interim": "0.00",
             "heures_sup": "0.00", "allocations": "70.00", "retenue_decision": "0.00",
             "prime_scolarite": "0.00", "autres_gains": "0.00", "total_brut": "1902.00",
-            "autres_avantages": "0.00", "autres_retenues": "0.00",
+            "autres_avantages": "0.00", "autres_retenues": "0.00", "rattrapage_cnss": "0.00",
             "logement": "560.00", "transport": "225.00", "transport_retenu": "5.00",
             "retenue": "105.00", "prestation": "1900.00", "total_retenues": "406.10",
             "net": "2280.90",
