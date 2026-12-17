@@ -23,17 +23,17 @@ const RUBRIQUES: RubriquePaie[] = [
   {
     id: 1, code: 'SAL-BASE', libelle: 'Salaire de base', libelle_en: 'Basic salary',
     nature: 'gain', mode_calcul: 'calcule', role: 'salaire_base', base: '',
-    imposable: true, cotisable: true, ordre: 10, ...PERIODE, ...SANS_BAREME,
+    imposable: true, cotisable: true, ordre: 10, organisme: '', ...PERIODE, ...SANS_BAREME,
   },
   {
     id: 10, code: 'SYN', libelle: 'Cotisation syndicale', libelle_en: 'Union dues',
     nature: 'retenue', mode_calcul: 'taux_base', role: '', base: 'salaire_base',
-    imposable: false, cotisable: false, ordre: 30, ...PERIODE, ...SANS_BAREME,
+    imposable: false, cotisable: false, ordre: 30, organisme: 'cnss', ...PERIODE, ...SANS_BAREME,
   },
   {
     id: 13, code: 'AVA', libelle: 'Avance sur salaire', libelle_en: 'Salary advance',
     nature: 'retenue', mode_calcul: 'montant_saisi', role: '', base: '',
-    imposable: false, cotisable: false, ordre: 60, ...PERIODE, ...SANS_BAREME,
+    imposable: false, cotisable: false, ordre: 60, organisme: '', ...PERIODE, ...SANS_BAREME,
   },
 ] // prettier-ignore
 
@@ -125,6 +125,8 @@ describe('Paie › Rubriques', () => {
     expect(calculs).toEqual(['Calculé par SyRH', 'Taux × base', 'Montant saisi'])
     const precisions = wrapper.findAll('[data-test="precision"]').map((c) => c.text())
     expect(precisions).toEqual(['Salaire de base', 'Base : salaire de base'])
+    const organismes = wrapper.findAll('[data-test="organisme"]').map((c) => c.text())
+    expect(organismes).toEqual(['Déclarée à : CNSS'])
     expect(wrapper.findAll('[data-test="assiettes"]')[0]!.text()).toBe('ImposableCotisable')
     expect(wrapper.findAll('[data-test="assiettes"]')[1]!.text()).toBe('')
   })

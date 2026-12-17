@@ -12,6 +12,7 @@ import CalculTable from '@/features/paie/components/CalculTable.vue'
 import ComptesTable from '@/features/paie/components/ComptesTable.vue'
 import ControleTable from '@/features/paie/components/ControleTable.vue'
 import DecomptesTable from '@/features/paie/components/DecomptesTable.vue'
+import EtatsTable from '@/features/paie/components/EtatsTable.vue'
 import EnTetesTable from '@/features/paie/components/EnTetesTable.vue'
 import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
 import PretsTable from '@/features/paie/components/PretsTable.vue'
@@ -19,11 +20,11 @@ import RubriquesTable from '@/features/paie/components/RubriquesTable.vue'
 import SaisiesTable from '@/features/paie/components/SaisiesTable.vue'
 import VirementsTable from '@/features/paie/components/VirementsTable.vue'
 
-// The months of pay, their calculation, their control report, what is typed for them, the loans they
-// withhold, the final settlements and the transfers, then one tab per pay table: the agents' accounts, the items, their scales and the
-// header of the payslip (pay period D10, base salary D11, typed items D26, pay items D10, pay
-// scales D10, payslip D16, control report D16, bank transfer D20, advances
-// and loans D15, final settlement D16).
+// The months of pay, their calculation, their control report, their registers and returns, what is
+// typed for them, the loans they withhold, the final settlements and the transfers, then one tab per
+// pay table: the agents' accounts, the items, their scales and the header of the payslip (pay period
+// D10, base salary D11, typed items D26, pay items D10, pay scales D10, payslip D16, control report
+// D16, bank transfer D20, advances and loans D15, final settlement D16, registers and returns D15).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitVirements = computed(() => auth.can('paie.view_ordrevirement'))
@@ -61,6 +62,7 @@ function voirControle(mois: string) {
         <Tab value="periodes" data-test="tab-periodes">Périodes</Tab>
         <Tab v-if="voitCalcul" value="calcul" data-test="tab-calcul">Calcul</Tab>
         <Tab v-if="voitCalcul" value="controle" data-test="tab-controle">État de contrôle</Tab>
+        <Tab v-if="voitCalcul" value="etats" data-test="tab-etats">États et déclarations</Tab>
         <Tab v-if="voitSaisies" value="elements" data-test="tab-elements">Éléments du mois</Tab>
         <Tab v-if="voitPrets" value="prets" data-test="tab-prets">Prêts et avances</Tab>
         <Tab v-if="voitDecomptes" value="decomptes" data-test="tab-decomptes">Décomptes finals</Tab>
@@ -79,6 +81,9 @@ function voirControle(mois: string) {
         </TabPanel>
         <TabPanel v-if="voitCalcul" value="controle">
           <ControleTable :mois-demande="moisControle" />
+        </TabPanel>
+        <TabPanel v-if="voitCalcul" value="etats">
+          <EtatsTable />
         </TabPanel>
         <TabPanel v-if="voitSaisies" value="elements">
           <SaisiesTable />
