@@ -210,7 +210,9 @@ in SyRH.
 - [x] **6.16 Final settlement** on exit (`REM-08`) — « Paie › Décomptes finals »: the leave not taken and the typed
   indemnities of an agent who left, validated, then paid with the month of the exit or the next one open. Every debt
   is withheld within the net pay, loans in full. After a death, the pay is left out of the transfer (`Q64`).
-- [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
+- [x] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`) — « Paie › États et déclarations »: the
+  livre, the journal and the summary of a month, and the figures to declare to the CNSS, the DGI, the INPP and the
+  ONEM, on screen, in PDF and in Excel, from the saved payslips (`Q65`).
 - [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
   changes the bank that receives their pay: what remains due is deducted from their pay and
   ARPTC pays the bank directly (Rémunération, 2026-12-14, `Q42`).

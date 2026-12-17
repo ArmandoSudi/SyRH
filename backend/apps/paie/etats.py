@@ -141,7 +141,7 @@ def avis_sans_taux(rubriques: list[RubriquePaie], consequence: str) -> list[str]
 
 
 def avis_du_registre(paye: Paye) -> list[str]:
-    return avis_sans_taux(sans_taux(paye.mois), "la part de l'ARPTC ne les compte pas")
+    return avis_sans_taux(sans_taux(paye.mois), "la part de l'ARPTC est incomplète")
 
 
 # Livre de paie (D4).

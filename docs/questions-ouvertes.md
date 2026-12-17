@@ -248,6 +248,13 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : salaire de base / 26 par jour ; aucun jour retenu ; indemnités saisies avec leur motif,
     sans cotisation ni impôt ; après un décès, paie hors virement avec la liste des ayants droit ; le reste dû est
     affiché et récupéré hors de SyRH.
+- [ ] **Q65 — États de paie et déclarations.** À quoi ressemblent le livre et le journal de paie actuels ? Quels
+  formulaires la CNSS, la DGI, l'INPP et l'ONEM demandent-ils, sur papier ou en fichier, à quelle fréquence, dans
+  quelle devise et à quel taux de change ? Quels sont les taux de l'INPP et de l'ONEM, et sur quelle base : le salaire
+  de base ou le total brut ? Sous quels numéros l'ARPTC est-elle connue de ces organismes ?
+  - Concerne : REM-19, REM-21, roadmap 6.17.
+  - Hypothèse en attendant : SyRH donne les chiffres du mois, en USD, à recopier sur le formulaire ; INPP et ONEM sur
+    le salaire de base, « à renseigner » tant que leur taux n'est pas saisi.
 
 ## 4. Social
 

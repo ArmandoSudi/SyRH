@@ -84,6 +84,9 @@ watch([mois, code], async () => {
   }
 })
 
+/** No line breaks inside « », nor before a colon. */
+const lie = (texte: string) => texte.replace(/« /g, '«\u00a0').replace(/ ([»:›])/g, '\u00a0$1')
+
 const enCours = ref<'pdf' | 'excel' | null>(null)
 const refus = ref<string | null>(null)
 async function exporter(format: 'pdf' | 'excel') {
@@ -190,7 +193,7 @@ async function exporter(format: 'pdf' | 'excel') {
         class="message"
         data-test="etats-avis"
       >
-        {{ avis }}
+        {{ lie(avis) }}
       </Message>
       <p v-if="declaration" class="sy-muted note" data-test="etats-note">
         Chiffres à recopier sur le formulaire de l'organisme. SyRH n'envoie rien.

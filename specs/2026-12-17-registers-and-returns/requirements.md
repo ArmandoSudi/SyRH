@@ -90,6 +90,20 @@ Decisions marked **(asked)** were confirmed with the product owner on 2026-12-17
 - **D17 — Read by whoever reads « Calcul »**: Rémunération, its chef, the Direction RH. No new right.
 - **D18 — The number of queries is fixed**, whatever the number of agents.
 
+## Findings
+
+Found while building, on 2026-12-17.
+
+- **An optional choice that the server wants empty, not null**: « Organisme » could be set, then no longer removed, and
+  a deduction without one was refused. The form now sends an empty text for it (`Champ.vide`).
+- **The search of the page leaves out the totals** of what it filters; the files always hold the whole document.
+- **Volume**, with 500 agents and six closed months: the livre in 0.4 s on the screen, 0.9 s in PDF and 0.5 s in Excel;
+  the six others in 0.3 s at most.
+- **Migration**: the 272 payslip lines and the 38 payslips of demo data made by `main` are unchanged; a second `migrate`
+  changes nothing. The months they close have no rate for ARPTC's shares, so the returns say « à renseigner ».
+- **`create_demo_agents` failed when run again after `create_demo_periodes`**, which corrects the hiring date of one
+  agent. This was so before 6.17, and is fixed here.
+
 ## To confirm with the ARPTC
 
 - **`Q65` — Registers and returns.** What do the current livre and journal de paie look like? Which forms do the four

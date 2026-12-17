@@ -119,9 +119,14 @@ thead th {
   font-weight: 600;
 }
 
+/* One line a row: a wide table scrolls. */
+td,
+thead th {
+  white-space: nowrap;
+}
+
 .droite {
   text-align: right;
-  white-space: nowrap;
 }
 
 .titre th {

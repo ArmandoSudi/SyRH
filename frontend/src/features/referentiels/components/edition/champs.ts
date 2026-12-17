@@ -32,6 +32,8 @@ export interface Champ {
   /** Shown only when the form's values call for it (a pay item's base); hidden, it is sent
    * empty (pay items D4). */
   si?: (valeurs: Valeurs) => boolean
+  /** What the server takes for no choice, when it is not null (a pay item's organisme). */
+  vide?: string
 }
 
 export interface Edition {
@@ -639,6 +641,7 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         libelle: 'Organisme',
         genre: 'choix',
         choix: ORGANISMES,
+        vide: '',
         aide: 'À qui SyRH la déclare, dans « États et déclarations ». Vide : à personne.',
         si: (v) => v.nature === 'retenue' || v.nature === 'cotisation_patronale',
       },

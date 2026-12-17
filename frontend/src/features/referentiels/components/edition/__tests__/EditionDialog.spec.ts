@@ -232,7 +232,7 @@ describe('EditionDialog', () => {
       date_fermeture: null,
     }
 
-    function selectOption(wrapper: Awaited<ReturnType<typeof open>>, champ: string, value: string) {
+    function selectOption(wrapper: Awaited<ReturnType<typeof open>>, champ: string, value: string | null) {
       wrapper
         .get(`[data-test="champ-${champ}"]`)
         .findComponent({ name: 'Select' })
@@ -276,6 +276,23 @@ describe('EditionDialog', () => {
           cotisable: false,
         }),
       ])
+    })
+
+    it('asks the organisme of a deduction only, and sends none as an empty text', async () => {
+      vi.mocked(editionApi.corriger).mockResolvedValue({ id: 13 })
+      const wrapper = await open('rubriques-paie', 'ajouter')
+      expect(wrapper.find('[data-test="champ-organisme"]').exists()).toBe(false)
+      await selectOption(wrapper, 'nature', 'retenue')
+      expect(wrapper.find('[data-test="champ-organisme"]').exists()).toBe(true)
+
+      for (const organisme of ['', 'cnss']) {
+        const ligne = { ...AVA, nature: 'retenue', organisme }
+        const dialogue = await open('rubriques-paie', 'corriger', ligne)
+        await selectOption(dialogue, 'organisme', null)
+        await dialogue.get('form').trigger('submit')
+        await flushPromises()
+        expect(vi.mocked(editionApi.corriger).mock.lastCall?.[2]).toMatchObject({ organisme: '' })
+      }
     })
 
     it('shows the server refusal under the base once the mode needs one', async () => {
