@@ -3,6 +3,19 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-17
+
+- Final settlement (roadmap 6.16): « Paie › Décomptes finals » lists the agents who left. Rémunération prepares the
+  leave not taken, the indemnities and the deductions with an estimate of the pay, and their superior validates it.
+- It is paid with the month of the exit, or with the next one open, even with no day in service. What the agent owes
+  is withheld within the net pay, loans in full; what is left is shown.
+- « Calcul », the control report and the payslip (« Décompte final / Final settlement ») show it. After a death, the
+  pay is left out of the bank transfer and the heirs are named.
+- The amounts of the indemnities are typed, until the ARPTC sets its rules (`Q64`).
+- Run `migrate`: it adds three items to « Rubriques », `IND-CGE`, `IND-PRE` and `IND-FIN`.
+  `create_demo_decomptes` loads examples; run it last.
+<!-- commits: 420c83b bf9c6a9 a24cb76 28a555b 1f4edda -->
+
 ## 2026-12-16
 
 - Typed items and bonuses (roadmap 6.21): every item added in « Paie › Rubriques » now counts in the pay,
