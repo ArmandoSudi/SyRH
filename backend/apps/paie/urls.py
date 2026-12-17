@@ -11,6 +11,7 @@ from .decompte_views import (
     RetirerDecompteView,
     UnDecompteView,
 )
+from .etat_views import EtatFichierView, EtatsView, EtatView
 from .impression_views import BulletinsView, EnTeteViewSet
 from .models import ChangementPret, Pret
 from .pret_views import ChangerView, PretsView, RetirerView, UnChangementView, UnPretView
@@ -50,6 +51,9 @@ urlpatterns = [
         "decomptes/<int:pk>/retirer/", RetirerDecompteView.as_view(), name="paie-decompte-retirer"
     ),
     path("decomptes/<int:pk>/annuler/", AnnulerView.as_view(), name="paie-decompte-annuler"),
+    path("etats/", EtatsView.as_view(), name="paie-etats"),
+    path("etats/<slug:code>/", EtatView.as_view(), name="paie-etat"),
+    path("etats/<slug:code>/<slug:format_>/", EtatFichierView.as_view(), name="paie-etat-fichier"),
     path("prets/", PretsView.as_view(), name="paie-prets"),
     path("prets/<int:pk>/", UnPretView.as_view(), name="paie-pret"),
     path("prets/<int:pk>/retirer/", RetirerView.as_view(modele=Pret), name="paie-pret-retirer"),
