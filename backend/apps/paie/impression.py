@@ -134,17 +134,27 @@ def contenu_du_bulletin(b: BulletinPaie, jours_mois: int | None) -> pdf.Bulletin
         total_retenues=b.total_retenues,
         total_avantages=b.avantages,
         net=b.net,
+        decompte_final=b.decompte_id is not None,
     )
 
 
 def ligne_imprimee(ligne: LigneBulletin, jours_mois: int | None) -> pdf.Ligne:
     """What was saved, in words and figures (D6). The amount is never computed again. An adjustment
     names its month (retroactive adjustments D15)."""
+    fr, en = libelles(ligne)
+    return pdf.Ligne(fr, en, _quantite(ligne), _taux(ligne, jours_mois), ligne.montant)
+
+
+def libelles(ligne: LigneBulletin) -> tuple[str, str]:
+    """In French and in English."""
     fr, en = ligne.libelle, ligne.libelle_en
     if ligne.est_rappel:
         fr, en = f"Rappel, {fr}", f"Adjustment, {en}"
     if ligne.reporte:
-        fr, en = f"{fr}, reporté à la paie suivante", f"{en}, carried to the next pay"
+        if ligne.bulletin.decompte_id:  # there is no next pay (final settlement D12)
+            fr, en = f"{fr}, reste dû par l'agent", f"{en}, still owed"
+        else:
+            fr, en = f"{fr}, reporté à la paie suivante", f"{en}, carried to the next pay"
     if ligne.mois:
         mois_fr, mois_en = pdf.mois_bilingue(ligne.mois)
         fr, en = f"{fr}, {mois_fr}", f"{en}, {mois_en}"
@@ -153,7 +163,7 @@ def ligne_imprimee(ligne: LigneBulletin, jours_mois: int | None) -> pdf.Ligne:
         fr, en = f"{fr}, {bande.lower()}", f"{en}, {TRANCHES_EN.get(bande, bande).lower()}"
     if ligne.en_attente:
         fr, en = f"{fr} (en cours)", f"{en} (pending)"
-    return pdf.Ligne(fr, en, _quantite(ligne), _taux(ligne, jours_mois), ligne.montant)
+    return fr, en
 
 
 def _quantite(ligne: LigneBulletin) -> str:
@@ -164,6 +174,8 @@ def _quantite(ligne: LigneBulletin) -> str:
     if ligne.precision:  # overtime
         return f"{nombre(ligne.quantite)} h"
     entiere = ligne.quantite == ligne.quantite.to_integral_value()
+    if ligne.mensuel is not None:  # days of leave, by halves (final settlement D18)
+        return f"{nombre(ligne.quantite, 0 if entiere else 1)} j / d"
     return nombre(ligne.quantite, 0 if entiere else 2)
 
 

@@ -1,6 +1,7 @@
 """A month of pay computed: what « Calcul » shows, and what the closing saves. Its own figures come
 from prestation.py, what it settles of the closed months from rappels.py, the instalments of the
-loans from prets.py."""
+loans from prets.py, the final settlements from
+reglement.py."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from .models import VersementScolarite
 from .prestation import Prestation, calculer
 from .prets import Prets
 from .rappels import Rappels
+from .reglement import Reglements
 from .variables import Variables
 
 
@@ -27,16 +29,24 @@ class PaieDuMois:
 
     @classmethod
     def calculer(
-        cls, mois: date, agents: Iterable[int] | None = None, ajuster: bool = True
+        cls,
+        mois: date,
+        agents: Iterable[int] | None = None,
+        ajuster: bool = True,
+        reglements: Reglements | None = None,
     ) -> "PaieDuMois":
         """ParametreManquant when a general parameter has no value. Without `ajuster`, the month
-        alone, without what it settles of the closed ones nor the loans."""
+        alone, without what it settles of the closed ones, the loans nor the final settlements.
+        `reglements` replaces those of the month, for an estimate."""
         agents = None if agents is None else list(agents)
         rappels = Rappels.du_mois(mois, agents) if ajuster else Rappels(mois, agents)
         variables = Variables(mois, agents)
         saisies = Saisies(mois, agents)
-        prets = Prets(mois, agents) if ajuster else None
-        lignes = calculer(mois, agents, variables, saisies, rappels, prets)
+        prets = None
+        if ajuster:
+            reglements = reglements or Reglements.du_mois(mois, agents)
+            prets = Prets(mois, agents, soldes=reglements.agents)
+        lignes = calculer(mois, agents, variables, saisies, rappels, prets, reglements=reglements)
         return cls(
             mois,
             VersementScolarite.objects.filter(periode__mois=mois).exists(),

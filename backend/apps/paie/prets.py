@@ -178,7 +178,7 @@ def verrouiller() -> None:
 @dataclass(frozen=True)
 class RetenuePret:
     """A loan in an agent's month. Nothing is withheld when it is suspended, or when the net pay
-    has nothing left."""
+    has nothing left. `solde`: withheld in full, with the final settlement of the agent."""
 
     rubrique: RubriquePaie
     pret: Pret
@@ -186,6 +186,7 @@ class RetenuePret:
     du: Decimal
     montant: Decimal
     suspendu: bool
+    solde: bool = False
 
     @property
     def reste(self) -> Decimal:
@@ -198,14 +199,19 @@ class RetenuePret:
 
 
 class Prets:
-    """The loans that the month starting on `mois` withholds, for every agent or those given."""
+    """The loans that the month starting on `mois` withholds, for every agent or those given. Those
+    of the agents in `soldes` are withheld in full, suspended or not, begun or not (final settlement
+    D11)."""
 
-    def __init__(self, mois: date, agents: Iterable[int] | None = None):
+    def __init__(self, mois: date, agents: Iterable[int] | None = None, soldes: Iterable[int] = ()):
         self.mois = mois
+        self._soldes = set(soldes)
         choix = Q() if agents is None else Q(agent_id__in=list(agents))
         self._par_agent: dict[int, list[Compte]] = defaultdict(list)
         prets = Pret.objects.filter(
-            choix, operation__statut=S.VALIDEE, premier_mois__lte=mois
+            choix,
+            Q(premier_mois__lte=mois) | Q(agent_id__in=self._soldes),
+            operation__statut=S.VALIDEE,
         ).order_by("nature", "premier_mois", "pk")  # the advances first (D10)
         for compte in comptes(prets, avant=mois).values():
             if compte.reste:
@@ -221,19 +227,19 @@ class Prets:
 
     def retenir(self, agent_id: int, net: Decimal) -> tuple[list[RetenuePret], str]:
         """What the net pay can bear, and the role without an open item when there is one."""
-        retenues = []
+        retenues, solde = [], agent_id in self._soldes
         for compte in self._par_agent.get(agent_id, []):
             role = NaturePret(compte.pret.nature).role
             rubrique = self._rubriques.get(role)
             if rubrique is None:
                 return [], role
-            du = compte.du(self.mois)
+            du = compte.reste if solde else compte.du(self.mois)
             montant = min(du, max(ZERO, net))
             net -= montant
             retenues.append(
                 RetenuePret(
                     rubrique, compte.pret, compte.reste, du, montant,
-                    self.mois in compte.suspendus,
+                    self.mois in compte.suspendus and not solde, solde,
                 )
             )  # fmt: skip
         return retenues, ""

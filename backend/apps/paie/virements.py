@@ -13,7 +13,8 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 
-from apps.agents.models import Agent, CompteBancaire, ferme_le
+from apps.agents.ayants_droit import ayants_droit
+from apps.agents.models import VALIDEE, Agent, CompteBancaire, Sortie, ferme_le
 from apps.agents.releves import du_mois
 from apps.referentiels.models import fr
 from apps.validations.models import EN_COURS
@@ -42,6 +43,7 @@ PAYE_DEPUIS = "Cet agent est déjà dans un nouvel ordre : le retour ne s'annule
 class Motif(models.TextChoices):
     """Why an agent is left out (D11)."""
 
+    DECES = "deces", "Agent décédé : à payer aux ayants droit"  # final settlement D15
     SANS_COMPTE = "sans_compte", "Aucun compte bancaire"
     EN_VALIDATION = "en_validation", "Compte en attente de validation"
     REJETE = "rejete", "Compte rejeté, à corriger"
@@ -125,6 +127,11 @@ def _destination(bulletin: BulletinPaie, agent: Agent, retournes: set[int], jour
     return p
 
 
+def _heritiers(sortie: Sortie) -> str:
+    noms = [f"{a['lien']} : {a['nom']}" for a in ayants_droit(sortie)]
+    return ", ".join(noms) or "aucun dépendant enregistré au jour du décès"
+
+
 def lire(cloture: CloturePaie, jour: date | None = None) -> Virements:
     """Who is paid already, who can be, and who cannot (D9 to D13)."""
     v = Virements(jour or timezone.localdate())
@@ -157,7 +164,16 @@ def lire(cloture: CloturePaie, jour: date | None = None) -> Virements:
         .exclude(retour_le=None)
         .values_list("compte_id", flat=True)
     )
+    deces = {
+        s.agent_id: s
+        for s in Sortie.objects.filter(VALIDEE, agent__in=ids, motif__deces=True).select_related(
+            "motif"
+        )
+    }
     for b in restants:
+        if sortie := deces.get(b.agent_id):
+            v.ecartes.append(Paiement(b, motif=Motif.DECES, detail=_heritiers(sortie)))
+            continue
         p = _destination(b, agents[b.agent_id], retournes, v.jour)
         (v.a_payer if p.compte else v.ecartes).append(p)
     return v

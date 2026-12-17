@@ -4,6 +4,13 @@ from rest_framework.routers import DefaultRouter
 from .calcul_views import CalculAgentView, CalculView
 from .compte_views import CompteViewSet
 from .controle_views import ControleFichierView, ControleView, JustificationView
+from .decompte_views import (
+    AnnulerView,
+    DecomptesView,
+    EstimationView,
+    RetirerDecompteView,
+    UnDecompteView,
+)
 from .impression_views import BulletinsView, EnTeteViewSet
 from .models import ChangementPret, Pret
 from .pret_views import ChangerView, PretsView, RetirerView, UnChangementView, UnPretView
@@ -36,6 +43,13 @@ urlpatterns = [
         "controle/justifications/<int:pk>/", JustificationView.as_view(), name="paie-justification"
     ),
     path("controle/<str:format_>/", ControleFichierView.as_view(), name="paie-controle-fichier"),
+    path("decomptes/", DecomptesView.as_view(), name="paie-decomptes"),
+    path("decomptes/estimation/", EstimationView.as_view(), name="paie-decompte-estimation"),
+    path("decomptes/<int:pk>/", UnDecompteView.as_view(), name="paie-decompte"),
+    path(
+        "decomptes/<int:pk>/retirer/", RetirerDecompteView.as_view(), name="paie-decompte-retirer"
+    ),
+    path("decomptes/<int:pk>/annuler/", AnnulerView.as_view(), name="paie-decompte-annuler"),
     path("prets/", PretsView.as_view(), name="paie-prets"),
     path("prets/<int:pk>/", UnPretView.as_view(), name="paie-pret"),
     path("prets/<int:pk>/retirer/", RetirerView.as_view(modele=Pret), name="paie-pret-retirer"),

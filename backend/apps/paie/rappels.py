@@ -118,6 +118,7 @@ class _Poste:
     # As ecarts.Fiche reads a line.
     mois: None = None
     est_rappel: bool = False
+    decompte: bool = False
 
 
 @dataclass
@@ -428,10 +429,12 @@ def _regles(
         regle = regles[bulletin.agent_id] = _Regle(detail=bulletin.detail, cloture=cloture)
         for ligne in bulletin.lignes.all():
             # The catch-up, the adjustments and the trop-perçu of that pay belong to other months,
-            # and the instalment of a loan to no month (advances and loans D12).
+            # the instalment of a loan and a final settlement to no month (advances and loans D12,
+            # final settlement D13).
             if (
                 ligne.mois is None
                 and ligne.pret_id is None
+                and not ligne.decompte
                 and ligne.rubrique.role != RoleRubrique.TROP_PERCU
             ):
                 _ajouter(regle.postes, ligne)

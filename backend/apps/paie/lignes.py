@@ -91,7 +91,8 @@ def lignes_du_bulletin(p: Prestation, mois: date, roles: RubriquesParRole) -> li
         lignes.append(
             Ligne(e.rubrique, e.rubrique.nature, e.montant,
                   {champ: getattr(e, champ)
-                   for champ in ("jours", "mensuel", "base", "taux", "quantite", "taux_unitaire")})
+                   for champ in ("jours", "mensuel", "base", "taux", "quantite", "taux_unitaire",
+                                 "decompte")})
         )  # fmt: skip
     for nature, cotisations in ((N.RETENUE, p.retenues), (N.COTISATION_PATRONALE, p.patronales)):
         for c in cotisations:
