@@ -83,12 +83,16 @@ function origine(e: ElementCalcul): string {
     const du = `du ${formatDate(e.du!)} au ${formatDate(e.au!)}`
     return `${montant(e.mensuel)} par mois, ${e.jours} / ${detail.value!.base} jours, ${du}`
   }
+  if (e.mensuel !== null && e.quantite !== null) {
+    const combien = Number(e.quantite).toLocaleString('fr-FR')
+    return `${montant(e.mensuel)} par mois, ${combien} / ${detail.value!.base} jours de congé · décompte final`
+  }
   if (e.taux !== null) return `${pourcent(e.taux)} de ${montant(e.base)}`
   if (e.quantite !== null) {
     const quantite = Number(e.quantite).toLocaleString('fr-FR')
     return `${quantite} × ${montant(e.taux_unitaire)} · ${e.motif}`
   }
-  return e.motif
+  return e.decompte ? `${e.motif} · décompte final` : e.motif
 }
 
 /** The adjustments of a nature, all months together, so that the totals can be followed. */
@@ -107,6 +111,8 @@ function effet(ligne: Rappel['lignes'][number]): number | null {
 const reporte = computed(() => {
   const t = detail.value?.trop_percu
   if (!t) return ''
+  if (Number(t.reste) && detail.value!.decompte)
+    return `l'agent doit encore ${montant(t.reste)} USD`
   if (Number(t.reste)) return `il restera ${montant(t.reste)} USD à retenir avec la paie suivante`
   return 'soldé avec cette paie'
 })
@@ -114,6 +120,7 @@ const reporte = computed(() => {
 /** Why a loan takes what it does, and what is left (advances and loans D17). */
 function etatPret(p: PretCalcul): string {
   const reste = `il reste ${montant(p.reste)} USD`
+  if (p.solde) return Number(p.reste) ? `soldé autant que possible, ${reste}` : 'soldé'
   if (p.suspendu) return `retenue suspendue ce mois, ${reste}`
   if (p.reduite) return `au lieu de ${montant(p.du)}, limite du net à payer ; ${reste}`
   return Number(p.reste) ? reste : 'dernière retenue'
@@ -149,6 +156,8 @@ const reportes = computed(() => {
   if (!mois.length) return ''
   const total = mois.reduce((somme, r) => somme + Number(r.montant), 0)
   const combien = `La CNSS de ${mois.length} mois passé${mois.length > 1 ? 's' : ''}`
+  if (detail.value!.decompte)
+    return `${combien} (${montant(String(total))} USD) reste due par l'agent : le net ne suffit pas.`
   return `${combien} (${montant(String(total))} USD) attend la paie suivante : le net ne suffit pas.`
 })
 
@@ -200,6 +209,19 @@ const calculFamille = (p: PeriodeCalcul) => {
         data-test="calcul-problemes"
       >
         <p v-for="probleme in detail.problemes" :key="probleme" class="probleme">{{ probleme }}</p>
+      </Message>
+
+      <Message
+        v-if="detail.decompte"
+        severity="info"
+        :closable="false"
+        data-test="calcul-decompte-final"
+      >
+        Décompte final : dernier jour de service le {{ formatDate(detail.decompte.sortie)
+        }}<template v-if="Number(detail.decompte.reste_du)"
+          >. L'agent doit encore {{ montant(detail.decompte.reste_du) }} USD après cette
+          paie</template
+        >.
       </Message>
 
       <section v-for="p in detail.periodes" :key="p.du" class="periode" data-test="calcul-periode">

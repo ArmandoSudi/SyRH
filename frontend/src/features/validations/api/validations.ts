@@ -38,6 +38,16 @@ export interface PretOperation {
   } | null
 }
 
+/** A final settlement to validate (final settlement D20). */
+export interface DecompteOperation {
+  jours_conge: number
+  solde_conge: number | null
+  motif_conge: string
+  lignes: { rubrique: number; libelle: string; nature: string; montant: string; motif: string }[]
+  sortie: string
+  dernier_net: { net: string; mois: string } | null
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -53,6 +63,7 @@ export interface Operation {
   /** Null for the other kinds, and for who does not open Paie. */
   compte?: CompteOperation | null
   pret?: PretOperation | null
+  decompte?: DecompteOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

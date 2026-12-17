@@ -786,6 +786,61 @@ describe('CalculTable', () => {
     expect(lignes[3]).toContain('dernière retenue')
   })
 
+  it('shows a final settlement', async () => {
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      decomptes: 1,
+      total: { ...CALCUL.total, total_decompte: '360.00' },
+      agents: [{ ...KABEYA, total_decompte: '360.00' }],
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      elements: [
+        {
+          code: 'IND-CGE',
+          libelle: 'Indemnité de congé non pris',
+          nature: 'gain',
+          montant: '360.00',
+          du: null,
+          au: null,
+          jours: null,
+          mensuel: '780.00',
+          base: null,
+          taux: null,
+          quantite: '12.00',
+          taux_unitaire: null,
+          motif: '',
+          decompte: true,
+        },
+      ],
+      prets: [
+        {
+          pret: 1,
+          libelle: 'Prêt',
+          total: '1200.00',
+          du: '1100.00',
+          montant: '600.00',
+          reste: '500.00',
+          suspendu: false,
+          reduite: true,
+          solde: true,
+        },
+      ],
+      trop_percu: { avant: '80.00', repris: '20.00', reporte: '0.00', reste: '60.00' },
+      decompte: { decompte: 3, sortie: '2026-12-10', reste_du: '560.00' },
+    })
+    const wrapper = await mountTable()
+    expect(texteDe(wrapper, 'total-total_decompte')).toContain('360,00 USD')
+    expect(texteDe(wrapper, 'calcul-decompte')).toContain('360,00 décompte final')
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    const detail = lisible(wrapper.get('[data-test="calcul-dialog"]').text())
+    expect(detail).toContain("L'agent doit encore 560,00 USD après cette paie.")
+    expect(detail).toContain('780,00 par mois, 12 / 26 jours de congé')
+    expect(detail).toContain('soldé autant que possible, il reste 500,00 USD')
+    expect(detail).toContain("l'agent doit encore 60,00 USD")
+  })
+
   it('shows the items added by Rémunération', async () => {
     const ligne: LigneCalcul = {
       ...KABEYA,

@@ -11,6 +11,7 @@ import BaremesTable from '@/features/paie/components/BaremesTable.vue'
 import CalculTable from '@/features/paie/components/CalculTable.vue'
 import ComptesTable from '@/features/paie/components/ComptesTable.vue'
 import ControleTable from '@/features/paie/components/ControleTable.vue'
+import DecomptesTable from '@/features/paie/components/DecomptesTable.vue'
 import EnTetesTable from '@/features/paie/components/EnTetesTable.vue'
 import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
 import PretsTable from '@/features/paie/components/PretsTable.vue'
@@ -19,13 +20,14 @@ import SaisiesTable from '@/features/paie/components/SaisiesTable.vue'
 import VirementsTable from '@/features/paie/components/VirementsTable.vue'
 
 // The months of pay, their calculation, their control report, what is typed for them, the loans they
-// withhold and their transfers, then one tab per pay table: the agents' accounts, the items, their scales and the
+// withhold, the final settlements and the transfers, then one tab per pay table: the agents' accounts, the items, their scales and the
 // header of the payslip (pay period D10, base salary D11, typed items D26, pay items D10, pay
 // scales D10, payslip D16, control report D16, bank transfer D20, advances
-// and loans D15).
+// and loans D15, final settlement D16).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitVirements = computed(() => auth.can('paie.view_ordrevirement'))
+const voitDecomptes = computed(() => auth.can('paie.view_decomptefinal'))
 const voitPrets = computed(() => auth.can('paie.view_pret'))
 const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
 
@@ -61,6 +63,7 @@ function voirControle(mois: string) {
         <Tab v-if="voitCalcul" value="controle" data-test="tab-controle">État de contrôle</Tab>
         <Tab v-if="voitSaisies" value="elements" data-test="tab-elements">Éléments du mois</Tab>
         <Tab v-if="voitPrets" value="prets" data-test="tab-prets">Prêts et avances</Tab>
+        <Tab v-if="voitDecomptes" value="decomptes" data-test="tab-decomptes">Décomptes finals</Tab>
         <Tab v-if="voitVirements" value="virements" data-test="tab-virements">Virements</Tab>
         <Tab v-if="voitCalcul" value="comptes" data-test="tab-comptes">Comptes bancaires</Tab>
         <Tab value="rubriques" data-test="tab-rubriques">Rubriques</Tab>
@@ -82,6 +85,9 @@ function voirControle(mois: string) {
         </TabPanel>
         <TabPanel v-if="voitPrets" value="prets">
           <PretsTable />
+        </TabPanel>
+        <TabPanel v-if="voitDecomptes" value="decomptes">
+          <DecomptesTable />
         </TabPanel>
         <TabPanel v-if="voitVirements" value="virements">
           <VirementsTable @comptes="onglet = 'comptes'" />

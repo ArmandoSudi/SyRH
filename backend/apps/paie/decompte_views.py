@@ -45,9 +45,8 @@ ETATS = {
 }
 # What the page shows of a pay, from the detail of the payslip.
 PAIE = (
-    "jours_service", "jours_dus", "total_brut", "logement", "transport", "autres_avantages",
-    "retenue", "retenues", "retenue_decision", "elements", "rappels", "trop_percu", "rattrapages",
-    "prets", "decompte", "total_retenues", "net", "problemes",
+    "jours_service", "jours_dus", "elements", "rappels", "trop_percu", "rattrapages", "prets",
+    "decompte", "net", "problemes",
 )  # fmt: skip
 
 
