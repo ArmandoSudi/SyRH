@@ -207,8 +207,9 @@ in SyRH.
 - [x] **6.15 Advances and internal loans** (`REM-05`) — « Paie › Prêts et avances »: a loan or an advance granted by
   ARPTC, validated, then withheld each month within the net pay until it is repaid. It can be suspended, repaid early
   or stopped (`Q63`).
-- [ ] **6.16 Final settlement** on exit (`REM-08`) — with the adjustments of an agent no longer in service, which
-  « Calcul » names (6.14), and what is left of their loans, which « Prêts et avances » names (6.15).
+- [x] **6.16 Final settlement** on exit (`REM-08`) — « Paie › Décomptes finals »: the leave not taken and the typed
+  indemnities of an agent who left, validated, then paid with the month of the exit or the next one open. Every debt
+  is withheld within the net pay, loans in full. After a death, the pay is left out of the transfer (`Q64`).
 - [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
 - [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
   changes the bank that receives their pay: what remains due is deducted from their pay and

@@ -541,7 +541,7 @@ class ApiTests(PretsBase):
             calcul["prets"],
             [{"pret": pret.pk, "nature": "pret", "libelle": "Prêt", "total": "1200.00",
               "du": "100.00", "avant": "1200.00", "montant": "100.00", "reste": "1100.00",
-              "suspendu": False, "reduite": False}],
+              "suspendu": False, "reduite": False, "solde": False}],
         )  # fmt: skip
         self.assertEqual(self.calcul(mois="2026-12")["total"]["retenue_prets"], "100.00")
         self.clore()

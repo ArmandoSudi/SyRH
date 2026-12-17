@@ -212,6 +212,10 @@ RETOUR_VIREMENT_PERMISSIONS = ("paie.signaler_retour",)
 PRET_READ_PERMISSIONS = ("paie.view_pret",)
 PRET_PERMISSIONS = PRET_READ_PERMISSIONS + ("paie.saisir_prets",)
 
+# The final settlements, by the same people (final settlement D20).
+DECOMPTE_READ_PERMISSIONS = ("paie.view_decomptefinal",)
+DECOMPTE_PERMISSIONS = DECOMPTE_READ_PERMISSIONS + ("paie.saisir_decomptes",)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -412,6 +416,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + JUSTIFICATION_ECART_PERMISSIONS
         + VIREMENT_PERMISSIONS
         + PRET_PERMISSIONS
+        + DECOMPTE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -426,6 +431,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + JUSTIFICATION_ECART_PERMISSIONS
         + VIREMENT_PERMISSIONS
         + PRET_PERMISSIONS
+        + DECOMPTE_PERMISSIONS
         + RETOUR_VIREMENT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
@@ -442,6 +448,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + CALCUL_PAIE_READ_PERMISSIONS
         + VIREMENT_READ_PERMISSIONS
         + PRET_READ_PERMISSIONS
+        + DECOMPTE_READ_PERMISSIONS
         + SAISIE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
         + CONTACT_STAGIAIRE_READ_PERMISSIONS

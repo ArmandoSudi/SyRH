@@ -1,6 +1,6 @@
 # Questions ouvertes — SIRH ARPTC
 
-État au 14 décembre 2026. Ces questions complètent le
+État au 17 décembre 2026. Ces questions complètent le
 [cahier des charges](cahier-des-charges-sirh-arptc.md) (section 13). Cocher une question et noter la
 réponse sous elle quand elle est tranchée, puis reporter la règle dans le cahier des charges.
 
@@ -240,6 +240,14 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : REM-05, roadmap 6.15 et 6.16.
   - Hypothèse en attendant : aucun plafond ni intérêt, plusieurs prêts possibles ; le supérieur valide, sans
     approbation de la Direction RH ; la retenue ne fait jamais descendre le net à payer sous zéro.
+- [ ] **Q64 — Décompte final.** Un jour de congé non pris vaut-il 1/26 du salaire de base seul, ou avec le logement
+  et le transport ? Les jours pris en trop sont-ils retenus ? Quelles indemnités sont dues selon le motif de sortie
+  (préavis, fin de carrière, licenciement, décès), et comment se calculent-elles ? Portent-elles la CNSS ou l'IPR ?
+  Comment les ayants droit sont-ils payés, et sur quel document ? Comment récupérer ce qu'un agent doit encore ?
+  - Concerne : REM-08, CAR-17, roadmap 6.16.
+  - Hypothèse en attendant : salaire de base / 26 par jour ; aucun jour retenu ; indemnités saisies avec leur motif,
+    sans cotisation ni impôt ; après un décès, paie hors virement avec la liste des ayants droit ; le reste dû est
+    affiché et récupéré hors de SyRH.
 
 ## 4. Social
 

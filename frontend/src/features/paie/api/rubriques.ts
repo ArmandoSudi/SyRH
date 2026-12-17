@@ -64,6 +64,7 @@ export const ROLES: Choix = [
   { value: 'pret_bancaire', label: 'Retenue pour prêt bancaire' },
   { value: 'trop_percu', label: 'Trop-perçu' },
   { value: 'avance', label: "Remboursement d'avance" },
+  { value: 'conge', label: 'Indemnité de congé non pris' },
 ]
 
 export function libelleDe(choix: Choix, value: string): string {

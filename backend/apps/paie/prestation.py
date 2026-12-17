@@ -36,6 +36,9 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
 - The instalments of the loans and advances come last, as far as the net pay allows; what it cannot
   bear lengthens the loan (advances and loans D8 to D12, specs/2026-12-16-advances-and-loans, in
   prets.py). A closed month computed again has none.
+- A final settlement adds its lines before the debts are withheld, and then every loan is withheld
+  in full. Its agent may have no day in service in the month: they have no amount but those lines
+  (final settlement D7 to D13, specs/2026-12-17-final-settlement, in reglement.py).
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -89,6 +92,7 @@ from .variables import Correction, Variables
 if TYPE_CHECKING:
     from .prets import Prets, RetenuePret
     from .rappels import Rappel, Rappels
+    from .reglement import Reglement, Reglements
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
 # the effect of sickness, is here until the ARPTC answers Q8.
@@ -253,6 +257,8 @@ class Prestation:
     rappels: list["Rappel"] = field(default_factory=list)  # (retroactive adjustments D1)
     trop_percu: TropPercu | None = None
     prets: list["RetenuePret"] = field(default_factory=list)  # (advances and loans D8)
+    reglement: "Reglement | None" = None  # the final settlement this month pays
+    exces: Decimal = Decimal("0.00")  # what the deductions take beyond the pay: a gap (D12 of 6.4)
 
     def refuser(self, raison: str) -> None:
         """A gap found once computed: no amounts are left but the reason."""
@@ -367,6 +373,25 @@ class Prestation:
         if self.problemes:
             return None
         return sum((r.montant for r in self.prets), Decimal("0.00"))
+
+    @property
+    def total_decompte(self) -> Decimal | None:
+        """What the lines of the final settlement add to the net pay, or take from it."""
+        if self.problemes:
+            return None
+        lignes = [e for e in self.elements if e.decompte]
+        return total(lignes, NatureRubrique.GAIN) - total(lignes, NatureRubrique.RETENUE)
+
+    @property
+    def reste_du(self) -> Decimal | None:
+        """What the agent still owes after this pay (final settlement D12)."""
+        if self.problemes:
+            return None
+        return (
+            (self.trop_percu.reste if self.trop_percu else Decimal("0.00"))
+            + sum(r.montant for r in self.reportes)
+            + sum(r.reste for r in self.prets)
+        )
 
     @property
     def autres_gains(self) -> Decimal | None:
@@ -631,10 +656,12 @@ def calculer(
     rappels: "Rappels | None" = None,
     prets: "Prets | None" = None,
     affilies: Mapping[int, bool] | None = None,
+    reglements: "Reglements | None" = None,
 ) -> list[Prestation]:
     """The month starting on `mois`, for every agent in service or those given, by name.
 
-    `rappels` is what it settles of the closed months, `prets` the loans it withholds. A closed
+    `rappels` is what it settles of the closed months, `prets` the loans it withholds, `reglements`
+    the final settlements it pays, their agents being added to those in service. A closed
     month computed again has `affilies` instead: whether each agent it paid had a CNSS number then
     (retroactive adjustments D9). It has no catch-up nor loan, and deductions above the pay are
     kept, for they have been paid."""
@@ -656,11 +683,14 @@ def calculer(
             RoleRubrique.DECISION,
             RoleRubrique.ALLOCATIONS_FAMILIALES,
             RoleRubrique.PRIME_SCOLARITE,
+            RoleRubrique.CONGE,
         ),
         fin,
     )
+    # Those paid for their final settlement alone too (final settlement D8).
+    payes = {*presents, *(reglements.agents if reglements else ())}
     classements = par_agent(
-        Classement.objects.filter(VALIDEE, agent_id__in=presents, date_effet__lte=fin)
+        Classement.objects.filter(VALIDEE, agent_id__in=payes, date_effet__lte=fin)
         .select_related("echelon__grade")
         .order_by("date_effet", "pk")
     )
@@ -669,7 +699,7 @@ def calculer(
     cotisations = Cotisations(mois)
     tarif_heures = TarifHeures(mois, base)
     relecture = affilies is not None
-    arrieres = {} if relecture else a_rattraper(mois, presents)
+    arrieres = {} if relecture else a_rattraper(mois, payes)
     limite = limite_enfant(mois)
     mois_scolarite = VersementScolarite.objects.filter(periode__mois=mois).exists()
     maximum, sans_maximum = None, ""
@@ -679,9 +709,79 @@ def calculer(
         except ParametreManquant as error:
             sans_maximum = str(error)
 
+    def numero(agent: Agent, jour: date) -> str:
+        affiliation = getattr(agent, "affiliation_cnss", None)
+        tenu = affiliation and affiliation.date_affiliation <= jour
+        return affiliation.numero if tenu else ""
+
+    def solder(ligne: Prestation, retenu: list[Element]) -> None:
+        """What comes after the month's own pay: the final settlement, the closed months, the CNSS
+        to catch up, then the loans."""
+        agent = ligne.agent.pk
+        ligne.elements += retenu
+        if ligne.net < 0:
+            ligne.exces = -ligne.net
+            ligne.refuser(SOUS_ZERO.format(exces=f"{-ligne.net:.2f}".replace(".", ",")))
+            return
+        if rappels:
+            rappels.regler(ligne)
+        if ligne.numero_cnss and not ligne.problemes:
+            dus = arrieres.get(agent, [])
+            ligne.rattrapages, ligne.reportes = repartir(dus, ligne.net)
+        if prets and not ligne.problemes:
+            ligne.prets, sans_item = prets.retenir(agent, ligne.net)
+            if sans_item:
+                role = RoleRubrique(sans_item).label
+                ligne.refuser(SANS_RUBRIQUE.format(role=role, jour=fr(mois)))
+
+    def regler(agent: Agent) -> tuple["Reglement | None", list[Element], list[str]]:
+        """The final settlement of the agent in this month, its lines and what is missing."""
+        reglement = reglements.de(agent.pk) if reglements else None
+        if reglement is None:
+            return None, [], []
+        classement = dernier(classements.get(agent.pk, []), reglement.sortie.date_sortie)
+        grade = classement.echelon.grade if classement else None
+        return reglement, *reglement.elements(mois, base, grade, montants)
+
+    def sans_service(agent: Agent) -> Prestation:
+        """Paid for their final settlement alone, as they were on their last day (final settlement
+        D8)."""
+        reglement, lignes, manques = regler(agent)
+        jour = reglement.sortie.date_sortie
+        classement = dernier(classements.get(agent.pk, []), jour)
+        anciennete = anciennete_au(agent, jour)
+        ligne = Prestation(
+            agent=agent, base=base, echelon=classement.echelon if classement else None,
+            dernier_jour=jour, jours_service=0, jours_dus=0, effets={}, absences=[],
+            annees=anciennete.annees if anciennete else 0,
+            famille=Famille(
+                au=jour,
+                enfants=len(agent.enfants_a_charge(jour, lambda _: limite)),
+                epouse=agent.conjoint_a_charge(jour) is not None,
+            ),
+            scolarite=Scolarite() if mois_scolarite else None,
+            problemes=[*manques, *cotisations.problemes],
+            numero_cnss=numero(agent, mois),
+            reglement=reglement,
+        )  # fmt: skip
+        if classement is None:
+            ligne.problemes.append(SANS_CLASSEMENT.format(jour=fr(jour)))
+        if rappels:
+            ligne.problemes.extend(rappels.problemes(agent.pk))
+        if not ligne.problemes:
+            # Nothing on nothing, but the same lines as everyone: the totals are per item.
+            ligne.retenues, ligne.patronales = cotisations.calculer(
+                Decimal("0.00"), Decimal("0.00"), affilie=True
+            )
+            solder(ligne, lignes)
+        return ligne
+
     resultat = []
-    agents_du_mois = Agent.objects.filter(pk__in=presents).select_related("affiliation_cnss")
+    agents_du_mois = Agent.objects.filter(pk__in=payes).select_related("affiliation_cnss")
     for agent in avec_famille(avec_anciennete(agents_du_mois)):
+        if agent.pk not in presents:
+            resultat.append(sans_service(agent))
+            continue
         jours = presents[agent.pk]
         dus = base - min(len(comptables) - len(jours), base - 1)
 
@@ -781,12 +881,12 @@ def calculer(
         minutes = variables.minutes.get(agent.pk, {})
         ligne.problemes.extend(tarif_heures.problemes(minutes))
         ligne.problemes.extend(cotisations.problemes)
-        affiliation = getattr(agent, "affiliation_cnss", None)
-        if affiliation and affiliation.date_affiliation <= famille.au:
-            ligne.numero_cnss = affiliation.numero
+        ligne.numero_cnss = numero(agent, famille.au)
         if relecture and agent.pk in affilies:
-            numero = affiliation.numero if affiliation else SANS_NUMERO
-            ligne.numero_cnss = numero if affilies[agent.pk] else ""
+            tenu = numero(agent, date.max) or SANS_NUMERO
+            ligne.numero_cnss = tenu if affilies[agent.pk] else ""
+        ligne.reglement, a_regler, manques = regler(agent)
+        ligne.problemes.extend(manques)
         if rappels:
             ligne.problemes.extend(rappels.problemes(agent.pk))
         if ligne.problemes:
@@ -818,19 +918,8 @@ def calculer(
             ligne.decisions = retenues_decision(
                 retenues, ligne.periodes, sans_absence, base, maximum
             )
-            if ligne.net < 0 and not relecture:
-                ligne.refuser(SOUS_ZERO.format(exces=f"{-ligne.net:.2f}".replace(".", ",")))
-            elif not relecture:
-                if rappels:
-                    rappels.regler(ligne)
-                if ligne.numero_cnss and not ligne.problemes:
-                    dus = arrieres.get(agent.pk, [])
-                    ligne.rattrapages, ligne.reportes = repartir(dus, ligne.net)
-                if prets and not ligne.problemes:
-                    ligne.prets, sans_item = prets.retenir(agent.pk, ligne.net)
-                    if sans_item:
-                        role = RoleRubrique(sans_item).label
-                        ligne.refuser(SANS_RUBRIQUE.format(role=role, jour=fr(mois)))
+            if not relecture:
+                solder(ligne, a_regler)
             ligne.elements.sort(key=lambda e: (e.rubrique.ordre, e.rubrique.code))
         resultat.append(ligne)
     return resultat

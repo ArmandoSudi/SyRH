@@ -25,7 +25,9 @@ from .ecarts import (
     Etat,
     Fiche,
     constat_rappel,
+    nom_paie,
     regle_par_rappel,
+    texte_decompte,
 )
 from .evenements import Evenements
 from .models import CauseEcart, CloturePaie, EtatPeriode, JustificationEcart, PeriodePaie
@@ -205,6 +207,13 @@ def comparer(
         ancienne = anciennes.get(agent)
         if ancienne is None:
             etat = fiche.etat
+            if etat.decompte and not etat.jours:
+                # Back on the pay for the final settlement alone (final settlement D19).
+                constats = [Constat(C.DECOMPTE, texte_decompte(etat, avant.mois))]
+                if etat.rappels:
+                    constats.insert(0, constat_rappel(etat))
+                lignes.append(_ligne(ENTREE, None, fiche, constats))
+                continue
             regle = regle_par_rappel(etat, avant.mois, C.ENTREE)
             altere = agent in relus and not regle
             constats = [_presence(C.ENTREE, agent, avant, evenements, altere)]
@@ -223,7 +232,10 @@ def comparer(
             inchanges += 1
     for agent, ancienne in anciennes.items():
         if agent not in nouvelles and agent not in a_completer:
-            constat = _presence(C.SORTIE, agent, avant, evenements, agent not in relus)
+            if ancienne.etat.decompte and not ancienne.etat.jours:
+                constat = Constat(C.DECOMPTE, f"Payé {nom_paie(avant.mois)}")
+            else:
+                constat = _presence(C.SORTIE, agent, avant, evenements, agent not in relus)
             lignes.append(_ligne(SORTIE, ancienne, None, [constat]))
     lignes.sort(key=lambda li: (li["agent_nom"], li["matricule"]))
     return {

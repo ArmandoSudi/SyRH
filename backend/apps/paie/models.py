@@ -24,7 +24,7 @@ from apps.referentiels.models import (
     closing_after_opening,
     unique_per_period,
 )
-from apps.validations.models import EN_COURS, StatutOperation
+from apps.validations.models import EN_COURS, MODIFIABLES, StatutOperation
 
 
 class NatureRubrique(models.TextChoices):
@@ -79,6 +79,7 @@ class RoleRubrique(models.TextChoices):
     PRET_BANCAIRE = "pret_bancaire", "Retenue pour prêt bancaire"
     TROP_PERCU = "trop_percu", "Trop-perçu"  # retroactive adjustments D11
     AVANCE = "avance", "Remboursement d'avance"  # advances and loans D2
+    CONGE = "conge", "Indemnité de congé non pris"  # final settlement D9
 
 
 class GenreBareme(models.TextChoices):
@@ -115,6 +116,11 @@ RUBRIQUE_SAISIE = (
 )
 RUBRIQUE_PAYEE = (
     "Une paie enregistrée utilise cette rubrique : {regle} ne peut plus changer. Fermez-la et "
+    "ouvrez-en une autre."
+)
+
+RUBRIQUE_DECOMPTE = (
+    "Un décompte final utilise cette rubrique : {regle} ne peut plus changer. Fermez-la et "
     "ouvrez-en une autre."
 )
 
@@ -238,7 +244,12 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
         payee = LigneBulletin.objects.filter(
             CHIFFRES_RETENUS, rubrique=self, bulletin__cloture__remplace=False
         )
-        return RUBRIQUE_PAYEE if payee.exists() else ""
+        if payee.exists():
+            return RUBRIQUE_PAYEE
+        prevue = LigneDecompte.objects.filter(
+            rubrique=self, decompte__retire=False, decompte__operation__statut__in=STATUTS_RETENUS
+        )
+        return RUBRIQUE_DECOMPTE if prevue.exists() else ""
 
     def ouverte_le(self, jour) -> bool:
         return self.date_ouverture <= jour and (
@@ -764,6 +775,11 @@ class BulletinPaie(BulletinFige):
     total_retenues = models.DecimalField("total des retenues (USD)", **MONTANT)
     net = models.DecimalField("net à payer (USD)", **MONTANT)
     detail = models.JSONField("détail du calcul", encoder=DjangoJSONEncoder)
+    # The final settlement it pays (final settlement D7).
+    decompte = models.ForeignKey(
+        "paie.DecompteFinal", verbose_name="décompte final", on_delete=models.PROTECT, null=True,
+        related_name="bulletins",
+    )  # fmt: skip
 
     class Meta:
         verbose_name = "bulletin de paie"
@@ -813,9 +829,9 @@ class LigneBulletin(BulletinFige):
     """A line of the payslip (payroll run D7), with its item as it was. Days go with a monthly
     amount, a quantity with a unit rate, a base with a rate in percent.
 
-    Four kinds of lines are not what the month was due: the CNSS caught up (`mois` alone), an
-    adjustment (`rappel`, with its `mois`), the trop-perçu and the instalment of a loan (`pret`).
-    Only the second and the third can be negative."""
+    Five kinds of lines are not what the month was due: the CNSS caught up (`mois` alone), an
+    adjustment (`rappel`, with its `mois`), the trop-perçu, the instalment of a loan (`pret`) and
+    the lines of a final settlement (`decompte`). Only the second and the third can be negative."""
 
     bulletin = models.ForeignKey(
         BulletinPaie, verbose_name="bulletin", on_delete=models.PROTECT, related_name="lignes"
@@ -853,6 +869,8 @@ class LigneBulletin(BulletinFige):
         related_name="lignes",
     )  # fmt: skip
     reste = models.DecimalField("reste dû (USD)", null=True, **MONTANT)
+    # A line of the final settlement: not what the month was due (final settlement D13).
+    decompte = models.BooleanField("décompte final", default=False)
 
     class Meta:
         verbose_name = "ligne de bulletin"
@@ -912,6 +930,7 @@ class CauseEcart(models.TextChoices):
     RAPPEL = "rappel", "Rappel"
     TROP_PERCU = "trop_percu", "Trop-perçu"
     PRET = "pret", "Prêt ou avance"
+    DECOMPTE = "decompte", "Décompte final"
     SAISIE = "saisie", "Élément saisi"
     BAREME = "bareme", "Barème"
     RUBRIQUE = "rubrique", "Rubrique"
@@ -1127,10 +1146,12 @@ MOIS_SUSPENSION = f"Indiquez un nombre de mois, de 1 à {MOIS_SUSPENSION_MAX}."
 
 class SaisieValidee(BaseModel):
     """A row of the circuit of validation: frozen while it waits, once validated and once withdrawn
-    (advances and loans D5). Written through apps.paie.prets only, which fills `operation`."""
+    (advances and loans D5). Written through apps.paie.prets or apps.paie.decomptes only, which
+    fill `operation`."""
 
     module = "paie"
     FIGE = ""
+    JAMAIS_SUPPRIME = PRET_JAMAIS_SUPPRIME
 
     retire = models.BooleanField("retiré", default=False, editable=False)
 
@@ -1150,7 +1171,7 @@ class SaisieValidee(BaseModel):
         super().save(**kwargs)
 
     def delete(self, *args, **kwargs):
-        raise PermissionError(PRET_JAMAIS_SUPPRIME)
+        raise PermissionError(self.JAMAIS_SUPPRIME)
 
 
 class NaturePret(models.TextChoices):
@@ -1286,3 +1307,118 @@ class ChangementPret(SaisieValidee):
 
     def __str__(self):
         return f"{self.get_genre_display()} — {self.pret}"
+
+
+# The final settlement (specs/2026-12-17-final-settlement).
+
+DECOMPTE_FIGE = "Un décompte final validé ne change plus : annulez-le et saisissez-en un autre."
+DECOMPTE_JAMAIS_SUPPRIME = "Un décompte final n'est jamais supprimé."
+DECOMPTE_ANNULATION = "Seul un décompte validé s'annule."
+DECOMPTE_DOUBLE = "Cette rubrique est déjà dans le décompte."
+JOURS_CONGE_MAX = 365
+JOURS_CONGE = f"Indiquez un nombre de jours, par demi-journée, de 0 à {JOURS_CONGE_MAX}."
+
+
+class DecompteFinal(SaisieValidee):
+    """What the ARPTC still owes an agent who leaves, paid with a month (final settlement D1 to D6):
+    the leave not taken and the typed lines. What the agent owes is never stored here: the pay
+    reads it. Once validated, only its cancellation changes it."""
+
+    FIGE = DECOMPTE_FIGE
+    JAMAIS_SUPPRIME = DECOMPTE_JAMAIS_SUPPRIME
+    ANNULATION = {"retire", "motif_annulation"}
+
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="decomptes"
+    )
+    # The balance on the last day of service, as read at the entry; None without a history (D3).
+    solde_conge = models.DecimalField(
+        "solde de congé", max_digits=6, decimal_places=1, null=True, blank=True
+    )
+    jours_conge = models.DecimalField("jours de congé payés", max_digits=4, decimal_places=1)
+    motif_conge = models.CharField("motif du nombre de jours", max_length=255, blank=True)
+    motif_annulation = models.CharField(
+        "motif de l'annulation", max_length=255, blank=True, editable=False
+    )
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        editable=False,
+        related_name="decompte_final",
+    )
+
+    class Meta:
+        verbose_name = "décompte final"
+        verbose_name_plural = "décomptes finals"
+        ordering = ["-pk"]
+        default_permissions = ("view",)
+        permissions = [("saisir_decomptes", "Peut saisir les décomptes finals")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(jours_conge__gte=0, jours_conge__lte=JOURS_CONGE_MAX),
+                name="decomptefinal_jours_conge",
+                violation_error_message=JOURS_CONGE,
+            ),
+        ]
+
+    def __str__(self):
+        return f"Décompte final, {self.agent.matricule}"
+
+    def save(self, **kwargs):
+        if not self._state.adding and set(kwargs.get("update_fields") or ()) == self.ANNULATION:
+            avant = type(self).objects.select_related("operation").get(pk=self.pk)
+            if avant.retire or avant.operation.statut != StatutOperation.VALIDEE:
+                raise ValidationError(DECOMPTE_ANNULATION)
+            return super(SaisieValidee, self).save(**kwargs)
+        return super().save(**kwargs)
+
+
+class LigneDecompte(BaseModel):
+    """An indemnity, or a deduction, of a final settlement (D4). It follows the décompte: frozen
+    with it, and replaced when a rejected one is corrected."""
+
+    module = "paie"
+
+    decompte = models.ForeignKey(
+        DecompteFinal, verbose_name="décompte", on_delete=models.PROTECT, related_name="lignes"
+    )
+    rubrique = models.ForeignKey(
+        RubriquePaie, verbose_name="rubrique", on_delete=models.PROTECT, related_name="+"
+    )
+    montant = models.DecimalField("montant (USD)", **MONTANT)
+    motif = models.CharField("motif", max_length=255)
+
+    class Meta:
+        verbose_name = "ligne de décompte final"
+        verbose_name_plural = "lignes de décompte final"
+        ordering = ["pk"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=["decompte", "rubrique"],
+                name="lignedecompte_unique",
+                violation_error_message=DECOMPTE_DOUBLE,
+            ),
+            models.CheckConstraint(
+                condition=Q(montant__gt=0),
+                name="lignedecompte_montant_positif",
+                violation_error_message=MONTANT_POSITIF,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.rubrique.libelle}, {self.decompte}"
+
+    def _verifier(self) -> None:
+        decompte = DecompteFinal.objects.select_related("operation").get(pk=self.decompte_id)
+        if decompte.retire or decompte.operation.statut not in MODIFIABLES:
+            raise ValidationError(DECOMPTE_FIGE)
+
+    def save(self, **kwargs):
+        self._verifier()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._verifier()
+        return super().delete(*args, **kwargs)

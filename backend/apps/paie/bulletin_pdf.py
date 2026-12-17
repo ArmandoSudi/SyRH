@@ -118,6 +118,7 @@ class Bulletin:
     total_retenues: Decimal
     total_avantages: Decimal
     net: Decimal
+    decompte_final: bool = False  # the month pays a final settlement (final settlement D18)
 
 
 def produire(
@@ -248,6 +249,11 @@ class _Document:
             ("Enfants à charge", "Dependent children", str(b.enfants)),
         ]
         haut = self.sous_en_tete - 3 * mm
+        if b.decompte_final:
+            self.canvas.setFillColor(BLEU)
+            self.canvas.setFont(GRAS, 10)
+            self.canvas.drawString(MARGE, haut - 8, "Décompte final / Final settlement")
+            haut -= 15
         colonne = UTILE / 2
         bas = haut
         for rang, champs in enumerate((gauche, droite)):

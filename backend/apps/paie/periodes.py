@@ -17,7 +17,7 @@ from apps.referentiels.models import ParametreManquant
 from apps.validations import services
 from apps.validations.models import EN_COURS, Operation, StatutOperation, TypeOperation
 
-from . import bulletins, controle, prets
+from . import bulletins, controle, decomptes, prets
 from .models import (
     PERIODE_CLOTUREE,
     PERIODE_EXISTE,
@@ -197,6 +197,7 @@ def soumettre(periode: PeriodePaie, auteur) -> CloturePaie:
         raise ValidationError(motif)
     calcule_le = timezone.now()  # before reading anything: what changes since is looked at again
     prets.verrouiller()
+    decomptes.verrouiller()
     paie = bulletins.calculer(periode.mois)
     construits = bulletins.construire(paie, auteur)
     rapport = controler(periode, paie, construits)

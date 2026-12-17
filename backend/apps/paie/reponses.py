@@ -31,7 +31,8 @@ TOTAUX = (
     "prime_scolarite", "autres_gains", "total_brut",
     "logement", "transport", "transport_retenu", "autres_avantages", "retenue", "prestation",
     "retenue_decision", "autres_retenues", "rattrapage_cnss",
-    "total_rappels", "retenue_trop_percu", "retenue_prets", "total_retenues", "net",
+    "total_rappels", "retenue_trop_percu", "retenue_prets", "total_decompte",
+    "total_retenues", "net",
 )  # fmt: skip
 
 # What the table shows of an agent; the rest is in the detail.
@@ -84,6 +85,7 @@ def reponse_ligne(p: Prestation) -> dict:
         "total_rappels": _texte(p.total_rappels),
         "retenue_trop_percu": _texte(p.retenue_trop_percu),
         "retenue_prets": _texte(p.retenue_prets),
+        "total_decompte": _texte(p.total_decompte),
         "cnss_en_attente": not p.numero_cnss,
         "total_retenues": _texte(p.total_retenues),
         "net": _texte(p.net),
@@ -178,6 +180,18 @@ def _pret(r: "RetenuePret") -> dict:
         "reste": _texte(r.reste),
         "suspendu": r.suspendu,
         "reduite": r.reduite,
+        "solde": r.solde,
+    }
+
+
+def _decompte(p: Prestation) -> dict | None:
+    """The final settlement the month pays (final settlement D16): its lines are in `elements`."""
+    if p.reglement is None:
+        return None
+    return {
+        "decompte": p.reglement.decompte.pk,
+        "sortie": p.reglement.sortie.date_sortie,
+        "reste_du": _texte(p.reste_du),
     }
 
 
@@ -203,6 +217,7 @@ def _element(e: Element) -> dict:
         "au": e.au,
         "jours": e.jours,
         "motif": e.motif,
+        "decompte": e.decompte,
         **{
             champ: _texte(getattr(e, champ))
             for champ in ("mensuel", "base", "taux", "quantite", "taux_unitaire", "montant")
@@ -259,7 +274,7 @@ def _correction(c: Correction) -> dict:
 
 def _sans_service(variables: Variables, lignes: list[Prestation]) -> list[dict]:
     """The overtime of agents with no day in service in the month, which it does not pay (D7)."""
-    minutes = variables.sans_service(p.agent.pk for p in lignes)
+    minutes = variables.sans_service(p.agent.pk for p in lignes if p.jours_service)
     return [
         {"agent": a.pk, "matricule": a.matricule, "agent_nom": nom_agent(a),
          "minutes": minutes[a.pk]}
@@ -272,7 +287,7 @@ def _saisies_sans_service(saisies: Saisies, lignes: list[Prestation]) -> list[di
     return [
         {"agent": s.agent_id, "matricule": s.agent.matricule, "agent_nom": nom_agent(s.agent),
          "rubrique": s.rubrique.libelle, "montant": _texte(s.total)}
-        for s in saisies.sans_service(p.agent.pk for p in lignes)
+        for s in saisies.sans_service(p.agent.pk for p in lignes if p.jours_service)
     ]  # fmt: skip
 
 
@@ -286,6 +301,7 @@ def reponse_mois(paie: "PaieDuMois") -> dict:
         "corrections": len(paie.variables.corrections),
         "rappels": sum(bool(p.rappels) for p in calculees),
         "rappels_sans_paie": paie.rappels_sans_paie,
+        "decomptes": sum(p.reglement is not None for p in calculees),
         "heures_sans_service": _sans_service(paie.variables, paie.lignes),
         "saisies_sans_service": _saisies_sans_service(paie.saisies, paie.lignes),
         "problemes": len(paie.lignes) - len(calculees),
@@ -320,6 +336,7 @@ def reponse_agent(source: str, p: Prestation) -> dict:
         "rappels": [_rappel(r) for r in p.rappels],
         "trop_percu": _trop_percu(p.trop_percu),
         "prets": [_pret(r) for r in p.prets],
+        "decompte": _decompte(p),
         "source": source,
         "taux_horaire": None if p.taux_horaire is None else f"{p.taux_horaire:.4f}",
         "heures": [

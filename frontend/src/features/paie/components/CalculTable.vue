@@ -147,7 +147,7 @@ const visibles = computed<LigneCalcul[]>(() => {
 })
 
 /** Those that may be negative. */
-const SIGNES = ['total_rappels', 'retenue_trop_percu']
+const SIGNES = ['total_rappels', 'retenue_trop_percu', 'total_decompte']
 
 /** The totals in the order of the payslip; an employer share without a rate has none. */
 const totaux = computed(() => {
@@ -193,6 +193,9 @@ const totaux = computed(() => {
     { cle: 'net', libelle: 'Net à payer', montant: t.net },
     ...(Number(t.total_rappels) || c.rappels
       ? [{ cle: 'total_rappels', libelle: 'dont rappels', montant: t.total_rappels! }]
+      : []),
+    ...(c.decomptes
+      ? [{ cle: 'total_decompte', libelle: 'dont décomptes finals', montant: t.total_decompte! }]
       : []),
     ...c.patronales.map((r) => ({ ...r, cle: r.code })),
     ...ajoutes('cotisation_patronale'),
@@ -340,8 +343,8 @@ const totaux = computed(() => {
       class="source"
       data-test="calcul-rappels-sans-paie"
     >
-      Rappels non réglés, l'agent n'étant plus payé ce mois ; ils reviennent au solde de tout compte
-      :
+      Rappels non réglés, l'agent n'étant plus payé ce mois ; préparez son décompte final dans «
+      Décomptes finals » :
       {{ calcul.rappels_sans_paie.map(sansPaie).join(' ; ') }}.
     </Message>
     <Message
@@ -546,6 +549,13 @@ const totaux = computed(() => {
             <strong class="sy-num">{{ montant(data.net) }}</strong>
             <div v-if="Number(data.total_rappels)" class="sy-muted petit" data-test="calcul-rappel">
               dont <span class="sy-num">{{ signe(data.total_rappels) }}</span> rappels
+            </div>
+            <div
+              v-if="Number(data.total_decompte)"
+              class="sy-muted petit"
+              data-test="calcul-decompte"
+            >
+              dont <span class="sy-num">{{ signe(data.total_decompte) }}</span> décompte final
             </div>
           </template>
         </template>

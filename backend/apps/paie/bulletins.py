@@ -81,7 +81,8 @@ def construire(paie: PaieDuMois, auteur=None) -> list[tuple[BulletinPaie, list[L
     for p in payes:
         affectation = dernier(affectations.get(p.agent.pk, []), p.dernier_jour)
         bulletin = BulletinPaie(
-            detail=reponse_agent(paie.variables.source, p), **qui,
+            detail=reponse_agent(paie.variables.source, p),
+            decompte=p.reglement.decompte if p.reglement else None, **qui,
             **identite(p, affectation), **totaux(p),
         )  # fmt: skip
         rappels = {

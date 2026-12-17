@@ -9,6 +9,7 @@ month as today's files would make it.
 - The days, the grade, the seniority, the dependants and the affiliation come from files that can be
   altered. When today's files no longer give the first month what it was paid, the difference needs
   an event validated since, or it is an anomaly (D9).
+- The lines of a final settlement have that cause alone (final settlement D19).
 - What a pay settles of the closed months is one cause, « Rappel », with the reasons rappels.py
   gave. Reprise compares a closed month with itself computed again, to find them (retroactive
   adjustments D16, D17, specs/2026-12-16-retroactive-adjustments).
@@ -20,7 +21,7 @@ from datetime import date
 from decimal import Decimal
 
 from apps.agents.releves import MOIS, du_mois
-from apps.referentiels.models import Cle
+from apps.referentiels.models import Cle, fr
 
 from .evenements import Evenements
 from .models import (
@@ -48,6 +49,7 @@ REGLE = "réglé par un rappel"
 SANS_EVENEMENT = "sans événement enregistré"
 RATTRAPAGE = "rattrapage"
 RAPPEL = "rappel:"  # before the key of the item adjusted
+DECOMPTE = "decompte:"  # before that of an item of a final settlement
 FICHES = (C.JOURS, C.GRADE, C.ANNUITE, C.DEPENDANTS, C.AFFILIATION)
 
 # A cause and what it saw.
@@ -114,9 +116,11 @@ class Etat:
         self.rappels = detail.get("rappels") or []
         self.trop_percu = detail.get("trop_percu")
         self.prets = {p["pret"]: p for p in detail.get("prets") or []}  # since phase 6.15
+        self.decompte = detail.get("decompte")  # since phase 6.16
+        self.regles = [e["libelle"] for e in detail["elements"] if e.get("decompte")]
         self.saisies: dict[str, list[str]] = {}
         for e in detail["elements"]:
-            if e["motif"]:
+            if e["motif"] and not e.get("decompte"):
                 self.saisies.setdefault(e["code"], []).append(e["motif"])
         # Each grade with its first day, that of the first one left out.
         self.grades: list[tuple[str, str | None]] = []
@@ -157,6 +161,8 @@ class Fiche:
             nom, libelle = cle(ligne.rubrique), ligne.libelle
             if ligne.est_rappel:
                 nom, libelle = RAPPEL + nom, f"Rappel, {libelle}"
+            elif ligne.decompte:
+                nom = DECOMPTE + nom
             elif ligne.mois:
                 nom, libelle = RATTRAPAGE, f"{libelle}, rattrapage"
             poste = self.postes.get(nom)
@@ -293,6 +299,8 @@ class Comparaison:
             return [(C.RATTRAPAGE, "Mois rattrapés : " + ", ".join(map(nom_mois, mois)))]
         if nom.startswith(RAPPEL):
             return [(C.RAPPEL, "")]
+        if nom.startswith(DECOMPTE):
+            return [(C.DECOMPTE, texte_decompte(self._b, self._tarifs.avant.mois))]
         if nom == R.TROP_PERCU:
             return [(C.TROP_PERCU, self._trop_percu())]
         if nom in (R.PRET, R.AVANCE):
@@ -402,6 +410,9 @@ class Comparaison:
                 return f"remboursé {nom_paie(self._tarifs.avant.mois)}"
             return "remboursé ou arrêté"
         reste = f"reste {nombre(apres['reste'])} USD"
+        if apres.get("solde"):
+            retenu = f"{nombre(apres['montant'])} USD retenus avec le décompte final"
+            return f"{retenu}, {reste}" if Decimal(apres["reste"]) else f"{retenu}, soldé"
         if apres["suspendu"]:
             return f"retenue suspendue, {reste}"
         if apres["reduite"]:
@@ -490,7 +501,7 @@ class Comparaison:
             return vues + self._salaire()
         for autre in {**self._avant.postes, **self._apres.postes}.values():
             if autre.nature == N.GAIN and autre.rubrique.base != BaseCalcul.BRUT:
-                if self._change(autre.cle):
+                if self._change(autre.cle) and not autre.cle.startswith(DECOMPTE):
                     vues += self._causes(autre.cle)
         return vues + self._salaire()
 
@@ -529,6 +540,14 @@ def texte_presence(cause: str, agent: int, evenements: Evenements) -> Constat:
         dates = evenements.dates_tardives(agent, C.JOURS)
         return Constat(cause, f"{texte}, {dates}" if dates else texte)
     return Constat(cause, f"{texte}, {SANS_EVENEMENT}", anomalie=True)
+
+
+def texte_decompte(etat: Etat, avant: date) -> str:
+    """What the final settlement pays, else the month that paid it."""
+    if etat.decompte is None:
+        return f"Payé {nom_paie(avant)}"
+    jour = date.fromisoformat(etat.decompte["sortie"])
+    return f"Sortie le {fr(jour)} : {', '.join(etat.regles) or 'retenues seulement'}"
 
 
 def constat_rappel(etat: Etat) -> Constat:

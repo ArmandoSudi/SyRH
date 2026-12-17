@@ -20,6 +20,7 @@ import {
 } from '@/features/validations/api/validations'
 import { objetOperation } from '@/features/validations/components/objet'
 import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
+import DecompteSaisi from '@/features/validations/components/DecompteSaisi.vue'
 import PretSaisi from '@/features/validations/components/PretSaisi.vue'
 import RejetDialog from '@/features/validations/components/RejetDialog.vue'
 import ValidationDialog from '@/features/validations/components/ValidationDialog.vue'
@@ -199,6 +200,7 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
             <span v-else-if="data.mois" data-test="validation-mois">{{ nomMois(data.mois) }}</span>
             <CompteSaisi v-if="data.compte" :compte="data.compte" />
             <PretSaisi v-if="data.pret" :pret="data.pret" />
+            <DecompteSaisi v-if="data.decompte" :decompte="data.decompte" />
             <span
               v-if="data.motif_approbation"
               class="motif-approbation"

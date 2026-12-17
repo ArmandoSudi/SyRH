@@ -50,6 +50,8 @@ export interface LigneCalcul {
   retenue_trop_percu?: string | null
   /** The instalments of the loans and advances; absent before phase 6.15. */
   retenue_prets?: string | null
+  /** What the final settlement adds, or takes; absent before phase 6.16. */
+  total_decompte?: string | null
   /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
   total_retenues: string | null
   net: string | null
@@ -142,6 +144,8 @@ export interface ElementCalcul extends TotalRubrique {
   taux_unitaire: string | null
   /** The reason of an entry, else "". */
   motif: string
+  /** A line of the final settlement: `quantite` is then the days of leave. */
+  decompte?: boolean
 }
 
 /** Where the month's absences and overtime come from (variable items D1, D2, D5): its validated
@@ -163,6 +167,8 @@ export interface Calcul {
   /** How many agents have an adjustment. */
   rappels?: number
   rappels_sans_paie?: RappelSansPaie[]
+  /** How many final settlements the month pays. */
+  decomptes?: number
   /** Overtime of agents with no day in service in the month, which it does not pay. */
   heures_sans_service: { agent: number; matricule: string; agent_nom: string; minutes: number }[]
   /** The entries of agents with no day in service in the month, which it does not pay. */
@@ -197,6 +203,7 @@ export interface Calcul {
     total_rappels?: string
     retenue_trop_percu?: string
     retenue_prets?: string
+    total_decompte?: string
     total_retenues: string
     net: string
   }
@@ -248,6 +255,8 @@ export interface PretCalcul {
   reste: string
   suspendu: boolean
   reduite: boolean
+  /** Withheld in full with the final settlement. */
+  solde?: boolean
 }
 
 export interface CalculAgent extends LigneCalcul {
@@ -276,6 +285,8 @@ export interface CalculAgent extends LigneCalcul {
   rappels?: Rappel[]
   trop_percu?: TropPercu | null
   prets?: PretCalcul[]
+  /** The final settlement this month pays: its lines are in `elements`. */
+  decompte?: { decompte: number; sortie: string; reste_du: string | null } | null
   source: SourceCalcul
   /** In USD with four decimals; null without overtime. */
   taux_horaire: string | null
