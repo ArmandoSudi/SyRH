@@ -45,6 +45,7 @@ class TypeOperation(models.TextChoices):
     COMPTE_BANCAIRE = "compte_bancaire", "Compte bancaire"  # bank transfer D1
     PRET = "pret", "Prêt ou avance"  # advances and loans D1
     CHANGEMENT_PRET = "changement_pret", "Changement d'un prêt"  # advances and loans D13
+    DECOMPTE_FINAL = "decompte_final", "Décompte final"  # final settlement D1
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -81,8 +82,10 @@ CLOTURES_PAIE = (TypeOperation.CLOTURE_PAIE,)
 COMPTES_BANCAIRES = (TypeOperation.COMPTE_BANCAIRE,)
 # A loan and its changes, corrected from « Paie › Prêts et avances » (advances and loans D5).
 PRETS = (TypeOperation.PRET, TypeOperation.CHANGEMENT_PRET)
+# A final settlement, corrected from « Paie › Décomptes finals » (final settlement D5).
+DECOMPTES = (TypeOperation.DECOMPTE_FINAL,)
 # Submitted from their own page, never from « Validations ».
-DEPUIS_LEUR_PAGE = (*RELEVES, *CLOTURES_PAIE, *COMPTES_BANCAIRES, *PRETS)
+DEPUIS_LEUR_PAGE = (*RELEVES, *CLOTURES_PAIE, *COMPTES_BANCAIRES, *PRETS, *DECOMPTES)
 # About a month, an intern or a day labourer, not an agent.
 SANS_AGENT = (*RELEVES, *CLOTURES_PAIE, *STAGES, *JOURNALIERS)
 

@@ -655,7 +655,9 @@ class ApiTests(SaisieBase):
             [(t["code"], t["saisies"], t["montant"]) for t in corps["totaux"]],
             [("PRX", 2, "200.00"), ("JRS", 1, "37.50")],
         )
-        self.assertEqual([r["code"] for r in corps["rubriques"]], ["PRX", "JRS", "AVA"])
+        self.assertEqual(
+            [r["code"] for r in corps["rubriques"]], ["PRX", "JRS", "IND-PRE", "IND-FIN", "AVA"]
+        )
         url = f"{self.URL}{corps['saisies'][0]['id']}/"
         self.assertEqual(
             api.patch(url, {"montant": "80", "motif": "Erreur"}, format="json").json()["total"],

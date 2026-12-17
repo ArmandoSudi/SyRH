@@ -42,6 +42,8 @@ class Element:
     quantite: Decimal | None = None
     taux_unitaire: Decimal | None = None
     motif: str = ""
+    # A line of a final settlement: its days of leave are in `quantite` (final settlement D9).
+    decompte: bool = False
 
     @classmethod
     def de_la_saisie(cls, saisie: SaisiePaie) -> "Element":
