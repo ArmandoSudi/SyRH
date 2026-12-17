@@ -182,6 +182,11 @@ specs/              this constitution
   from the `LigneBulletin` rows with a `pret`, of the closings submitted or validated, less the repayments.
   `Prets.retenir()` withholds last, after the adjustments, within the net pay. `prets.verrouiller()` keeps an
   entry, a change and a closing apart. A closed month computed again ignores the loans.
+  Final settlement (roadmap 6.16): a `DecompteFinal` and its `LigneDecompte`, through the circuit. `reglement.py`
+  gives those a month pays: only the first month not closed, the exit being of that month or before. An agent with no
+  day in service is then on the month with zero lines (`prestation.sans_service()`). `BulletinPaie.decompte` says
+  what was paid, never the décompte itself, and `LigneBulletin.decompte` marks its lines, which a closed month
+  computed again ignores.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

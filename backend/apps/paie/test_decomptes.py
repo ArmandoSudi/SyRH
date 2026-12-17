@@ -3,10 +3,14 @@ the hand-worked ones of validation.md, written as they are there and never compu
 
 from datetime import date
 from decimal import Decimal
+from io import StringIO
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
 from django.db.models import QuerySet
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 
 from apps.accounts.roles import GROUPS
@@ -339,6 +343,19 @@ class PaiementTests(DecomptesBase):
         self.clore()
         self.assertEqual([b.decompte_id for b in decomptes.payes()], [decompte.pk])
 
+    def test_nothing_due_nor_owed(self):
+        """An empty décompte closes the exit: a payslip of zero, left out of the transfer."""
+        agent = self.engager()
+        self.fermer(NOV)
+        self.sortir(agent, N30)
+        self.ouvrir()
+        self.regler(agent, "0")
+        self.assertEqual(self.net(agent), "0.00")
+        cloture = self.soumettre()
+        self.approuver(cloture)
+        self.assertNotIn(agent.pk, [p.bulletin.agent_id for p in virements.lire(cloture).a_payer])
+        self.assertTrue(decomptes.payes().filter(agent=agent).exists())
+
     def test_b7_validated_while_the_closing_waits(self):
         agent = self.engager()
         self.fermer(NOV)
@@ -437,8 +454,8 @@ class PaiementTests(DecomptesBase):
         ecartes = {p.bulletin.agent_id: p for p in virements.lire(cloture).ecartes}
         paiement = ecartes[agent.pk]
         self.assertEqual(paiement.motif, virements.Motif.DECES)
-        self.assertIn("Épouse : Epouse", paiement.detail)
-        self.assertIn("Fille : Enfant", paiement.detail)
+        self.assertIn("Epouse (épouse)", paiement.detail)
+        self.assertIn("(fille)", paiement.detail)
 
 
 class ApiTests(DecomptesBase):
@@ -571,3 +588,31 @@ class ApiTests(DecomptesBase):
         avant = [requetes(c) for c in chemins]
         partir(agents[2:])
         self.assertEqual([requetes(c) for c in chemins], avant)
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Plan 4.1."""
+
+    def lancer(self, commande="create_demo_decomptes", **options) -> str:
+        out = StringIO()
+        call_command(commande, stdout=out, **options)
+        return out.getvalue()
+
+    def test_loaded_once(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            self.lancer()
+        self.lancer("create_demo_users", password="demo-test")
+        self.lancer("create_demo_sorties")
+        self.lancer("create_demo_agents")
+        with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
+            self.lancer()
+        self.lancer("create_demo_periodes")
+        self.assertIn("2 créés, 1 décès", self.lancer())
+        traces = EntreeAudit.objects.count()
+        self.assertIn("0 créés, 0 décès", self.lancer())
+        self.assertEqual(EntreeAudit.objects.count(), traces)
+        self.assertEqual(
+            sorted(DecompteFinal.objects.values_list("operation__statut", flat=True)),
+            ["soumise", "validee"],
+        )

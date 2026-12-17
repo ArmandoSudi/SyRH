@@ -85,7 +85,8 @@ async function annuler() {
       </div>
       <p v-if="decompte.motif_annulation">Annulé : « {{ decompte.motif_annulation }} »</p>
       <p>
-        {{ decompte.jours_conge.toLocaleString('fr-FR') }} jour(s) de congé à payer<template
+        {{ decompte.jours_conge.toLocaleString('fr-FR') }}
+        {{ decompte.jours_conge >= 2 ? 'jours' : 'jour' }} de congé à payer<template
           v-if="decompte.solde_conge !== null"
         >
           pour un solde de {{ decompte.solde_conge.toLocaleString('fr-FR') }}</template

@@ -79,7 +79,7 @@ const reste = computed(() => Number(props.paie.decompte?.reste_du ?? 0))
 
 <template>
   <section class="paie" data-test="decompte-paie">
-    <h3>{{ paie.payee ? 'Payé avec' : 'Estimation,' }} la paie {{ deMois(paie.mois) }}</h3>
+    <h3>{{ paie.payee ? 'Payé avec' : 'Estimation de' }} la paie {{ deMois(paie.mois) }}</h3>
     <Message
       v-if="paie.problemes.length"
       severity="warn"

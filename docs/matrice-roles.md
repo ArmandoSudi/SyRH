@@ -77,6 +77,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 |---|---|---|---|---|---|---|---|---|---|
 | Éléments du mois (primes, avances et autres saisies) | — | — | — | ✏️ | — | — | 👁 | — | — |
 | Prêts et avances (saisie, suspension, remboursement, arrêt) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
+| Décomptes finals (préparation, annulation) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
 | Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Rappels de paie (calculés, jamais saisis) | — | — | — | 👁 | — | — | 👁 | — | — |
 | État de contrôle de la paie (écarts, PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |

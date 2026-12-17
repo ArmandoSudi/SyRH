@@ -383,7 +383,7 @@ rests on (a retirement decision, a resignation letter, a death certificate). Two
 reasons later steps treat apart:
 
 - **Retraite**: the reason is a retirement; it will count in the retirement forecast and alerts;
-- **Décès**: the reason is a death; the final settlement will go to the agent's heirs.
+- **Décès**: the reason is a death; the [final settlement](#final-settlement-décomptes-finals) goes to the agent's heirs.
 
 The **S'applique à** column says who may leave for the reason: **Agents**, **Stagiaires**,
 **Consultants**, or several of them. An agent's exit only offers the reasons that apply to agents;
@@ -2212,7 +2212,7 @@ The next pay withholds it, as far as its net pay allows, and so on until nothing
 before submitting: an agent could receive nothing that month.
 
 **An agent no longer paid in the month**, for example after an exit recorded late, is named above the totals with
-the amount due or owed. SyRH does not pay or recover it: the final settlement will.
+the amount due or owed. Their [final settlement](#final-settlement-décomptes-finals) pays or recovers it.
 
 **A closed month that can no longer be computed**, for example because the grade of that time is missing, makes the
 agent **À compléter**, with the month in the reason.
@@ -2460,11 +2460,63 @@ withheld, 1 350.00 left.
 **No limit protects the net pay**: a large instalment can leave an agent with nothing. Compare it with the last net pay
 before you submit. The ARPTC still has to set its rules on amounts.
 
-**An agent who is no longer paid** is named at the top of the tab, with what is still owed. No pay withholds it any more.
+**An agent who is no longer paid** is named at the top of the tab, with what is still owed. Their
+[final settlement](#final-settlement-décomptes-finals) withholds all of it, as far as it can.
 
 **Do not enter an advance twice.** An advance recorded here is withheld on its own: do not type it in
 [Éléments du mois](#items-of-the-month-éléments-du-mois) as **Avance sur salaire** as well. Keep that item for an
 advance already typed before this tab existed.
+
+### Final settlement (Décomptes finals)
+
+When an agent leaves, the **Décomptes finals** tab settles their account: the leave they did not take, their
+indemnities, and what they still owe. Rémunération and its Chef de service prepare it; the Direction RH reads.
+
+![The agents who left and their settlements](./screenshots/161-paie-decomptes.png)
+
+Every agent whose exit is validated is here, with a state: **À préparer**, **En validation**, **Rejeté**, **À payer**,
+**Payé** or **Annulé**. Exits from before the first pay of SyRH show when you choose **Avant la première paie** or
+search for the agent.
+
+**To prepare one:**
+
+1. Choose **Préparer**. SyRH proposes the **days of leave** left on the last day of service. Change them if needed, by
+   half days, and say why. A day is worth the monthly base salary divided by 26.
+2. **Ajouter une ligne** for each indemnity, or for a deduction such as equipment not returned: the item, the amount and
+   the reason. SyRH does not know how much each indemnity is: type what the decision says.
+3. Read the **estimate**: the pay of the month with the settlement, what is withheld and the net pay.
+4. **Soumettre**. Your superior validates it in **Validations**. Nothing is paid before.
+
+![Preparing a settlement, with its estimate](./screenshots/162-paie-decompte-saisir.png)
+
+In this example, Mbala worked until 5 December: 256.99 for the month, 28 days of leave at 990 a month, 1 066.15, and
+an indemnity of 1 200.00. The net pay is 2 523.14 USD.
+
+**When it is paid.** With the pay of the month of the exit, or with the next one when that month is closed: the agent is
+then on the pay with 0 day. Validate it before the closing is submitted; after that, it goes to the next month.
+
+**What the agent owes** is withheld from this pay: what was paid in excess, the CNSS to catch up, then **all that is
+left of their loans**, even suspended or not started. The net pay never goes below zero. The tab, **Calcul** and the
+payslip show what the agent still owes. Record what they pay back for a loan as a **Remboursement anticipé**.
+
+![A settlement validated, to pay with December](./screenshots/163-paie-decompte-voir.png)
+
+**To change it**: a rejected settlement is corrected or withdrawn here. One already validated does not change: choose
+**Voir**, then **Annuler ce décompte** with the reason, and prepare another. Once paid, choose **Compléter** to pay
+something that was forgotten.
+
+**If the leave balance changes** after the entry, for example when a leave is cancelled, the validation is refused: reject the
+settlement, then correct it.
+
+**After a death**, the pay is left out of the bank transfer. **Virements** and **Voir** name the wife and the children who
+were dependants on that day.
+
+**On the payslip**, « Décompte final / Final settlement » is printed under the header. **Calcul** shows the same lines,
+and the control report explains them: they never need a justification.
+
+![The settlement in the calculation](./screenshots/164-paie-calcul-decompte.png)
+
+**If nothing is due nor owed**, submit a settlement with 0 day and no line: the exit leaves the list of those to prepare.
 
 ### Pay items (Rubriques)
 

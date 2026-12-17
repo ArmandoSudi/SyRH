@@ -76,8 +76,8 @@ one place in the code.
   larger than the pay is refused at the entry, as it would stop the closing.
 - **D13 — A closed month computed again ignores the décompte**: it is not what the month was due, so it never gives an
   adjustment.
-- **D14 — Nothing stops the closing.** « Calcul » names the agents gone without a décompte who have something due or owed;
-  the page « Décomptes finals » lists every exit not settled.
+- **D14 — Nothing stops the closing.** « Calcul » still names the agents gone with adjustments due or owed (6.14), and the
+  page « Décomptes finals » lists every exit not settled, with what is left of the loans.
 
 ### After a death
 
@@ -102,6 +102,25 @@ one place in the code.
   « Validations » shows the amounts only to those who open Paie.
 - **D21 — Everything is in the audit log.** The module is Paie.
 - **D22 — The number of queries of the pages is fixed**, whatever the number of exits.
+
+## Findings
+
+Found while building, on 2026-12-17.
+
+- **An agent with no day in service keeps the lines of the contributions, at zero**: « Calcul » and the closing add the
+  amounts item by item, and expect the same items for everyone.
+- **What an agent in service typed as « Avance sur salaire » for the month and a line of the décompte with the same item**
+  are two lines of the payslip: each has its own reason.
+- **A late absence reaches the pay once its statement is validated** (6.14). Prepare the décompte after it, or the
+  estimate does not show the trop-perçu; the pay withholds it either way.
+- **An exit with nothing due nor owed** stays « À préparer » until an empty décompte is validated. Its payslip is of zero
+  and it is left out of the transfer.
+- **Exits from before the first month of pay** are hidden until one asks for them: they were settled before SyRH.
+- **Volume**, with 500 agents, six closed months, 497 loans and 50 décomptes, 25 of them with 0 day: « Décomptes
+  finals » in 0.1 s, « Calcul » in 0.8 s, an estimate in 0.2 s, the submissions in 1.3 to 5.5 s. The lines of the 3,497
+  payslips add up to their net pay, none is negative, and January gives no adjustment nor anomaly because of a décompte.
+- **In the ten minutes after a closing**, « Calcul » took 4.6 s, as in 6.14 and 6.15.
+- **Migration**: the 680 payslip lines and the 78 payslips of the scratch database are unchanged.
 
 ## To confirm with the ARPTC
 

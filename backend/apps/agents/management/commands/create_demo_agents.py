@@ -962,9 +962,10 @@ class Command(BaseCommand):
             precedent, created = row, created + 1
         return created
 
-    def sortie(self, demo: dict) -> int:
+    def sortie(self, demo: dict, jour: date | None = None) -> int:
         """Enter, submit, validate and approve the demo exit once, when the demo accounts
-        exist and the exit reasons are loaded (exit, group 5)."""
+        exist and the exit reasons are loaded (exit, group 5): at the end of last month, or on
+        `jour`."""
         User = get_user_model()
         noms = ("demo.carriere", "demo.chef-bureau-carriere", "demo.direction")
         comptes = {
@@ -973,7 +974,7 @@ class Command(BaseCommand):
         agent = Agent.objects.filter(matricule=demo["matricule"]).first()
         if None in (agent, *comptes.values()) or Sortie.objects.filter(agent=agent).exists():
             return 0
-        jour = timezone.localdate().replace(day=1) - timedelta(days=1)
+        jour = jour or timezone.localdate().replace(day=1) - timedelta(days=1)
         motif = MotifSortie.objects.ouvertes(jour).filter(code=demo["motif"]).first()
         if motif is None:
             return 0  # create_demo_sorties loads the reasons

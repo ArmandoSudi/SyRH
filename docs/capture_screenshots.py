@@ -5,7 +5,7 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
 create_demo_calcul, create_demo_periodes, create_demo_elements,
-create_demo_virements, create_demo_prets) and Google Chrome;
+create_demo_virements, create_demo_prets, create_demo_decomptes) and Google Chrome;
 pdftoppm (Poppler) for the payslip.
 From the repository root:
 
@@ -389,6 +389,40 @@ with sync_playwright() as p:
         page.locator("[data-test=calcul-pret]").first.wait_for()
         page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
         shot(page, "160-paie-calcul-prets")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The final settlements (final settlement, roadmap 6.16). Nothing is submitted.
+    decomptes = {"161-paie-decomptes", "162-paie-decompte-saisir", "163-paie-decompte-voir",
+                 "164-paie-calcul-decompte"}  # fmt: skip
+    if not only or decomptes & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-decomptes]").click()
+        page.locator("[data-test=decomptes] tbody tr", has_text="Mavungu").first.wait_for()
+        shot(page, "161-paie-decomptes")
+        page.locator("[data-test=decompte-preparer]").first.click()
+        page.locator("[data-test=decompte-net]").wait_for()
+        page.locator("[data-test=decompte-ajouter]").click()
+        page.locator("[data-test=decompte-rubrique]").click()
+        page.get_by_role("option", name="Indemnité de fin de service").click()
+        page.locator("input[id^=decompte-montant]").fill("1200")
+        page.locator("[data-test=decompte-raison]").fill("Décision DEC/DG/2026/218")
+        page.locator("[data-test=decompte-ligne]", has_text="fin de service").wait_for()
+        tall(page, "162-paie-decompte-saisir")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=decomptes-recherche]").fill("Mavungu")
+        page.locator("[data-test=decompte-voir]").first.click()
+        page.locator("[data-test=decompte-net]").wait_for()
+        shot(page, "163-paie-decompte-voir")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-search]").fill("Mavungu")
+        page.locator("[data-test=calcul-voir]").first.click()
+        page.locator("[data-test=calcul-decompte-final]").wait_for()
+        shot(page, "164-paie-calcul-decompte")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")

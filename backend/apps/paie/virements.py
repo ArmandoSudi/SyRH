@@ -128,7 +128,7 @@ def _destination(bulletin: BulletinPaie, agent: Agent, retournes: set[int], jour
 
 
 def _heritiers(sortie: Sortie) -> str:
-    noms = [f"{a['lien']} : {a['nom']}" for a in ayants_droit(sortie)]
+    noms = [f"{a['nom']} ({a['lien'].lower()})" for a in ayants_droit(sortie)]
     return ", ".join(noms) or "aucun dépendant enregistré au jour du décès"
 
 
