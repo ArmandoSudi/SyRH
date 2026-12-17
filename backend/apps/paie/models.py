@@ -3,7 +3,7 @@ specs/2026-12-14-pay-items). The scales of phase 6.2 give the amounts and rates;
 to 6.10 compute the items."""
 
 import uuid
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -78,6 +78,7 @@ class RoleRubrique(models.TextChoices):
     PRET = "pret", "Remboursement de prêt"
     PRET_BANCAIRE = "pret_bancaire", "Retenue pour prêt bancaire"
     TROP_PERCU = "trop_percu", "Trop-perçu"  # retroactive adjustments D11
+    AVANCE = "avance", "Remboursement d'avance"  # advances and loans D2
 
 
 class GenreBareme(models.TextChoices):
@@ -812,8 +813,9 @@ class LigneBulletin(BulletinFige):
     """A line of the payslip (payroll run D7), with its item as it was. Days go with a monthly
     amount, a quantity with a unit rate, a base with a rate in percent.
 
-    Three kinds of lines are not the month's own: the CNSS caught up (`mois` alone), an adjustment
-    (`rappel`, with its `mois`) and the trop-perçu. Only the last two can be negative."""
+    Four kinds of lines are not what the month was due: the CNSS caught up (`mois` alone), an
+    adjustment (`rappel`, with its `mois`), the trop-perçu and the instalment of a loan (`pret`).
+    Only the second and the third can be negative."""
 
     bulletin = models.ForeignKey(
         BulletinPaie, verbose_name="bulletin", on_delete=models.PROTECT, related_name="lignes"
@@ -845,6 +847,12 @@ class LigneBulletin(BulletinFige):
     )  # fmt: skip
     # What the net pay could not bear, left to the next one (retroactive adjustments D10).
     reporte = models.BooleanField("reporté à la paie suivante", default=False)
+    # The instalment of a loan, and what was left to repay after it (advances and loans D7, D16).
+    pret = models.ForeignKey(
+        "paie.Pret", verbose_name="prêt", on_delete=models.PROTECT, null=True,
+        related_name="lignes",
+    )  # fmt: skip
+    reste = models.DecimalField("reste dû (USD)", null=True, **MONTANT)
 
     class Meta:
         verbose_name = "ligne de bulletin"
@@ -863,6 +871,12 @@ class LigneBulletin(BulletinFige):
                 fields=["bulletin", "mois"],
                 condition=Q(rappel__isnull=True),
                 name="lignebulletin_mois_unique",
+            ),
+            models.UniqueConstraint(fields=["bulletin", "pret"], name="lignebulletin_pret_unique"),
+            models.CheckConstraint(
+                condition=Q(pret__isnull=True, reste__isnull=True)
+                | Q(pret__isnull=False, reste__gte=0),
+                name="lignebulletin_pret_reste",
             ),
         ]
 
@@ -897,6 +911,7 @@ class CauseEcart(models.TextChoices):
     RATTRAPAGE = "rattrapage", "Rattrapage CNSS"
     RAPPEL = "rappel", "Rappel"
     TROP_PERCU = "trop_percu", "Trop-perçu"
+    PRET = "pret", "Prêt ou avance"
     SAISIE = "saisie", "Élément saisi"
     BAREME = "bareme", "Barème"
     RUBRIQUE = "rubrique", "Rubrique"
@@ -1091,3 +1106,183 @@ class LigneVirement(BaseModel):
 
     def delete(self, *args, **kwargs):
         raise PermissionError(ORDRE_FIGE)
+
+
+# The loans and the advances of the ARPTC (specs/2026-12-16-advances-and-loans).
+
+PRET_FIGE = (
+    "Un prêt validé ne change plus : suspendez-le, enregistrez un remboursement ou arrêtez-le."
+)
+CHANGEMENT_FIGE = "Un changement validé ne se modifie plus."
+PRET_RETIRE = "Cette saisie a été retirée."
+PRET_EN_VALIDATION = "Cette saisie est en cours de validation : elle ne peut pas être modifiée."
+PRET_JAMAIS_SUPPRIME = "Un prêt et ses changements ne sont jamais supprimés."
+PREMIER_JOUR = "Choisissez un mois."
+MONTANT_POSITIF = "Indiquez un montant supérieur à zéro."
+MOIS_PRET_MAX = 120
+MOIS_SUSPENSION_MAX = 24
+MOIS_PRET = f"Indiquez un nombre de mois, de 1 à {MOIS_PRET_MAX}."
+MOIS_SUSPENSION = f"Indiquez un nombre de mois, de 1 à {MOIS_SUSPENSION_MAX}."
+
+
+class SaisieValidee(BaseModel):
+    """A row of the circuit of validation: frozen while it waits, once validated and once withdrawn
+    (advances and loans D5). Written through apps.paie.prets only, which fills `operation`."""
+
+    module = "paie"
+    FIGE = ""
+
+    retire = models.BooleanField("retiré", default=False, editable=False)
+
+    class Meta:
+        abstract = True
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            avant = type(self)._base_manager.select_related("operation").get(pk=self.pk)
+            statut = avant.operation.statut
+            if avant.retire:
+                raise ValidationError(PRET_RETIRE)
+            if statut in EN_COURS:
+                raise ValidationError(PRET_EN_VALIDATION)
+            if statut == StatutOperation.VALIDEE:
+                raise ValidationError(self.FIGE)
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(PRET_JAMAIS_SUPPRIME)
+
+
+class NaturePret(models.TextChoices):
+    """D2, in the order they are withheld (D10)."""
+
+    AVANCE = "avance", "Avance sur salaire"
+    PRET = "pret", "Prêt"
+
+    @property
+    def role(self) -> str:
+        """The item of its instalments."""
+        return RoleRubrique.AVANCE if self == NaturePret.AVANCE else RoleRubrique.PRET
+
+
+class Pret(SaisieValidee):
+    """What the ARPTC lent to an agent, withheld from their pay month after month (D1 to D4). What
+    is left to repay is never stored: apps.paie.prets reads it from the payslips (D7)."""
+
+    FIGE = PRET_FIGE
+
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="prets"
+    )
+    nature = models.CharField("nature", max_length=10, choices=NaturePret.choices)
+    montant = models.DecimalField("montant (USD)", **MONTANT)
+    premier_mois = models.DateField("premier mois de retenue")
+    nombre_mois = models.PositiveSmallIntegerField("nombre de mois")
+    motif = models.CharField("motif", max_length=255)
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        editable=False,
+        related_name="pret",
+    )
+
+    class Meta:
+        verbose_name = "prêt ou avance"
+        verbose_name_plural = "prêts et avances"
+        ordering = ["-premier_mois", "-pk"]
+        default_permissions = ("view",)
+        permissions = [("saisir_prets", "Peut saisir les prêts et les avances")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(montant__gt=0),
+                name="pret_montant_positif",
+                violation_error_message=MONTANT_POSITIF,
+            ),
+            models.CheckConstraint(
+                condition=Q(nombre_mois__gte=1, nombre_mois__lte=MOIS_PRET_MAX),
+                name="pret_nombre_mois",
+                violation_error_message=MOIS_PRET,
+            ),
+            models.CheckConstraint(
+                condition=Q(premier_mois__day=1),
+                name="pret_premier_mois",
+                violation_error_message=PREMIER_JOUR,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_nature_display()} de {self.montant} USD, {self.agent.matricule}"
+
+    @property
+    def mensualite(self) -> Decimal:
+        """Rounded up, so that the last instalment is the lightest (D4)."""
+        return (self.montant / self.nombre_mois).quantize(Decimal("0.01"), ROUND_UP)
+
+
+class GenreChangement(models.TextChoices):
+    """What can happen to a validated loan (D13)."""
+
+    SUSPENSION = "suspension", "Suspension"
+    REMBOURSEMENT = "remboursement", "Remboursement anticipé"
+    ARRET = "arret", "Arrêt de la retenue"
+
+
+class ChangementPret(SaisieValidee):
+    """A suspension has its months, a repayment its amount and the day it was received, an end of
+    the deduction neither (D13)."""
+
+    FIGE = CHANGEMENT_FIGE
+
+    pret = models.ForeignKey(
+        Pret, verbose_name="prêt", on_delete=models.PROTECT, related_name="changements"
+    )
+    genre = models.CharField("genre", max_length=15, choices=GenreChangement.choices)
+    premier_mois = models.DateField("premier mois suspendu", null=True, blank=True)
+    nombre_mois = models.PositiveSmallIntegerField("nombre de mois", null=True, blank=True)
+    montant = models.DecimalField("montant (USD)", null=True, blank=True, **MONTANT)
+    recu_le = models.DateField("reçu le", null=True, blank=True)
+    motif = models.CharField("motif", max_length=255)
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        editable=False,
+        related_name="changement_pret",
+    )
+
+    class Meta:
+        verbose_name = "changement d'un prêt"
+        verbose_name_plural = "changements des prêts"
+        ordering = ["pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    genre=GenreChangement.SUSPENSION,
+                    premier_mois__day=1,
+                    nombre_mois__gte=1,
+                    nombre_mois__lte=MOIS_SUSPENSION_MAX,
+                    montant__isnull=True,
+                    recu_le__isnull=True,
+                )
+                | Q(
+                    genre=GenreChangement.REMBOURSEMENT,
+                    premier_mois__isnull=True,
+                    nombre_mois__isnull=True,
+                    montant__gt=0,
+                    recu_le__isnull=False,
+                )
+                | Q(
+                    genre=GenreChangement.ARRET,
+                    premier_mois__isnull=True,
+                    nombre_mois__isnull=True,
+                    montant__isnull=True,
+                    recu_le__isnull=True,
+                ),
+                name="changementpret_selon_genre",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_genre_display()} — {self.pret}"

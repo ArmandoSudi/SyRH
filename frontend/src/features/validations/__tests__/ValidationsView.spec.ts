@@ -144,6 +144,46 @@ describe('ValidationsView', () => {
     wrapper.unmount()
   })
 
+  it('shows a loan beside the last net pay, and a change beside what is left', async () => {
+    const pret = {
+      nature_libelle: 'Prêt',
+      montant: '1200.00',
+      mensualite: '100.00',
+      premier_mois: '2026-12-01',
+      nombre_mois: 12,
+      motif: 'Décision 14',
+      reste: '900.00',
+      dernier_net: { net: '800.00', mois: '2026-11' },
+      changement: null,
+    }
+    const changement = {
+      genre_libelle: 'Remboursement anticipé',
+      premier_mois: null,
+      nombre_mois: null,
+      montant: '300.00',
+      recu_le: '2026-12-10',
+      motif: 'Versement à la caisse',
+    }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'pret', pret }),
+      operation({ id: 2, pret: { ...pret, changement } }),
+      operation({ id: 3, pret: null }),
+    ])
+    const wrapper = await mountView()
+    const prets = wrapper.findAll('[data-test="pret-saisi"]').map((c) => c.text())
+    expect(prets).toHaveLength(2)
+    expect(prets[0]).toMatch(/100,00 USD par mois, 12 mois à partir de décembre 2026/)
+    expect(prets[0]).toContain('800,00 USD')
+    expect(prets[1]).toMatch(/300,00 USD, reçus le 10\/12\/2026/)
+    expect(prets[1]).toContain('900,00 USD')
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-dialog"]')!.textContent).toContain(
+      '800,00',
+    )
+    wrapper.unmount()
+  })
+
   it('opens on À valider, with the rows and their actions', async () => {
     const wrapper = await mountView()
     expect(api.listOperations).toHaveBeenCalledWith('a_valider')

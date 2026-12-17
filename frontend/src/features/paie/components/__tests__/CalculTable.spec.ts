@@ -749,6 +749,43 @@ describe('CalculTable', () => {
       for (const attendu of attendus) expect(texteDe(wrapper, nom)).toContain(attendu)
   })
 
+  it('shows the instalments of the loans and what is left', async () => {
+    const pret = {
+      pret: 1,
+      libelle: 'Remboursement de prêt',
+      total: '1200.00',
+      du: '100.00',
+      montant: '100.00',
+      reste: '800.00',
+      suspendu: false,
+      reduite: false,
+    }
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      total: { ...CALCUL.total, retenue_prets: '140.00' },
+      agents: [{ ...KABEYA, retenue_prets: '140.00' }],
+    })
+    vi.mocked(api.fetchCalculAgent).mockResolvedValue({
+      ...DETAIL,
+      prets: [
+        pret,
+        { ...pret, pret: 2, montant: '40.00', reste: '360.00', reduite: true },
+        { ...pret, pret: 3, montant: '0.00', suspendu: true },
+        { ...pret, pret: 4, reste: '0.00' },
+      ],
+    })
+    const wrapper = await mountTable()
+    expect(texteDe(wrapper, 'total-retenue_prets')).toContain('140,00 USD')
+    expect(texteDe(wrapper, 'calcul-prets')).toContain('dont 140,00 prêts et avances')
+    await wrapper.get('[data-test="calcul-voir"]').trigger('click')
+    await flushPromises()
+    const lignes = wrapper.findAll('[data-test="calcul-pret"]').map((l) => lisible(l.text()))
+    expect(lignes[0]).toContain('il reste 800,00 USD')
+    expect(lignes[1]).toContain('au lieu de 100,00, limite du net à payer ; il reste 360,00 USD')
+    expect(lignes[2]).toContain('retenue suspendue ce mois')
+    expect(lignes[3]).toContain('dernière retenue')
+  })
+
   it('shows the items added by Rémunération', async () => {
     const ligne: LigneCalcul = {
       ...KABEYA,

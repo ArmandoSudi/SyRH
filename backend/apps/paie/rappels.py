@@ -427,8 +427,13 @@ def _regles(
     for bulletin in bulletins.prefetch_related("lignes__rubrique"):
         regle = regles[bulletin.agent_id] = _Regle(detail=bulletin.detail, cloture=cloture)
         for ligne in bulletin.lignes.all():
-            # The catch-up, the adjustments and the trop-perçu of that pay belong to other months.
-            if ligne.mois is None and ligne.rubrique.role != RoleRubrique.TROP_PERCU:
+            # The catch-up, the adjustments and the trop-perçu of that pay belong to other months,
+            # and the instalment of a loan to no month (advances and loans D12).
+            if (
+                ligne.mois is None
+                and ligne.pret_id is None
+                and ligne.rubrique.role != RoleRubrique.TROP_PERCU
+            ):
                 _ajouter(regle.postes, ligne)
     rappels = RappelPaie.objects.filter(
         mois=mois, bulletin__cloture__in=clotures,

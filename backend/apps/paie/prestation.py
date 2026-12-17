@@ -33,6 +33,9 @@ deductions D3 to D13 (specs/2026-12-15-deductions, in cotisations.py).
 - What a late decision changes in the closed months is added to the net pay, then what was left to
   withhold; below zero, the net pay is zero and the rest waits (retroactive adjustments D10 to D12,
   specs/2026-12-16-retroactive-adjustments, in rappels.py).
+- The instalments of the loans and advances come last, as far as the net pay allows; what it cannot
+  bear lengthens the loan (advances and loans D8 to D12, specs/2026-12-16-advances-and-loans, in
+  prets.py). A closed month computed again has none.
 - An agent with a gap (no grade, no amount, no item) has no amounts but the reasons (D9).
 """
 
@@ -84,6 +87,7 @@ from .rattrapage import Rattrapage, a_rattraper, repartir
 from .variables import Correction, Variables
 
 if TYPE_CHECKING:
+    from .prets import Prets, RetenuePret
     from .rappels import Rappel, Rappels
 
 # The effects that withhold the transport and nothing else (transport D6). « Retenue sur salaire »,
@@ -248,13 +252,14 @@ class Prestation:
     reportes: list[Rattrapage] = field(default_factory=list)  # those that wait for the next pay
     rappels: list["Rappel"] = field(default_factory=list)  # (retroactive adjustments D1)
     trop_percu: TropPercu | None = None
+    prets: list["RetenuePret"] = field(default_factory=list)  # (advances and loans D8)
 
     def refuser(self, raison: str) -> None:
         """A gap found once computed: no amounts are left but the reason."""
         self.problemes.append(raison)
         self.periodes, self.retenues, self.patronales, self.elements = [], [], [], []
         self.heures, self.interims, self.decisions, self.taux_horaire = [], [], [], None
-        self.rappels, self.trop_percu = [], None
+        self.rappels, self.trop_percu, self.prets = [], None, []
 
     @property
     def grade(self) -> Grade | None:
@@ -357,6 +362,13 @@ class Prestation:
         return self.trop_percu.montant if self.trop_percu else Decimal("0.00")
 
     @property
+    def retenue_prets(self) -> Decimal | None:
+        """The instalments of the loans and advances (advances and loans D8)."""
+        if self.problemes:
+            return None
+        return sum((r.montant for r in self.prets), Decimal("0.00"))
+
+    @property
     def autres_gains(self) -> Decimal | None:
         return self._elements(NatureRubrique.GAIN)
 
@@ -419,6 +431,7 @@ class Prestation:
             + self.rattrapage_cnss
             + self._rappels(NatureRubrique.RETENUE)
             + self.retenue_trop_percu
+            + self.retenue_prets
         )
 
     @property
@@ -616,13 +629,15 @@ def calculer(
     variables: Variables | None = None,
     saisies: Saisies | None = None,
     rappels: "Rappels | None" = None,
+    prets: "Prets | None" = None,
     affilies: Mapping[int, bool] | None = None,
 ) -> list[Prestation]:
     """The month starting on `mois`, for every agent in service or those given, by name.
 
-    `rappels` is what it settles of the closed months. A closed month computed again has `affilies`
-    instead: whether each agent it paid had a CNSS number then (retroactive adjustments D9). It has
-    no catch-up, and deductions above the pay are kept, for they have been paid."""
+    `rappels` is what it settles of the closed months, `prets` the loans it withholds. A closed
+    month computed again has `affilies` instead: whether each agent it paid had a CNSS number then
+    (retroactive adjustments D9). It has no catch-up nor loan, and deductions above the pay are
+    kept, for they have been paid."""
     variables = variables or Variables(mois, agents)
     saisies = saisies or Saisies(mois, agents)
     fin = fin_du_mois(mois)
@@ -811,6 +826,11 @@ def calculer(
                 if ligne.numero_cnss and not ligne.problemes:
                     dus = arrieres.get(agent.pk, [])
                     ligne.rattrapages, ligne.reportes = repartir(dus, ligne.net)
+                if prets and not ligne.problemes:
+                    ligne.prets, sans_item = prets.retenir(agent.pk, ligne.net)
+                    if sans_item:
+                        role = RoleRubrique(sans_item).label
+                        ligne.refuser(SANS_RUBRIQUE.format(role=role, jour=fr(mois)))
             ligne.elements.sort(key=lambda e: (e.rubrique.ordre, e.rubrique.code))
         resultat.append(ligne)
     return resultat

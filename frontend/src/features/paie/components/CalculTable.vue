@@ -186,6 +186,9 @@ const totaux = computed(() => {
     ...(Number(t.retenue_trop_percu)
       ? [{ cle: 'retenue_trop_percu', libelle: 'Trop-perçu', montant: t.retenue_trop_percu! }]
       : []),
+    ...(Number(t.retenue_prets)
+      ? [{ cle: 'retenue_prets', libelle: 'Prêts et avances', montant: t.retenue_prets! }]
+      : []),
     { cle: 'total_retenues', libelle: 'Total des retenues', montant: t.total_retenues },
     { cle: 'net', libelle: 'Net à payer', montant: t.net },
     ...(Number(t.total_rappels) || c.rappels
@@ -524,6 +527,9 @@ const totaux = computed(() => {
             data-test="calcul-trop-percu"
           >
             dont <span class="sy-num">{{ signe(data.retenue_trop_percu) }}</span> trop-perçu
+          </div>
+          <div v-if="Number(data.retenue_prets)" class="sy-muted petit" data-test="calcul-prets">
+            dont <span class="sy-num">{{ montant(data.retenue_prets) }}</span> prêts et avances
           </div>
         </template>
       </Column>

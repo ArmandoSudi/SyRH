@@ -43,6 +43,8 @@ class TypeOperation(models.TextChoices):
     RELEVE_JOURNALIERS = "releve_journaliers", "Relevé des journaliers"  # D11
     CLOTURE_PAIE = "cloture_paie", "Clôture de la paie"  # pay period D5
     COMPTE_BANCAIRE = "compte_bancaire", "Compte bancaire"  # bank transfer D1
+    PRET = "pret", "Prêt ou avance"  # advances and loans D1
+    CHANGEMENT_PRET = "changement_pret", "Changement d'un prêt"  # advances and loans D13
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -77,8 +79,10 @@ RELEVES = (TypeOperation.RELEVE_ABSENCES, TypeOperation.RELEVE_JOURNALIERS)
 CLOTURES_PAIE = (TypeOperation.CLOTURE_PAIE,)
 # A bank account, corrected from « Paie › Comptes bancaires » (bank transfer D4).
 COMPTES_BANCAIRES = (TypeOperation.COMPTE_BANCAIRE,)
+# A loan and its changes, corrected from « Paie › Prêts et avances » (advances and loans D5).
+PRETS = (TypeOperation.PRET, TypeOperation.CHANGEMENT_PRET)
 # Submitted from their own page, never from « Validations ».
-DEPUIS_LEUR_PAGE = (*RELEVES, *CLOTURES_PAIE, *COMPTES_BANCAIRES)
+DEPUIS_LEUR_PAGE = (*RELEVES, *CLOTURES_PAIE, *COMPTES_BANCAIRES, *PRETS)
 # About a month, an intern or a day labourer, not an agent.
 SANS_AGENT = (*RELEVES, *CLOTURES_PAIE, *STAGES, *JOURNALIERS)
 

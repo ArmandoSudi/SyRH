@@ -7,6 +7,7 @@ import Message from 'primevue/message'
 import { valider, type Operation } from '@/features/validations/api/validations'
 import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
 import { objetOperation } from '@/features/validations/components/objet'
+import PretSaisi from '@/features/validations/components/PretSaisi.vue'
 import { messagesErreur } from '@/features/validations/components/statuts'
 
 /** "Valider" or "Approuver", confirmed first (validation workflow D10, D20). */
@@ -58,6 +59,7 @@ async function confirmer() {
         <CompteSaisi :compte="operation.compte" />
         <p class="sy-muted">Comparez le numéro avec le document de la banque.</p>
       </template>
+      <PretSaisi v-if="operation.pret" :pret="operation.pret" />
       <p v-if="approbation" class="sy-muted">
         Vous approuvez pour la Direction RH : la saisie entre en vigueur.
       </p>

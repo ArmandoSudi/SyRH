@@ -48,6 +48,8 @@ export interface LigneCalcul {
   total_rappels?: string | null
   /** What an earlier adjustment left to withhold; negative when this pay postpones it. */
   retenue_trop_percu?: string | null
+  /** The instalments of the loans and advances; absent before phase 6.15. */
+  retenue_prets?: string | null
   /** The absence, the CNSS, the IPR and the other deductions (deductions D12). */
   total_retenues: string | null
   net: string | null
@@ -194,6 +196,7 @@ export interface Calcul {
     rattrapage_cnss: string
     total_rappels?: string
     retenue_trop_percu?: string
+    retenue_prets?: string
     total_retenues: string
     net: string
   }
@@ -232,6 +235,21 @@ export interface PeriodeCalcul {
   retenue: string
 }
 
+/** A loan in the agent's month, withheld or not (advances and loans D17). */
+export interface PretCalcul {
+  pret: number
+  libelle: string
+  /** What was lent. */
+  total: string
+  /** The instalment. */
+  du: string
+  /** What this pay withholds: less than `du` when `reduite`, zero when `suspendu`. */
+  montant: string
+  reste: string
+  suspendu: boolean
+  reduite: boolean
+}
+
 export interface CalculAgent extends LigneCalcul {
   /** The days of pay of a full month. */
   base: number
@@ -257,6 +275,7 @@ export interface CalculAgent extends LigneCalcul {
   /** Oldest month first. */
   rappels?: Rappel[]
   trop_percu?: TropPercu | null
+  prets?: PretCalcul[]
   source: SourceCalcul
   /** In USD with four decimals; null without overtime. */
   taux_horaire: string | null
@@ -308,7 +327,7 @@ const format = new Intl.NumberFormat('fr-FR', {
 })
 
 /** An amount with its two decimals, so that columns line up; a dash when there is none. */
-export const montant = (valeur: string | null) =>
+export const montant = (valeur: string | number | null) =>
   valeur === null ? '—' : format.format(Number(valeur))
 
 /** « +158,20 », « −87,90 ». */

@@ -62,7 +62,14 @@ the work is merged.
 - Run `migrate`: it adds the item « Trop-perçu » (`TRP`). The first closing afterwards settles every difference since
   the first month with saved figures: read « Calcul » and « État de contrôle » with care (`Q62` to confirm with the
   ARPTC).
-<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d 6d894a4 35f4e5b ea725d3 82ee47c b182847 8f40277 4618e4f db09929 38aeafd 35f3012 13e6885 -->
+- Loans and advances (roadmap 6.15): « Paie › Prêts et avances » holds what the ARPTC lent. Once the superior has
+  validated it, the pay withholds the instalment each month until it is repaid. The payslip prints what is left.
+- The instalments come last and never bring the net pay below zero: what a pay cannot bear is withheld after the last
+  month. Rémunération can suspend a loan, record an early repayment or stop it, each change being validated.
+- Run `migrate`, then sign in again for the new rights. It adds the item « Remboursement d'avance »: an advance
+  recorded in the new tab must not be typed in « Éléments du mois » too. `create_demo_prets` loads examples. No limit
+  is set on the amounts yet (`Q63` to confirm with the ARPTC).
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d 6d894a4 35f4e5b ea725d3 82ee47c b182847 8f40277 4618e4f db09929 38aeafd 35f3012 13e6885 2548184 3c750a6 a3fd65f abb091f ee5c949 -->
 
 ## 2026-12-15
 

@@ -1738,8 +1738,8 @@ Attaching and removing are done by **Gestion de carrière** and **Administration
 ## 8. Validations
 
 Who enters does not validate. Every hiring, contract renewal, mutation, promotion, échelon
-advancement, wife, child, end of a dependant's status, internship and
-[bank account](#bank-accounts-comptes-bancaires) entered in SyRH is a **saisie** (an entry) that goes through these steps:
+advancement, wife, child, end of a dependant's status, internship,
+[bank account](#bank-accounts-comptes-bancaires) and [loan](#loans-and-advances-prêts-et-avances) entered in SyRH is a **saisie** (an entry) that goes through these steps:
 
 1. **Brouillon**: the author enters it and attaches its pieces. It is not in force.
 2. **Soumise**: the author submits it to their superior.
@@ -1991,7 +1991,7 @@ Three sums are shown:
   bonus + the gains [added by Rémunération](#the-items-added-by-rémunération), before any deduction.
   Housing and transport are statutory benefits and are not in it.
 - **Retenues**: the deduction for unjustified absence, the CNSS, the IPR, the union dues, the
-  deductions by decision and the added deductions, such as an advance.
+  deductions by decision, the added deductions and the [loans and advances](#loans-and-advances-prêts-et-avances).
 - **Net à payer**: total brut + housing + transport paid + added benefits − deductions.
 
 **Voir** also gives the **Prestation**: base salary + transport paid − deduction for absence.
@@ -2260,7 +2260,8 @@ A difference must come from something recorded: a promotion, an absence, a typed
 
 An event validated late is not an anomaly: the cause **Rappel** gives its date. The other causes of the agent then
 say **réglé par un rappel**. The month after, **Rappels payés avec la paie de…** explains why the pay comes back
-to its usual amount. **Trop-perçu** is what was withheld, and what is left.
+to its usual amount. **Trop-perçu** is what was withheld, and what is left. **Prêt ou avance** is a loan that starts,
+ends, is suspended, or is cut because the pay is too small.
 
 The closing waits until each anomaly is either corrected in the agent's file or justified in writing:
 
@@ -2405,6 +2406,65 @@ before submitting or validating.
 
 If an agent has no day in service left in the month, for example after an exit entered late, **Calcul**
 names them with the entry, which is not paid.
+
+### Loans and advances (Prêts et avances)
+
+The **Prêts et avances** tab holds what the ARPTC lent to its agents: **loans** paid back over several months, and
+**advances** on the salary. SyRH withholds the instalment each month and stops when everything is paid back.
+Rémunération and its Chef de service enter them; the Direction RH reads.
+
+![The loans and the advances](./screenshots/157-paie-prets.png)
+
+Each row gives the instalment, what is left, the month of the last instalment and the state: **En validation**,
+**Rejeté**, **À venir**, **En cours**, **Suspendu**, **Remboursé** or **Arrêté**. **Voir** gives the instalments month by
+month and the changes.
+
+**To record one:**
+
+1. Choose **Nouveau prêt ou avance**, then the agent. SyRH shows their last net pay, and what their other loans already
+   take each month.
+2. Choose **Prêt** or **Avance sur salaire**, then the amount, the number of months (120 at most) and the first month
+   withheld. It must be a month whose closing is not submitted.
+3. Write the reason: the decision or the request.
+4. **Soumettre**. Your superior validates it in **Validations**. Nothing is withheld before.
+
+![Entering a loan](./screenshots/158-paie-pret-saisir.png)
+
+The instalment is the amount divided by the months, rounded up to the cent: the last one is smaller. Here, 1 000 USD
+over 3 months is withheld as 333.34, 333.34 and 333.32. There is no interest.
+
+**For a loan that started before SyRH**, enter what is left to pay back and the months that remain.
+
+**A validated loan is never edited.** Choose **Voir**, then **Changer le prêt**, and one of:
+
+- **Suspendre la retenue**: for 1 to 24 months. Nothing is withheld, and the last instalment moves by as many months;
+- **Remboursement anticipé**: the agent paid back all or part another way, for example in cash. The instalment stays the
+  same and the loan ends earlier;
+- **Arrêter la retenue**: nothing more is withheld. Use it for a loan entered by mistake, or when the ARPTC gives up
+  what is left.
+
+Each change is validated like the loan, and counts from then on. One change at a time can wait. A rejected loan or
+change is corrected or withdrawn from this tab.
+
+![Recording an early repayment](./screenshots/159-paie-pret-changer.png)
+
+**In the pay.** Loans and advances are withheld last, once everything else is: the advances first, then the oldest loans.
+They never bring the net pay below zero. What the pay cannot bear is withheld after the last month planned. **Calcul**
+gives the total, and **Voir** each instalment with what is left. The payslip prints the instalment, with what is left beside it.
+
+![A loan and an advance in an agent's pay](./screenshots/160-paie-calcul-prets.png)
+
+In this example, Kalala has an advance of 200.00, withheld at once, and a loan of 1 500.00 over 10 months: 150.00
+withheld, 1 350.00 left.
+
+**No limit protects the net pay**: a large instalment can leave an agent with nothing. Compare it with the last net pay
+before you submit. The ARPTC still has to set its rules on amounts.
+
+**An agent who is no longer paid** is named at the top of the tab, with what is still owed. No pay withholds it any more.
+
+**Do not enter an advance twice.** An advance recorded here is withheld on its own: do not type it in
+[Éléments du mois](#items-of-the-month-éléments-du-mois) as **Avance sur salaire** as well. Keep that item for an
+advance already typed before this tab existed.
 
 ### Pay items (Rubriques)
 

@@ -5,6 +5,8 @@ from .calcul_views import CalculAgentView, CalculView
 from .compte_views import CompteViewSet
 from .controle_views import ControleFichierView, ControleView, JustificationView
 from .impression_views import BulletinsView, EnTeteViewSet
+from .models import ChangementPret, Pret
+from .pret_views import ChangerView, PretsView, RetirerView, UnChangementView, UnPretView
 from .saisie_views import SaisiePaieViewSet
 from .views import BaremeViewSet, PeriodePaieViewSet, RubriquePaieViewSet
 from .virement_views import (
@@ -34,6 +36,16 @@ urlpatterns = [
         "controle/justifications/<int:pk>/", JustificationView.as_view(), name="paie-justification"
     ),
     path("controle/<str:format_>/", ControleFichierView.as_view(), name="paie-controle-fichier"),
+    path("prets/", PretsView.as_view(), name="paie-prets"),
+    path("prets/<int:pk>/", UnPretView.as_view(), name="paie-pret"),
+    path("prets/<int:pk>/retirer/", RetirerView.as_view(modele=Pret), name="paie-pret-retirer"),
+    path("prets/<int:pk>/changements/", ChangerView.as_view(), name="paie-pret-changer"),
+    path("prets/changements/<int:pk>/", UnChangementView.as_view(), name="paie-pret-changement"),
+    path(
+        "prets/changements/<int:pk>/retirer/",
+        RetirerView.as_view(modele=ChangementPret),
+        name="paie-pret-changement-retirer",
+    ),
     path("virements/", VirementView.as_view(), name="paie-virements"),
     path("virements/<int:pk>/", OrdreView.as_view(), name="paie-ordre"),
     path(
