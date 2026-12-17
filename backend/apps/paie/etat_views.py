@@ -17,9 +17,10 @@ from rest_framework.response import Response
 from apps.referentiels.edition import as_drf_errors
 from apps.validations.models import StatutOperation
 
-from . import etats, etats_fichiers
+from . import documents, etats_fichiers
 from .calcul_views import CalculPermission, CalculView
 from .controle_views import XLSX
+from .etats import Etat
 from .impression_views import reponse_pdf
 from .models import PeriodePaie
 
@@ -42,7 +43,7 @@ class EtatsView(CalculView):
         return Response({
             "etats": [
                 {"code": code, "libelle": m.libelle, "declaration": m.declaration}
-                for code, m in etats.MODELES.items()
+                for code, m in documents.MODELES.items()
             ],
             "mois": [
                 {"mois": f"{p.mois:%Y-%m}",
@@ -56,11 +57,11 @@ class EtatsView(CalculView):
 class EtatView(CalculView):
     permission_classes = [EtatPermission]
 
-    def dresser(self, request, code: str) -> etats.Etat:
-        if code not in etats.MODELES:
+    def dresser(self, request, code: str) -> Etat:
+        if code not in documents.MODELES:
             raise Http404
         try:
-            return etats.dresser(code, self.periode(request))
+            return documents.dresser(code, self.periode(request))
         except DjangoValidationError as error:
             raise serializers.ValidationError(as_drf_errors(error)) from error
 

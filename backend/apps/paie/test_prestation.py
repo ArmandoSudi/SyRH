@@ -1720,8 +1720,9 @@ class ApiTests(Base):
         self.assertEqual(corps["affiliations_en_attente"], len(lignes) - 1)
         self.assertEqual(
             [(r["code"], r["montant"]) for r in corps["retenues"] + corps["patronales"]],
-            [("CNSS", "34.50"), ("IPR", "232.80"), ("SYN", "33.80"), ("CNSS-P", None)],
-        )
+            [("CNSS", "34.50"), ("IPR", "232.80"), ("SYN", "33.80"), ("CNSS-P", None),
+             ("INPP", None), ("ONEM", None)],
+        )  # fmt: skip
 
         detail = self.lire(user, f"{agent.pk}/?mois=2026-11").json()
         self.assertEqual(
@@ -1745,7 +1746,7 @@ class ApiTests(Base):
         })  # fmt: skip
         self.assertEqual(
             [(r["taux"], r["montant"]) for r in detail["retenues"][1:] + detail["patronales"]],
-            [("12.00", "82.80"), ("2.00", "13.80"), (None, None)],
+            [("12.00", "82.80"), ("2.00", "13.80"), *[(None, None)] * 3],
         )
         self.assertEqual(
             [(a["type_nom"], a["du"], a["jours"], a["effet"]) for a in detail["absences"]],

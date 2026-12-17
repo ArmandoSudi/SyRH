@@ -8,16 +8,31 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from django.db.models import Exists, OuterRef
+
 from apps.referentiels.models import UniteOrganisationnelle
 from apps.validations.models import StatutOperation
 
 from .impression import cloture_imprimable, ligne_imprimee
-from .models import BulletinPaie, LigneBulletin, NatureRubrique, PeriodePaie, RoleRubrique
+from .models import (
+    Bareme,
+    BulletinPaie,
+    LigneBulletin,
+    ModeCalcul,
+    NatureRubrique,
+    PeriodePaie,
+    RoleRubrique,
+    RubriquePaie,
+)
 
 N, R = NatureRubrique, RoleRubrique
 ZERO = Decimal("0.00")
 SANS_UNITE = "Sans unité"
 PART_ARPTC = "Part de l'ARPTC"
+SANS_TAUX = (
+    "Taux non renseigné pour {rubriques} à la clôture du mois : {consequence}. Le taux se saisit "
+    "dans « Paie › Barèmes », pour les mois à venir."
+)
 
 # The kinds of column, then of row.
 TEXTE, NOMBRE, MONTANT, TAUX = "texte", "nombre", "montant", "taux"
@@ -85,6 +100,10 @@ class Paye:
         )
 
 
+# What makes the tables of a document, and its notices.
+type Dresseur = Callable[[Paye], tuple[list[Tableau], list[str]]]
+
+
 def somme(lignes: Iterable[LigneBulletin]) -> Decimal:
     return sum((li.montant for li in lignes), ZERO)
 
@@ -100,6 +119,29 @@ def part_arptc(b: BulletinPaie) -> Decimal:
 def ajouter(valeurs: Iterable[Sequence]) -> list:
     """The sum of each column."""
     return [sum(colonne[1:], colonne[0]) for colonne in zip(*valeurs, strict=True)]
+
+
+def sans_taux(mois: date) -> list[RubriquePaie]:
+    """The shares of the ARPTC open on the month whose rate was not known: a closing keeps no line
+    of them, and locks the rates of its month."""
+    versions = Bareme.objects.filter(rubrique=OuterRef("pk"), date_effet__lte=mois)
+    return list(
+        RubriquePaie.objects.ouvertes(mois)
+        .filter(nature=N.COTISATION_PATRONALE, mode_calcul=ModeCalcul.TAUX_BASE)
+        .filter(~Exists(versions))
+        .order_by("ordre", "code")
+    )
+
+
+def avis_sans_taux(rubriques: list[RubriquePaie], consequence: str) -> list[str]:
+    if not rubriques:
+        return []
+    noms = ", ".join(f"« {r.libelle} »" for r in rubriques)
+    return [SANS_TAUX.format(rubriques=noms, consequence=consequence)]
+
+
+def avis_du_registre(paye: Paye) -> list[str]:
+    return avis_sans_taux(sans_taux(paye.mois), "la part de l'ARPTC ne les compte pas")
 
 
 # Livre de paie (D4).
@@ -141,7 +183,9 @@ def livre(paye: Paye) -> tuple[list[Tableau], list[str]]:
         Colonne("Montant (USD)", MONTANT, 4),
     ]
     groupes = ("Matricule", "Agent", "Unité")
-    return [Tableau("Bulletins, en USD", "Livre de paie", colonnes, rangs, groupes)], []
+    return [
+        Tableau("Bulletins, en USD", "Livre de paie", colonnes, rangs, groupes)
+    ], avis_du_registre(paye)
 
 
 def _identite(b: BulletinPaie) -> str:
@@ -207,7 +251,9 @@ def journal(paye: Paye) -> tuple[list[Tableau], list[str]]:
                             "Net à payer", PART_ARPTC)
         ),
     ]  # fmt: skip
-    return [Tableau("Par agent, en USD", "Journal de paie", colonnes, rangs, ("Unité",))], []
+    return [
+        Tableau("Par agent, en USD", "Journal de paie", colonnes, rangs, ("Unité",))
+    ], avis_du_registre(paye)
 
 
 def _agents(nombre: int) -> str:
@@ -285,7 +331,7 @@ def recapitulatif(paye: Paye) -> tuple[list[Tableau], list[str]]:
         _par_rubrique(paye.bulletins),
         _par_service(par_service),
         _rubriques_des_services(par_service),
-    ], []
+    ], avis_du_registre(paye)
 
 
 def _par_rubrique(bulletins: list[BulletinPaie]) -> Tableau:
@@ -362,30 +408,3 @@ def _rubriques_des_services(par_service: list[tuple[str, list[BulletinPaie]]]) -
         "Rubriques de chaque service, en USD", "Rubriques des services", colonnes, rangs,
         ("Service",),
     )  # fmt: skip
-
-
-# The documents.
-
-
-@dataclass(frozen=True)
-class Modele:
-    libelle: str
-    fichier: str  # the name of its files, before the month
-    dresser: Callable[[Paye], tuple[list[Tableau], list[str]]]
-    declaration: bool = False
-
-
-MODELES = {
-    "livre": Modele("Livre de paie", "livre-de-paie", livre),
-    "journal": Modele("Journal de paie", "journal-de-paie", journal),
-    "recapitulatif": Modele(
-        "Récapitulatif par rubrique et par service", "recapitulatif-de-paie", recapitulatif
-    ),
-}
-
-
-def dresser(code: str, periode: PeriodePaie) -> Etat:
-    modele = MODELES[code]
-    paye = Paye.lire(periode)
-    tableaux, avis = modele.dresser(paye)
-    return Etat(modele.libelle, modele.fichier, paye.mois, paye.officiel, tableaux, avis)
