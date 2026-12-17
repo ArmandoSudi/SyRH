@@ -175,15 +175,16 @@ class SuccesseurTests(TestCase):
 
 class InitialesTests(TestCase):
     """R5: the sixteen items of D9, the deduction by decision (variable items D19),
-    the overpayment (retroactive adjustments D11), the repaid advance (advances and loans D2) and
-    the three indemnities of a final settlement."""
+    the overpayment (retroactive adjustments D11), the repaid advance (advances and loans D2),
+    the three indemnities of a final settlement, the INPP and the ONEM (registers D9)."""
 
     def test_the_items(self):
         self.assertEqual(
             list(RubriquePaie.objects.values_list("code", flat=True)),
             ["SAL-BASE", "ANC", "INT", "HS", "ALF", "SCO", "IND-CGE", "IND-PRE",
              "IND-FIN", "ABS", "CNSS", "IPR", "SYN", "DEC",
-             "PRET", "REM-AVA", "PRET-BQ", "AVA", "TRP", "LOG", "TRA", "CNSS-P"],
+             "PRET", "REM-AVA", "PRET-BQ", "AVA", "TRP", "LOG", "TRA", "CNSS-P",
+             "INPP", "ONEM"],
         )  # fmt: skip
         self.assertFalse(RubriquePaie.objects.filter(libelle_en="").exists())
         roles = set(RubriquePaie.objects.exclude(role="").values_list("role", flat=True))
@@ -212,7 +213,7 @@ class InitialesTests(TestCase):
 
         initiales.creer(django_apps, None)
 
-        self.assertEqual(RubriquePaie.objects.count(), 22)
+        self.assertEqual(RubriquePaie.objects.count(), 24)
         self.assertEqual(RubriquePaie.objects.get(code="SYN").libelle, "Syndicat")
         self.assertTrue(RubriquePaie.objects.filter(code="AVA").exists())
 
@@ -256,7 +257,7 @@ class ListeTests(ApiTestCase):
     def test_in_payslip_order(self):
         codes = self.codes()
         self.assertEqual(codes[:2], ["SAL-BASE", "ANC"])
-        self.assertEqual(codes[-3:], ["LOG", "TRA", "CNSS-P"])
+        self.assertEqual(codes[-4:], ["TRA", "CNSS-P", "INPP", "ONEM"])
 
     def test_by_nature(self):
         self.assertEqual(self.codes("?nature=avantage_legal"), ["LOG", "TRA"])

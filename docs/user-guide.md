@@ -1915,7 +1915,8 @@ their closing, the **calculation** of the month's pay, the
 [**control report**](#the-control-report-état-de-contrôle) that says why it changed, the **items typed** for the month (éléments du
 mois), the **pay items** (rubriques de paie) the payslip is made of, and their **scales**
 (barèmes): the amounts and rates each item takes, by date. It also prints the
-[payslips](#payslips-bulletins-de-paie), keeps their **header** (en-tête du bulletin), and makes the
+[payslips](#payslips-bulletins-de-paie) and the [registers and returns](#registers-and-returns-états-et-déclarations) of
+a month, keeps the **header** of the payslips (en-tête du bulletin), and makes the
 [files of the banks](#bank-transfers-virements) from the agents' [accounts](#bank-accounts-comptes-bancaires).
 
 ### Months of pay (Périodes)
@@ -2518,6 +2519,48 @@ and the control report explains them: they never need a justification.
 
 **If nothing is due nor owed**, submit a settlement with 0 day and no line: the exit leaves the list of those to prepare.
 
+### Registers and returns (États et déclarations)
+
+The **États et déclarations** tab gives the pay registers of a month and the figures to declare to the CNSS, the
+DGI, the INPP and the ONEM. Rémunération, its Chef de service and the Direction RH read it.
+
+Choose the **Mois** and the **État**. A month is there once its closing is submitted. Until the closing is approved,
+its figures are **provisoires**: the page says so, and so do the files.
+
+| État | What it holds |
+|---|---|
+| **Livre de paie** | Every payslip of the month, line by line, with its totals |
+| **Journal de paie** | One row per agent, with a subtotal per unit and the total of the month |
+| **Récapitulatif par rubrique et par service** | The total of each item and of each service; what corrects an earlier month is apart |
+| **Déclaration CNSS** | Per agent: the CNSS number, the base, the agent's share, ARPTC's share |
+| **Déclaration DGI** | Per agent: the dependants, the base, the rate and the IPR withheld |
+| **Déclaration INPP**, **Déclaration ONEM** | Per agent: the base and ARPTC's share |
+
+![The journal of a closed month](./screenshots/165-paie-etats-journal.png)
+
+**Search** an agent, a service or an item: the tables keep only what matches, without the totals. **PDF** and
+**Excel** always download the whole document. The files hold salaries: keep them where only the people concerned can
+open them. In the Excel file, each row carries its agent and its unit, so you can filter and add up.
+
+![The livre de paie](./screenshots/166-paie-etats-livre.png)
+
+![The summary by item](./screenshots/167-paie-etats-recapitulatif.png)
+
+**A return gives figures to copy** onto the form of the body, in USD. SyRH sends nothing and does not print the
+official form. Its rows come in up to three parts:
+
+- the **month** itself;
+- **Mois antérieurs**: what corrects an earlier month, with that month on the row;
+- **Affiliation en cours**, for the CNSS only: the agents to declare once their CNSS number is known.
+
+![The CNSS return](./screenshots/168-paie-declaration-cnss.png)
+
+**« à renseigner »** means that the rate of ARPTC's share was not entered when the month was closed. The base is given,
+the amount is not. Enter the rate in [Barèmes](#pay-scales-barèmes): it counts for the months closed afterwards. The
+rates of the INPP and of the ONEM do not come with SyRH.
+
+A return adds up the items whose **Organisme** is that body, in [Rubriques](#pay-items-rubriques).
+
 ### Pay items (Rubriques)
 
 The **Rubriques** tab lists every line a payslip can hold, in the order of the payslip: the gains
@@ -2535,6 +2578,8 @@ Each item shows:
   - **Montant saisi**: an amount typed there, such as an advance;
   - **Calculé par SyRH**: computed by SyRH itself; what it computes is shown below, such as the
     IPR or the family allowances;
+- **Déclarée à**, for a deduction or an employer's share: the body whose
+  [return](#registers-and-returns-états-et-déclarations) counts it;
 - the **Imposable** and **Cotisable** tags. Only the base salary carries both. On an added item they have no
   effect: the IPR and the CNSS are on the base salary only.
 
@@ -2546,7 +2591,8 @@ Change the **Rubriques au** date to see the items as they were on another day.
 **Adding or changing an item (Rémunération).** **Ajouter** opens a form with the code, both
 labels, the nature, the calculation mode, the two tags and the **Ordre**, the item's place on the
 payslip among the items of the same nature. **Taux × base** asks for its **Base**, and **Calculé
-par SyRH** for its **Rôle**; only one open item may hold a role. The menu at the end of a row
+par SyRH** for its **Rôle**; only one open item may hold a role. A deduction and an employer's share may
+have an **Organisme**: it changes no pay, only the return that counts the item. The menu at the end of a row
 corrects an item, **replaces it at a date** (the old item stops on that date and the new one
 starts, with its values unless you change them) or closes it. An item that has entries in
 **Éléments du mois** keeps its nature, mode and base. An item is never deleted, and every change
@@ -2560,7 +2606,7 @@ its values are:
 
 - an **amount per grade**, in USD: base salary, housing, transport, interim bonus, school bonus
   (per child), and seniority bonus (per year of seniority);
-- a **rate**: union dues, the CNSS share of the agent, the CNSS share of ARPTC;
+- a **rate**: union dues, the CNSS share of the agent, and the shares of ARPTC for the CNSS, the INPP and the ONEM;
 - the **IPR brackets**: the rate of the bracket the base salary falls in applies to the whole
   base salary;
 - the **family allowances**: an amount per dependent child and one for the wife.
@@ -2584,8 +2630,8 @@ version is never deleted, and every change is in the audit log.
 ![A new version of the base salary](./screenshots/128-bareme-nouvelle-version.png)
 
 The CNSS (5 %), union dues (2 %) and family allowances (20 USD per child, 30 USD for the wife)
-come with SyRH, from 1 January 2015. The share ARPTC pays to the CNSS, the grade amounts and the
-IPR brackets are Rémunération's to enter.
+come with SyRH, from 1 January 2015. The shares ARPTC pays to the CNSS, the INPP and the ONEM, the grade
+amounts and the IPR brackets are Rémunération's to enter.
 
 ### The header of the payslips (En-tête du bulletin)
 

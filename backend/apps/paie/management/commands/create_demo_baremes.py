@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.paie.baremes import enregistrer
+from apps.paie.baremes import dernier_mois_paye, enregistrer
 from apps.paie.models import GenreBareme, RubriquePaie
 from apps.referentiels.models import Grade
 
@@ -33,6 +33,10 @@ PARTS = {
 
 # The example of the fixed rules (0–400 USD: 10 %, 401–800 USD: 12 %), then one more bracket.
 TRANCHES_IPR = [("400", "10"), ("800", "12"), (None, "15")]
+
+# Fictional rates of the ARPTC's shares (registers and returns, plan 4.1): the ONEM has none, to
+# show what a missing rate gives.
+PARTS_ARPTC = {"CNSS-P": "13", "INPP": "3"}
 
 
 def arrondi(montant: Decimal) -> Decimal:
@@ -80,12 +84,21 @@ class Command(BaseCommand):
                             for grade, salaire in zip(grades[jour], SALAIRES, strict=True)
                         ]
                         crees += self.version(rubrique, {"date_effet": jour, "montants": montants})
+                elif rubrique.code in PARTS_ARPTC:
+                    crees += self.taux(rubrique)
                 elif genre == GenreBareme.TRANCHES_IPR:
                     tranches = [{"plafond": p, "taux": t} for p, t in TRANCHES_IPR]
                     crees += self.version(
                         rubrique, {"date_effet": GRILLE_2015, "tranches": tranches}
                     )
         self.stdout.write(self.style.SUCCESS(f"Barèmes de démonstration : {crees} créés."))
+
+    def taux(self, rubrique: RubriquePaie) -> int:
+        """None when a month is closed already: its rates are locked."""
+        if dernier_mois_paye() is not None:
+            return 0
+        taux = PARTS_ARPTC[rubrique.code]
+        return self.version(rubrique, {"date_effet": GRILLE_2015, "taux": taux})
 
     def version(self, rubrique: RubriquePaie, data: dict) -> int:
         if rubrique.baremes.filter(date_effet=data["date_effet"]).exists():

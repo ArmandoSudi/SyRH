@@ -16,6 +16,8 @@ export interface RubriquePaie {
   imposable: boolean
   cotisable: boolean
   ordre: number
+  /** The body it is declared to, '' for none (registers and returns D8). */
+  organisme: string
   date_ouverture: string
   date_fermeture: string | null
   /** The kind of scale the item takes, '' for none (pay scales D2). */
@@ -65,6 +67,13 @@ export const ROLES: Choix = [
   { value: 'trop_percu', label: 'Trop-perçu' },
   { value: 'avance', label: "Remboursement d'avance" },
   { value: 'conge', label: 'Indemnité de congé non pris' },
+]
+
+export const ORGANISMES: Choix = [
+  { value: 'cnss', label: 'CNSS' },
+  { value: 'dgi', label: 'DGI' },
+  { value: 'inpp', label: 'INPP' },
+  { value: 'onem', label: 'ONEM' },
 ]
 
 export function libelleDe(choix: Choix, value: string): string {

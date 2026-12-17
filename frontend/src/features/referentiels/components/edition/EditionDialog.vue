@@ -126,6 +126,7 @@ function vide(champ: Champ): unknown {
 function depuis(champ: Champ, value: unknown): unknown {
   if (champ.genre === 'date') return parseDate(value as string | null)
   if (champ.genre === 'texte') return (value as string | null) ?? ''
+  if (champ.vide !== undefined && value === champ.vide) return null
   return value ?? null
 }
 
@@ -216,7 +217,7 @@ function versServeur(champ: Champ): unknown {
   const value = valeurs[champ.nom]
   if (champ.genre === 'date') return value instanceof Date ? localDate(value) : null
   if (champ.genre === 'texte') return String(value ?? '').trim()
-  return value ?? null
+  return value ?? champ.vide ?? null
 }
 
 function payload(): Valeurs {

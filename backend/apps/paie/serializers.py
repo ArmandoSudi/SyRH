@@ -59,7 +59,7 @@ class RubriquePaieSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
         model = RubriquePaie
         fields = [
             "id", "code", "libelle", "libelle_en", "nature", "mode_calcul", "role", "base",
-            "imposable", "cotisable", "ordre", "date_ouverture", "date_fermeture",
+            "imposable", "cotisable", "ordre", "organisme", "date_ouverture", "date_fermeture",
             "genre_bareme", "bareme_en_vigueur", *BASE_FIELDS,
         ]  # fmt: skip
 

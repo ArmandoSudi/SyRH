@@ -14,7 +14,15 @@ the work is merged.
 - The amounts of the indemnities are typed, until the ARPTC sets its rules (`Q64`).
 - Run `migrate`: it adds three items to « Rubriques », `IND-CGE`, `IND-PRE` and `IND-FIN`.
   `create_demo_decomptes` loads examples; run it last.
-<!-- commits: 420c83b bf9c6a9 a24cb76 28a555b 1f4edda -->
+- Payroll registers and returns (roadmap 6.17), in « Paie › États et déclarations »: the livre, the journal and the
+  summary of a month, on the screen, in PDF and in Excel, from the saved payslips. « PROVISOIRE » until approved.
+- The figures to declare to the CNSS, the DGI, the INPP and the ONEM, per agent, to copy onto their forms. SyRH sends
+  nothing (`Q65` to confirm with the ARPTC).
+- « Rubriques »: an « Organisme » says which return counts a deduction or an employer's share.
+- Run `migrate`: it adds the INPP and the ONEM, without a rate. Enter it in « Barèmes » before closing a month, or their
+  returns give the base and « à renseigner ».
+- `create_demo_agents` can be run again after `create_demo_periodes`.
+<!-- commits: 420c83b bf9c6a9 a24cb76 28a555b 1f4edda 7831625 df0e0f8 51cce54 0839fd5 e8a69e9 2d4c870 -->
 
 ## 2026-12-16
 

@@ -82,6 +82,7 @@ function item(
     nature: 'gain',
     mode_calcul: genre === 'taux' ? 'taux_base' : 'calcule',
     role: '',
+    organisme: '',
     base: '',
     imposable: false,
     cotisable: false,

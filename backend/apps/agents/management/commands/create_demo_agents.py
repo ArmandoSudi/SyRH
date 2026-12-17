@@ -7,6 +7,7 @@ from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.accounts.management.commands.create_demo_users import lier_comptes_demo
@@ -685,6 +686,10 @@ class Command(BaseCommand):
                     if deja_relatif(Contrat, agent, debut):
                         continue
                     debut, fin, essai = (jour_demo(v, today) for v in (debut, fin, essai))
+                    # create_demo_periodes corrects the start of one of them.
+                    corrige = agent.contrats.filter(date_debut__lt=debut)
+                    if corrige.filter(Q(date_fin=None) | Q(date_fin__gte=debut)).exists():
+                        continue
                     type_contrat = TypeContrat.objects.ouvertes(debut).get(code=code)
                     row, new = Contrat.objects.get_or_create(
                         agent=agent,

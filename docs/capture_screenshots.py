@@ -427,6 +427,24 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The registers and the returns of a closed month (registers and returns, roadmap 6.17).
+    etats = {"165-paie-etats-journal": "Journal de paie", "166-paie-etats-livre": "Livre de paie",
+             "167-paie-etats-recapitulatif": "Récapitulatif par rubrique et par service",
+             "168-paie-declaration-cnss": "Déclaration CNSS"}  # fmt: skip
+    if not only or set(etats) & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-etats]").click()
+        for nom, document in etats.items():
+            page.locator("[data-test=etats-code]").click()
+            page.get_by_role("option", name=document).click()
+            page.wait_for_load_state("networkidle")
+            page.locator("[data-test=etat-ligne]").first.wait_for()
+            shot(page, nom)
+        logout(page)
+        login(page, "demo.direction")
+
     # 137 needs the month's statement not validated, 130 needs it validated and every agent
     # completed (Mulongo has no grade): the demo data only allow the first, so 130 is skipped until
     # both are done by hand. 149 needs the same, before the anomaly is justified; 130 comes after.

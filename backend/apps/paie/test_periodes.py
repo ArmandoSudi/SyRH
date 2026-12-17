@@ -663,6 +663,9 @@ class DemoTests(TestCase):
         call_command("create_demo_periodes", stdout=out)
         self.assertIn("0 créés", out.getvalue())
         self.assertEqual(PeriodePaie.objects.count(), 3)
+        # The agents again, one of whom has had their hiring date corrected.
+        call_command("create_demo_agents", stdout=out)
+        self.assertIn("0 contrats créés", out.getvalue())
         # Control report plan 4.1: a hiring date corrected by hand, to justify.
         rapport = controle.lire(PeriodePaie.objects.first()).rapport
         anomalies = [

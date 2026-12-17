@@ -15,6 +15,7 @@ import {
   BASES,
   MODES_CALCUL,
   NATURES,
+  ORGANISMES,
   ROLES,
   fetchRubriques,
   libelleDe,
@@ -182,6 +183,9 @@ const {
         <div class="nowrap" data-test="calcul">{{ calcul(data) }}</div>
         <div v-if="precision(data)" class="sy-muted petit" data-test="precision">
           {{ precision(data) }}
+        </div>
+        <div v-if="data.organisme" class="sy-muted petit" data-test="organisme">
+          Déclarée à : {{ libelleDe(ORGANISMES, data.organisme) }}
         </div>
       </template>
     </Column>

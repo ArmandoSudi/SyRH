@@ -72,6 +72,7 @@ class GenreTests(ScaleTestCase):
                 "SAL-BASE": "par_grade", "ANC": "par_grade", "INT": "par_grade",
                 "SCO": "par_grade", "LOG": "par_grade", "TRA": "par_grade",
                 "CNSS": "taux", "SYN": "taux", "CNSS-P": "taux",
+                "INPP": "taux", "ONEM": "taux",
                 "IPR": "tranches_ipr", "ALF": "allocations",
                 "HS": "", "ABS": "", "DEC": "", "PRET": "", "PRET-BQ": "", "AVA": "",
                 "TRP": "", "REM-AVA": "", "IND-CGE": "", "IND-PRE": "", "IND-FIN": "",
@@ -412,7 +413,7 @@ class DemoTests(TestCase):
         call_command("create_demo_classification", stdout=StringIO())
         out = StringIO()
         call_command("create_demo_baremes", stdout=out)
-        self.assertIn("13 créés", out.getvalue())
+        self.assertIn("15 créés", out.getvalue())
         call_command("create_demo_baremes", stdout=out)
         self.assertIn("0 créés", out.getvalue())
 

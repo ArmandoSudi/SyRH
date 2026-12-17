@@ -1,4 +1,4 @@
-import { BASES, MODES_CALCUL, NATURES, ROLES } from '@/features/paie/api/rubriques'
+import { BASES, MODES_CALCUL, NATURES, ORGANISMES, ROLES } from '@/features/paie/api/rubriques'
 import type { TableEditable, Valeurs } from '@/features/referentiels/api/edition'
 import { EVENEMENTS } from '@/features/referentiels/components/pieces'
 import { PARAMETRES } from '@/features/referentiels/components/parametres'
@@ -32,6 +32,8 @@ export interface Champ {
   /** Shown only when the form's values call for it (a pay item's base); hidden, it is sent
    * empty (pay items D4). */
   si?: (valeurs: Valeurs) => boolean
+  /** What the server takes for no choice, when it is not null (a pay item's organisme). */
+  vide?: string
 }
 
 export interface Edition {
@@ -633,6 +635,15 @@ export const EDITIONS: Record<TableEditable, Edition> = {
         choix: ROLES,
         aide: 'Ce que SyRH calcule. Une seule rubrique ouverte par rôle.',
         si: (v) => v.mode_calcul === 'calcule',
+      },
+      {
+        nom: 'organisme',
+        libelle: 'Organisme',
+        genre: 'choix',
+        choix: ORGANISMES,
+        vide: '',
+        aide: 'À qui SyRH la déclare, dans « États et déclarations ». Vide : à personne.',
+        si: (v) => v.nature === 'retenue' || v.nature === 'cotisation_patronale',
       },
       {
         nom: 'imposable',

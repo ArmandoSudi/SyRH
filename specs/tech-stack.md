@@ -187,6 +187,10 @@ specs/              this constitution
   day in service is then on the month with zero lines (`prestation.sans_service()`). `BulletinPaie.decompte` says
   what was paid, never the décompte itself, and `LigneBulletin.decompte` marks its lines, which a closed month
   computed again ignores.
+  Registers and returns (roadmap 6.17): `etats.py` reads the saved payslips of a month once (`Paye`) and describes a
+  document as tables of typed columns and rows; `declarations.py` does it for the four bodies, from
+  `RubriquePaie.organisme`; `documents.py` lists the seven. The API, the PDF and the Excel file (`etats_fichiers.py`)
+  render the same description, so they cannot differ. Nothing is computed again.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

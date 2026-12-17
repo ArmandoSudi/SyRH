@@ -82,6 +82,15 @@ class RoleRubrique(models.TextChoices):
     CONGE = "conge", "Indemnité de congé non pris"  # final settlement D9
 
 
+class Organisme(models.TextChoices):
+    """The body an item is declared to (registers and returns D8)."""
+
+    CNSS = "cnss", "CNSS"
+    DGI = "dgi", "DGI"
+    INPP = "inpp", "INPP"
+    ONEM = "onem", "ONEM"
+
+
 class GenreBareme(models.TextChoices):
     """The kind of values an item's scale holds (pay scales D2)."""
 
@@ -110,6 +119,7 @@ ROLE_REQUIS = "Choisissez ce que SyRH calcule pour cette rubrique."
 ROLE_INUTILE = "Un rôle ne sert qu'au mode « Calculé par SyRH »."
 ROLE_PRIS = "Une autre rubrique tient déjà ce rôle sur une partie de cette période."
 ORDRE_MIN = "L'ordre commence à 1."
+ORGANISME_INUTILE = "Seules une retenue et une cotisation patronale se déclarent à un organisme."
 RUBRIQUE_SAISIE = (
     "Cette rubrique a déjà des saisies du mois : {regle} ne peut plus changer. Fermez-la et "
     "ouvrez-en une autre."
@@ -182,6 +192,14 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
         validators=[MinValueValidator(1, ORDRE_MIN)],
         help_text="Place sur le bulletin, parmi les rubriques de même nature.",
     )
+    # Changes no pay, so it can be corrected at any time (registers and returns D8).
+    organisme = models.CharField(
+        "organisme",
+        max_length=10,
+        choices=Organisme.choices,
+        blank=True,
+        help_text="À qui la retenue ou la cotisation patronale est déclarée.",
+    )
     date_ouverture = models.DateField("date d'ouverture")
     date_fermeture = models.DateField(
         "date de fermeture",
@@ -227,6 +245,12 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
                 | (~Q(mode_calcul=ModeCalcul.CALCULE) & Q(role="")),
                 name="rubriquepaie_role_selon_mode",
                 violation_error_message=ROLE_REQUIS,
+            ),
+            models.CheckConstraint(
+                condition=Q(organisme="")
+                | Q(nature__in=[NatureRubrique.RETENUE, NatureRubrique.COTISATION_PATRONALE]),
+                name="rubriquepaie_organisme_selon_nature",
+                violation_error_message=ORGANISME_INUTILE,
             ),
             models.CheckConstraint(
                 condition=Q(ordre__gte=1),
@@ -277,6 +301,9 @@ class RubriquePaie(RegleFixeMixin, FlatListRules, BaseModel):
             errors["role"] = [ROLE_REQUIS]
         if self.mode_calcul and not calcule and self.role:
             errors["role"] = [ROLE_INUTILE]
+        declarables = ("", NatureRubrique.RETENUE, NatureRubrique.COTISATION_PATRONALE)
+        if self.organisme and self.nature not in declarables:
+            errors["organisme"] = [ORGANISME_INUTILE]
         if errors:
             raise ValidationError(errors)
         super().clean()
