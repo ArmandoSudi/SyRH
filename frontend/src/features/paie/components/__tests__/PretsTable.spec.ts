@@ -29,6 +29,12 @@ const pret = (id: number, agent_nom: string, extra: Partial<Pret> = {}): Pret =>
   premier_mois: '2026-10',
   nombre_mois: 12,
   mensualite: '100.00',
+  banque: null,
+  banque_libelle: null,
+  cause: null,
+  cause_libelle: null,
+  reference: '',
+  courrier: null,
   motif: 'Décision 14',
   statut: 'validee',
   statut_libelle: 'Validée',
@@ -106,8 +112,18 @@ async function monter(...permissions: string[]) {
         matricule: 'M1',
         nom: 'Banza Élise',
         dernier_net: { net: '800.00', mois: '2026-11' },
+        decede: false,
       },
-      { id: 4, matricule: 'M4', nom: 'Fataki Marc', dernier_net: null },
+      { id: 4, matricule: 'M4', nom: 'Fataki Marc', dernier_net: null, decede: false },
+      { id: 5, matricule: 'M5', nom: 'Gizenga Luc', dernier_net: null, decede: true },
+    ],
+    banques: [
+      { id: 2, libelle: 'B2 — Banque B2' },
+      { id: 3, libelle: 'B3 — Banque B3' },
+    ],
+    causes: [
+      { code: 'changement_banque', libelle: 'Changement de banque' },
+      { code: 'deces', libelle: 'Décès' },
     ],
   })
   vi.mocked(api.fetchRetenues).mockResolvedValue({
@@ -238,6 +254,73 @@ describe('Paie › Prêts et avances', () => {
     })
     expect(api.fetchPrets).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-test="pret-dialog"]').exists()).toBe(false)
+  })
+
+  it("enters a bank's loan after a death, with its letter and no months", async () => {
+    const wrapper = await monter(SAISIR)
+    await wrapper.get('[data-test="prets-ajouter"]').trigger('click')
+    const dialog = wrapper.get('[data-test="pret-dialog"]')
+    const [nature] = dialog.findAllComponents(SelectButton)
+    nature!.vm.$emit('update:modelValue', 'pret_bancaire')
+    await flushPromises()
+    const cause = dialog.findAllComponents(SelectButton)[1]!
+    cause.vm.$emit('update:modelValue', 'deces')
+    await flushPromises()
+    const [agent, banque] = dialog.findAllComponents(Select)
+    expect((agent!.props('options') as { id: number }[]).map((a) => a.id)).toEqual([5])
+    agent!.vm.$emit('update:modelValue', 5)
+    banque!.vm.$emit('update:modelValue', 3)
+    nombre(wrapper, 'pret-montant', 500)
+    expect(dialog.find('[data-test="pret-mois"]').exists()).toBe(false)
+    expect(dialog.text()).toContain('retenu avec le décompte final')
+    await dialog.get('[data-test="pret-reference"]').setValue(' PR-7 ')
+    const lettre = new File(['%PDF-1.4'], 'courrier.pdf', { type: 'application/pdf' })
+    const input = dialog.get('[data-test="pret-courrier"]')
+    Object.defineProperty(input.element, 'files', { value: [lettre] })
+    await input.trigger('change')
+    await dialog.get('[data-test="pret-motif"]').setValue('Courrier de la banque B3')
+    vi.mocked(api.saisirPret).mockResolvedValueOnce({ id: 9 })
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.saisirPret).toHaveBeenLastCalledWith({
+      agent: 5,
+      nature: 'pret_bancaire',
+      montant: 500,
+      premier_mois: null,
+      nombre_mois: null,
+      motif: 'Courrier de la banque B3',
+      banque: 3,
+      cause: 'deces',
+      reference: 'PR-7',
+      courrier: lettre,
+    })
+  })
+
+  it("shows the bank of a bank's loan and its letter", async () => {
+    vi.mocked(api.courrierUrl).mockReturnValue('/api/paie/prets/1/courrier/')
+    PRETS[0] = pret(1, 'Banza Élise', {
+      nature: 'pret_bancaire',
+      nature_libelle: 'Prêt bancaire',
+      banque: 2,
+      banque_libelle: 'B2 — Banque B2',
+      cause: 'changement_banque',
+      cause_libelle: 'Changement de banque',
+      reference: 'PR-1',
+      courrier: 'courrier.pdf',
+    })
+    try {
+      const wrapper = await monter()
+      expect(wrapper.get('[data-test="pret-banque-ligne"]').text()).toBe(
+        'B2 — Banque B2, changement de banque',
+      )
+      await voir(wrapper, 0)
+      expect(wrapper.get('[data-test="pret-banque"]').text()).toContain('référence PR-1')
+      expect(wrapper.get('[data-test="pret-courrier-lien"]').attributes('href')).toBe(
+        '/api/paie/prets/1/courrier/',
+      )
+    } finally {
+      PRETS[0] = pret(1, 'Banza Élise', { changements: [changement()] })
+    }
   })
 
   it('corrects a rejected loan, or withdraws it', async () => {

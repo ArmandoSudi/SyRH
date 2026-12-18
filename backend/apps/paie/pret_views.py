@@ -96,10 +96,10 @@ class PretSerializer(serializers.Serializer):
     courrier = serializers.FileField(required=False, allow_null=True, allow_empty_file=True)
 
     def to_internal_value(self, data):
-        # Multipart sends an empty field for « no bank » and « no letter ».
+        # Multipart sends an empty field for what is not given: no bank, no letter, no months.
         if hasattr(data, "getlist"):
-            data = {k: (data.get(k) or None) if k in ("banque", "courrier") else data.get(k)
-                    for k in data}  # fmt: skip
+            vides = ("banque", "courrier", "premier_mois", "nombre_mois")
+            data = {k: (data.get(k) or None) if k in vides else data.get(k) for k in data}
         return super().to_internal_value(data)
 
 

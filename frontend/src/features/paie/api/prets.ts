@@ -1,10 +1,12 @@
 import type { StatutOperation } from '@/features/validations/api/validations'
-import { request } from '@/shared/utils/http'
+import { request, upload } from '@/shared/utils/http'
 
 // The loans and the advances, and the entries that wait for their validation
-// (specs/2026-12-16-advances-and-loans). Amounts are decimal strings in USD, months YYYY-MM.
+// (specs/2026-12-16-advances-and-loans), and the banks' loans that the ARPTC withholds
+// (specs/2026-12-18-bank-loan-deductions). Amounts are decimal strings in USD, months YYYY-MM.
 
-export type NaturePret = 'pret' | 'avance'
+export type NaturePret = 'pret' | 'avance' | 'pret_bancaire'
+export type CausePret = 'changement_banque' | 'deces'
 export type EtatPret =
   'attente' | 'rejete' | 'a_venir' | 'en_cours' | 'suspendu' | 'solde' | 'arrete'
 export type GenreChangement = 'suspension' | 'remboursement' | 'arret'
@@ -41,6 +43,13 @@ export interface Pret extends Saisie {
   premier_mois: string
   nombre_mois: number
   mensualite: string
+  /** A bank's loan only: the bank that lent, why the ARPTC withholds it, its letter's name. */
+  banque: number | null
+  banque_libelle: string | null
+  cause: CausePret | null
+  cause_libelle: string | null
+  reference: string
+  courrier: string | null
   etat: EtatPret
   etat_libelle: string
   retenu: string
@@ -59,6 +68,8 @@ export interface AgentPret {
   matricule: string
   nom: string
   dernier_net: { net: string; mois: string } | null
+  /** Their death is validated: only a bank's loan can be entered for them. */
+  decede: boolean
 }
 
 export interface Prets {
@@ -67,6 +78,9 @@ export interface Prets {
   etats: { code: EtatPret; libelle: string }[]
   prets: Pret[]
   agents: AgentPret[]
+  /** The banks open today, that can have lent. */
+  banques: { id: number; libelle: string }[]
+  causes: { code: CausePret; libelle: string }[]
 }
 
 export interface ValeursPret {
@@ -75,6 +89,11 @@ export interface ValeursPret {
   premier_mois: string | null
   nombre_mois: number | null
   motif: string
+  banque?: number | null
+  cause?: CausePret | null
+  reference?: string
+  /** The bank's letter; a corrected loan keeps its own when none is sent. */
+  courrier?: File | null
 }
 
 export interface ValeursChangement {
@@ -105,13 +124,31 @@ export function fetchRetenues(id: number): Promise<{ retenues: RetenuePret[] }> 
   return request<{ retenues: RetenuePret[] }>(`${BASE}${id}/`)
 }
 
+/** A bank's loan goes as a form, with its letter. */
+function formulaire(data: ValeursPret & { agent?: number | null }): FormData {
+  const form = new FormData()
+  for (const [cle, valeur] of Object.entries(data)) {
+    if (valeur instanceof File) form.append(cle, valeur, valeur.name)
+    else form.append(cle, valeur === null || valeur === undefined ? '' : String(valeur))
+  }
+  return form
+}
+
 /** Submitted at once to the author's superior (D1). */
 export function saisirPret(data: ValeursPret & { agent: number | null }): Promise<Cree> {
+  if (data.nature === 'pret_bancaire') return upload<Cree>(BASE, formulaire(data))
   return request<Cree>(BASE, { method: 'POST', body: data })
 }
 
 export function corrigerPret(id: number, data: ValeursPret): Promise<Cree> {
+  if (data.nature === 'pret_bancaire')
+    return upload<Cree>(`${BASE}${id}/`, formulaire(data), undefined, 'PATCH')
   return request<Cree>(`${BASE}${id}/`, { method: 'PATCH', body: data })
+}
+
+/** Where the bank's letter is served, inline or to download (D3). */
+export function courrierUrl(id: number, telechargement = false): string {
+  return `${BASE}${id}/courrier/${telechargement ? '?telechargement=1' : ''}`
 }
 
 export function retirerPret(id: number): Promise<void> {

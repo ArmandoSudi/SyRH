@@ -34,12 +34,19 @@ const ETATS = [
   ['dgi', 'Déclaration DGI'],
   ['inpp', 'Déclaration INPP'],
   ['onem', 'Déclaration ONEM'],
-].map(([code, libelle], n) => ({ code: code!, libelle: libelle!, declaration: n > 2 }))
+  ['banques', 'Retenues pour prêts bancaires'],
+].map(([code, libelle], n) => ({
+  code: code!,
+  libelle: libelle!,
+  declaration: n > 2 && n < 7,
+  par_banque: n === 7,
+}))
 
 const ligne = (...valeurs: RangEtat['valeurs']): RangEtat => ({ genre: 'ligne', valeurs })
 const titre = (texte: string): RangEtat => ({ genre: 'titre', valeurs: [texte] })
 const etat = (rangs: RangEtat[], extra: Partial<EtatPaie> = {}): EtatPaie => ({
   code: 'journal',
+  banques: [],
   libelle: 'Journal de paie',
   mois: '2026-11',
   provisoire: false,
@@ -90,7 +97,7 @@ describe('EtatsTable', () => {
     })
   })
 
-  it('offers the months with figures and the seven documents', async () => {
+  it('offers the months with figures and the eight documents', async () => {
     const wrapper = await monter()
     const [mois, code] = wrapper.findAllComponents(Select)
     expect(mois!.props('options')).toEqual([
@@ -101,8 +108,9 @@ describe('EtatsTable', () => {
     expect(groupes.map((g) => [g.label, g.items.length])).toEqual([
       ['Registres', 3],
       ['Déclarations', 4],
+      ['Banques', 1],
     ])
-    expect(api.fetchEtat).toHaveBeenCalledWith('journal', '2026-12')
+    expect(api.fetchEtat).toHaveBeenCalledWith('journal', '2026-12', null)
   })
 
   it('writes each kind of value', async () => {
@@ -123,7 +131,7 @@ describe('EtatsTable', () => {
     expect(wrapper.find('[data-test="etats-note"]').exists()).toBe(false)
     wrapper.findAllComponents(Select)[1]!.vm.$emit('update:modelValue', 'cnss')
     await flushPromises()
-    expect(api.fetchEtat).toHaveBeenLastCalledWith('cnss', '2026-12')
+    expect(api.fetchEtat).toHaveBeenLastCalledWith('cnss', '2026-12', null)
     expect(wrapper.find('[data-test="etats-note"]').exists()).toBe(true)
   })
 
@@ -159,7 +167,7 @@ describe('EtatsTable', () => {
     for (const format of ['pdf', 'excel'] as const) {
       await wrapper.find(`[data-test="etats-${format}"]`).trigger('click')
       await flushPromises()
-      expect(api.fetchEtatFichier).toHaveBeenLastCalledWith('journal', '2026-12', format)
+      expect(api.fetchEtatFichier).toHaveBeenLastCalledWith('journal', '2026-12', format, null)
     }
     expect(telecharger).toHaveBeenCalledTimes(2)
     vi.mocked(api.fetchEtatFichier).mockRejectedValue(
@@ -168,6 +176,33 @@ describe('EtatsTable', () => {
     await wrapper.find('[data-test="etats-pdf"]').trigger('click')
     await flushPromises()
     expect(textes(wrapper, 'etats-refus')).toEqual(['Rejetée.'])
+  })
+
+  it('shows one bank at a time, the first one unless another is chosen', async () => {
+    const banques = [
+      { id: 2, libelle: 'B2 — Banque B2' },
+      { id: 3, libelle: 'B3 — Banque B3' },
+    ]
+    const fichier = { nom: 'b3.pdf', contenu: new Blob() } as unknown as http.Fichier
+    vi.mocked(api.fetchEtatFichier).mockResolvedValue(fichier)
+    vi.spyOn(http, 'telecharger').mockImplementation(() => {})
+    const wrapper = await monter(etat(RANGS, { code: 'banques', banques }))
+    expect(wrapper.find('[data-test="etats-banque"]').exists()).toBe(false)
+    wrapper.findAllComponents(Select)[1]!.vm.$emit('update:modelValue', 'banques')
+    await flushPromises()
+    expect(api.fetchEtat).toHaveBeenLastCalledWith('banques', '2026-12', null)
+    const choix = wrapper.findAllComponents(Select)[2]!
+    expect(choix.props('modelValue')).toBe(2)
+    expect(wrapper.find('[data-test="etats-note-banque"]').exists()).toBe(true)
+    choix.vm.$emit('update:modelValue', 3)
+    await flushPromises()
+    expect(api.fetchEtat).toHaveBeenLastCalledWith('banques', '2026-12', 3)
+    await wrapper.find('[data-test="etats-pdf"]').trigger('click')
+    await flushPromises()
+    expect(api.fetchEtatFichier).toHaveBeenLastCalledWith('banques', '2026-12', 'pdf', 3)
+    wrapper.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', '2026-11')
+    await flushPromises()
+    expect(api.fetchEtat).toHaveBeenLastCalledWith('banques', '2026-11', null)
   })
 
   it('says when no month has figures, or when a document is refused', async () => {

@@ -155,6 +155,23 @@ describe('ValidationsView', () => {
       reste: '900.00',
       dernier_net: { net: '800.00', mois: '2026-11' },
       changement: null,
+      pret: 7,
+      banque_libelle: null,
+      cause: null,
+      cause_libelle: null,
+      reference: '',
+      courrier: null,
+    }
+    const bancaire = {
+      ...pret,
+      pret: 8,
+      nature_libelle: 'Prêt bancaire',
+      montant: '500.00',
+      banque_libelle: 'B2 — Banque B2',
+      cause: 'deces' as const,
+      cause_libelle: 'Décès',
+      reference: 'PR-7',
+      courrier: 'courrier.pdf',
     }
     const changement = {
       genre_libelle: 'Remboursement anticipé',
@@ -168,10 +185,16 @@ describe('ValidationsView', () => {
       operation({ type_operation: 'pret', pret }),
       operation({ id: 2, pret: { ...pret, changement } }),
       operation({ id: 3, pret: null }),
+      operation({ id: 4, type_operation: 'pret', pret: bancaire }),
     ])
     const wrapper = await mountView()
     const prets = wrapper.findAll('[data-test="pret-saisi"]').map((c) => c.text())
-    expect(prets).toHaveLength(2)
+    expect(prets).toHaveLength(3)
+    expect(prets[2]).toMatch(/500,00 USD, retenus avec le décompte final/)
+    expect(prets[2]).toContain('Dû à B2 — Banque B2, décès (référence PR-7)')
+    expect(wrapper.get('[data-test="pret-saisi-courrier"]').attributes('href')).toBe(
+      '/api/paie/prets/8/courrier/',
+    )
     expect(prets[0]).toMatch(/100,00 USD par mois, 12 mois à partir de décembre 2026/)
     expect(prets[0]).toContain('800,00 USD')
     expect(prets[1]).toMatch(/300,00 USD, reçus le 10\/12\/2026/)

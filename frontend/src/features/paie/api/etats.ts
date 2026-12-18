@@ -7,6 +7,8 @@ export interface DocumentPaie {
   libelle: string
   /** A return to a body, not a register. */
   declaration: boolean
+  /** Dressed for one bank at a time: what was withheld for its loans (bank loan deductions D13). */
+  par_banque: boolean
 }
 
 export interface MoisEtats {
@@ -39,6 +41,8 @@ export interface TableauEtat {
 
 export interface EtatPaie {
   code: string
+  /** For a document by bank, the banks whose loans the month withheld; the first is shown. */
+  banques: { id: number; libelle: string }[]
   libelle: string
   mois: string
   provisoire: boolean
@@ -52,16 +56,21 @@ export function fetchEtats(): Promise<ListeEtats> {
   return request<ListeEtats>(BASE)
 }
 
-export function fetchEtat(code: string, mois: string): Promise<EtatPaie> {
-  return request<EtatPaie>(`${BASE}${code}/?${new URLSearchParams({ mois })}`)
+function parametres(mois: string, banque: number | null): URLSearchParams {
+  return new URLSearchParams(banque === null ? { mois } : { mois, banque: String(banque) })
+}
+
+export function fetchEtat(code: string, mois: string, banque: number | null = null) {
+  return request<EtatPaie>(`${BASE}${code}/?${parametres(mois, banque)}`)
 }
 
 export function fetchEtatFichier(
   code: string,
   mois: string,
   format: 'pdf' | 'excel',
+  banque: number | null = null,
 ): Promise<Fichier> {
-  return fetchFichier(`${BASE}${code}/${format}/?${new URLSearchParams({ mois })}`)
+  return fetchFichier(`${BASE}${code}/${format}/?${parametres(mois, banque)}`)
 }
 
 /** The rows of a search: the whole of a group whose title matches, else its matching lines under

@@ -7,6 +7,7 @@ import Tag from 'primevue/tag'
 
 import { montant } from '@/features/paie/api/calcul'
 import {
+  courrierUrl,
   fetchRetenues,
   type ChangementPret,
   type Pret,
@@ -69,11 +70,28 @@ const changeable = (p: Pret) =>
     @update:visible="emit('close')"
   >
     <div v-if="pret" class="detail">
-      <p>
+      <p v-if="pret.cause === 'deces'">
+        <strong class="sy-num">{{ montant(pret.montant) }} USD</strong>, retenus avec le décompte
+        final de l'agent.
+        <span class="sy-muted">« {{ pret.motif }} »</span>
+      </p>
+      <p v-else>
         <strong class="sy-num">{{ montant(pret.montant) }} USD</strong> sur
         {{ pret.nombre_mois }} mois à partir {{ deMois(pret.premier_mois) }}, soit
         <span class="sy-num">{{ montant(pret.mensualite) }} USD</span> par mois.
         <span class="sy-muted">« {{ pret.motif }} »</span>
+      </p>
+      <p v-if="pret.banque_libelle" data-test="pret-banque">
+        Dû à <strong>{{ pret.banque_libelle }}</strong> ({{ pret.cause_libelle?.toLowerCase()
+        }}<template v-if="pret.reference">, référence {{ pret.reference }}</template>).
+        <a
+          v-if="pret.courrier"
+          :href="courrierUrl(pret.id)"
+          target="_blank"
+          rel="noopener"
+          data-test="pret-courrier-lien"
+          >Ouvrir le courrier de la banque</a
+        >
       </p>
       <dl class="sommes" data-test="pret-sommes">
         <div>

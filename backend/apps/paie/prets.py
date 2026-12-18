@@ -622,6 +622,7 @@ def pour_validations(operations: Iterable[Operation]) -> dict[int, dict]:
     return {
         op.pk: {
             **decrire(des_prets[op.pk]),
+            "pret": des_prets[op.pk].pk,
             "reste": f"{lus[des_prets[op.pk].pk].reste:.2f}",
             "dernier_net": nets.get(des_prets[op.pk].agent_id),
             "changement": decrire_changement(op.changement_pret)
