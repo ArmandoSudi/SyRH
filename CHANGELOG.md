@@ -3,6 +3,19 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-18
+
+- Bank loan deductions (roadmap 6.19): in « Paie › Prêts et avances », a third kind, « Prêt bancaire », for an agent
+  who changed bank or died owing a bank. It is entered from the bank's letter, which is attached, and validated by the
+  superior.
+- After a change of bank it is withheld by instalments, and refused while the agent is still paid by that bank. After
+  a death all of it is withheld with the final settlement. It comes after the ARPTC's own advances and loans, never
+  below a net pay of zero.
+- « États et déclarations » gives « Retenues pour prêts bancaires » for one bank at a time: what the ARPTC pays that
+  bank, in PDF and Excel. SyRH pays no bank (`Q42` to confirm with the ARPTC).
+- Run `migrate` (`paie.0027`). `create_demo_prets` and `create_demo_decomptes` add a bank loan each.
+<!-- commits: fbeb2b7 45736a1 ff86ed8 41d01bd -->
+
 ## 2026-12-17
 
 - Final settlement (roadmap 6.16): « Paie › Décomptes finals » lists the agents who left. Rémunération prepares the
