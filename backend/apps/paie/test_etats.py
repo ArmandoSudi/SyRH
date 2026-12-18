@@ -35,7 +35,7 @@ class EtatsMixin:
     """November is closed; the staff of the base is in grade A and paid too."""
 
     def etat(self, code, mois=NOV) -> Etat:
-        return documents.dresser(code, PeriodePaie.objects.get(mois=mois))
+        return documents.dresser(code, PeriodePaie.objects.get(mois=mois))[0]
 
     def rangs(self, code, genre="ligne", mois=NOV, tableau=0) -> list[list]:
         return [

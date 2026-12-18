@@ -30,6 +30,8 @@ const etat = ref<EtatPaie | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const recherche = ref('')
+/** The bank of a document by bank; null: the first one the server finds. */
+const banque = ref<number | null>(null)
 
 const capitale = (nom: string) => nom.charAt(0).toUpperCase() + nom.slice(1)
 const choixMois = computed(() =>
@@ -41,10 +43,16 @@ const choixMois = computed(() =>
 const choixEtats = computed(() => {
   const etats = liste.value?.etats ?? []
   return [
-    { label: 'Registres', items: etats.filter((e) => !e.declaration) },
+    { label: 'Registres', items: etats.filter((e) => !e.declaration && !e.par_banque) },
     { label: 'Déclarations', items: etats.filter((e) => e.declaration) },
+    { label: 'Banques', items: etats.filter((e) => e.par_banque) },
   ]
 })
+const parBanque = computed(
+  () => liste.value?.etats.find((e) => e.code === code.value)?.par_banque ?? false,
+)
+/** The bank shown: the one chosen, else the first of the month. */
+const banqueMontree = computed(() => banque.value ?? etat.value?.banques[0]?.id ?? null)
 const declaration = computed(
   () => liste.value?.etats.find((e) => e.code === code.value)?.declaration ?? false,
 )
@@ -66,14 +74,17 @@ onMounted(async () => {
 })
 
 let appel = 0
-watch([mois, code], async () => {
+watch([mois, code], () => {
+  banque.value = null
+})
+watch([mois, code, banque], async () => {
   if (!mois.value) return
   const n = ++appel
   loading.value = true
   error.value = null
   refus.value = null
   try {
-    const recu = await fetchEtat(code.value, mois.value)
+    const recu = await fetchEtat(code.value, mois.value, banque.value)
     if (n === appel) etat.value = recu
   } catch (e) {
     if (n !== appel) return
@@ -94,7 +105,8 @@ async function exporter(format: 'pdf' | 'excel') {
   enCours.value = format
   refus.value = null
   try {
-    telecharger(await fetchEtatFichier(code.value, mois.value, format))
+    const choisie = parBanque.value ? banqueMontree.value : null
+    telecharger(await fetchEtatFichier(code.value, mois.value, format, choisie))
   } catch (e) {
     refus.value = messagesErreur(e).join(' ')
   } finally {
@@ -136,6 +148,18 @@ async function exporter(format: 'pdf' | 'excel') {
           scroll-height="24rem"
           aria-label="État"
           data-test="etats-code"
+        />
+      </label>
+      <label v-if="parBanque && etat?.banques.length" class="field">
+        <span class="sy-muted">Banque</span>
+        <Select
+          :model-value="banqueMontree"
+          :options="etat.banques"
+          option-label="libelle"
+          option-value="id"
+          aria-label="Banque"
+          data-test="etats-banque"
+          @update:model-value="banque = $event"
         />
       </label>
       <IconField class="search">
@@ -197,6 +221,10 @@ async function exporter(format: 'pdf' | 'excel') {
       </Message>
       <p v-if="declaration" class="sy-muted note" data-test="etats-note">
         Chiffres à recopier sur le formulaire de l'organisme. SyRH n'envoie rien.
+      </p>
+      <p v-else-if="parBanque" class="sy-muted note" data-test="etats-note-banque">
+        Ce que l'ARPTC verse à cette banque pour les prêts de ses agents. Chaque banque ne voit que
+        ses emprunteurs. SyRH n'envoie rien.
       </p>
       <EtatTableau
         v-for="t in tableaux"

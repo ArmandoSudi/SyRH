@@ -31,6 +31,7 @@ from .models import (
     CauseEcart,
     LigneBulletin,
     ModeCalcul,
+    NaturePret,
     NatureRubrique,
     RoleRubrique,
     RubriquePaie,
@@ -303,7 +304,7 @@ class Comparaison:
             return [(C.DECOMPTE, texte_decompte(self._b, self._tarifs.avant.mois))]
         if nom == R.TROP_PERCU:
             return [(C.TROP_PERCU, self._trop_percu())]
-        if nom in (R.PRET, R.AVANCE):
+        if nom in (R.PRET, R.AVANCE, R.PRET_BANCAIRE):
             return self._prets(nom)
         poste = self._apres.postes.get(nom) or self._avant.postes[nom]
         if poste.rubrique.mode_calcul in MODES_SAISIS:
@@ -397,7 +398,7 @@ class Comparaison:
         for pk in dict.fromkeys([*a, *b]):
             avant, apres = a.get(pk), b.get(pk)
             pret = apres or avant
-            if (R.AVANCE if pret["nature"] == "avance" else R.PRET) != role:
+            if NaturePret(pret["nature"]).role != role:
                 continue
             if (avant and avant["montant"]) != (apres and apres["montant"]):
                 nom = f"{pret['libelle']} de {nombre(pret['total'])} USD"

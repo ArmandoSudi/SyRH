@@ -18,13 +18,16 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import connection, transaction
 from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 
+from apps.agents.documents import clean_original_name, lire_fichier
 from apps.agents.jours_paie import mois_suivant
-from apps.agents.models import Agent, StatutAgent
+from apps.agents.models import VALIDEE, Agent, CompteBancaire, Sortie, StatutAgent, ferme_le
 from apps.agents.releves import du_mois
+from apps.referentiels.models import Banque
 from apps.validations import services
 from apps.validations.models import EN_COURS, PRETS, Operation, StatutOperation, TypeOperation
 
@@ -38,6 +41,7 @@ from .models import (
     PRET_RETIRE,
     STATUTS_RETENUS,
     BulletinPaie,
+    CausePret,
     ChangementPret,
     GenreChangement,
     LigneBulletin,
@@ -69,6 +73,17 @@ SAISIE_OUVERTE = {
 TROP_REMBOURSE = "Il ne reste que {reste} USD à rembourser."
 DATE_FUTURE = "Le remboursement ne peut pas être reçu après aujourd'hui."
 SUSPENSION_PASSEE = "Tous les mois de cette suspension sont déjà soumis ou clôturés."
+# A bank's loan (bank loan deductions D2 to D6).
+BANQUE_REQUISE = "Choisissez la banque qui a prêté."
+BANQUE_FERMEE = "Cette banque est fermée."
+CAUSE_REQUISE = "Choisissez la cause : décès ou changement de banque."
+REFERENCE_LONGUE = "La référence ne dépasse pas 50 caractères."
+COURRIER_REQUIS = "Joignez le courrier de la banque."
+PAS_DECEDE = "Le décès de cet agent n'est pas validé : validez d'abord sa sortie."
+MEME_BANQUE = (
+    "Cet agent est payé par cette banque : elle retient elle-même ses mensualités. Enregistrez "
+    "d'abord son nouveau compte."
+)
 
 
 # What a loan has left.
@@ -208,11 +223,16 @@ class Prets:
         self._soldes = set(soldes)
         choix = Q() if agents is None else Q(agent_id__in=list(agents))
         self._par_agent: dict[int, list[Compte]] = defaultdict(list)
-        prets = Pret.objects.filter(
-            choix,
-            Q(premier_mois__lte=mois) | Q(agent_id__in=self._soldes),
-            operation__statut=S.VALIDEE,
-        ).order_by("nature", "premier_mois", "pk")  # the advances first (D10)
+        prets = (
+            Pret.objects.filter(
+                choix,
+                Q(premier_mois__lte=mois) | Q(agent_id__in=self._soldes),
+                operation__statut=S.VALIDEE,
+            )
+            .select_related("banque")
+            .order_by("nature", "premier_mois", "pk")
+        )
+        # The advances, the loans, then the banks' loans (D10, bank loan deductions D8).
         for compte in comptes(prets, avant=mois).values():
             if compte.reste:
                 self._par_agent[compte.pret.agent_id].append(compte)
@@ -291,30 +311,114 @@ def _mois(donnees: dict, maximum: int, message: str, errors: dict) -> dict:
     return {"premier_mois": premier, "nombre_mois": nombre}
 
 
+def deces_valide(agent_id: int) -> bool:
+    return Sortie.objects.filter(VALIDEE, agent_id=agent_id, motif__deces=True).exists()
+
+
+def empechement_bancaire(pret: Pret) -> tuple[str, str]:
+    """Why a bank's loan cannot be withheld, at its entry as at its validation, with its field
+    (D5, D6); ("", "") when it can."""
+    if pret.cause == CausePret.DECES:
+        return ("", "") if deces_valide(pret.agent_id) else ("cause", PAS_DECEDE)
+    dernier = (
+        CompteBancaire.objects.filter(agent_id=pret.agent_id, retire=False)
+        .exclude(operation__statut=S.REJETEE)
+        .order_by("-date_effet", "-pk")
+        .values_list("banque_id", flat=True)
+        .first()
+    )
+    return ("banque", MEME_BANQUE) if dernier == pret.banque_id else ("", "")
+
+
+def _courrier(fichier, errors: dict) -> tuple[bytes, str, str] | None:
+    """The bank's letter, checked as an agent's document is (D3)."""
+    try:
+        contenu, mime = lire_fichier(fichier)
+    except ValidationError as error:
+        errors["courrier"] = error.message_dict["fichier"]
+        return None
+    return contenu, mime, clean_original_name(getattr(fichier, "name", ""), mime)
+
+
+def _valeurs_bancaires(pret: Pret, donnees: dict, errors: dict) -> dict:
+    """The bank, the cause, the reference and the letter of a bank's loan (D2, D3). A corrected
+    loan keeps its letter unless another one is sent."""
+    banque, cause = donnees.get("banque"), donnees.get("cause")
+    if not isinstance(banque, Banque):
+        errors["banque"] = [BANQUE_REQUISE]
+    elif ferme_le(banque, timezone.localdate()):
+        errors["banque"] = [BANQUE_FERMEE]
+    if cause not in CausePret.values:
+        errors["cause"] = [CAUSE_REQUISE]
+    reference = " ".join(str(donnees.get("reference") or "").split())
+    if len(reference) > 50:
+        errors["reference"] = [REFERENCE_LONGUE]
+    pret._courrier = None
+    if donnees.get("courrier"):
+        pret._courrier = _courrier(donnees["courrier"], errors)
+    elif not pret.courrier:
+        errors["courrier"] = [COURRIER_REQUIS]
+    return {"banque": banque if isinstance(banque, Banque) else None, "cause": cause or "",
+            "reference": reference}  # fmt: skip
+
+
 def _valeurs_pret(pret: Pret, donnees: dict) -> None:
     errors: dict[str, list[str]] = {}
-    if donnees.get("nature") not in NaturePret.values:
+    nature = donnees.get("nature")
+    if nature not in NaturePret.values:
         errors["nature"] = [REQUIS]
+    bancaire = nature == NaturePret.BANCAIRE
     valeurs = {
-        "nature": donnees.get("nature"),
+        "nature": nature,
         "montant": _montant(donnees.get("montant"), errors),
         "motif": _motif(donnees.get("motif"), errors),
-        **_mois(donnees, MOIS_PRET_MAX, MOIS_PRET, errors),
-    }
+        "banque": None, "cause": "", "reference": "",
+    }  # fmt: skip
+    if bancaire:
+        valeurs |= _valeurs_bancaires(pret, donnees, errors)
+    deces = bancaire and valeurs["cause"] == CausePret.DECES
+    if deces:  # everything at once, with the final settlement (D5)
+        valeurs |= {"premier_mois": prochain_mois(), "nombre_mois": 1}
+    else:
+        valeurs |= _mois(donnees, MOIS_PRET_MAX, MOIS_PRET, errors)
+    if not bancaire:
+        pret._courrier = None
+        pret.courrier, pret.courrier_nom, pret.courrier_type, pret.courrier_taille = "", "", "", 0
     if not errors:
         for champ, valeur in valeurs.items():
             setattr(pret, champ, valeur)
         if pret.mensualite * (pret.nombre_mois - 1) >= pret.montant:
             errors["montant"] = [TROP_PETIT]
-    statut = (
-        Agent.objects.with_statut(timezone.localdate())
-        .values_list("statut", flat=True)
-        .get(pk=pret.agent_id)
-    )
-    if statut in (StatutAgent.SORTI, StatutAgent.SANS_CONTRAT, StatutAgent.EN_VALIDATION):
-        errors["agent"] = [PAS_PAYE]
+        elif bancaire and (raison := empechement_bancaire(pret))[1]:
+            errors[raison[0]] = [raison[1]]
+    if not deces:
+        statut = (
+            Agent.objects.with_statut(timezone.localdate())
+            .values_list("statut", flat=True)
+            .get(pk=pret.agent_id)
+        )
+        if statut in (StatutAgent.SORTI, StatutAgent.SANS_CONTRAT, StatutAgent.EN_VALIDATION):
+            errors["agent"] = [PAS_PAYE]
     if errors:
         raise ValidationError(errors)
+
+
+def _enregistrer(saisie: Pret | ChangementPret) -> None:
+    """Save the row, and the bank's letter sent with it: encrypted, under a name of its own. A
+    letter written for a row that is refused is removed."""
+    courrier = getattr(saisie, "_courrier", None)
+    if courrier is None:
+        saisie.save()
+        return
+    contenu, mime, nom = courrier
+    saisie.courrier.save("courrier", ContentFile(contenu), save=False)
+    saisie.courrier_nom, saisie.courrier_type, saisie.courrier_taille = nom, mime, len(contenu)
+    try:
+        with transaction.atomic():
+            saisie.save()
+    except Exception:
+        saisie.courrier.storage.delete(saisie.courrier.name)
+        raise
 
 
 def _valeurs_changement(changement: ChangementPret, donnees: dict) -> None:
@@ -363,7 +467,7 @@ def _creer(saisie: Pret | ChangementPret, type_operation: str, agent: Agent, aut
     )  # fmt: skip
     saisie.operation = operation
     saisie.cree_par = saisie.modifie_par = auteur
-    saisie.save()
+    _enregistrer(saisie)
     saisie.operation = services.soumettre(operation, auteur)
 
 
@@ -422,7 +526,7 @@ def corriger(saisie: Pret | ChangementPret, donnees: dict, auteur) -> Pret | Cha
     else:
         _valeurs_changement(saisie, donnees)
     saisie.modifie_par = auteur
-    saisie.save()
+    _enregistrer(saisie)
     operation = saisie.operation
     if operation.auteur_id != auteur.pk:
         operation.auteur = operation.modifie_par = auteur
@@ -447,7 +551,10 @@ def verifier_pret(operation: Operation) -> list[str]:
     if operation.type_operation not in PRETS:
         return []
     if operation.type_operation == TypeOperation.PRET:
-        return [PRET_RETIRE] if operation.pret.retire else []
+        pret = operation.pret
+        if pret.retire:
+            return [PRET_RETIRE]
+        return [raison] if pret.bancaire and (raison := empechement_bancaire(pret)[1]) else []
     changement = operation.changement_pret
     if changement.retire:
         return [PRET_RETIRE]
@@ -466,6 +573,12 @@ def decrire(pret: Pret) -> dict:
         "nombre_mois": pret.nombre_mois,
         "mensualite": f"{pret.mensualite:.2f}",
         "motif": pret.motif,
+        "banque": pret.banque_id,
+        "banque_libelle": f"{pret.banque.code} — {pret.banque.nom}" if pret.banque_id else None,
+        "cause": pret.cause or None,
+        "cause_libelle": pret.get_cause_display() if pret.cause else None,
+        "reference": pret.reference,
+        "courrier": pret.courrier_nom or None,
     }
 
 
@@ -509,6 +622,7 @@ def pour_validations(operations: Iterable[Operation]) -> dict[int, dict]:
     return {
         op.pk: {
             **decrire(des_prets[op.pk]),
+            "pret": des_prets[op.pk].pk,
             "reste": f"{lus[des_prets[op.pk].pk].reste:.2f}",
             "dernier_net": nets.get(des_prets[op.pk].agent_id),
             "changement": decrire_changement(op.changement_pret)

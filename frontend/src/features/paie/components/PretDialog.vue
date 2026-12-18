@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
@@ -14,6 +14,7 @@ import {
   corrigerPret,
   retirerPret,
   saisirPret,
+  type CausePret,
   type NaturePret,
   type Pret,
   type Prets,
@@ -21,8 +22,8 @@ import {
 import { usePretForm } from '@/features/paie/components/usePretForm'
 import { deMois, decalerMois, localDate, nomMois, parseDate } from '@/shared/utils/dates'
 
-// A loan or an advance, or the correction of a rejected one, submitted on saving (advances and
-// loans D1 to D6). The server checks every rule.
+// A loan, an advance or a bank's loan, or the correction of a rejected one, submitted on saving
+// (advances and loans D1 to D6; bank loan deductions D1 to D7). The server checks every rule.
 const props = defineProps<{
   donnees: Prets
   /** The rejected entry being corrected, or null to add. */
@@ -34,6 +35,7 @@ const emit = defineEmits<{ fait: [texte: string] }>()
 const NATURES: { value: NaturePret; label: string }[] = [
   { value: 'pret', label: 'Prêt' },
   { value: 'avance', label: 'Avance sur salaire' },
+  { value: 'pret_bancaire', label: 'Prêt bancaire' },
 ]
 const form = reactive({
   agent: null as number | null,
@@ -42,7 +44,12 @@ const form = reactive({
   premier: null as Date | null,
   mois: null as number | null,
   motif: '',
+  banque: null as number | null,
+  cause: 'changement_banque' as CausePret,
+  reference: '',
+  courrier: null as File | null,
 })
+const fichierInput = ref<HTMLInputElement | null>(null)
 const { erreur, general, sending, reset, envoyer } = usePretForm()
 
 watch(
@@ -56,20 +63,38 @@ watch(
     form.premier = parseDate(`${p?.premier_mois ?? props.donnees.prochain_mois}-01`)
     form.mois = p?.nombre_mois ?? null
     form.motif = p?.motif ?? ''
+    form.banque = p?.banque ?? null
+    form.cause = p?.cause ?? 'changement_banque'
+    form.reference = p?.reference ?? ''
+    form.courrier = null
+    if (fichierInput.value) fichierInput.value.value = ''
     reset()
   },
   { immediate: true },
 )
 
+const bancaire = computed(() => form.nature === 'pret_bancaire')
+/** After a death everything is withheld with the final settlement: no months (D5). */
+const deces = computed(() => bancaire.value && form.cause === 'deces')
+/** An agent who died can only have a bank's loan entered after their death. */
 const agents = computed(() =>
-  props.donnees.agents.map((a) => ({ id: a.id, libelle: `${a.nom} (${a.matricule})` })),
+  props.donnees.agents
+    .filter((a) => a.decede === deces.value)
+    .map((a) => ({ id: a.id, libelle: `${a.nom} (${a.matricule})` })),
 )
+watch(deces, () => {
+  if (form.agent && !agents.value.some((a) => a.id === form.agent)) form.agent = null
+})
+
+function choisirCourrier(event: Event) {
+  form.courrier = (event.target as HTMLInputElement).files?.[0] ?? null
+}
 const choisi = computed(() => props.donnees.agents.find((a) => a.id === form.agent))
 const premierMois = computed(() => (form.premier ? localDate(form.premier).slice(0, 7) : null))
 
 /** Rounded up to the cent, as the server does (D4). */
 const mensualite = computed(() =>
-  form.montant && form.mois && form.mois > 0
+  !deces.value && form.montant && form.mois && form.mois > 0
     ? Math.ceil(Math.round(form.montant * 100) / form.mois) / 100
     : null,
 )
@@ -89,16 +114,27 @@ async function enregistrer() {
   const data = {
     nature: form.nature,
     montant: form.montant,
-    premier_mois: premierMois.value,
-    nombre_mois: form.mois,
+    premier_mois: deces.value ? null : premierMois.value,
+    nombre_mois: deces.value ? null : form.mois,
     motif: form.motif.trim(),
+    ...(bancaire.value && {
+      banque: form.banque,
+      cause: form.cause,
+      reference: form.reference.trim(),
+      courrier: form.courrier,
+    }),
   }
   const { pret } = props
   const ok = await envoyer(() =>
     pret ? corrigerPret(pret.id, data) : saisirPret({ agent: form.agent, ...data }),
   )
-  if (ok)
-    finir(form.nature === 'pret' ? 'Prêt soumis à la validation' : 'Avance soumise à la validation')
+  if (ok) finir(SOUMIS[form.nature])
+}
+
+const SOUMIS: Record<NaturePret, string> = {
+  pret: 'Prêt soumis à la validation',
+  avance: 'Avance soumise à la validation',
+  pret_bancaire: 'Prêt bancaire soumis à la validation',
 }
 
 async function retirer() {
@@ -170,9 +206,86 @@ function finir(texte: string) {
         />
         <small v-for="m in erreur('nature')" :key="m" class="erreur">{{ m }}</small>
       </div>
-      <div class="colonnes">
+      <template v-if="bancaire">
         <div class="champ">
-          <label for="pret-montant">Montant (USD)</label>
+          <span id="pret-cause">Cause</span>
+          <SelectButton
+            v-model="form.cause"
+            :options="donnees.causes"
+            option-label="libelle"
+            option-value="code"
+            :allow-empty="false"
+            aria-labelledby="pret-cause"
+            data-test="pret-cause"
+          />
+          <small v-for="m in erreur('cause')" :key="m" class="erreur">{{ m }}</small>
+        </div>
+        <div class="colonnes">
+          <div class="champ">
+            <label for="pret-banque">Banque qui a prêté</label>
+            <Select
+              v-model="form.banque"
+              input-id="pret-banque"
+              :options="donnees.banques"
+              option-label="libelle"
+              option-value="id"
+              filter
+              placeholder="Choisir une banque"
+              fluid
+              :invalid="Boolean(erreur('banque').length)"
+              data-test="pret-banque"
+            />
+            <small v-for="m in erreur('banque')" :key="m" class="erreur">{{ m }}</small>
+          </div>
+          <div class="champ">
+            <label for="pret-reference">Référence de la banque</label>
+            <InputText
+              id="pret-reference"
+              v-model="form.reference"
+              maxlength="50"
+              placeholder="Facultative"
+              :invalid="Boolean(erreur('reference').length)"
+              data-test="pret-reference"
+            />
+            <small v-for="m in erreur('reference')" :key="m" class="erreur">{{ m }}</small>
+          </div>
+        </div>
+        <div class="champ">
+          <label for="pret-courrier">Courrier de la banque (PDF, JPEG ou PNG)</label>
+          <input
+            id="pret-courrier"
+            ref="fichierInput"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png"
+            data-test="pret-courrier"
+            @change="choisirCourrier"
+          />
+          <small v-if="pret?.courrier && !form.courrier" class="sy-muted">
+            Courrier joint : {{ pret.courrier }}. Choisissez un fichier pour le remplacer.
+          </small>
+          <small v-for="m in erreur('courrier')" :key="m" class="erreur">{{ m }}</small>
+        </div>
+      </template>
+      <div v-if="deces" class="champ">
+        <label for="pret-montant">Reste dû selon la banque (USD)</label>
+        <InputNumber
+          v-model="form.montant"
+          input-id="pret-montant"
+          :max-fraction-digits="2"
+          locale="fr-FR"
+          fluid
+          :invalid="Boolean(erreur('montant').length)"
+          data-test="pret-montant"
+        />
+        <small v-for="m in erreur('montant')" :key="m" class="erreur">{{ m }}</small>
+        <small class="sy-muted" data-test="pret-deces">
+          Tout ce qui reste dû est retenu avec le décompte final de l'agent, sans descendre sous un
+          net à payer de zéro.
+        </small>
+      </div>
+      <div v-else class="colonnes">
+        <div class="champ">
+          <label for="pret-montant">{{ bancaire ? 'Reste dû (USD)' : 'Montant (USD)' }}</label>
           <InputNumber
             v-model="form.montant"
             input-id="pret-montant"
@@ -231,7 +344,12 @@ function finir(texte: string) {
         />
         <small v-for="m in erreur('motif')" :key="m" class="erreur">{{ m }}</small>
       </div>
-      <p class="sy-muted note">
+      <p v-if="bancaire" class="sy-muted note">
+        Votre supérieur valide, le courrier en main, avant toute retenue. SyRH retient d'abord les
+        avances et les prêts de l'ARPTC ; chaque mois, « États et déclarations » donne ce qu'il faut
+        verser à chaque banque.
+      </p>
+      <p v-else class="sy-muted note">
         Votre supérieur valide avant toute retenue. Pour un prêt déjà commencé, saisissez ce qui
         reste à rembourser. SyRH retient la mensualité sans descendre sous un net à payer de zéro.
       </p>

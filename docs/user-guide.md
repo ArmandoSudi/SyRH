@@ -2468,6 +2468,37 @@ before you submit. The ARPTC still has to set its rules on amounts.
 [Éléments du mois](#items-of-the-month-éléments-du-mois) as **Avance sur salaire** as well. Keep that item for an
 advance already typed before this tab existed.
 
+#### Bank loans (Prêts bancaires)
+
+An agent who changes bank may still owe a loan to the bank that paid them: that bank can no longer withhold it from
+the salary, so it asks the ARPTC to do it. The same comes when an agent dies owing a bank. SyRH withholds it from the
+pay and tells you each month what to pay each bank.
+
+**To record one**, from the bank's letter:
+
+1. **Nouveau prêt ou avance**, then **Prêt bancaire**.
+2. The **Cause**: **Changement de banque**, or **Décès**. For a death, only agents whose exit by death is validated are
+   offered.
+3. The **Banque qui a prêté**, and the **Référence de la banque** if the letter gives one.
+4. Attach the **Courrier de la banque**, a PDF, JPEG or PNG. Without it the loan cannot be submitted.
+5. **Reste dû**: what remains due according to the letter. After a change of bank, the number of months and the first
+   month withheld too. After a death there are none: all of it is withheld with the final settlement.
+6. The reason, then **Soumettre**. Your superior validates it with the letter in hand, in **Validations**.
+
+![Entering a bank loan after a change of bank](./screenshots/169-paie-pret-bancaire-saisir.png)
+
+**SyRH refuses** a loan from the bank where the agent's account still is: that bank withholds it itself. Change the
+account first, in [Comptes bancaires](#bank-accounts-comptes-bancaires).
+
+**In the pay.** The bank loans come last: the ARPTC's advances and loans are withheld first, then the oldest bank
+loan. The net pay never falls below zero; what it cannot bear is withheld after the last month planned. The payslip
+gives **Retenue pour prêt bancaire** with what is left. The changes are the same as for a loan: **Suspendre la retenue**
+when the bank grants a delay, **Remboursement anticipé** when the agent paid the bank directly, **Arrêter la retenue**
+when the bank says the loan is settled. Each needs the bank's letter in the reason.
+
+**What to pay each bank** is in [États et déclarations](#registers-and-returns-états-et-déclarations), under
+**Retenues pour prêts bancaires**.
+
 ### Final settlement (Décomptes finals)
 
 When an agent leaves, the **Décomptes finals** tab settles their account: the leave they did not take, their
@@ -2535,8 +2566,16 @@ its figures are **provisoires**: the page says so, and so do the files.
 | **Déclaration CNSS** | Per agent: the CNSS number, the base, the agent's share, ARPTC's share |
 | **Déclaration DGI** | Per agent: the dependants, the base, the rate and the IPR withheld |
 | **Déclaration INPP**, **Déclaration ONEM** | Per agent: the base and ARPTC's share |
+| **Retenues pour prêts bancaires** | For one bank: what was withheld from its borrowers, and what is left |
 
 ![The journal of a closed month](./screenshots/165-paie-etats-journal.png)
+
+**Retenues pour prêts bancaires** is made for one bank at a time: choose it in **Banque**. Only the banks that
+lent to an agent withheld that month are offered. Each row gives the agent, the bank's reference, the cause, what was
+withheld and what is left; the total is what the ARPTC pays the bank. Send the bank its own file only: it lists no
+other bank's borrowers. SyRH sends nothing and makes no transfer to the bank.
+
+![What to pay a bank for its loans](./screenshots/170-paie-etats-banque.png)
 
 **Search** an agent, a service or an item: the tables keep only what matches, without the totals. **PDF** and
 **Excel** always download the whole document. The files hold salaries: keep them where only the people concerned can

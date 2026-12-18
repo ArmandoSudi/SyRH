@@ -4,13 +4,17 @@ validation (advances and loans D13 to D15, D19, specs/2026-12-16-advances-and-lo
 GET   /api/paie/prets/                              the loans, the agents, the next pay
 POST  /api/paie/prets/                              enter a loan, submitted at once
 GET   /api/paie/prets/<id>/                         with its instalments, month by month
+GET   /api/paie/prets/<id>/courrier/                the bank's letter of a bank's loan
 PATCH /api/paie/prets/<id>/                         correct a rejected entry, submitted again
 POST  /api/paie/prets/<id>/retirer/                 withdraw it
 POST  /api/paie/prets/<id>/changements/             suspend, repay early or stop a loan
 PATCH /api/paie/prets/changements/<id>/             correct a rejected change
 POST  /api/paie/prets/changements/<id>/retirer/     withdraw it
 
-Every write goes through apps.paie.prets."""
+Every write goes through apps.paie.prets. A bank's loan is sent as multipart, with its letter
+(bank loan deductions D2, D3, specs/2026-12-18-bank-loan-deductions)."""
+
+from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
@@ -21,14 +25,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.roles import module_permission
-from apps.agents.models import Agent, StatutAgent
+from apps.agents.document_views import reponse_fichier
+from apps.agents.models import VALIDEE, Agent, Sortie, StatutAgent, ferme_le
 from apps.core.mixins import request_author
 from apps.referentiels.edition import as_drf_errors
+from apps.referentiels.models import Banque
 from apps.validations.models import EN_COURS, Decision, StatutOperation
 from apps.validations.serializers import nom_agent, nom_utilisateur
 
 from . import prets
-from .models import STATUTS_RETENUS, ChangementPret, LigneBulletin, Pret
+from .models import STATUTS_RETENUS, CausePret, ChangementPret, LigneBulletin, Pret
 
 JAMAIS_PAYES = (StatutAgent.SANS_CONTRAT, StatutAgent.EN_VALIDATION)
 # The states of a loan, in the order of the page's filter.
@@ -79,6 +85,22 @@ class PretSerializer(serializers.Serializer):
     premier_mois = MoisField()
     nombre_mois = NombreMoisField()
     motif = serializers.CharField(required=False, allow_blank=True)
+    banque = serializers.PrimaryKeyRelatedField(
+        queryset=Banque.objects.all(),
+        required=False,
+        allow_null=True,
+        error_messages={"does_not_exist": "Choisissez la banque qui a prêté."},
+    )
+    cause = serializers.CharField(required=False, allow_blank=True)
+    reference = serializers.CharField(required=False, allow_blank=True)
+    courrier = serializers.FileField(required=False, allow_null=True, allow_empty_file=True)
+
+    def to_internal_value(self, data):
+        # Multipart sends an empty field for what is not given: no bank, no letter, no months.
+        if hasattr(data, "getlist"):
+            vides = ("banque", "courrier", "premier_mois", "nombre_mois")
+            data = {k: (data.get(k) or None) if k in vides else data.get(k) for k in data}
+        return super().to_internal_value(data)
 
 
 class ChangementSerializer(serializers.Serializer):
@@ -188,10 +210,16 @@ class PretsView(PretView):
         }
         rangees = list(
             Pret.objects.filter(retire=False, agent__in=agents)
-            .select_related("operation__auteur__agent")
+            .select_related("operation__auteur__agent", "banque")
             .prefetch_related("operation__decisions", prets.changements_prefetch())
         )
         nets = prets.derniers_nets(agents)
+        decedes = set(
+            Sortie.objects.filter(VALIDEE, agent__in=agents, motif__deces=True).values_list(
+                "agent_id", flat=True
+            )
+        )
+        jour = timezone.localdate()
         rang = {pk: n for n, pk in enumerate(agents)}
         comptes = sorted(
             prets.comptes(rangees).values(),
@@ -204,11 +232,18 @@ class PretsView(PretView):
             "agents": [
                 {
                     "id": a.pk, "matricule": a.matricule, "nom": nom_agent(a),
-                    "dernier_net": nets.get(a.pk),
+                    "dernier_net": nets.get(a.pk), "decede": a.pk in decedes,
                 }
                 for a in agents.values()
-                if a.statut != StatutAgent.SORTI
+                if a.statut != StatutAgent.SORTI or a.pk in decedes
             ],
+            # The banks that can lend: open today (D2).
+            "banques": [
+                {"id": b.pk, "libelle": f"{b.code} — {b.nom}"}
+                for b in Banque.objects.order_by("code", "pk")
+                if not ferme_le(b, jour)
+            ],
+            "causes": [{"code": c, "libelle": lib} for c, lib in CausePret.choices],
         })  # fmt: skip
 
     def post(self, request):
@@ -244,6 +279,18 @@ class UnPretView(PretView):
         pret, donnees = get_object_or_404(Pret, pk=pk), self.lire(PretSerializer, request)
         auteur = request_author(request)
         return self.reponse(faire_ou_refuser(lambda: prets.corriger(pret, donnees, auteur)))
+
+
+class CourrierView(PretView):
+    """The bank's letter, decrypted, to the pay profiles only (D3, D20)."""
+
+    def get(self, request, pk):
+        pret = get_object_or_404(Pret.objects.exclude(courrier=""), pk=pk)
+        document = SimpleNamespace(
+            pk=pret.pk, fichier=pret.courrier, type_mime=pret.courrier_type,
+            nom_original=pret.courrier_nom,
+        )  # fmt: skip
+        return reponse_fichier(document, request)
 
 
 class ChangerView(PretView):

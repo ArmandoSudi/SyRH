@@ -90,7 +90,7 @@ class Paye:
         bulletins = (
             cloture.bulletins.defer("detail")
             .order_by("unite_nom", "nom", "matricule")
-            .prefetch_related("lignes__rubrique")
+            .prefetch_related("lignes__rubrique", "lignes__pret__banque")
         )
         return cls(
             periode.mois,
@@ -408,3 +408,49 @@ def _rubriques_des_services(par_service: list[tuple[str, list[BulletinPaie]]]) -
         "Rubriques de chaque service, en USD", "Rubriques des services", colonnes, rangs,
         ("Service",),
     )  # fmt: skip
+
+
+# Retenues pour prêts bancaires (bank loan deductions D13 to D15,
+# specs/2026-12-18-bank-loan-deductions).
+
+SANS_RETENUE_BANCAIRE = "Aucune retenue pour un prêt bancaire ce mois-ci."
+
+
+def _bancaires(paye: Paye) -> list[tuple[BulletinPaie, LigneBulletin]]:
+    return [
+        (b, li)
+        for b in paye.bulletins
+        for li in sorted(b.lignes.all(), key=lambda li: li.pk)
+        if li.pret_id is not None and li.pret.banque_id is not None
+    ]
+
+
+def preteurs(paye: Paye) -> list:
+    """The banks whose loans the month withheld, by code."""
+    banques = {li.pret.banque_id: li.pret.banque for _, li in _bancaires(paye)}
+    return sorted(banques.values(), key=lambda banque: (banque.code, banque.pk))
+
+
+def retenues_bancaires(paye: Paye, banque) -> tuple[list[Tableau], list[str]]:
+    """What the month withheld for one bank: what the ARPTC pays it. Only its own borrowers."""
+    lignes = [(b, li) for b, li in _bancaires(paye) if banque and li.pret.banque_id == banque.pk]
+    rangs = [
+        Rang(LIGNE, [b.matricule, b.nom, li.pret.reference, li.pret.get_cause_display(),
+                     li.montant, li.reste])
+        for b, li in lignes
+    ]  # fmt: skip
+    if rangs:
+        total = somme(li for _, li in lignes)
+        rangs.append(Rang(TOTAL, ["", f"Total à verser, {_agents(len(rangs))}", "", "", total,
+                                  sum((li.reste for _, li in lignes), ZERO)]))  # fmt: skip
+    colonnes = [
+        Colonne("Matricule", TEXTE, 4),
+        Colonne("Agent", TEXTE, 9),
+        Colonne("Référence de la banque", TEXTE, 5),
+        Colonne("Cause", TEXTE, 4),
+        Colonne("Retenu (USD)", MONTANT, 4),
+        Colonne("Reste dû (USD)", MONTANT, 4),
+    ]
+    titre = f"{banque.code} — {banque.nom}, en USD" if banque else "En USD"
+    avis = [] if rangs else [SANS_RETENUE_BANCAIRE]
+    return [Tableau(titre, "Prêts bancaires", colonnes, rangs)], avis

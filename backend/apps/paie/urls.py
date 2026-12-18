@@ -14,7 +14,14 @@ from .decompte_views import (
 from .etat_views import EtatFichierView, EtatsView, EtatView
 from .impression_views import BulletinsView, EnTeteViewSet
 from .models import ChangementPret, Pret
-from .pret_views import ChangerView, PretsView, RetirerView, UnChangementView, UnPretView
+from .pret_views import (
+    ChangerView,
+    CourrierView,
+    PretsView,
+    RetirerView,
+    UnChangementView,
+    UnPretView,
+)
 from .saisie_views import SaisiePaieViewSet
 from .views import BaremeViewSet, PeriodePaieViewSet, RubriquePaieViewSet
 from .virement_views import (
@@ -56,6 +63,7 @@ urlpatterns = [
     path("etats/<slug:code>/<slug:format_>/", EtatFichierView.as_view(), name="paie-etat-fichier"),
     path("prets/", PretsView.as_view(), name="paie-prets"),
     path("prets/<int:pk>/", UnPretView.as_view(), name="paie-pret"),
+    path("prets/<int:pk>/courrier/", CourrierView.as_view(), name="paie-pret-courrier"),
     path("prets/<int:pk>/retirer/", RetirerView.as_view(modele=Pret), name="paie-pret-retirer"),
     path("prets/<int:pk>/changements/", ChangerView.as_view(), name="paie-pret-changer"),
     path("prets/changements/<int:pk>/", UnChangementView.as_view(), name="paie-pret-changement"),

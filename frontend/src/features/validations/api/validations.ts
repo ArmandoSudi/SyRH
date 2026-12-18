@@ -19,7 +19,14 @@ export interface CompteOperation extends CompteBancaire {
 
 /** A loan to validate, or the change of one (advances and loans D19). */
 export interface PretOperation {
+  /** The loan, whose letter a bank's loan has (bank loan deductions D19). */
+  pret: number
   nature_libelle: string
+  banque_libelle: string | null
+  cause: 'changement_banque' | 'deces' | null
+  cause_libelle: string | null
+  reference: string
+  courrier: string | null
   montant: string
   mensualite: string
   /** YYYY-MM-DD, its first day. */

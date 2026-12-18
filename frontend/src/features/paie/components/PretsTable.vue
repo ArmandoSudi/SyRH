@@ -82,7 +82,9 @@ const visibles = computed(() => {
   const mots = plat(recherche.value).split(/\s+/).filter(Boolean)
   return prets.value.filter((p) => {
     if (filtre.value && p.etat !== filtre.value) return false
-    const texte = plat(`${p.matricule} ${p.agent_nom} ${p.nature_libelle} ${p.motif}`)
+    const texte = plat(
+      `${p.matricule} ${p.agent_nom} ${p.nature_libelle} ${p.banque_libelle ?? ''} ${p.motif}`,
+    )
     return mots.every((mot) => texte.includes(mot))
   })
 })
@@ -204,8 +206,14 @@ function fait(texte: string) {
         <template #body="{ data }">
           {{ data.nature_libelle }} de
           <span class="sy-num">{{ montant(data.montant) }} USD</span>
+          <div v-if="data.banque_libelle" class="sy-muted petit" data-test="pret-banque-ligne">
+            {{ data.banque_libelle }}, {{ data.cause_libelle?.toLowerCase() }}
+          </div>
           <div class="sy-muted petit">
-            {{ data.nombre_mois }} mois à partir {{ deMois(data.premier_mois) }}
+            <template v-if="data.cause === 'deces'">Avec le décompte final</template>
+            <template v-else>
+              {{ data.nombre_mois }} mois à partir {{ deMois(data.premier_mois) }}
+            </template>
           </div>
           <div class="sy-muted petit motif">« {{ data.motif }} »</div>
         </template>
