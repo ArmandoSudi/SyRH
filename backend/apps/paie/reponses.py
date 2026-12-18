@@ -167,12 +167,18 @@ def _trop_percu(t: TropPercu | None) -> dict | None:
     return {champ: _texte(getattr(t, champ)) for champ in ("avant", "repris", "reporte", "reste")}
 
 
+def libelle_pret(pret) -> str:
+    """« Prêt bancaire B2 » names the bank that lent (bank loan deductions D17)."""
+    nom = pret.get_nature_display()
+    return f"{nom} {pret.banque.code}" if pret.banque_id else nom
+
+
 def _pret(r: "RetenuePret") -> dict:
     """A loan in the agent's month, withheld or not (advances and loans D17)."""
     return {
         "pret": r.pret.pk,
         "nature": r.pret.nature,
-        "libelle": r.pret.get_nature_display(),
+        "libelle": libelle_pret(r.pret),
         "total": _texte(r.pret.montant),
         "du": _texte(r.du),
         "avant": _texte(r.avant),

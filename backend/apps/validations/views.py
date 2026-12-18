@@ -34,7 +34,7 @@ from .serializers import (
 LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "stage__stagiaire",
          "changement_stage__stage__stagiaire", "engagement_journalier__journalier",
          "changement_engagement__engagement__journalier", "cloture_paie__periode",
-         "compte_bancaire__banque", "pret", "changement_pret__pret",
+         "compte_bancaire__banque", "pret__banque", "changement_pret__pret__banque",
          "decompte_final")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."

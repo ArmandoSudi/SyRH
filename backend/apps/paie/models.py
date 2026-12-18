@@ -13,6 +13,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Case, F, Q, Value, When
+from django.utils import timezone
 
 from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
 from apps.core.storage import get_document_storage
@@ -1202,15 +1203,34 @@ class SaisieValidee(BaseModel):
 
 
 class NaturePret(models.TextChoices):
-    """D2, in the order they are withheld (D10)."""
+    """D2, in the order they are withheld (D10): their values sort that way. A bank's loan comes
+    after the ARPTC's own (bank loan deductions D8, specs/2026-12-18-bank-loan-deductions)."""
 
     AVANCE = "avance", "Avance sur salaire"
     PRET = "pret", "Prêt"
+    BANCAIRE = "pret_bancaire", "Prêt bancaire"
 
     @property
     def role(self) -> str:
         """The item of its instalments."""
-        return RoleRubrique.AVANCE if self == NaturePret.AVANCE else RoleRubrique.PRET
+        return {
+            NaturePret.AVANCE: RoleRubrique.AVANCE,
+            NaturePret.PRET: RoleRubrique.PRET,
+            NaturePret.BANCAIRE: RoleRubrique.PRET_BANCAIRE,
+        }[self]
+
+
+class CausePret(models.TextChoices):
+    """Why a bank's loan is withheld by the ARPTC (bank loan deductions D4, D5)."""
+
+    CHANGEMENT_BANQUE = "changement_banque", "Changement de banque"
+    DECES = "deces", "Décès"
+
+
+def chemin_courrier(instance, filename) -> str:
+    """paie/courriers/<yyyy>/<mm>/<uuid>, never the original name (bank loan deductions D3)."""
+    now = timezone.now()
+    return f"paie/courriers/{now:%Y}/{now:%m}/{uuid.uuid4().hex}"
 
 
 class Pret(SaisieValidee):
@@ -1222,11 +1242,32 @@ class Pret(SaisieValidee):
     agent = models.ForeignKey(
         "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="prets"
     )
-    nature = models.CharField("nature", max_length=10, choices=NaturePret.choices)
+    nature = models.CharField("nature", max_length=15, choices=NaturePret.choices)
     montant = models.DecimalField("montant (USD)", **MONTANT)
     premier_mois = models.DateField("premier mois de retenue")
     nombre_mois = models.PositiveSmallIntegerField("nombre de mois")
     motif = models.CharField("motif", max_length=255)
+    # A bank's loan only (bank loan deductions D2, D3): its bank, its cause and the bank's letter.
+    banque = models.ForeignKey(
+        "referentiels.Banque",
+        verbose_name="banque prêteuse",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    cause = models.CharField("cause", max_length=20, choices=CausePret.choices, blank=True)
+    reference = models.CharField("référence de la banque", max_length=50, blank=True)
+    courrier = models.FileField(
+        "courrier de la banque",
+        storage=get_document_storage,
+        upload_to=chemin_courrier,
+        max_length=100,
+        blank=True,
+    )
+    courrier_nom = models.CharField("nom du courrier déposé", max_length=150, blank=True)
+    courrier_type = models.CharField("format du courrier", max_length=30, blank=True)
+    courrier_taille = models.PositiveIntegerField("taille du courrier (octets)", default=0)
     operation = models.OneToOneField(
         "validations.Operation",
         verbose_name="opération",
@@ -1257,10 +1298,30 @@ class Pret(SaisieValidee):
                 name="pret_premier_mois",
                 violation_error_message=PREMIER_JOUR,
             ),
+            # A bank, a cause and a letter for a bank's loan, none for the ARPTC's (D2, D3).
+            models.CheckConstraint(
+                condition=(
+                    Q(nature=NaturePret.BANCAIRE, banque__isnull=False, cause__in=CausePret.values)
+                    & ~Q(courrier="")
+                    & ~Q(courrier_nom="")
+                    & ~Q(courrier_type="")
+                    & Q(courrier_taille__gt=0)
+                )
+                | (
+                    ~Q(nature=NaturePret.BANCAIRE)
+                    & Q(banque__isnull=True, cause="", reference="", courrier="")
+                    & Q(courrier_nom="", courrier_type="", courrier_taille=0)
+                ),
+                name="pret_bancaire_selon_nature",
+            ),
         ]
 
     def __str__(self):
         return f"{self.get_nature_display()} de {self.montant} USD, {self.agent.matricule}"
+
+    @property
+    def bancaire(self) -> bool:
+        return self.nature == NaturePret.BANCAIRE
 
     @property
     def mensualite(self) -> Decimal:
