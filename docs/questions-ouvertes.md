@@ -124,10 +124,15 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     affiche « taux à renseigner » et la paie des agents ne change pas (phase 6.8).
 - [ ] **Q42 — Retenue pour un prêt bancaire.** Pour un agent décédé, le reste dû est-il retenu sur
   son décompte final ? Pour un changement de banque, est-il retenu en une fois ou par mensualités,
-  et sur quelle pièce (tableau d'amortissement, courrier de la banque) ?
+  et sur quelle pièce (tableau d'amortissement, courrier de la banque) ? Comment l'ARPTC paie-t-elle
+  la banque (virement, chèque), et quel relevé la banque attend-elle ? La retenue passe-t-elle avant
+  ou après les prêts de l'ARPTC ?
   - Concerne : REM-05, REM-08, roadmap 6.19.
-  - Hypothèse en attendant : décompte final pour un décès ; mensualités de la banque pour un
-    changement de banque, sur courrier de la banque.
+  - Hypothèse en attendant : tout le reste dû retenu avec le décompte final pour un décès ;
+    mensualités pour un changement de banque, sur courrier de la banque joint au prêt, refusé si
+    l'agent est encore payé par cette banque ; retenue après les avances et les prêts de l'ARPTC,
+    sans descendre sous un net à payer de zéro ; chaque mois, « États et déclarations » donne à
+    chaque banque ce qui a été retenu, et l'ARPTC la paie hors de SyRH.
 - [ ] **Q43 — Registre des consultants.** Quel service tient le registre des consultants, et qui
   valide leurs engagements ?
   - Concerne : roadmap 5.10.

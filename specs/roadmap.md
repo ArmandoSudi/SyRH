@@ -213,9 +213,9 @@ in SyRH.
 - [x] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`) — « Paie › États et déclarations »: the
   livre, the journal and the summary of a month, and the figures to declare to the CNSS, the DGI, the INPP and the
   ONEM, on screen, in PDF and in Excel, from the saved payslips (`Q65`).
-- [ ] **6.19 Bank loan deductions** — for an agent who dies before repaying a bank loan, or who
-  changes the bank that receives their pay: what remains due is deducted from their pay and
-  ARPTC pays the bank directly (Rémunération, 2026-12-14, `Q42`).
+- [x] **6.19 Bank loan deductions** — « Paie › Prêts et avances », « Prêt bancaire »: for an agent who changes the
+  bank that receives their pay, or who dies owing a bank, what remains due on the bank's letter is withheld after the
+  ARPTC's own loans, and « États et déclarations » gives each bank what to pay it (Rémunération, 2026-12-14, `Q42`).
 - [ ] **6.20 Payslips by email** — after each payment, every payslip generated and emailed to
   the agent's address; the sending email account and its password are set in SyRH, the
   password stored encrypted (Rémunération, 2026-12-14).

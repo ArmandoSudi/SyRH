@@ -285,7 +285,7 @@ function finir(texte: string) {
       </div>
       <div v-else class="colonnes">
         <div class="champ">
-          <label for="pret-montant">{{ bancaire ? 'Reste dû selon la banque (USD)' : 'Montant (USD)' }}</label>
+          <label for="pret-montant">{{ bancaire ? 'Reste dû (USD)' : 'Montant (USD)' }}</label>
           <InputNumber
             v-model="form.montant"
             input-id="pret-montant"

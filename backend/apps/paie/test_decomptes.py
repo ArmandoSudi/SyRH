@@ -23,7 +23,7 @@ from apps.validations.models import Operation
 from apps.validations.models import StatutOperation as S
 
 from . import controle, decomptes, impression, virements
-from .models import DECOMPTE_FIGE, DecompteFinal, LigneDecompte, RubriquePaie
+from .models import DECOMPTE_FIGE, DecompteFinal, LigneDecompte, Pret, RubriquePaie
 from .test_periodes import MOTIF
 from .test_prestation import D2015, DEC, NOV
 from .test_prets import JAN, MARS, PretsBase
@@ -615,4 +615,9 @@ class DemoTests(TestCase):
         self.assertEqual(
             sorted(DecompteFinal.objects.values_list("operation__statut", flat=True)),
             ["soumise", "validee"],
+        )
+        bancaire = Pret.objects.get(nature="pret_bancaire")
+        self.assertEqual(
+            (bancaire.agent.matricule, bancaire.cause, bancaire.operation.statut),
+            ("ARPTC/0022/2015", "deces", "validee"),
         )

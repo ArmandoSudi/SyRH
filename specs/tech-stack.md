@@ -191,6 +191,11 @@ specs/              this constitution
   document as tables of typed columns and rows; `declarations.py` does it for the four bodies, from
   `RubriquePaie.organisme`; `documents.py` lists the seven. The API, the PDF and the Excel file (`etats_fichiers.py`)
   render the same description, so they cannot differ. Nothing is computed again.
+  Bank loans (roadmap 6.19): a third `NaturePret`, `pret_bancaire`, with its bank, cause, reference and letter on
+  `Pret` (a check constraint keeps them to that kind). It reuses everything of 6.15: the circuit, the changes, what
+  is left and `Prets.retenir()`, whose order by nature puts it last. The letter is stored encrypted like the agents'
+  documents and served by `CourrierView`. `etats.retenues_bancaires()` gives a bank's statement from the saved
+  payslips; `documents.dresser()` takes the bank for the documents with `par_banque`.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

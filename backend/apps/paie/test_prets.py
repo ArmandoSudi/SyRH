@@ -680,12 +680,15 @@ class DemoTests(TestCase):
         with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
             self.lancer()
         self.lancer("create_demo_periodes")
-        self.assertIn("6 créés", self.lancer())
+        self.assertIn("7 créés", self.lancer())
         traces = EntreeAudit.objects.count()
         self.assertIn("0 créés", self.lancer())
         self.assertEqual(EntreeAudit.objects.count(), traces)
         self.assertEqual(
             sorted(Pret.objects.values_list("operation__statut", flat=True)),
-            ["rejetee", "soumise", "validee", "validee", "validee", "validee"],
+            ["rejetee", "soumise", "validee", "validee", "validee", "validee", "validee"],
         )
+        bancaire = Pret.objects.get(nature="pret_bancaire")
+        self.assertEqual((bancaire.banque.code, bancaire.cause), ("BIK", "changement_banque"))
+        self.assertTrue(bancaire.courrier_taille)
         self.assertEqual(ChangementPret.objects.get().genre, GenreChangement.SUSPENSION)

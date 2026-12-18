@@ -108,7 +108,29 @@ one place in the code.
 
 ## Findings
 
-To fill in at the end of the phase.
+Found while building, on 2026-12-18.
+
+- **The control report took a bank loan for « écart sans cause »**: it knew only the roles of the advances and the
+  ARPTC's loans. It now reads the role from the loan's nature, so a fourth kind would not be missed the same way.
+- **The demo agent of the change of bank is paid by CEQ**, so the demo lends from BIK: the command takes the first open
+  bank, in an order of preference, that does not pay the agent, as D6 requires.
+- **A letter named after the bank's reference lost what came before the « / »**: the demo now names it with « - ».
+- **The amount's label, « Reste dû selon la banque (USD) », ran over two lines** beside the months and pushed its field
+  out of line; it reads « Reste dû (USD) » in the row of three, with the letter said just above.
+- **Walkthrough**, on the demo data: entry refused without an agent, then saved with a letter; the letter opened from
+  « Validations » (PDF, 200) and validated; the instalment read in « Calcul »; the settlement of the deceased agent
+  withholding all 850.00 she owes BIK (net 473.14); the closing submitted, BIK's statement « PROVISOIRE », then the
+  same figures once approved, in PDF and Excel without formulas; the payslips printing the three deductions with what
+  is left. The Direction RH reads without a button to add or change; the Auditeur and Gestion de carrière get 403,
+  the letter included. No horizontal scroll at 1280 and 390 px, in both themes. To close December, its statement had
+  to be validated, Mulongo given a grade and the demo's anomaly justified, as the demo intends.
+- **Volume**, 500 agents, six closed months, 199 ARPTC loans and 100 bank loans over 5 banks: « Prêts et avances » in
+  0.33 s, « Calcul » in 0.70 s (4.8 s in the ten minutes after a closing, as in 6.14 to 6.16), each bank's statement
+  in 0.25 s at most on screen, in PDF and in Excel, with 8 queries whatever the bank; the submissions in 1.4 to 5.7 s.
+  No bank was withheld more than its loan, and no net pay is negative.
+- **Migration**: the 348 payslip lines and the 38 payslips of demo data made by `main` are unchanged; a second
+  `migrate` changes nothing. The demo commands then add the bank loan of the change of bank, and nothing the second
+  time. The death's loan comes only with a new death, as `create_demo_decomptes` creates it right after.
 
 ## To confirm with the ARPTC
 

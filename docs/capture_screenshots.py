@@ -445,6 +445,40 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The bank loans (bank loan deductions, roadmap 6.19). Nothing is submitted. 170 needs a month
+    # whose closing is submitted with a bank loan withheld: the demo leaves December open, so it is
+    # skipped until December is closed by hand.
+    bancaires = {"169-paie-pret-bancaire-saisir", "170-paie-etats-banque"}
+    if not only or bancaires & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-prets]").click()
+        page.locator("[data-test=prets-ajouter]").click()
+        page.locator("[data-test=pret-nature]").get_by_text("Prêt bancaire").click()
+        page.locator("[data-test=pret-agent]").click()
+        page.get_by_role("option", name=re.compile("Lokwa")).click()
+        page.locator("[data-test=pret-banque]").click()
+        page.get_by_role("option", name=re.compile("TRC")).click()
+        page.locator("[data-test=pret-reference]").fill("TC/2025/77")
+        page.locator("[data-test=pret-courrier]").set_input_files(
+            {"name": "Courrier TRC.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n"}
+        )
+        page.locator("#pret-montant").fill("900")
+        page.locator("#pret-mois").fill("6")
+        page.locator("[data-test=pret-motif]").fill("Courrier du Trésor Crédit du 02/12/2026")
+        tall(page, "169-paie-pret-bancaire-saisir")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-etats]").click()
+        page.locator("[data-test=etats-code]").click()
+        page.get_by_role("option", name="Retenues pour prêts bancaires").click()
+        page.wait_for_load_state("networkidle")
+        if page.locator("[data-test=etat-ligne]").count():
+            shot(page, "170-paie-etats-banque")
+        logout(page)
+        login(page, "demo.direction")
+
     # 137 needs the month's statement not validated, 130 needs it validated and every agent
     # completed (Mulongo has no grade): the demo data only allow the first, so 130 is skipped until
     # both are done by hand. 149 needs the same, before the anomaly is justified; 130 comes after.

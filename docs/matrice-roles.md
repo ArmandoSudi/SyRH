@@ -76,9 +76,9 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
 |---|---|---|---|---|---|---|---|---|---|
 | Éléments du mois (primes, avances et autres saisies) | — | — | — | ✏️ | — | — | 👁 | — | — |
-| Prêts et avances (saisie, suspension, remboursement, arrêt) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
+| Prêts et avances, prêts bancaires compris (saisie, courrier de la banque, suspension, remboursement, arrêt) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
 | Décomptes finals (préparation, annulation) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
-| États et déclarations de la paie (registres, CNSS, DGI, INPP, ONEM ; PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
+| États et déclarations de la paie (registres, CNSS, DGI, INPP, ONEM, retenues pour chaque banque ; PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Rappels de paie (calculés, jamais saisis) | — | — | — | 👁 | — | — | 👁 | — | — |
 | État de contrôle de la paie (écarts, PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
