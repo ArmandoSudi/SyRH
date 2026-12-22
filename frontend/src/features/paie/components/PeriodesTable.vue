@@ -28,6 +28,7 @@ import { fetchControle, type Controle } from '@/features/paie/api/controle'
 import { messagesErreur, statutOperationSeverity } from '@/features/validations/components/statuts'
 import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import ChiffresMois from '@/features/paie/components/ChiffresMois.vue'
+import EnvoiBulletins from '@/features/paie/components/EnvoiBulletins.vue'
 import { decalerMois, formatDate, localDate, nomMois } from '@/shared/utils/dates'
 
 // The months of pay, newest first, and the one chosen with its circuit (pay period D10).
@@ -378,6 +379,8 @@ async function confirmer() {
       />
       <BulletinButton v-if="auth.can('paie.view_calcul')" :mois="choisie.mois" />
     </div>
+
+    <EnvoiBulletins v-if="choisie.etat === 'cloturee'" :periode="choisie.id" :mois="choisie.mois" />
 
     <p v-if="choisie.prime_scolarite" class="sy-muted note" data-test="periode-note-scolarite">
       La prime de scolarité de {{ choisie.mois.slice(0, 4) }} est versée avec ce mois.
