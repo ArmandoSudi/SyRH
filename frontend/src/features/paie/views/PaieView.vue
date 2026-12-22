@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
@@ -12,6 +13,7 @@ import CalculTable from '@/features/paie/components/CalculTable.vue'
 import ComptesTable from '@/features/paie/components/ComptesTable.vue'
 import ControleTable from '@/features/paie/components/ControleTable.vue'
 import DecomptesTable from '@/features/paie/components/DecomptesTable.vue'
+import DoubleTable from '@/features/paie/components/DoubleTable.vue'
 import EtatsTable from '@/features/paie/components/EtatsTable.vue'
 import EnTetesTable from '@/features/paie/components/EnTetesTable.vue'
 import PeriodesTable from '@/features/paie/components/PeriodesTable.vue'
@@ -24,7 +26,8 @@ import VirementsTable from '@/features/paie/components/VirementsTable.vue'
 // typed for them, the loans they withhold, the final settlements and the transfers, then one tab per
 // pay table: the agents' accounts, the items, their scales and the header of the payslip (pay period
 // D10, base salary D11, typed items D26, pay items D10, pay scales D10, payslip D16, control report
-// D16, bank transfer D20, advances and loans D15, final settlement D16, registers and returns D15).
+// D16, bank transfer D20, advances and loans D15, final settlement D16, registers and returns D15). « Double paie » compares them with the official
+// payroll until the switch (parallel run).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitVirements = computed(() => auth.can('paie.view_ordrevirement'))
@@ -32,7 +35,11 @@ const voitDecomptes = computed(() => auth.can('paie.view_decomptefinal'))
 const voitPrets = computed(() => auth.can('paie.view_pret'))
 const voitSaisies = computed(() => auth.can('paie.view_saisiepaie'))
 
-const onglet = ref('periodes')
+const voitDouble = computed(() => voitCalcul.value && auth.can('paie.view_doublepaie'))
+
+// « Validations » leads to the parallel run, whose switch it approves.
+const demande = useRoute().query.onglet
+const onglet = ref(demande === 'double' && voitDouble.value ? 'double' : 'periodes')
 // « Périodes » leads to the figures of a month (payroll run D22, D23).
 const moisCalcul = ref<string | null>(null)
 const moisControle = ref<string | null>(null)
@@ -67,6 +74,7 @@ function voirControle(mois: string) {
         <Tab v-if="voitPrets" value="prets" data-test="tab-prets">Prêts et avances</Tab>
         <Tab v-if="voitDecomptes" value="decomptes" data-test="tab-decomptes">Décomptes finals</Tab>
         <Tab v-if="voitVirements" value="virements" data-test="tab-virements">Virements</Tab>
+        <Tab v-if="voitDouble" value="double" data-test="tab-double">Double paie</Tab>
         <Tab v-if="voitCalcul" value="comptes" data-test="tab-comptes">Comptes bancaires</Tab>
         <Tab value="rubriques" data-test="tab-rubriques">Rubriques</Tab>
         <Tab value="baremes" data-test="tab-baremes">Barèmes</Tab>
@@ -96,6 +104,9 @@ function voirControle(mois: string) {
         </TabPanel>
         <TabPanel v-if="voitVirements" value="virements">
           <VirementsTable @comptes="onglet = 'comptes'" />
+        </TabPanel>
+        <TabPanel v-if="voitDouble" value="double">
+          <DoubleTable />
         </TabPanel>
         <TabPanel v-if="voitCalcul" value="comptes">
           <ComptesTable />

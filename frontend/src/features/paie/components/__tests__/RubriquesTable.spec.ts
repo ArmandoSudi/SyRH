@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as api from '@/features/paie/api/rubriques'
@@ -60,8 +61,9 @@ function signIn(...permissions: string[]) {
 }
 
 async function mountView() {
+  const router = createRouter({ history: createMemoryHistory(), routes: [] })
   const wrapper = mount(PaieView, {
-    global: { plugins: [PrimeVue, ToastService], stubs: { teleport: true } },
+    global: { plugins: [PrimeVue, ToastService, router], stubs: { teleport: true } },
     attachTo: document.body,
   })
   await flushPromises()

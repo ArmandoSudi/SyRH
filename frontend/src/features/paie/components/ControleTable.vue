@@ -26,6 +26,7 @@ import {
 } from '@/features/paie/api/controle'
 import { fetchPeriodes, type PeriodePaie } from '@/features/paie/api/periodes'
 import JustificationDialog from '@/features/paie/components/JustificationDialog.vue'
+import RappelsDouble from '@/features/paie/components/RappelsDouble.vue'
 import { fetchUnites } from '@/features/referentiels/api/referentiels'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, localDate, nomMois } from '@/shared/utils/dates'
@@ -399,6 +400,12 @@ async function exporter(format: 'pdf' | 'excel') {
         À compléter, non comparés :
         {{ rapport.incomplets.map((i) => `${i.agent_nom} (${i.matricule})`).join(', ') }}.
       </Message>
+
+      <RappelsDouble
+        v-if="rapport.rappels_double_paie?.length"
+        :rappels="rapport.rappels_double_paie"
+        class="message"
+      />
 
       <div class="syntheses">
         <table class="synthese" data-test="controle-totaux">

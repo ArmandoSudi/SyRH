@@ -1,3 +1,4 @@
+import type { RappelDouble } from '@/features/paie/api/calcul'
 import type { EtatPeriode } from '@/features/paie/api/periodes'
 import { fetchFichier, request, type Fichier } from '@/shared/utils/http'
 
@@ -67,6 +68,7 @@ export interface Rapport {
   rapprochement: Record<GenreEcart, { agents: number; ecart: string }>
   inchanges: number
   incomplets: { agent: number; matricule: string; agent_nom: string; problemes: string[] }[]
+  rappels_double_paie?: RappelDouble[]
   nombre: number
   anomalies: number
   a_justifier: number

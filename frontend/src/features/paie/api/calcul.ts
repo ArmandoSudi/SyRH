@@ -130,6 +130,18 @@ export interface RappelSansPaie {
   problemes: string[]
 }
 
+/** What SyRH finds for a month the official payroll paid, and does not pay (parallel run D20). */
+export interface RappelDouble {
+  agent: number
+  matricule: string
+  agent_nom: string
+  /** YYYY-MM. */
+  mois: string
+  /** null when the month cannot be computed. */
+  net: string | null
+  problemes: string[]
+}
+
 /** A line of an item added by Rémunération (typed items D28): the days and the monthly amount of a
  * grade, the base and the rate, or what was typed. The fields its mode does not use are null. */
 export interface ElementCalcul extends TotalRubrique {
@@ -167,6 +179,7 @@ export interface Calcul {
   /** How many agents have an adjustment. */
   rappels?: number
   rappels_sans_paie?: RappelSansPaie[]
+  rappels_double_paie?: RappelDouble[]
   /** How many final settlements the month pays. */
   decomptes?: number
   /** Overtime of agents with no day in service in the month, which it does not pay. */

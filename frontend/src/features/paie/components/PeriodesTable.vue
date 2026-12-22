@@ -260,6 +260,13 @@ async function confirmer() {
           class="etat"
           data-test="periode-scolarite"
         />
+        <Tag
+          v-if="data.en_double"
+          value="Double paie"
+          severity="info"
+          class="etat"
+          data-test="periode-double"
+        />
       </template>
     </Column>
     <Column header="État">
@@ -355,6 +362,11 @@ async function confirmer() {
         data-test="periode-lien-releve"
         >Voir le relevé pour la paie</RouterLink
       >
+    </p>
+
+    <p v-if="choisie.en_double" class="sy-muted note" data-test="periode-note-double">
+      Double paie : la paie officielle paie ce mois. SyRH le calcule pour comparaison, sans virement
+      ni courriel ; ses bulletins ne se remettent pas.
     </p>
 
     <div v-if="choisie.chiffres" class="chiffres" data-test="periode-chiffres">
@@ -458,6 +470,15 @@ async function confirmer() {
           supérieur ? Les chiffres du mois s'enregistrent et ne peuvent plus être modifiés pendant
           la validation. Une fois clôturé, le mois ne peut pas être rouvert.
         </p>
+        <Message
+          v-if="choisie.officiel_manquant"
+          severity="info"
+          :closable="false"
+          data-test="periode-sans-officiel"
+        >
+          Les chiffres de la paie officielle ne sont pas encore importés pour ce mois. Vous pouvez
+          clôturer, mais une erreur de SyRH trouvée ensuite se corrigera dans le mois suivant.
+        </Message>
         <p v-if="!simulation && !refus" class="sy-muted" data-test="periode-simulation">
           Calcul du mois…
         </p>

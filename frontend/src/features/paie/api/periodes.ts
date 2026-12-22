@@ -35,6 +35,10 @@ export interface PeriodePaie {
   releve_manquant: boolean
   /** The year's school bonus is paid with this month. */
   prime_scolarite: boolean
+  /** The official payroll pays the month (parallel run D4). */
+  en_double: boolean
+  /** Of those months, whether its figures are still to import (parallel run D3). */
+  officiel_manquant: boolean
   /** null while the month has no saved figures that count: not submitted, rejected, or closed before
    * they were saved. */
   chiffres: ChiffresPaie | null
