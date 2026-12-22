@@ -11,6 +11,7 @@ from .decompte_views import (
     RetirerDecompteView,
     UnDecompteView,
 )
+from .envoi_views import EnvoisView
 from .etat_views import EtatFichierView, EtatsView, EtatView
 from .impression_views import BulletinsView, EnTeteViewSet
 from .models import ChangementPret, Pret
@@ -41,6 +42,7 @@ router.register("rubriques", RubriquePaieViewSet, basename="paie-rubrique")
 router.register("elements", SaisiePaieViewSet, basename="paie-element")
 
 urlpatterns = [
+    path("periodes/<int:pk>/envois/", EnvoisView.as_view(), name="paie-envois"),
     path("calcul/", CalculView.as_view(), name="paie-calcul"),
     path("calcul/<int:pk>/", CalculAgentView.as_view(), name="paie-calcul-agent"),
     path("bulletins/", BulletinsView.as_view(), name="paie-bulletins"),

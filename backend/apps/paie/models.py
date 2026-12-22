@@ -497,6 +497,8 @@ class PeriodePaie(BaseModel):
         permissions = [
             ("soumettre_cloture", "Peut soumettre la clôture de la paie"),
             ("view_calcul", "Peut voir le calcul de la paie du mois"),  # base salary D14
+            # Payslips by email D6, D15.
+            ("envoyer_bulletins", "Peut envoyer les bulletins par courriel"),
         ]
         constraints = [
             models.CheckConstraint(
@@ -1510,3 +1512,84 @@ class LigneDecompte(BaseModel):
     def delete(self, *args, **kwargs):
         self._verifier()
         return super().delete(*args, **kwargs)
+
+
+class StatutLot(models.TextChoices):
+    EN_ATTENTE = "en_attente", "En attente"
+    EN_COURS = "en_cours", "En cours"
+    TERMINE = "termine", "Terminé"
+
+
+class LotEnvoi(BaseModel):
+    """One sending of a month's payslips by email, first or again (payslips by email D9 to D11,
+    D16). Its creation and its end are in the audit log, with the counts; the outcome of each
+    payslip is an EnvoiBulletin."""
+
+    module = "paie"
+
+    periode = models.ForeignKey(
+        PeriodePaie, verbose_name="période", on_delete=models.PROTECT, related_name="envois"
+    )
+    statut = models.CharField(
+        "état", max_length=10, choices=StatutLot.choices, default=StatutLot.EN_ATTENTE
+    )
+    debut = models.DateTimeField("commencé le", null=True, blank=True)
+    fin = models.DateTimeField("terminé le", null=True, blank=True)
+    envoyes = models.PositiveIntegerField("envoyés", default=0)
+    sans_adresse = models.PositiveIntegerField("sans adresse", default=0)
+    decedes = models.PositiveIntegerField("décédés", default=0)
+    echecs = models.PositiveIntegerField("échecs", default=0)
+    erreur = models.TextField("erreur", blank=True)
+
+    class Meta:
+        verbose_name = "envoi des bulletins"
+        verbose_name_plural = "envois des bulletins"
+        ordering = ["-date_creation", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            # The same month is never sent twice at once (D9).
+            models.UniqueConstraint(
+                fields=["periode"],
+                condition=~Q(statut="termine"),
+                name="lotenvoi_un_actif_par_mois",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Envoi des bulletins de {self.periode.mois:%m/%Y}"
+
+
+class IssueEnvoi(models.TextChoices):
+    ENVOYE = "envoye", "Envoyé"
+    SANS_ADRESSE = "sans_adresse", "Sans adresse"
+    DECEDE = "decede", "Décédé"
+    ECHEC = "echec", "Échec"
+
+
+class EnvoiBulletin(BaseModel):
+    """What became of a payslip sent by email (payslips by email D10, D13): written in bulk by
+    the worker, the sending being in the audit log (LotEnvoi). Never the address."""
+
+    module = "paie"
+
+    bulletin = models.OneToOneField(
+        "paie.BulletinPaie",
+        verbose_name="bulletin",
+        on_delete=models.PROTECT,
+        related_name="envoi",
+    )
+    lot = models.ForeignKey(
+        LotEnvoi, verbose_name="dernier envoi", on_delete=models.PROTECT, related_name="issues"
+    )
+    issue = models.CharField("issue", max_length=12, choices=IssueEnvoi.choices)
+    le = models.DateTimeField("le")
+    erreur = models.TextField("réponse du serveur", blank=True)
+    tentatives = models.PositiveSmallIntegerField("tentatives", default=1)
+
+    class Meta:
+        verbose_name = "envoi d'un bulletin"
+        verbose_name_plural = "envois des bulletins"
+        default_permissions = NO_DELETE
+
+    def __str__(self):
+        return f"{self.bulletin} : {self.get_issue_display()}"
