@@ -42,6 +42,7 @@ class TypeOperation(models.TextChoices):
     CHANGEMENT_JOURNALIER = "changement_journalier", "Prolongation ou fin d'engagement"  # D5
     RELEVE_JOURNALIERS = "releve_journaliers", "Relevé des journaliers"  # D11
     CLOTURE_PAIE = "cloture_paie", "Clôture de la paie"  # pay period D5
+    BASCULE_PAIE = "bascule_paie", "Bascule vers la paie de SyRH"  # parallel run D18
     COMPTE_BANCAIRE = "compte_bancaire", "Compte bancaire"  # bank transfer D1
     PRET = "pret", "Prêt ou avance"  # advances and loans D1
     CHANGEMENT_PRET = "changement_pret", "Changement d'un prêt"  # advances and loans D13
@@ -84,10 +85,19 @@ COMPTES_BANCAIRES = (TypeOperation.COMPTE_BANCAIRE,)
 PRETS = (TypeOperation.PRET, TypeOperation.CHANGEMENT_PRET)
 # A final settlement, corrected from « Paie › Décomptes finals » (final settlement D5).
 DECOMPTES = (TypeOperation.DECOMPTE_FINAL,)
+# The end of the parallel run, submitted from « Paie › Double paie » (parallel run D18).
+BASCULES_PAIE = (TypeOperation.BASCULE_PAIE,)
 # Submitted from their own page, never from « Validations ».
-DEPUIS_LEUR_PAGE = (*RELEVES, *CLOTURES_PAIE, *COMPTES_BANCAIRES, *PRETS, *DECOMPTES)
+DEPUIS_LEUR_PAGE = (
+    *RELEVES,
+    *CLOTURES_PAIE,
+    *BASCULES_PAIE,
+    *COMPTES_BANCAIRES,
+    *PRETS,
+    *DECOMPTES,
+)
 # About a month, an intern or a day labourer, not an agent.
-SANS_AGENT = (*RELEVES, *CLOTURES_PAIE, *STAGES, *JOURNALIERS)
+SANS_AGENT = (*RELEVES, *CLOTURES_PAIE, *BASCULES_PAIE, *STAGES, *JOURNALIERS)
 
 
 class StatutOperation(models.TextChoices):

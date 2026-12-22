@@ -13,7 +13,7 @@ from apps.core.mixins import request_author
 from apps.referentiels.edition import EditionMixin, ModelPermission, as_drf_errors
 from apps.referentiels.views import PeriodeMixin
 
-from . import baremes, periodes
+from . import baremes, double_paie, periodes
 from .models import Bareme, NatureRubrique, PeriodePaie, RubriquePaie
 from .serializers import (
     BaremeSerializer,
@@ -152,6 +152,7 @@ class PeriodePaieViewSet(viewsets.ReadOnlyModelViewSet):
             **super().get_serializer_context(),
             "precedentes": precedentes,
             "transmis": mois_transmis(),
+            "double": double_paie.plage(),
         }
 
     def ecrire(self, faire, *args, code=status.HTTP_200_OK):

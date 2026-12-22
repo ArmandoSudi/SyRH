@@ -216,6 +216,11 @@ PRET_PERMISSIONS = PRET_READ_PERMISSIONS + ("paie.saisir_prets",)
 DECOMPTE_READ_PERMISSIONS = ("paie.view_decomptefinal",)
 DECOMPTE_PERMISSIONS = DECOMPTE_READ_PERMISSIONS + ("paie.saisir_decomptes",)
 
+# The parallel run: kept by Rémunération and its chef, read by them and the Direction RH, who
+# approves the switch in the circuit (parallel run D22).
+DOUBLE_PAIE_READ_PERMISSIONS = ("paie.view_doublepaie",)
+DOUBLE_PAIE_PERMISSIONS = DOUBLE_PAIE_READ_PERMISSIONS + ("paie.gerer_double_paie",)
+
 # Emailing the payslips of an approved month: Rémunération and its chef; the report is read by
 # whoever opens Paie (payslips by email D15).
 ENVOI_BULLETINS_PERMISSIONS = ("paie.envoyer_bulletins",)
@@ -422,6 +427,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + PRET_PERMISSIONS
         + DECOMPTE_PERMISSIONS
         + ENVOI_BULLETINS_PERMISSIONS
+        + DOUBLE_PAIE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -438,6 +444,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + PRET_PERMISSIONS
         + DECOMPTE_PERMISSIONS
         + ENVOI_BULLETINS_PERMISSIONS
+        + DOUBLE_PAIE_PERMISSIONS
         + RETOUR_VIREMENT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
@@ -455,6 +462,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + VIREMENT_READ_PERMISSIONS
         + PRET_READ_PERMISSIONS
         + DECOMPTE_READ_PERMISSIONS
+        + DOUBLE_PAIE_READ_PERMISSIONS
         + SAISIE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
         + CONTACT_STAGIAIRE_READ_PERMISSIONS

@@ -20,6 +20,7 @@ from apps.core.messagerie import raison
 from apps.validations.models import StatutOperation
 
 from .bulletin_pdf import mois_bilingue
+from .double_paie import refus_de_payer
 from .impression import un_par_un
 from .models import (
     BulletinPaie,
@@ -74,6 +75,8 @@ def cloture_envoyable(periode: PeriodePaie) -> CloturePaie:
         or not cloture.fait_foi
     ):
         raise ValidationError({"mois": [PAS_APPROUVE]})
+    if motif := refus_de_payer(periode.mois):  # parallel run D4
+        raise ValidationError({"mois": [motif]})
     return cloture
 
 

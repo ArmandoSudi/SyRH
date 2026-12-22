@@ -64,6 +64,7 @@ MOIS_EN = (
 
 PROVISOIRE = "PROVISOIRE / PROVISIONAL"
 SPECIMEN = "SPÉCIMEN / SPECIMEN"
+DOUBLE = "DOUBLE PAIE — NE PAS REMETTRE / PARALLEL RUN — DO NOT ISSUE"  # parallel run D5
 
 
 def nombre(valeur: Decimal, decimales: int = 2) -> str:

@@ -11,6 +11,7 @@ from .decompte_views import (
     RetirerDecompteView,
     UnDecompteView,
 )
+from .double_views import ComparaisonView, DoubleView, ImportView, ModeleView
 from .envoi_views import EnvoisView
 from .etat_views import EtatFichierView, EtatsView, EtatView
 from .impression_views import BulletinsView, EnTeteViewSet
@@ -60,6 +61,10 @@ urlpatterns = [
         "decomptes/<int:pk>/retirer/", RetirerDecompteView.as_view(), name="paie-decompte-retirer"
     ),
     path("decomptes/<int:pk>/annuler/", AnnulerView.as_view(), name="paie-decompte-annuler"),
+    path("double/", DoubleView.as_view(), name="paie-double"),
+    path("double/<str:mois>/", ComparaisonView.as_view(), name="paie-double-mois"),
+    path("double/<str:mois>/modele/", ModeleView.as_view(), name="paie-double-modele"),
+    path("double/<str:mois>/import/", ImportView.as_view(), name="paie-double-import"),
     path("etats/", EtatsView.as_view(), name="paie-etats"),
     path("etats/<slug:code>/", EtatView.as_view(), name="paie-etat"),
     path("etats/<slug:code>/<slug:format_>/", EtatFichierView.as_view(), name="paie-etat-fichier"),
