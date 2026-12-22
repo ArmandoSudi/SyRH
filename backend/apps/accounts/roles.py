@@ -216,6 +216,10 @@ PRET_PERMISSIONS = PRET_READ_PERMISSIONS + ("paie.saisir_prets",)
 DECOMPTE_READ_PERMISSIONS = ("paie.view_decomptefinal",)
 DECOMPTE_PERMISSIONS = DECOMPTE_READ_PERMISSIONS + ("paie.saisir_decomptes",)
 
+# Emailing the payslips of an approved month: Rémunération and its chef; the report is read by
+# whoever opens Paie (payslips by email D15).
+ENVOI_BULLETINS_PERMISSIONS = ("paie.envoyer_bulletins",)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -417,6 +421,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + VIREMENT_PERMISSIONS
         + PRET_PERMISSIONS
         + DECOMPTE_PERMISSIONS
+        + ENVOI_BULLETINS_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -432,6 +437,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + VIREMENT_PERMISSIONS
         + PRET_PERMISSIONS
         + DECOMPTE_PERMISSIONS
+        + ENVOI_BULLETINS_PERMISSIONS
         + RETOUR_VIREMENT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS

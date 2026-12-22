@@ -3,6 +3,20 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-22
+
+- Payslips by email (roadmap 6.20): once a month's closing is approved, Rémunération sends each agent their own payslip
+  as a PDF, at the address of their contact details, from the month's detail in « Paie › Périodes ». The worker does
+  the sending; a confirmation says how many will leave and how many have no address.
+- The report counts the payslips sent, failed, without address or of a deceased agent, with each agent's outcome and
+  the mail server's answer. « Renvoyer ce qui reste » never sends a payslip twice. No address is ever shown.
+- « Messagerie », for the Administrateur système: the mail server, account, password (stored encrypted) and sender,
+  with a test message. Every email of SyRH uses them, the daily digest included; `EMAIL_URL` remains the fallback.
+  Needs `migrate` and the worker running.
+- Demo: `create_demo_envois` and a local test mail server, `serveur_smtp_essai`; the user guide, deployment notes,
+  roles matrix and open question `Q66` cover the sending.
+<!-- commits: 213a9f0 b374d79 88370f2 77f6a16 7f30604 ee62bc1 -->
+
 ## 2026-12-18
 
 - Bank loan deductions (roadmap 6.19): in « Paie › Prêts et avances », a third kind, « Prêt bancaire », for an agent

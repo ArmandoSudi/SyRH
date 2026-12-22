@@ -3,7 +3,7 @@ specs/2026-12-16-payslip-pdf): never the detail of « Calcul », the calculation
 bulletin_pdf.py draws them."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -81,6 +81,24 @@ def imprimer(periode: PeriodePaie, agent: int | None = None) -> Fichier | None:
     )
     nom = nom_fichier(periode.mois, bulletins[0] if agent is not None else None, officiel)
     return Fichier(nom, contenu)
+
+
+def un_par_un(periode: PeriodePaie, bulletins: Iterable[BulletinPaie]) -> Iterator[Fichier]:
+    """The payslip of each of these, one PDF each, as `imprimer(periode, agent)` gives it; the
+    header read once (payslips by email D7, D12, D17). `bulletins` come with their lines."""
+    cloture = cloture_imprimable(periode)
+    officiel = cloture.operation.statut == StatutOperation.VALIDEE
+    en_tete = en_tete_de(version_du_mois(periode.mois, EnTeteBulletin.objects.all()))
+    aujourd_hui = timezone.localdate()
+    for b in bulletins:
+        contenu = pdf.produire(
+            [contenu_du_bulletin(b, cloture.jours_mois)],
+            periode.mois,
+            en_tete,
+            aujourd_hui,
+            "" if officiel else pdf.PROVISOIRE,
+        )
+        yield Fichier(nom_fichier(periode.mois, b, officiel), contenu)
 
 
 def nom_fichier(mois: date, bulletin: BulletinPaie | None, officiel: bool) -> str:

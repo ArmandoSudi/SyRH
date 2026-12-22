@@ -125,7 +125,16 @@ daily digest, roadmap 4.4). A user gets it when their account is active, has an 
 (set by the Administrateur système in Django admin) and « Recevoir le résumé quotidien par
 courriel » is on in « Mes préférences » (the default).
 
-Three settings in `backend/.env`, then `sudo systemctl restart syrh syrh-worker`:
+The payslips of an approved month go the same way (roadmap 6.20), through the worker, one PDF to
+each agent's address.
+
+**The mail account is set in SyRH**: « Messagerie », for the Administrateur système, holds the
+server, the account, its password (stored encrypted with `SYRH_DOCUMENT_KEYS`) and the sender,
+with a test message. Once saved there, those settings are used and the ones below are not; no
+restart is needed. « Revenir aux réglages du serveur » goes back to them. Losing
+`SYRH_DOCUMENT_KEYS` loses the password: type it again in « Messagerie ».
+
+Until then, three settings in `backend/.env`, then `sudo systemctl restart syrh syrh-worker`:
 
 | Setting | What |
 | --- | --- |
@@ -161,6 +170,7 @@ uv run --no-sync python manage.py envoyer_resume --execution 12
 | 400 Bad Request | The address used is not in `DJANGO_ALLOWED_HOSTS` |
 | nginx errors | `sudo nginx -t` and `sudo tail /var/log/nginx/error.log` |
 | « Dernier calcul » is not today | `systemctl list-timers syrh-alertes.timer`, then `sudo systemctl status syrh-worker` and `sudo journalctl -u syrh-worker -n 50` |
-| No daily email | The user's address, active account and « Mes préférences »; any new alert that morning? `EMAIL_URL` set? The errors on the run in Django admin; `manage.py sendtestemail`; then `manage.py envoyer_resume` |
+| No daily email | The user's address, active account and « Mes préférences »; any new alert that morning? « Messagerie » or `EMAIL_URL` set? « Envoyer l'essai » in « Messagerie »; The errors on the run in Django admin; `manage.py sendtestemail`; then `manage.py envoyer_resume` |
+| Payslips not sent | The worker running (`systemctl status syrh-worker`)? « Bulletins par courriel » in the month's detail gives each agent's outcome and the server's answer; « Envoyer l'essai » in « Messagerie »; then « Renvoyer ce qui reste ». A sending stuck for two hours is closed as interrupted by the next one |
 | Email sent but the link is wrong | `SYRH_URL` in `.env` |
 | « Dernier calcul … échoué » | The error on the « Alertes » page (as administrator) or `sudo journalctl -u syrh-worker`; fix, then `manage.py calculer_alertes` |

@@ -164,7 +164,13 @@ def mailer(url: str) -> dict:
     return entry
 
 
-MAILERS = {"default": mailer(env("EMAIL_URL", default="consolemail://"))}
+# SyRH's own settings when saved in « Messagerie », else EMAIL_URL (payslips by email D1, D5).
+MAILERS = {
+    "default": {
+        "BACKEND": "apps.core.messagerie.Backend",
+        "OPTIONS": {"repli": mailer(env("EMAIL_URL", default="consolemail://"))},
+    }
+}
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="SyRH <syrh@localhost>")
 
 REST_FRAMEWORK = {

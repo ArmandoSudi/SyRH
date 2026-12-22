@@ -216,7 +216,7 @@ in SyRH.
 - [x] **6.19 Bank loan deductions** — « Paie › Prêts et avances », « Prêt bancaire »: for an agent who changes the
   bank that receives their pay, or who dies owing a bank, what remains due on the bank's letter is withheld after the
   ARPTC's own loans, and « États et déclarations » gives each bank what to pay it (Rémunération, 2026-12-14, `Q42`).
-- [ ] **6.20 Payslips by email** — after each payment, every payslip generated and emailed to
+- [x] **6.20 Payslips by email** — after each payment, every payslip generated and emailed to
   the agent's address; the sending email account and its password are set in SyRH, the
   password stored encrypted (Rémunération, 2026-12-14).
 - [ ] **6.18 Parallel run** — two months compared with the official payroll before switching

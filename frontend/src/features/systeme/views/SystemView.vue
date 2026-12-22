@@ -2,15 +2,23 @@
 import { onMounted, ref } from 'vue'
 
 import { fetchHealth, type Health } from '@/features/systeme/api/health'
+import { fetchMessagerie } from '@/features/systeme/api/messagerie'
 
 const health = ref<Health | null>(null)
 const error = ref<string | null>(null)
+/** Where the emails go through (payslips by email D14). */
+const envoi = ref<string | null>(null)
 
 onMounted(async () => {
   try {
     health.value = await fetchHealth()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
+  }
+  try {
+    envoi.value = (await fetchMessagerie()).source_libelle ?? null
+  } catch {
+    envoi.value = null
   }
 })
 </script>
@@ -31,6 +39,12 @@ onMounted(async () => {
       <dd>{{ health.database.vendor }} {{ health.database.version }}</dd>
       <dt>Nom de la base</dt>
       <dd>{{ health.database.name }}</dd>
+      <template v-if="envoi">
+        <dt>Messages</dt>
+        <dd data-test="systeme-messagerie">
+          {{ envoi }} — <RouterLink to="/messagerie">Messagerie</RouterLink>
+        </dd>
+      </template>
     </dl>
     <p v-else class="sy-muted">Vérification en cours…</p>
   </section>

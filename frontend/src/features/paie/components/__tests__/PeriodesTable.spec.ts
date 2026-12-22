@@ -19,6 +19,7 @@ import PeriodesTable from '../PeriodesTable.vue'
 
 vi.mock('@/features/paie/api/periodes')
 vi.mock('@/features/paie/api/controle')
+vi.mock('@/features/paie/api/envois')
 vi.mock('@/features/paie/api/calcul', async (original) => ({
   ...(await original<typeof calculApi>()),
   fetchCalcul: vi.fn<typeof calculApi.fetchCalcul>(),

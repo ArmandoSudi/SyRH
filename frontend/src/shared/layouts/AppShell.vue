@@ -116,6 +116,12 @@ const adminNav: NavItem[] = [
     permission: MODULE_PERMISSIONS.audit,
   },
   {
+    to: '/messagerie',
+    label: 'Messagerie',
+    icon: 'pi pi-envelope',
+    permission: MODULE_PERMISSIONS.systeme,
+  },
+  {
     to: '/systeme',
     label: 'Système',
     icon: 'pi pi-server',

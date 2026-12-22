@@ -5,7 +5,7 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
 create_demo_calcul, create_demo_periodes, create_demo_elements,
-create_demo_virements, create_demo_prets, create_demo_decomptes) and Google Chrome;
+create_demo_virements, create_demo_prets, create_demo_decomptes, create_demo_envois) and Google Chrome;
 pdftoppm (Poppler) for the payslip.
 From the repository root:
 
@@ -476,6 +476,36 @@ with sync_playwright() as p:
         page.wait_for_load_state("networkidle")
         if page.locator("[data-test=etat-ligne]").count():
             shot(page, "170-paie-etats-banque")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The mail account and the payslips by email (payslips by email, roadmap 6.20). Nothing is sent:
+    # the confirmation is closed. 172 needs a payslip left to send, as create_demo_envois leaves.
+    courriel = {"171-messagerie", "172-paie-envois", "173-paie-envoi-confirmer"}
+    if not only or courriel & only:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(f"{BASE}/messagerie")
+        page.locator("[data-test=messagerie-source]").wait_for()
+        tall(page, "171-messagerie")
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        envois = page.locator("[data-test=envois]")
+        if envois.count() == 0:
+            page.locator("[data-test=periodes] tbody tr", has_text="Décembre").locator(
+                "[data-test=periode-voir]"
+            ).click()
+        envois.locator("[data-test=envois-totaux]").wait_for()
+        envois.locator("[data-test=envois-detail]").click()
+        page.wait_for_timeout(400)
+        envois.scroll_into_view_if_needed()
+        shot(page, "172-paie-envois")
+        if page.locator("[data-test=envois-envoyer]").count():
+            page.locator("[data-test=envois-envoyer]").click()
+            page.locator("[data-test=envois-dialog]").wait_for()
+            shot(page, "173-paie-envoi-confirmer")
+            page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")
 
