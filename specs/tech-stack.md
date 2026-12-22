@@ -163,6 +163,11 @@ specs/              this constitution
   cause to `CauseEcart` and to `ecarts.py`**; forgotten, it shows as « Sans cause trouvée » and stops the
   closing. `justifications.py` writes why an anomaly is accepted; `periodes.controler()` refuses the
   closing without it.
+  Parallel run (roadmap 6.18): `double_paie.plage()` gives the months the official payroll pays, from
+  `DoublePaie.premier_mois` to the approved `BasculePaie`. **Anything that pays or tells an agent they are paid asks
+  `double_paie.refus_de_payer()` first**, as the transfers and the emails do; what a closed month of the run would
+  catch up later is named by `rappels.double_paie()`, never paid. `double_fichier.py` writes and reads the Excel
+  template, `double_comparaison.py` compares, `double_bascule.py` holds the switch.
   Bank transfer (roadmap 6.13): an account is written by `apps/agents/comptes.py` only, which submits it;
   `Agent.compte_bancaire_au()` reads the validated ones, and a validated row refuses any change.
   `virements.lire(cloture)` says who is paid, who can be and who is left out, from the saved payslips;

@@ -452,15 +452,16 @@ async function exporter(format: 'pdf' | 'excel') {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--p-primary-color);
+  color: inherit;
   font: inherit;
   text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
-.lien:hover,
 .lien[aria-pressed='true'] {
-  text-decoration: underline;
+  font-weight: 600;
 }
 
 .toolbar,

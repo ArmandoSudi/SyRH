@@ -123,7 +123,20 @@ one place in the code.
 
 ## Findings
 
-To fill in at the end of the phase.
+- **Volume** (500 agents, two closed months, a difference for each agent): the import takes 0.45 s on a closed month and
+  3 s on the month in progress; the comparison of a closed month 0.15 s; the live one 2.3 s, against 2.1 s for « Calcul »;
+  one explanation for 500 agents 2.4 s, each agent's being saved with its audit entry; the PDF 0.75 s, the Excel 0.4 s; the page, which compares every closed month, 0.33 s for two.
+- **Migration** on `main`'s demo data, `create_demo_envois` included: the payslips and their lines are byte-for-byte the
+  same, the transfer order and the sending are untouched, no run exists and a transfer stays open. A second `migrate`
+  and a second run of the demo commands change nothing. `create_demo_double` refuses that database, whose months are paid.
+- **Two closings in the circuit.** The next month's closing could have been submitted during the run and approved after
+  the switch, on figures nobody had compared: the switch is refused while a closing waits, and when a month was
+  closed since its submission.
+- **Walkthrough**: every part of validation 7. It showed links too pale to read on white, a tab opened from
+  « Validations » out of sight in the bar, tall squeezed rows on a phone, and « Calcul » saying of a late change both that
+  it was paid and that it was not: all corrected.
+- **The payslip's mark** runs across the page: a text search in the PDF finds its letters apart, not the words.
+- **Tests**: 2,328 backend tests (49 for this phase), 656 frontend tests.
 
 ## To confirm with the ARPTC
 

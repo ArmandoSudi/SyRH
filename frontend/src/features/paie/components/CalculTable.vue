@@ -306,7 +306,9 @@ const totaux = computed(() => {
           {{
             calcul.rappels === undefined
               ? 'ces corrections ne sont pas payées avec ce mois.'
-              : 'leur différence est réglée en rappels.'
+              : calcul.rappels_double_paie?.length
+                ? 'leur différence est réglée en rappels, sauf pour les mois de la double paie.'
+                : 'leur différence est réglée en rappels.'
           }}
         </template>
         <RouterLink

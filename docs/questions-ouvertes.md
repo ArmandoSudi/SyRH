@@ -1,6 +1,6 @@
 # Questions ouvertes — SIRH ARPTC
 
-État au 17 décembre 2026. Ces questions complètent le
+État au 22 décembre 2026. Ces questions complètent le
 [cahier des charges](cahier-des-charges-sirh-arptc.md) (section 13). Cocher une question et noter la
 réponse sous elle quand elle est tranchée, puis reporter la règle dans le cahier des charges.
 
@@ -267,6 +267,14 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : l'Administrateur système saisit le compte dans « Messagerie » ; le PDF part sans mot
     de passe, à l'adresse des coordonnées de l'agent ; rien ne part pour un agent décédé ; tous les agents qui ont
     une adresse le reçoivent.
+- [ ] **Q67 — Double paie.** Quels sont les deux mois comparés, et qui paie les agents pendant ces mois ? La paie
+  officielle peut-elle donner ses chiffres rubrique par rubrique, dans Excel ? À partir de quel écart faut-il une
+  explication écrite ? Que fait-on pour un agent que la paie officielle a mal payé ? Qui signe la bascule ?
+  - Concerne : roadmap 6.18.
+  - Hypothèse en attendant : la paie officielle paie jusqu'à la bascule ; ses chiffres sont recopiés dans un modèle
+    Excel de SyRH ; tout écart, même d'un centime, s'explique par écrit ; ce qui est dû à l'agent, ou à lui retenir, se
+    saisit dans « Éléments du mois » après la bascule ; la Direction RH approuve la bascule, une fois les deux
+    derniers mois clôturés entièrement expliqués.
 
 ## 4. Social
 

@@ -220,8 +220,8 @@ const dernierClos = computed(
     <div class="entete">
       <p data-test="double-entete">
         <strong>Double paie depuis {{ nomMois(double.premier_mois) }}</strong>
-        <span class="sy-muted">
-          , démarrée le {{ jour(double.demarree_le)
+        <span class="sy-muted"
+          >, démarrée le {{ jour(double.demarree_le)
           }}<template v-if="double.demarree_par"> par {{ double.demarree_par }}</template>
         </span>
       </p>
@@ -320,6 +320,7 @@ const dernierClos = computed(
               label="Comparer"
               icon="pi pi-arrow-right-arrow-left"
               size="small"
+              :severity="moisCompare === data.mois ? undefined : 'secondary'"
               :outlined="moisCompare !== data.mois"
               :aria-label="`Comparer la paie ${deMois(data.mois)}`"
               data-test="double-comparer"
@@ -528,6 +529,13 @@ ul {
 
 .petit {
   font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  /* The table scrolls rather than squeezing its columns into tall rows. */
+  .mois :deep(td) {
+    min-width: 11rem;
+  }
 }
 
 .synthese {

@@ -1,15 +1,19 @@
 """The parallel run and the official figures (parallel run D1 to D9; validation K4, A1 to A6)."""
 
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
+from django.test import TestCase, override_settings
 from openpyxl import Workbook, load_workbook
 
 from apps.agents.models import Coordonnees
 from apps.audit.models import EntreeAudit
 
-from . import documents, double_fichier, double_paie, envois, impression, virements
+from . import documents, double_bascule, double_fichier, double_paie, envois, impression, virements
 from .double_exemple import exemple
 from .models import DoublePaie, ExplicationDouble, PaieOfficielle, PeriodePaie
 from .test_bulletins import BulletinsBase
@@ -323,3 +327,46 @@ class AccesTests(DoubleBase):
     @staticmethod
     def compte_de(api):
         return api.handler._force_user
+
+
+@override_settings(DEBUG=True)
+class DemoTests(TestCase):
+    """Plan 4.1."""
+
+    def lancer(self, commande="create_demo_double", *args, **options) -> str:
+        out = StringIO()
+        call_command(commande, *args, stdout=out, **options)
+        return out.getvalue()
+
+    def test_loaded_once(self):
+        with override_settings(DEBUG=False):
+            for args in (("create_demo_double",), ("ecrire_paie_officielle_demo", "2026-11", "x")):
+                with self.assertRaises(CommandError):
+                    self.lancer(*args)
+        with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
+            self.lancer()
+        self.lancer("create_demo_users", password="demo-test")
+        self.lancer("create_demo_agents")
+        self.assertIn("2 paies officielles", self.lancer())
+        etats = double_bascule.comparer_clos(double_bascule.mois_de_la_double())
+        self.assertEqual([e["a_expliquer"] for e in etats.values()], [0, 1])
+        self.assertTrue(all(len(e["causes"]) == 2 for e in etats.values()))
+        traces = EntreeAudit.objects.count()
+        self.assertIn("déjà chargée", self.lancer())
+        self.assertIn("0 créés", self.lancer("create_demo_periodes"))
+        self.assertEqual(DoublePaie.objects.count(), 1)
+        self.assertGreaterEqual(EntreeAudit.objects.count(), traces)
+
+        periode = PeriodePaie.objects.order_by("mois").last()
+        with TemporaryDirectory() as dossier:
+            for options in ({}, {"erreurs": True}):
+                chemin = Path(dossier) / "officiel.xlsx"
+                self.lancer(
+                    "ecrire_paie_officielle_demo", f"{periode.mois:%Y-%m}", str(chemin), **options
+                )
+                if options:
+                    with self.assertRaises(double_fichier.FichierErrone) as refus:
+                        double_fichier.lire(chemin.read_bytes(), periode.mois)
+                    self.assertEqual(len(refus.exception.erreurs), 2)
+                else:
+                    double_fichier.lire(chemin.read_bytes(), periode.mois)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import Tab from 'primevue/tab'
 import TabList from 'primevue/tablist'
@@ -26,8 +26,8 @@ import VirementsTable from '@/features/paie/components/VirementsTable.vue'
 // typed for them, the loans they withhold, the final settlements and the transfers, then one tab per
 // pay table: the agents' accounts, the items, their scales and the header of the payslip (pay period
 // D10, base salary D11, typed items D26, pay items D10, pay scales D10, payslip D16, control report
-// D16, bank transfer D20, advances and loans D15, final settlement D16, registers and returns D15). « Double paie » compares them with the official
-// payroll until the switch (parallel run).
+// D16, bank transfer D20, advances and loans D15, final settlement D16, registers and returns D15).
+// « Double paie » compares them with the official payroll until the switch (parallel run).
 const auth = useAuthStore()
 const voitCalcul = computed(() => auth.can('paie.view_calcul'))
 const voitVirements = computed(() => auth.can('paie.view_ordrevirement'))
@@ -40,6 +40,13 @@ const voitDouble = computed(() => voitCalcul.value && auth.can('paie.view_double
 // « Validations » leads to the parallel run, whose switch it approves.
 const demande = useRoute().query.onglet
 const onglet = ref(demande === 'double' && voitDouble.value ? 'double' : 'periodes')
+const carte = useTemplateRef<HTMLElement>('carte')
+// The tab asked for may be out of the bar's visible part.
+onMounted(() => {
+  if (onglet.value === 'periodes') return
+  const tab = carte.value?.querySelector(`[data-test="tab-${onglet.value}"]`)
+  tab?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+})
 // « Périodes » leads to the figures of a month (payroll run D22, D23).
 const moisCalcul = ref<string | null>(null)
 const moisControle = ref<string | null>(null)
@@ -56,7 +63,7 @@ function voirControle(mois: string) {
 </script>
 
 <template>
-  <section class="sy-card">
+  <section ref="carte" class="sy-card">
     <div class="sy-card-header">
       <h2 class="sy-card-title">
         <span class="sy-icon"><i class="pi pi-wallet" aria-hidden="true" /></span>

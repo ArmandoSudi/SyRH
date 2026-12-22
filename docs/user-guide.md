@@ -1803,7 +1803,7 @@ The directeur sees the entries to approve in the same tab, with **Approuver**.
 In **Référentiels → Circuits de validation**, the Direction RH chooses, for each type of entry,
 whether the directeur must approve it after the superior. Everyone can read it. A change applies
 to the entries submitted afterwards. At first, the hiring, the promotion, the sanction, the exit
-and the closing of the pay need it.
+the closing of the pay and the switch to SyRH's pay need it.
 
 ![The approval rule of each type of entry](./screenshots/43-circuits-validation.png)
 
@@ -1917,7 +1917,8 @@ mois), the **pay items** (rubriques de paie) the payslip is made of, and their *
 (barèmes): the amounts and rates each item takes, by date. It also prints the
 [payslips](#payslips-bulletins-de-paie) and the [registers and returns](#registers-and-returns-états-et-déclarations) of
 a month, keeps the **header** of the payslips (en-tête du bulletin), and makes the
-[files of the banks](#bank-transfers-virements) from the agents' [accounts](#bank-accounts-comptes-bancaires).
+[files of the banks](#bank-transfers-virements) from the agents' [accounts](#bank-accounts-comptes-bancaires). Its
+first months are compared with the official payroll in the [parallel run](#parallel-run-double-paie).
 
 ### Months of pay (Périodes)
 
@@ -2342,6 +2343,57 @@ no address, the Administration du personnel enters it in their file, then you re
 - If the mail server cannot be reached, SyRH stops and counts the rest as failures; check
   [the mail account](#the-mail-account-messagerie) with the system administrator, then resend.
 - An agent who has left still receives the payslip of their last month, if they have an address.
+
+### Parallel run (Double paie)
+
+Before SyRH pays the agents, it computes the same months as the official payroll, and the two are compared item by
+item. This is the **Double paie**, in the tab of that name. While it lasts, the official payroll pays: SyRH refuses the
+transfers and the emails of these months, their payslips carry **DOUBLE PAIE — NE PAS REMETTRE**, and
+**Périodes** marks them **Double paie**. Rémunération and its Chef de service work on it; the Direction RH reads.
+
+**Start it.** Open the first month in **Périodes**, choose it in **Double paie**, then **Démarrer la double paie**. The
+month must not be closed yet. The run can be cancelled until its first month is closed.
+
+![The months of the parallel run](./screenshots/174-paie-double.png)
+
+**Import the official figures**, each month:
+
+1. **Importer**, then **Télécharger le modèle**: an Excel file with one row per agent and one column per item, and none
+   of SyRH's figures.
+2. Copy into it what the official payroll paid. An empty cell counts as zero. **Net à payer** is required, and must be
+   what the items give, to the cent.
+3. Choose the file, then **Importer**. If SyRH finds errors, it lists them all with their row and saves nothing: correct
+   the file and import it again. A new import replaces the last one.
+
+![A file with errors: nothing is saved](./screenshots/175-paie-double-erreurs.png)
+
+**Compare.** **Comparer** shows the totals, the differences by item, then one row per difference: what the official
+payroll paid, what SyRH computes, and the effect on the net pay. An agent paid on one side only is one difference.
+Before the closing the comparison follows the files day by day; the closing fixes SyRH's side. **PDF** and **Excel**
+download it: they hold salaries.
+
+![The two payrolls of a month compared](./screenshots/176-paie-double-comparaison.png)
+
+**Explain every difference**, even of one cent. Choose **Expliquer** on a row, a cause (a rounding, another rule, an error
+on one side…) and what differs, in writing. When many agents have the same difference, click the item under **Par
+rubrique**, tick the box of the heading, then **Expliquer**: one explanation serves them all. If an amount changes
+afterwards, its explanation no longer counts and must be written again.
+
+![One explanation for several agents](./screenshots/177-paie-double-expliquer.png)
+
+**Switch to SyRH.** Once the last two months closed are imported and fully explained, **Soumettre la bascule** appears;
+until then the page says what is missing. The Chef de service validates it in **Validations**, then the Direction RH
+approves it. Imports and explanations are blocked meanwhile, and open again after a rejection.
+
+![Submitting the switch](./screenshots/178-paie-double-bascule.png)
+
+Once approved, SyRH pays the month after the last one closed, and the official payroll must stop. This cannot be
+undone. The months of the run stay readable, and are never paid by SyRH.
+
+**A late change to a month of the run**, such as a promotion entered after the switch, is not paid as an adjustment: SyRH
+does not know what the official payroll did. **Calcul** and **État de contrôle** name the agent, the month and the
+amount. Check what the agent received, then type what is due or to withhold in
+[**Éléments du mois**](#items-of-the-month-éléments-du-mois).
 
 ### Bank accounts (Comptes bancaires)
 
