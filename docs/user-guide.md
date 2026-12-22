@@ -25,7 +25,7 @@ in **bold**.
 9. [Alerts (Alertes)](#9-alerts-alertes)
 10. [Pay (Paie)](#10-pay-paie)
 11. [The audit log (Journal d'audit)](#11-the-audit-log-journal-daudit)
-12. [System status (Système)](#12-system-status-système)
+12. [System status and mail (Système, Messagerie)](#12-system-status-and-mail-système-messagerie)
 13. [Using SyRH on a smaller screen](#13-using-syrh-on-a-smaller-screen)
 14. [Common questions](#14-common-questions)
 
@@ -2313,6 +2313,36 @@ scales have changed: only **Imprimé le** differs. On the page:
 
 The downloaded files hold salaries: keep them where only the people concerned can open them.
 
+### Payslips by email (Bulletins par courriel)
+
+Once the Direction RH approves a month's closing, SyRH can send each agent their own payslip by email,
+as a PDF, at the address of their contact details (**Coordonnées**). The sending is in **Périodes**, in
+the closed month's detail, under **Bulletins par courriel**. Rémunération and its Chef de service send;
+the Direction RH sees the outcome.
+
+1. Choose the month in **Périodes**, then **Envoyer les bulletins par courriel**.
+2. The confirmation says how many agents will receive theirs, and how many have no address. Nobody sees
+   the addresses, in SyRH or in its emails: only the agent receives their payslip.
+3. **Envoyer**. SyRH's sending service does the work: you can leave the page, or watch it count.
+
+![Sending the payslips of a closed month](./screenshots/173-paie-envoi-confirmer.png)
+
+**What became of each payslip.** The counts give **Envoyés**, **Échecs**, **Sans adresse** and
+**Décédés**. **Voir les agents** lists everyone with their outcome and its time; a failure shows the
+mail server's answer, such as an address it refuses. Search an agent or keep one outcome.
+
+![What became of each payslip](./screenshots/172-paie-envois.png)
+
+**Sending again.** **Renvoyer ce qui reste** sends only the payslips that have not left: the failures,
+and the agents who have an address since. A payslip already sent never leaves twice. When an agent has
+no address, the Administration du personnel enters it in their file, then you resend.
+
+- The payslip of a **deceased agent** does not leave: it goes with the final settlement.
+- The email gives no amount: the figures are only in the attached PDF.
+- If the mail server cannot be reached, SyRH stops and counts the rest as failures; check
+  [the mail account](#the-mail-account-messagerie) with the system administrator, then resend.
+- An agent who has left still receives the payslip of their last month, if they have an address.
+
 ### Bank accounts (Comptes bancaires)
 
 The **Comptes bancaires** tab shows where each agent is paid: the account in force, and the new one when there
@@ -2729,16 +2759,41 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 12. System status (Système)
+## 12. System status and mail (Système, Messagerie)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
-**API injoignable** (API unreachable).
+**API injoignable** (API unreachable). **Messages** says which mail settings SyRH sends with.
 
 ![The Système page](./screenshots/20-systeme.png)
 
 The **Design** entry, also for the system administrator, shows the colours and components SyRH is
 built with. End users do not need it.
+
+### The mail account (Messagerie)
+
+For the **Administrateur système** only. **Messagerie** holds the account SyRH sends its emails with:
+the payslips and [the daily email](#the-daily-email) of the alerts. Ask your mail administrator for
+these settings:
+
+- **Serveur** and **Port**: the mail server, such as `smtp.arptc.cd`, and its port;
+- **Sécurité**: **STARTTLS** on port 587, **SSL** on port 465. **Aucune** sends the password in clear:
+  keep it for a server inside the ARPTC's network;
+- **Compte** and **Mot de passe**: the account SyRH signs in with. The password is stored encrypted and
+  is never shown again, even to you. Leave it empty to keep the one saved; **L'effacer** removes it;
+- **Adresse de l'expéditeur** and **Nom de l'expéditeur**: what the agents see as the sender, such as
+  `paie@arptc.cd` and « ARPTC — Rémunération ».
+
+**Envoyer l'essai** sends a test message to the address you choose, with the settings on the screen,
+saved or not. If it fails, SyRH gives the reason: a refused password, an unreachable server, a secure
+connection that fails. Then **Enregistrer**: the next email uses the new settings.
+
+![The mail account](./screenshots/171-messagerie.png)
+
+**En service** says where the settings come from. Until they are saved here, SyRH uses those its
+server was installed with, if any; otherwise the emails are only written to the server's log.
+**Revenir aux réglages du serveur** forgets the settings saved here. Every change is in the
+[audit log](#11-the-audit-log-journal-daudit), without the password.
 
 ## 13. Using SyRH on a smaller screen
 

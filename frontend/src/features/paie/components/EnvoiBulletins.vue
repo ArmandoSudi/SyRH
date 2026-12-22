@@ -33,7 +33,7 @@ const dialogue = ref(false)
 const refus = ref<string | null>(null)
 const envoi = ref(false)
 const detail = ref(false)
-const filtre = ref<IssueEnvoi | 'a_envoyer' | null>(null)
+const filtre = ref<IssueEnvoi | 'a_envoyer' | 'tous'>('tous')
 const recherche = ref('')
 let minuteur: ReturnType<typeof setTimeout> | null = null
 
@@ -79,12 +79,18 @@ const lignes = computed(() => {
   const texte = recherche.value.trim().toLowerCase()
   return p.agents.filter(
     (l) =>
-      (filtre.value === null || (l.issue ?? 'a_envoyer') === filtre.value) &&
+      (filtre.value === 'tous' || (l.issue ?? 'a_envoyer') === filtre.value) &&
       (!texte || `${l.nom} ${l.matricule} ${l.unite}`.toLowerCase().includes(texte)),
   )
 })
+const dernier = computed(() => {
+  const lot = possibles.value?.lot
+  if (!lot) return ''
+  const par = lot.lance_par ? `, par ${lot.lance_par}` : ''
+  return `Dernier envoi le ${quand(lot.fin ?? lot.lance_le)}${par}.`
+})
 const filtres = computed(() => [
-  { valeur: null, libelle: 'Tous' },
+  { valeur: 'tous', libelle: 'Toutes les issues' },
   ...totaux.value.map((t) => ({ valeur: t.cle, libelle: t.libelle })),
 ])
 
@@ -110,7 +116,7 @@ watch(
   () => {
     envois.value = null
     detail.value = false
-    filtre.value = null
+    filtre.value = 'tous'
     recherche.value = ''
     charger()
   },
@@ -170,9 +176,7 @@ function quand(iso: string | null): string {
         {{ quand(possibles.lot?.lance_le ?? null) }}. La page suit l’envoi.
       </p>
       <p v-else-if="possibles.lot" class="sy-muted" data-test="envois-dernier">
-        Dernier envoi le {{ quand(possibles.lot.fin ?? possibles.lot.lance_le) }}
-        <template v-if="possibles.lot.lance_par">, par {{ possibles.lot.lance_par }}</template
-        >.
+        {{ dernier }}
         <span v-if="possibles.lot.erreur" class="erreur">{{ possibles.lot.erreur }}</span>
       </p>
       <p v-else class="sy-muted" data-test="envois-jamais">
@@ -202,7 +206,7 @@ function quand(iso: string | null): string {
         <div class="filtres">
           <InputText
             v-model="recherche"
-            placeholder="Agent, matricule ou service"
+            placeholder="Chercher un agent"
             aria-label="Chercher un agent"
             data-test="envois-recherche"
           />
@@ -238,12 +242,13 @@ function quand(iso: string | null): string {
                 :severity="SEVERITES[(data.issue ?? 'a_envoyer') as IssueEnvoi | 'a_envoyer']"
                 data-test="envois-issue"
               />
+              <div class="sy-num sy-muted le-etroit">{{ quand(data.le) }}</div>
               <div v-if="data.erreur" class="erreur detail-erreur" data-test="envois-raison">
                 {{ data.erreur }}
               </div>
             </template>
           </Column>
-          <Column header="Le">
+          <Column header="Le" header-class="col-le" body-class="col-le">
             <template #body="{ data }">
               <span class="sy-num">{{ quand(data.le) }}</span>
             </template>
@@ -342,6 +347,21 @@ p {
 .detail-erreur {
   margin-top: var(--sy-space-1);
   font-size: 0.8rem;
+}
+
+.le-etroit {
+  display: none;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .le-etroit {
+    display: block;
+  }
+
+  :deep(.col-le) {
+    display: none;
+  }
 }
 
 .form {

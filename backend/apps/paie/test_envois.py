@@ -3,10 +3,12 @@ A5 to A9)."""
 
 import io
 from datetime import date
+from io import StringIO
 
 from django.core import mail
+from django.core.management import CommandError, call_command
 from django.db import connection
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from pypdf import PdfReader
 
@@ -287,3 +289,31 @@ class RapportTests(EnvoisBase):
         un = mesurer()
         self.assertEqual((deux[2], un[2]), (2, 1))
         self.assertEqual(deux[:2], un[:2])
+
+
+@override_settings(MAILERS=SYRH, DEBUG=True)
+class DemoTests(TestCase):
+    """Plan 4.1."""
+
+    def lancer(self, commande="create_demo_envois", **options) -> str:
+        out = StringIO()
+        call_command(commande, stdout=out, **options)
+        return out.getvalue()
+
+    def test_loaded_once(self):
+        with override_settings(DEBUG=False), self.assertRaises(CommandError):
+            self.lancer()
+        with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
+            self.lancer()
+        self.lancer("create_demo_users", password="demo-test")
+        self.lancer("create_demo_agents")
+        self.lancer("create_demo_periodes")
+        sortie = self.lancer()
+        self.assertIn("1 paramètres de messagerie", sortie)
+        self.assertRegex(sortie, r"[1-9]\d* bulletins envoyés, 1 échec, \d+ sans adresse")
+        p = ParametresMessagerie.objects.get()
+        self.assertEqual((p.hote, p.port), ("127.0.0.1", 2525))
+        self.assertEqual(EnvoiBulletin.objects.filter(issue=IssueEnvoi.ECHEC).count(), 1)
+        traces = EntreeAudit.objects.count()
+        self.assertIn("0 paramètres de messagerie, aucun envoi", self.lancer())
+        self.assertEqual(EntreeAudit.objects.count(), traces)

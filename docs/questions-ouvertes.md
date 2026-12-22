@@ -260,6 +260,13 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : REM-19, REM-21, roadmap 6.17.
   - Hypothèse en attendant : SyRH donne les chiffres du mois, en USD, à recopier sur le formulaire ; INPP et ONEM sur
     le salaire de base, « à renseigner » tant que leur taux n'est pas saisi.
+- [ ] **Q66 — Bulletins par courriel.** Quel serveur de messagerie et quel compte enverront les bulletins, et depuis
+  quelle adresse ? Le PDF doit-il être protégé par un mot de passe ? Le bulletin d'un agent décédé est-il envoyé à
+  quelqu'un ? Un agent peut-il refuser de le recevoir par courriel ?
+  - Concerne : principe 9 de la mission, roadmap 6.20.
+  - Hypothèse en attendant : l'Administrateur système saisit le compte dans « Messagerie » ; le PDF part sans mot
+    de passe, à l'adresse des coordonnées de l'agent ; rien ne part pour un agent décédé ; tous les agents qui ont
+    une adresse le reçoivent.
 
 ## 4. Social
 

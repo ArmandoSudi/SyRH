@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 14/12/2026 (après la phase 5.9, journaliers). Source : `backend/apps/accounts/roles.py`,
+État au 22/12/2026 (après la phase 6.20, bulletins par courriel). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -25,7 +25,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Social | — | — | — | — | ✅ | — | ✅ | — | — |
 | Formation | — | — | — | — | — | ✅ | ✅ | ✅ | — |
 | Référentiels | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Système | — | — | — | — | — | — | — | — | ✅ |
+| Système (état, Messagerie) | — | — | — | — | — | — | — | — | ✅ |
 | Journal d'audit | — | — | — | — | — | — | ✅ | ✅ | ✅ |
 
 ## 2. Fonctionnalités
@@ -80,6 +80,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Décomptes finals (préparation, annulation) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
 | États et déclarations de la paie (registres, CNSS, DGI, INPP, ONEM, retenues pour chaque banque ; PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
+| Bulletins par courriel d'un mois approuvé (envoi, renvoi ; le compte rendu, jamais les adresses) | — | — | — | ✏️ | — | — | 👁 | — | — |
 | Rappels de paie (calculés, jamais saisis) | — | — | — | 👁 | — | — | 👁 | — | — |
 | État de contrôle de la paie (écarts, PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Justification des écarts sans cause enregistrée | — | — | — | ✏️ | — | — | 👁 | — | — |
@@ -98,6 +99,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Référentiels : organisation, grades, fonctions, contrats, documents, motifs, absences, jours fériés, majorations, stages, paramètres, types d'alerte | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | ✏️ |
 | Référentiel des banques | 👁 | 👁 | 👁 | ✏️ | 👁 | 👁 | 👁 | 👁 | ✏️ |
 | Comptes utilisateurs et profils | — | — | — | — | — | — | — | — | ✏️ |
+| Messagerie : compte d'envoi des courriels (mot de passe chiffré, jamais affiché), message d'essai | — | — | — | — | — | — | — | — | ✏️ |
 | Journal d'audit | — | — | — | — | — | — | 👁 ² | 👁 ² | 👁 ² |
 
 ## Remarques

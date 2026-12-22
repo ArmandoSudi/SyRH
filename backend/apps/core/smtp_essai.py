@@ -147,3 +147,9 @@ class ServeurEssai:
 
     def __exit__(self, *exc):
         self.arreter()
+
+
+# The demo's mail settings point to this server, started by `serveur_smtp_essai`.
+DEMO_PORT = 2525
+DEMO_UTILISATEUR = "syrh-demo"
+DEMO_MOT_DE_PASSE = "demo-messagerie"
