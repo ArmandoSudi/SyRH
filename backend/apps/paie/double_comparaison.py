@@ -265,16 +265,43 @@ def expliquee(ecart: dict) -> bool:
     return bool(ecart["explication"] and ecart["explication"]["valable"])
 
 
+def poste_du_total(ecart: dict) -> str:
+    """An agent absent from one side counts apart from one absent from the other."""
+    if ecart["poste"] != PRESENCE:
+        return ecart["poste"]
+    return f"{PRESENCE}:{'officiel' if ecart['officiel'] is None else 'syrh'}"
+
+
+def filtrer(rapport: dict, unites=None, poste: str = "", etat: str = "") -> dict:
+    """The rows of the filters, each with the differences they keep; the totals stay (D13)."""
+    lignes = []
+    for ligne in rapport["agents"]:
+        if unites is not None and ligne["unite"] not in unites:
+            continue
+        ecarts = [
+            e
+            for e in ligne["ecarts"]
+            if (not poste or poste_du_total(e) == poste)
+            and (not etat or expliquee(e) == (etat == "expliques"))
+        ]
+        if ecarts:
+            lignes.append({**ligne, "ecarts": ecarts})
+    return {**rapport, "agents": lignes}
+
+
 def _resumer(lignes: list[dict], payes: dict[int, _Paye], connus: dict[int, dict]) -> dict:
     """D13. An agent « À compléter » is on no side: not compared yet."""
     net_syrh = sum((p.net for p in payes.values()), ZERO)
     net_officiel = sum((Decimal(o["net"]) for o in connus.values()), ZERO)
     tous = [e for li in lignes for e in li["ecarts"]]
+    causes = {c: {"cause": c, "libelle": c.label, "ecarts": 0, "effet": ZERO} for c in CauseDouble}
     postes: dict[str, dict] = {}
     for e in sorted(tous, key=lambda e: e["_rang"]):
-        nom = e["poste"]
-        if nom == PRESENCE:
-            nom = f"{PRESENCE}:{'officiel' if e['officiel'] is None else 'syrh'}"
+        if expliquee(e):
+            cause = causes[CauseDouble(e["explication"]["cause"])]
+            cause["ecarts"] += 1
+            cause["effet"] += Decimal(e["effet"])
+        nom = poste_du_total(e)
         p = postes.setdefault(
             nom,
             {"poste": nom, "libelle": e["libelle"], "nature": e["nature"], "agents": 0,
@@ -294,6 +321,7 @@ def _resumer(lignes: list[dict], payes: dict[int, _Paye], connus: dict[int, dict
         "differents": len(lignes),
         "ecarts": len(tous),
         "a_expliquer": sum(not expliquee(e) for e in tous),
+        "causes": [{**c, "effet": _texte(c["effet"])} for c in causes.values() if c["ecarts"]],
         "postes": [
             {**p, "ecart": _texte(p["ecart"]), "effet": _texte(p["effet"])} for p in postes.values()
         ],

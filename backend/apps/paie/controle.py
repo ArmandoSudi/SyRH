@@ -154,7 +154,8 @@ def du_mois_calcule(
 ) -> dict:
     """The report of a month in progress."""
     fiches = fiches_calculees(construits or bulletins.construire(paie))
-    return comparer(avant, Mois(paie.mois), fiches, _incomplets(paie), agents)
+    rapport = comparer(avant, Mois(paie.mois), fiches, _incomplets(paie), agents)
+    return {**rapport, "rappels_double_paie": paie.rappels_double_paie}  # parallel run D20
 
 
 def avant_cloture(periode: PeriodePaie, paie: PaieDuMois, construits) -> dict | None:
@@ -172,7 +173,8 @@ def de_la_cloture(
 ) -> dict:
     """The report of two months with saved figures."""
     mois = Mois(apres.periode.mois, apres.date_creation)
-    return comparer(avant, mois, fiches_enregistrees(apres, agents), [], agents)
+    rapport = comparer(avant, mois, fiches_enregistrees(apres, agents), [], agents)
+    return {**rapport, "rappels_double_paie": apres.calcul.get("rappels_double_paie", [])}
 
 
 def _incomplets(paie: PaieDuMois) -> list[dict]:

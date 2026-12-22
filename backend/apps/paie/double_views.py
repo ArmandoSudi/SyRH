@@ -4,25 +4,40 @@ GET    /api/paie/double/                     the run, its months, what the switc
 POST   /api/paie/double/                     start it from ?mois; DELETE cancels it
 GET    /api/paie/double/<mois>/              the comparison of a month
 GET    /api/paie/double/<mois>/modele/       the Excel template of its official figures
+GET    /api/paie/double/<mois>/fichier/pdf/  and excel/: ?unite=, ?poste=, ?etat=a_expliquer
 POST   /api/paie/double/<mois>/import/       the filled template: the comparison, or the errors
+POST   /api/paie/double/<mois>/explications/ why an item differs, for one or several agents
+DELETE /api/paie/double/explications/<id>/   withdraw one
+POST   /api/paie/double/bascule/             submit the switch to the circuit
 
 Read by Rémunération, its chef and the Direction RH; written by the first two."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
 from rest_framework import serializers, status
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
+from apps.agents.recherche import sous_unites
 from apps.core.mixins import request_author
 from apps.referentiels.edition import as_drf_errors
+from apps.referentiels.models import UniteOrganisationnelle
 from apps.validations.serializers import nom_utilisateur
 
-from . import double_comparaison, double_fichier, double_paie
+from . import double_bascule, double_comparaison, double_fichier, double_fichiers, double_paie
 from .calcul_views import CalculPermission, CalculView
-from .controle_views import XLSX
-from .models import DoublePaie, PaieOfficielle, PeriodePaie
+from .controle_views import XLSX, avec_unites
+from .impression_views import reponse_pdf
+from .models import (
+    CauseDouble,
+    DoublePaie,
+    EtatPeriode,
+    ExplicationDouble,
+    PaieOfficielle,
+    PeriodePaie,
+)
 from .views import MoisSerializer
 
 FICHIER_MANQUANT = "Choisissez le fichier à importer."
@@ -68,6 +83,10 @@ class DoubleBase(CalculView):
         self.faire(double_paie.verifier_mois, periode)
         return periode
 
+    def comparaison(self, periode: PeriodePaie) -> dict:
+        rapport = self.faire(double_comparaison.comparer, periode)
+        return {**rapport, "agents": avec_unites(rapport["agents"])}
+
 
 class DoubleView(DoubleBase):
     def reponse(self) -> dict:
@@ -75,30 +94,47 @@ class DoubleView(DoubleBase):
         if double is None:
             possibles = [f"{m:%Y-%m}" for m in double_paie.mois_possibles()]
             return {"double": None, "mois_possibles": possibles}
-        plage = double_paie.plage()
         officielles = {
             o.periode_id: o
             for o in PaieOfficielle.objects.defer("donnees").select_related("modifie_par__agent")
         }
-        periodes = [
-            p
-            for p in PeriodePaie.objects.prefetch_related("clotures__operation").order_by("mois")
-            if p.mois in plage
-        ]
+        periodes = double_bascule.mois_de_la_double()
+        etats = double_bascule.comparer_clos(periodes)
+        verrou = double_paie.verrou(double)
         return {
             "double": {
                 "premier_mois": f"{double.premier_mois:%Y-%m}",
                 "demarree_le": double.date_creation,
                 "demarree_par": nom_utilisateur(double.cree_par),
-                "verrou": double_paie.verrou(double),
-                "annulable": not any(p.etat == "cloturee" for p in periodes),
+                "verrou": verrou,
+                "annulable": not any(p.etat == EtatPeriode.CLOTUREE for p in periodes),
             },
             "mois_possibles": [],
-            "mois": [self.mois(p, officielles.get(p.pk)) for p in periodes],
+            "mois": [self.mois(p, officielles.get(p.pk), etats.get(p.pk)) for p in periodes],
+            "manques": [] if verrou else double_bascule.manques(periodes, etats),
+            "bascule": self.bascule(double),
         }
 
     @staticmethod
-    def mois(periode: PeriodePaie, officielle: PaieOfficielle | None) -> dict:
+    def bascule(double: DoublePaie) -> dict | None:
+        actuelle = double_paie.bascule(double)
+        if actuelle is None:
+            return None
+        operation = actuelle.operation
+        rejet = operation.decisions.filter(resultat="rejetee").order_by("pk").last()
+        return {
+            "operation": operation.pk,
+            "mois": f"{actuelle.mois:%Y-%m}",
+            "statut": operation.statut,
+            "statut_libelle": operation.get_statut_display(),
+            "soumise_par": nom_utilisateur(operation.auteur),
+            "soumise_le": operation.date_soumission,
+            "motif_rejet": rejet.motif if rejet and operation.statut == "rejetee" else "",
+            "resume": actuelle.resume,
+        }
+
+    @staticmethod
+    def mois(periode: PeriodePaie, officielle: PaieOfficielle | None, compare: dict | None) -> dict:
         return {
             "mois": f"{periode.mois:%Y-%m}",
             "etat": periode.etat,
@@ -109,6 +145,7 @@ class DoubleView(DoubleBase):
                 "agents": officielle.agents,
                 "net": f"{officielle.net:.2f}",
             },
+            "comparaison": compare,  # of a closed month only: the others change with the files
         }
 
     def get(self, request):
@@ -127,7 +164,7 @@ class DoubleView(DoubleBase):
 
 class ComparaisonView(DoubleBase):
     def get(self, request, mois):
-        return Response(self.faire(double_comparaison.comparer, self.lire_periode(mois)))
+        return Response(self.comparaison(self.lire_periode(mois)))
 
 
 class ModeleView(DoubleBase):
@@ -156,4 +193,84 @@ class ImportView(DoubleBase):
                 "erreurs": error.erreurs[: double_fichier.ERREURS_MAX],
             }
             return Response(corps, status=status.HTTP_400_BAD_REQUEST)
-        return Response(self.faire(double_comparaison.comparer, periode))
+        return Response(self.comparaison(self.lire_periode(mois)))
+
+
+class FiltresSerializer(serializers.Serializer):
+    unite = serializers.PrimaryKeyRelatedField(
+        queryset=UniteOrganisationnelle.objects.all(), required=False
+    )
+    poste = serializers.CharField(required=False)
+    etat = serializers.ChoiceField(choices=["a_expliquer", "expliques"], required=False)
+
+
+class DoubleFichierView(DoubleBase):
+    """The comparison and its explanations, with the rows of the filters (D13)."""
+
+    def get(self, request, mois, format_):
+        if format_ not in ("pdf", "excel"):
+            raise Http404
+        filtres = FiltresSerializer(data=request.query_params)
+        filtres.is_valid(raise_exception=True)
+        filtres = filtres.validated_data
+        periode = self.lire_periode(mois)
+        rapport = self.faire(double_comparaison.comparer, periode)
+        if rapport["officiel"] is None:
+            raise Http404
+        unite, poste, etat = (filtres.get(c) for c in ("unite", "poste", "etat"))
+        libelles = {p["poste"]: p["libelle"] for p in rapport["postes"]}
+        textes = [
+            *([f"unité : {unite.nom}"] if unite else []),
+            *([f"rubrique : {libelles.get(poste, poste)}"] if poste else []),
+            *([double_fichiers.ETATS[etat]] if etat else []),
+        ]
+        unites = sous_unites(unite.pk) if unite else None
+        fichier = double_fichiers.Fichier(
+            double_comparaison.filtrer(rapport, unites, poste or "", etat or ""),
+            provisoire=periode.etat != EtatPeriode.CLOTUREE,
+            filtres=textes,
+        )
+        nom = f"double-paie-{periode.mois:%Y-%m}"
+        if format_ == "pdf":
+            return reponse_pdf(f"{nom}.pdf", fichier.pdf())
+        return classeur(f"{nom}.xlsx", fichier.classeur())
+
+
+class ExplicationSerializer(serializers.Serializer):
+    poste = serializers.CharField(max_length=60)
+    agents = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=5000
+    )
+    cause = serializers.ChoiceField(choices=CauseDouble.choices)
+    motif = serializers.CharField(allow_blank=True, trim_whitespace=False)
+
+
+class ExplicationsView(DoubleBase):
+    http_method_names = ["post", "options"]
+
+    def post(self, request, mois):
+        data = ExplicationSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        v = data.validated_data
+        nombre = self.faire(
+            double_comparaison.expliquer, self.lire_periode(mois), v["poste"], v["agents"],
+            v["cause"], v["motif"], request_author(request),
+        )  # fmt: skip
+        return Response({"nombre": nombre})
+
+
+class ExplicationView(DoubleBase):
+    http_method_names = ["delete", "options"]
+
+    def delete(self, request, pk):
+        explication = get_object_or_404(ExplicationDouble, pk=pk)
+        self.faire(double_comparaison.retirer, explication, request_author(request))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class BasculeView(DoubleBase):
+    http_method_names = ["post", "options"]
+
+    def post(self, request):
+        bascule = self.faire(double_bascule.soumettre, request_author(request))
+        return Response({"operation": bascule.operation_id}, status=status.HTTP_201_CREATED)
