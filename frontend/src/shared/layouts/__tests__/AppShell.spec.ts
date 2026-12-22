@@ -101,7 +101,7 @@ describe('AppShell', () => {
   it('shows the technical pages to the system administrator', async () => {
     const { wrapper } = await mountAs([MODULE_PERMISSIONS.referentiels, MODULE_PERMISSIONS.systeme])
 
-    expect(menu(wrapper)).toEqual(['/', '/referentiels', '/systeme', '/design'])
+    expect(menu(wrapper)).toEqual(['/', '/referentiels', '/messagerie', '/systeme', '/design'])
   })
 
   it('shows the audit log to its readers only', async () => {
