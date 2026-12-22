@@ -98,7 +98,18 @@ one place in the code.
 
 ## Findings
 
-To fill in at the end of the phase.
+- **Volume** (500 agents with an address, an approved month, a local test SMTP server): the request answers in 0.12 s,
+  the 500 emails leave in 38 s through one connection, each with its own PDF, and the report reads in 0.04 s, about
+  100 KB, with no address in it. Each email weighs about 330 KB, mostly the logo of the header: 167 MB for 500. A
+  mail server with a size or hourly limit may need the logo lighter.
+- **Migration** on `main`'s demo data: the payslips and their lines are byte-for-byte the same; a second `migrate`
+  changes nothing; nothing is sent until « Messagerie » is set. Run twice, `create_demo_envois` changes nothing;
+  `create_demo_calcul` records one alert run each time, as before this phase.
+- **Walkthrough**: the test message with a wrong then a right password, the sending, the report, an address added then
+  « Renvoyer » sending only that one, the email's subject, text without amount and PDF, the Direction RH reading
+  without the button, the Auditeur refused; at 1280 and 390 px in both themes. On a phone, the time goes under the
+  outcome so the table fits.
+- **Tests**: 2,279 backend tests (16 for the sending, 17 for « Messagerie »), 635 frontend tests.
 
 ## To confirm with the ARPTC
 

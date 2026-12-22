@@ -2,8 +2,10 @@
 A5 to A9)."""
 
 import io
+import socket
 from datetime import date
 from io import StringIO
+from unittest import mock
 
 from django.core import mail
 from django.core.management import CommandError, call_command
@@ -301,6 +303,13 @@ class DemoTests(TestCase):
         return out.getvalue()
 
     def test_loaded_once(self):
+        # A free port: the demo's own may be taken by serveur_smtp_essai.
+        with socket.socket() as libre:
+            libre.bind(("127.0.0.1", 0))
+            port = libre.getsockname()[1]
+        patch = mock.patch("apps.paie.management.commands.create_demo_envois.DEMO_PORT", port)
+        patch.start()
+        self.addCleanup(patch.stop)
         with override_settings(DEBUG=False), self.assertRaises(CommandError):
             self.lancer()
         with self.assertRaisesMessage(CommandError, "Lancez d'abord"):
@@ -312,7 +321,7 @@ class DemoTests(TestCase):
         self.assertIn("1 paramètres de messagerie", sortie)
         self.assertRegex(sortie, r"[1-9]\d* bulletins envoyés, 1 échec, \d+ sans adresse")
         p = ParametresMessagerie.objects.get()
-        self.assertEqual((p.hote, p.port), ("127.0.0.1", 2525))
+        self.assertEqual((p.hote, p.port), ("127.0.0.1", port))
         self.assertEqual(EnvoiBulletin.objects.filter(issue=IssueEnvoi.ECHEC).count(), 1)
         traces = EntreeAudit.objects.count()
         self.assertIn("0 paramètres de messagerie, aucun envoi", self.lancer())
