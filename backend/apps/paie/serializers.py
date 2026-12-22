@@ -88,13 +88,15 @@ class PeriodePaieSerializer(BaseModelSerializer):
     releve_manquant = serializers.SerializerMethodField()
     prime_scolarite = serializers.SerializerMethodField()
     chiffres = serializers.SerializerMethodField()
+    en_double = serializers.SerializerMethodField()
+    officiel_manquant = serializers.SerializerMethodField()
 
     class Meta:
         model = PeriodePaie
         fields = [
             "id", "mois", "etat", "etat_libelle", "demarree_le", "demarree_par", "cloture",
             "cloturee_le", "blocage_demarrage", "blocage_cloture", "releve_manquant",
-            "prime_scolarite", "chiffres", *BASE_FIELDS,
+            "prime_scolarite", "chiffres", "en_double", "officiel_manquant", *BASE_FIELDS,
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -140,6 +142,14 @@ class PeriodePaieSerializer(BaseModelSerializer):
     def get_prime_scolarite(self, periode) -> bool:
         """Whether the year's school bonus is paid with the month (family D13)."""
         return hasattr(periode, "scolarite")
+
+    def get_en_double(self, periode) -> bool:
+        """Whether the official payroll pays the month (parallel run D4)."""
+        plage = self.context["double"]
+        return plage is not None and periode.mois in plage
+
+    def get_officiel_manquant(self, periode) -> bool:
+        return self.get_en_double(periode) and periode.pk not in self.context["officielles"]
 
     def get_chiffres(self, periode) -> dict | None:
         cloture = periode.cloture

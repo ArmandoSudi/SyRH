@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 22/12/2026 (après la phase 6.20, bulletins par courriel). Source : `backend/apps/accounts/roles.py`,
+État au 22/12/2026 (après la phase 6.18, double paie). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -81,6 +81,8 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | États et déclarations de la paie (registres, CNSS, DGI, INPP, ONEM, retenues pour chaque banque ; PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Bulletins de paie en PDF (un agent ou tout le personnel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Bulletins par courriel d'un mois approuvé (envoi, renvoi ; le compte rendu, jamais les adresses) | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Double paie : comparaison avec la paie officielle (PDF, Excel) ; démarrage, import, explications | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Bascule vers la paie de SyRH (soumise par la Rémunération, approuvée par la DRH) | — | — | — | ✏️ soumet | — | — | 👁 approuve | — | — |
 | Rappels de paie (calculés, jamais saisis) | — | — | — | 👁 | — | — | 👁 | — | — |
 | État de contrôle de la paie (écarts, PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
 | Justification des écarts sans cause enregistrée | — | — | — | ✏️ | — | — | 👁 | — | — |

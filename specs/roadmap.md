@@ -219,8 +219,9 @@ in SyRH.
 - [x] **6.20 Payslips by email** — after each payment, every payslip generated and emailed to
   the agent's address; the sending email account and its password are set in SyRH, the
   password stored encrypted (Rémunération, 2026-12-14).
-- [ ] **6.18 Parallel run** — two months compared with the official payroll before switching
-  over.
+- [x] **6.18 Parallel run** — « Paie › Double paie »: the months the official payroll still pays, imported from Excel,
+  compared item by item with SyRH's, each difference explained, then the switch approved by the Direction RH. Until it,
+  no transfer and no payslip by email (`Q67`).
 - [ ] **6.22 Bonus of a distinction** — recorded in Congolese francs, paid in USD with the salary
   (`CAR-11`), once the ARPTC answers `Q55`. Until then, typed in USD in « Éléments du mois » (6.21).
 

@@ -78,6 +78,9 @@ class OperationSerializer(serializers.ModelSerializer):
         cloture = getattr(operation, "cloture_paie", None)
         if cloture is not None:
             return cloture.periode.mois.strftime("%Y-%m")
+        bascule = getattr(operation, "bascule_paie", None)
+        if bascule is not None:  # the first month SyRH pays (parallel run D19)
+            return bascule.mois.strftime("%Y-%m")
         releve = getattr(operation, "releve_absences", None) or getattr(
             operation, "releve_journaliers", None
         )

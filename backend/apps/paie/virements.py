@@ -19,6 +19,7 @@ from apps.agents.releves import du_mois
 from apps.referentiels.models import fr
 from apps.validations.models import EN_COURS
 
+from .double_paie import refus_de_payer
 from .models import (
     BulletinPaie,
     CloturePaie,
@@ -88,7 +89,7 @@ def empechement(periode: PeriodePaie) -> str:
         return PAS_CLOTURE.format(mois=mois)
     if periode.cloture.calcul is None:
         return SANS_CHIFFRES.format(mois=mois)
-    return ""
+    return refus_de_payer(periode.mois)  # parallel run D4
 
 
 def _destination(bulletin: BulletinPaie, agent: Agent, retournes: set[int], jour) -> Paiement:

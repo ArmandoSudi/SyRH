@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 
 from . import etats
 from .declarations import dresseur
+from .double_paie import AVIS_DECLARATIONS, en_double
 from .etats import Dresseur, Etat, Paye
 from .models import Organisme, PeriodePaie
 
@@ -57,5 +58,7 @@ def dresser(code: str, periode: PeriodePaie, banque: int | None = None) -> tuple
             fichier = f"{fichier}-{choisie.code.lower()}"
     else:
         tableaux, avis = modele.dresser(paye)
+    if en_double(paye.mois):
+        avis = [AVIS_DECLARATIONS, *avis]  # parallel run D5
     etat = Etat(modele.libelle, fichier, paye.mois, paye.officiel, tableaux, avis)
     return etat, banques

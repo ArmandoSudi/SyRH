@@ -952,10 +952,30 @@ describe('CalculTable', () => {
     expect(texteDe(wrapper, 'calcul-error')).toContain('Ce mois est clôturé.')
   })
 
+  it('names what the official payroll may owe, which SyRH does not pay', async () => {
+    const du = { agent: 9, matricule: 'ARPTC/0013/2022', agent_nom: 'Kasa Jean', mois: '2026-12' }
+    vi.mocked(api.fetchCalcul).mockResolvedValue({
+      ...CALCUL,
+      rappels_double_paie: [
+        { ...du, net: '158.20', problemes: [] },
+        { ...du, mois: '2026-11', net: null, problemes: ['Grade manquant'] },
+      ],
+    })
+    const wrapper = await mountTable()
+    const texte = wrapper
+      .get('[data-test="rappels-double"]')
+      .text()
+      .replace(/[\u202f\u00a0]/g, ' ')
+    expect(texte).toContain('Kasa Jean (ARPTC/0013/2022), décembre 2026, +158,20 USD')
+    expect(texte).toContain('novembre 2026, à compléter')
+    expect(texte).toContain('« Éléments du mois »')
+  })
+
   it('has its tab only with its right', async () => {
     for (const permissions of [[], ['paie.view_calcul']]) {
       useAuthStore().user = { permissions } as never
-      const wrapper = mount(PaieView, { global: { plugins: [PrimeVue] } })
+      const router = createRouter({ history: createMemoryHistory(), routes: [] })
+      const wrapper = mount(PaieView, { global: { plugins: [PrimeVue, router] } })
       expect(wrapper.find('[data-test="tab-calcul"]').exists()).toBe(permissions.length > 0)
       wrapper.unmount()
     }

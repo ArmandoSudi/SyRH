@@ -15,7 +15,16 @@ the work is merged.
   Needs `migrate` and the worker running.
 - Demo: `create_demo_envois` and a local test mail server, `serveur_smtp_essai`; the user guide, deployment notes,
   roles matrix and open question `Q66` cover the sending.
-<!-- commits: 213a9f0 b374d79 88370f2 77f6a16 7f30604 ee62bc1 -->
+- Parallel run (roadmap 6.18): « Paie › Double paie » compares SyRH's pay with the official payroll's, item by item,
+  while the official payroll still pays. Its figures come in an Excel template filled by Rémunération; a file with an
+  error is refused whole, with the list of errors. Start it before the first month is closed.
+- Every difference is explained in writing, one by one or for many agents at once; the comparison downloads as PDF and
+  Excel. During the run SyRH refuses transfers and payslips by email, and marks the payslips not to be issued.
+- After two months in a row fully explained, Rémunération submits the switch and the Direction RH approves it: SyRH pays
+  the next month. A late change to a month of the run is named in « Calcul » and « État de contrôle », never paid.
+- Run `migrate` (`paie.0029`, `validations.0041`). Demo: `create_demo_double`, in place of `create_demo_periodes`, and
+  `ecrire_paie_officielle_demo` for a file to import; the open question is `Q67`.
+<!-- commits: 213a9f0 b374d79 88370f2 77f6a16 7f30604 ee62bc1 b3748b4 ad11607 0b6d0a6 e133832 0cf01f1 -->
 
 ## 2026-12-18
 

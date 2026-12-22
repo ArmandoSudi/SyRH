@@ -118,6 +118,22 @@ uv run --no-sync python manage.py calculer_alertes --jour 2026-12-03
 The worker keeps the result of every task in the `django_tasks_db_dbtaskresult` table; prune
 the old ones from time to time with `manage.py prune_db_task_results`.
 
+## Going live with the pay
+
+The first months of pay run beside the official payroll (roadmap 6.18). Nothing is set on the server: the switch
+is a decision taken in SyRH, not a deployment.
+
+1. Rémunération opens the first month in « Paie › Périodes », then starts « Paie › Double paie » **before that
+   month is closed**. A month closed without it is paid by SyRH, for good.
+2. While it lasts, SyRH refuses the transfer orders and the payslips by email of those months.
+3. After two months in a row are closed, compared and explained, Rémunération submits the switch and the Direction RH
+   approves it. SyRH pays the next month, and the official payroll must stop. The approval cannot be undone: back
+   up the database first.
+
+`create_demo_double` loads a demo run on a development database without `create_demo_periodes`;
+`ecrire_paie_officielle_demo 2026-12 officiel.xlsx` writes a filled file to import. Both refuse to run when
+`DEBUG` is off.
+
 ## Email
 
 After a successful morning run, the worker sends each recipient of the new alerts one email (the

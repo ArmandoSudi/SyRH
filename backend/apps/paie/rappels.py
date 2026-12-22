@@ -25,6 +25,7 @@ from apps.validations.models import StatutOperation
 from apps.validations.serializers import nom_agent
 
 from .cotisations import SANS_RUBRIQUE, arrondi
+from .double_paie import Plage, plage
 from .ecarts import Constat, Etat, Fiche, Reprise, texte_presence
 from .elements import Saisies
 from .evenements import Evenements
@@ -181,6 +182,10 @@ class Rappels:
         self._par_agent: dict[int, list[_Brut]] = defaultdict(list)
         self._problemes: dict[int, list[str]] = defaultdict(list)
         self._soldes: dict[int, Decimal] = {}
+        # The months the official payroll paid, once SyRH pays (parallel run D20): what changed in
+        # them is named, never paid.
+        self._double: Plage | None = None
+        self._signales: list[tuple[int, date, _Brut | None, Decimal, list[str]]] = []
         self._rubrique: RubriquePaie | None = None
         self._rubrique_lue = False
 
@@ -250,6 +255,30 @@ class Rappels:
             })  # fmt: skip
         return resultat
 
+    def double_paie(self) -> list[dict]:
+        """What SyRH finds for the months the official payroll paid, and does not pay (parallel run
+        D20): the net due to the agent, negative when owed, or why it cannot be computed."""
+        if not self._signales:
+            return []
+        numeros = {a for a, *_ in self._signales}
+        agents = Agent.objects.in_bulk(numeros)
+        affilies = set(
+            AffiliationCNSS.objects.filter(agent_id__in=numeros).values_list("agent_id", flat=True)
+        )
+        resultat = [
+            {
+                "agent": agent, "matricule": agents[agent].matricule,
+                "agent_nom": nom_agent(agents[agent]), "mois": f"{mois:%Y-%m}",
+                "net": None if raisons else f"{net:.2f}", "problemes": raisons,
+            }
+            for agent, mois, brut, solde, raisons in self._signales
+            if (net := (brut.selon(agent in affilies).net if brut else ZERO) - solde) or raisons
+        ]  # fmt: skip
+        return sorted(resultat, key=lambda r: (r["agent_nom"], r["matricule"], r["mois"]))
+
+    def _a_signaler(self, mois: date) -> bool:
+        return self._double is not None and mois in self._double
+
     # Reading.
 
     def _garder(self, agents: Iterable[int] | None) -> set[int] | None:
@@ -259,7 +288,9 @@ class Rappels:
         return set(agents) if self._agents is None else self._agents & set(agents)
 
     def _lire(self, clotures: list[CloturePaie]) -> None:
-        self._soldes = _soldes(clotures, self._agents)
+        double = plage()
+        self._double = double if double is not None and self.mois not in double else None
+        self._lire_soldes(clotures)
         derniere = clotures[-1] if clotures[-1].calcule_le else None
         suspens = set()
         if derniere is not None:
@@ -278,6 +309,18 @@ class Rappels:
             choix = self._garder(touches)
             if choix is None or choix:
                 self._comparer(cloture, choix, clotures)
+
+    def _lire_soldes(self, clotures: list[CloturePaie]) -> None:
+        """What a month of the run left to the next one is not withheld after the switch. It is
+        named by the first month SyRH pays only: it would come back each month."""
+        siens = [c for c in clotures if not self._a_signaler(c.periode.mois)]
+        self._soldes = _soldes(siens, self._agents)
+        dernier = clotures[-1].periode.mois
+        if self._a_signaler(dernier):
+            autres = _soldes([c for c in clotures if c not in siens], self._agents)
+            self._signales += [
+                (agent, dernier, None, solde, []) for agent, solde in autres.items() if solde > 0
+            ]
 
     def _comparer(
         self, cloture: CloturePaie, agents: set[int] | None, clotures: list[CloturePaie]
@@ -298,9 +341,13 @@ class Rappels:
             agent = p.agent.pk
             vus.add(agent)
             if p.problemes:
-                self._problemes[agent] += [
+                raisons = [
                     IMPOSSIBLE.format(mois=du_mois(mois), raison=raison) for raison in p.problemes
                 ]
+                if self._a_signaler(mois):
+                    self._signales.append((agent, mois, None, ZERO, raisons))
+                else:
+                    self._problemes[agent] += raisons
                 continue
             dus: dict[tuple, _Poste] = {}
             for ligne in lignes_du_bulletin(p, mois, roles):
@@ -334,6 +381,9 @@ class Rappels:
 
     def _expliquer(self, mois: date, repere: CloturePaie, cas: list[tuple]) -> None:
         """Why each month changed (D16, D17)."""
+        if self._a_signaler(mois):
+            self._signales += [(agent, mois, brut, ZERO, []) for agent, brut, *_ in cas]
+            return
         avant, apres = Mois(mois, repere.date_creation), Mois(mois)
         tarifs = Tarifs(avant, apres)
         evenements = Evenements([agent for agent, *_ in cas], avant, apres)

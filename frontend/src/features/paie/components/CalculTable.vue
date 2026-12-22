@@ -15,6 +15,7 @@ import { formatMinutes } from '@/features/agents/api/heuresSup'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import BulletinButton from '@/features/paie/components/BulletinButton.vue'
 import CalculAgentDialog from '@/features/paie/components/CalculAgentDialog.vue'
+import RappelsDouble from '@/features/paie/components/RappelsDouble.vue'
 import {
   fetchCalcul,
   montant,
@@ -305,7 +306,9 @@ const totaux = computed(() => {
           {{
             calcul.rappels === undefined
               ? 'ces corrections ne sont pas payées avec ce mois.'
-              : 'leur différence est réglée en rappels.'
+              : calcul.rappels_double_paie?.length
+                ? 'leur différence est réglée en rappels, sauf pour les mois de la double paie.'
+                : 'leur différence est réglée en rappels.'
           }}
         </template>
         <RouterLink
@@ -347,6 +350,11 @@ const totaux = computed(() => {
       Décomptes finals » :
       {{ calcul.rappels_sans_paie.map(sansPaie).join(' ; ') }}.
     </Message>
+    <RappelsDouble
+      v-if="calcul?.rappels_double_paie?.length"
+      :rappels="calcul.rappels_double_paie"
+      class="source"
+    />
     <Message
       v-if="calcul?.saisies_sans_service.length"
       severity="warn"

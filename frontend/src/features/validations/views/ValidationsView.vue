@@ -78,12 +78,17 @@ const PAGES_DU_MOIS: Record<string, [page: string, droit: string]> = {
   releve_absences: ['agents-absences-paie', 'agents.view_absences_paie'],
   releve_journaliers: ['journaliers-jours', 'journaliers.view_montants'],
   cloture_paie: ['paie', MODULE_PERMISSIONS.paie],
+  bascule_paie: ['paie', 'paie.view_doublepaie'],
 }
 
 function pageDuMois(operation: Operation): string | null {
   const [page, droit] = PAGES_DU_MOIS[operation.type_operation] ?? []
   return page && droit && auth.can(droit) ? page : null
 }
+
+/** The switch is on its own tab of Paie (parallel run D18). */
+const queryDuMois = (operation: Operation) =>
+  operation.type_operation === 'bascule_paie' ? { onglet: 'double' } : { mois: operation.mois }
 
 function ouvrirValidation(operation: Operation) {
   choisie.value = operation
@@ -192,7 +197,7 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
             </RouterLink>
             <RouterLink
               v-else-if="data.mois && pageDuMois(data)"
-              :to="{ name: pageDuMois(data)!, query: { mois: data.mois } }"
+              :to="{ name: pageDuMois(data)!, query: queryDuMois(data) }"
               data-test="validation-mois"
             >
               {{ nomMois(data.mois) }}

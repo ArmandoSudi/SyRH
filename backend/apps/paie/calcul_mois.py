@@ -26,6 +26,7 @@ class PaieDuMois:
     saisies: Saisies
     lignes: list[Prestation]
     rappels_sans_paie: list[dict]
+    rappels_double_paie: list[dict]
 
     @classmethod
     def calculer(
@@ -54,6 +55,7 @@ class PaieDuMois:
             saisies,
             lignes,
             rappels.sans_paie(p.agent.pk for p in lignes),
+            rappels.double_paie(),
         )
 
     @property

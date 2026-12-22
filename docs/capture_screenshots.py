@@ -509,6 +509,48 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
+    # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
+    # difference of the closed months explained.
+    double = {
+        "174-paie-double", "175-paie-double-erreurs", "176-paie-double-comparaison",
+        "177-paie-double-expliquer", "178-paie-double-bascule",
+    }  # fmt: skip
+    if double & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie?onglet=double")
+        page.locator("[data-test=double-mois]").wait_for()
+        tall(page, "174-paie-double")
+        if "175-paie-double-erreurs" in only:
+            page.locator("[data-test=double-importer]").last.click()
+            page.set_input_files("[data-test=officiel-fichier]", os.environ["SYRH_OFFICIEL"])
+            page.locator("[data-test=officiel-importer]").click()
+            page.locator("[data-test=officiel-erreurs]").wait_for()
+            shot(page, "175-paie-double-erreurs")
+            page.keyboard.press("Escape")
+        if {"176-paie-double-comparaison", "177-paie-double-expliquer"} & only:
+            page.locator("[data-test=double-comparer]").last.click()
+            page.locator("[data-test=comparaison]").wait_for()
+            page.locator("[data-test=double-titre]").scroll_into_view_if_needed()
+            page.evaluate(
+                "document.querySelector('[data-test=double-titre]').scrollIntoView({block: 'start'})"
+            )
+            shot(page, "176-paie-double-comparaison")
+            page.locator("[data-test=comparaison-poste]").nth(1).click()
+            page.locator("[data-test=comparaison-ecarts] thead input[type=checkbox]").check()
+            page.locator("[data-test=comparaison-expliquer-ensemble]").click()
+            page.locator("[data-test=explication-dialog]").wait_for()
+            shot(page, "177-paie-double-expliquer")
+            page.keyboard.press("Escape")
+        if "178-paie-double-bascule" in only:
+            page.locator("[data-test=double-soumettre]").click()
+            page.locator("[data-test=double-dialog]").wait_for()
+            shot(page, "178-paie-double-bascule")
+            page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
     # 137 needs the month's statement not validated, 130 needs it validated and every agent
     # completed (Mulongo has no grade): the demo data only allow the first, so 130 is skipped until
     # both are done by hand. 149 needs the same, before the anomaly is justified; 130 comes after.

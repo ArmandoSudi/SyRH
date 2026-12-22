@@ -285,6 +285,21 @@ describe('ValidationsView', () => {
     )
   })
 
+  it('links the switch to the parallel run for those who read it only', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'bascule_paie', agent: null, mois: '2027-01' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').element.tagName).toBe('SPAN')
+    wrapper.unmount()
+
+    signIn('paie.view_doublepaie')
+    wrapper = await mountView()
+    const lien = wrapper.get('[data-test="validation-mois"]')
+    expect(lien.text()).toBe('janvier 2027')
+    expect(lien.attributes('href')).toBe('/paie-periodes?onglet=double')
+  })
+
   it('does not call a rejected month incomplete: it has no pieces', async () => {
     const mois = { agent: null, mois: '2026-11', problemes: ['Soumettez depuis sa page.'] }
     vi.mocked(api.listOperations).mockResolvedValue([

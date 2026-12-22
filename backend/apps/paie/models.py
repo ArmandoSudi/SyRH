@@ -1593,3 +1593,156 @@ class EnvoiBulletin(BaseModel):
 
     def __str__(self):
         return f"{self.bulletin} : {self.get_issue_display()}"
+
+
+# The parallel run (specs/2026-12-22-parallel-run): the months the official payroll still pays.
+
+DOUBLE_DEMARREE = "Une double paie est déjà enregistrée : il n'y en a qu'une."
+
+
+class DoublePaie(BaseModel):
+    """The parallel run (D1): its first month. The following ones belong to it until the approved
+    switch. A single row, written through apps.paie.double_paie."""
+
+    module = "paie"
+
+    premier_mois = models.DateField("premier mois", help_text="Premier jour du mois.")
+
+    class Meta:
+        verbose_name = "double paie"
+        verbose_name_plural = "double paie"
+        default_permissions = ("view",)
+        permissions = [("gerer_double_paie", "Peut tenir la double paie et soumettre la bascule")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(id=1),
+                name="doublepaie_une_seule",
+                violation_error_message=DOUBLE_DEMARREE,
+            ),
+            models.CheckConstraint(
+                condition=Q(premier_mois__day=1), name="doublepaie_premier_jour"
+            ),
+        ]
+
+    def __str__(self):
+        return f"Double paie depuis {self.premier_mois:%m/%Y}"
+
+
+class PaieOfficielle(BaseModel):
+    """What the official payroll paid for a month, as imported (D6 to D9). An import replaces the
+    former one; the audit log keeps who imported what, without the figures.
+
+    `donnees` holds the items of the file (`colonnes`: cle, code, libelle, nature) and, by agent
+    number, their amounts other than zero (`postes`), `autres_gains`, `autres_retenues` and `net`,
+    as text with two decimals."""
+
+    module = "paie"
+    HORS_AUDIT = ("donnees",)
+
+    periode = models.OneToOneField(
+        PeriodePaie,
+        verbose_name="période",
+        on_delete=models.PROTECT,
+        related_name="paie_officielle",
+    )
+    agents = models.PositiveIntegerField("agents payés")
+    net = models.DecimalField("net à payer (USD)", **TOTAL)
+    donnees = models.JSONField("montants")
+
+    class Meta:
+        verbose_name = "paie officielle d'un mois"
+        verbose_name_plural = "paies officielles"
+        ordering = ["-periode__mois"]
+        default_permissions = ()
+
+    def __str__(self):
+        return f"Paie officielle {self.periode.mois:%m/%Y}"
+
+
+class CauseDouble(models.TextChoices):
+    """Why the two payrolls differ (D14)."""
+
+    SYRH = "syrh", "Erreur dans SyRH"
+    OFFICIELLE = "officielle", "Erreur de la paie officielle"
+    REGLE = "regle", "Règle différente"
+    ARRONDI = "arrondi", "Arrondi"
+    AUTRE = "autre", "Autre"
+
+
+class ExplicationDouble(BaseModel):
+    """Why an item of an agent differs between the two payrolls (D14 to D16). It holds as long as
+    both amounts are those it explains; None is an agent that side does not pay."""
+
+    module = "paie"
+
+    periode = models.ForeignKey(
+        PeriodePaie,
+        verbose_name="période",
+        on_delete=models.PROTECT,
+        related_name="explications_double",
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="+"
+    )
+    poste = models.CharField("rubrique", max_length=60)
+    cause = models.CharField("cause", max_length=20, choices=CauseDouble.choices)
+    motif = models.CharField("explication", max_length=500)
+    syrh = models.DecimalField("montant de SyRH (USD)", null=True, **MONTANT)
+    officiel = models.DecimalField("montant officiel (USD)", null=True, **MONTANT)
+
+    class Meta:
+        verbose_name = "explication d'un écart avec la paie officielle"
+        verbose_name_plural = "explications des écarts avec la paie officielle"
+        ordering = ["pk"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=["periode", "agent", "poste"], name="explicationdouble_unique"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.poste}, {self.agent.matricule}, {self.periode}"
+
+
+class BasculePaie(BaseModel):
+    """One submission of the switch to the circuit (D17 to D19): from `mois`, SyRH pays. A rejected
+    one is kept and marked `remplace` when the switch is submitted again. `resume` is what the
+    approvers decide on: the two months compared."""
+
+    module = "paie"
+
+    double = models.ForeignKey(
+        DoublePaie, verbose_name="double paie", on_delete=models.PROTECT, related_name="bascules"
+    )
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        related_name="bascule_paie",
+    )
+    mois = models.DateField("premier mois payé par SyRH")
+    resume = models.JSONField("mois comparés")
+    remplace = models.BooleanField("remplacée", default=False, editable=False)
+
+    class Meta:
+        verbose_name = "bascule vers la paie de SyRH"
+        verbose_name_plural = "bascules vers la paie de SyRH"
+        ordering = ["-pk"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(
+                fields=["double"], condition=Q(remplace=False), name="basculepaie_une_en_cours"
+            ),
+        ]
+
+    def __str__(self):
+        return f"Bascule en {self.mois:%m/%Y}"
+
+    def save(self, **kwargs):
+        if not self._state.adding and set(kwargs.get("update_fields") or ()) != {"remplace"}:
+            raise PermissionError("Une bascule soumise ne change plus.")
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("Une bascule n'est jamais supprimée.")

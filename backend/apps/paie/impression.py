@@ -15,6 +15,7 @@ from apps.validations.models import StatutOperation
 
 from . import bulletin_pdf as pdf
 from .bulletin_pdf import nombre
+from .double_paie import en_double
 from .en_tetes import version_du_mois
 from .models import (
     BulletinPaie,
@@ -72,15 +73,16 @@ def imprimer(periode: PeriodePaie, agent: int | None = None) -> Fichier | None:
     if agent is not None and not bulletins:
         return None
     officiel = cloture.operation.statut == StatutOperation.VALIDEE
+    double = en_double(periode.mois)  # paid by the official payroll (parallel run D5)
     contenu = pdf.produire(
         (contenu_du_bulletin(b, cloture.jours_mois) for b in bulletins),
         periode.mois,
         en_tete_de(version_du_mois(periode.mois, EnTeteBulletin.objects.all())),
         timezone.localdate(),
-        "" if officiel else pdf.PROVISOIRE,
+        pdf.DOUBLE if double else "" if officiel else pdf.PROVISOIRE,
     )
-    nom = nom_fichier(periode.mois, bulletins[0] if agent is not None else None, officiel)
-    return Fichier(nom, contenu)
+    seul = bulletins[0] if agent is not None else None
+    return Fichier(nom_fichier(periode.mois, seul, officiel, double), contenu)
 
 
 def un_par_un(periode: PeriodePaie, bulletins: Iterable[BulletinPaie]) -> Iterator[Fichier]:
@@ -101,9 +103,11 @@ def un_par_un(periode: PeriodePaie, bulletins: Iterable[BulletinPaie]) -> Iterat
         yield Fichier(nom_fichier(periode.mois, b, officiel), contenu)
 
 
-def nom_fichier(mois: date, bulletin: BulletinPaie | None, officiel: bool) -> str:
+def nom_fichier(
+    mois: date, bulletin: BulletinPaie | None, officiel: bool, double: bool = False
+) -> str:
     """No name of a person in it (D23)."""
-    suite = "" if officiel else "-provisoire"
+    suite = "-double-paie" if double else "" if officiel else "-provisoire"
     if bulletin is None:
         return f"bulletins-{mois:%Y-%m}{suite}.pdf"
     matricule = re.sub(r"[^A-Za-z0-9]+", "-", bulletin.matricule).strip("-")

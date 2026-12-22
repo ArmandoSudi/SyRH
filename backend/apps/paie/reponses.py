@@ -307,6 +307,7 @@ def reponse_mois(paie: "PaieDuMois") -> dict:
         "corrections": len(paie.variables.corrections),
         "rappels": sum(bool(p.rappels) for p in calculees),
         "rappels_sans_paie": paie.rappels_sans_paie,
+        "rappels_double_paie": paie.rappels_double_paie,
         "decomptes": sum(p.reglement is not None for p in calculees),
         "heures_sans_service": _sans_service(paie.variables, paie.lignes),
         "saisies_sans_service": _saisies_sans_service(paie.saisies, paie.lignes),

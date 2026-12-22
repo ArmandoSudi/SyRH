@@ -60,6 +60,8 @@ const NOVEMBRE: PeriodePaieDetail = {
   blocage_cloture: 'Ce mois de paie est clôturé : il ne peut plus être modifié.',
   releve_manquant: false,
   prime_scolarite: false,
+  en_double: false,
+  officiel_manquant: false,
   chiffres: { agents: 24, total_brut: '30000.00', total_retenues: '5000.50', net: '26000.00' },
   decisions: [decision(1, 'Soumise', 'Ilunga Rose'), decision(2, 'Approuvée', 'Mukendi Patrick')],
 }
@@ -204,6 +206,19 @@ describe('Paie › Périodes', () => {
     expect(rows[1]).toContain('Clôturée')
     expect(rows[1]).toContain('le 30/11/2026')
     expect(wrapper.get('[data-test="periode-note"]').text()).toBe(EN_CIRCUIT)
+  })
+
+  it('says that the official payroll pays a month, and that its figures are to import', async () => {
+    signIn(...EDITEUR)
+    const double = { ...DECEMBRE, en_double: true, officiel_manquant: true }
+    const wrapper = await mountTable([double, NOVEMBRE])
+    expect(wrapper.findAll('[data-test="periode-double"]')).toHaveLength(1)
+    expect(wrapper.get('[data-test="periode-note-double"]').text()).toContain('sans virement')
+    await wrapper.get('[data-test="periode-soumettre"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="periode-sans-officiel"]').text()).toContain('pas encore')
+    // It does not stop the closing (parallel run D3).
+    expect(wrapper.get('[data-test="periode-confirmer"]').attributes('disabled')).toBeUndefined()
   })
 
   it('shows the rejection reason, and opens the month of the address', async () => {
