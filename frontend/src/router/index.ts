@@ -9,6 +9,7 @@ import * as design from '@/features/design/routes'
 import * as journaliers from '@/features/journaliers/routes'
 import * as paie from '@/features/paie/routes'
 import * as referentiels from '@/features/referentiels/routes'
+import * as social from '@/features/social/routes'
 import * as stagiaires from '@/features/stagiaires/routes'
 import * as systeme from '@/features/systeme/routes'
 import * as validations from '@/features/validations/routes'
@@ -25,7 +26,6 @@ const placeholder = () => import('./PlaceholderView.vue')
 const upcoming: RouteRecordRaw[] = (
   [
     ['carriere', 'Carrière'],
-    ['social', 'Social'],
     ['formation', 'Formation'],
   ] as const
 ).map(([path, title]) => ({
@@ -50,6 +50,7 @@ const router = createRouter({
         ...validations.routes,
         ...alertes.routes,
         ...paie.routes,
+        ...social.routes,
         ...upcoming,
         ...referentiels.routes,
         ...audit.routes,
