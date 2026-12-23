@@ -3,6 +3,17 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-23
+
+- Hospitals and providers (roadmap 7.1): « Social » gets its first screen, « Prestataires », the hospitals, pharmacies,
+  laboratories and opticians the ARPTC works with, with their contact details and the state of their agreement today.
+- Agreements are dated and never overlap for one provider; a renewal is added after the earlier one, which stays. The
+  number and the end date are optional. Nothing is deleted, and the audit log keeps every change.
+- Social and its chef add and correct, the Direction RH reads, every other profile is refused.
+- Run `migrate` (`social.0001`). Demo: `create_demo_prestataires`; the user guide, roles matrix and open question `Q13`
+  cover the providers.
+<!-- commits: 1b7ee57 d0396a2 6c5240f 6908b8e -->
+
 ## 2026-12-22
 
 - Payslips by email (roadmap 6.20): once a month's closing is approved, Rémunération sends each agent their own payslip

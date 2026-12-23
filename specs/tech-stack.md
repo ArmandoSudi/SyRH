@@ -97,8 +97,8 @@ specs/              this constitution
 - **Django + DRF.** Django gives us the ORM, migrations, admin, auth and permissions that an HR
   back office needs. DRF exposes the JSON API consumed by the Vue app.
 - **One app per domain**, under `backend/apps/`: `accounts`, `core`, `audit`, `referentiels`,
-  `agents`, `validations`, `alertes`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
-  them.
+  `agents`, `validations`, `alertes`, `paie`, `social`, then `carriere`, `personnel`, `formation` as the roadmap
+  reaches them.
   An app owns its tables; other apps reference them by foreign key and never duplicate them.
 - **Pay** (`apps/paie`, roadmap 6.1): `RubriquePaie`, a dated list like the reference data,
   audited under `paie`. Its `mode_calcul` is a fixed list, not a formula; the engine finds an
@@ -201,6 +201,10 @@ specs/              this constitution
   is left and `Prets.retenir()`, whose order by nature puts it last. The letter is stored encrypted like the agents'
   documents and served by `CourrierView`. `etats.retenues_bancaires()` gives a bank's statement from the saved
   payslips; `documents.dresser()` takes the bank for the documents with `par_banque`.
+- **Social** (`apps/social`, roadmap 7.1): `Prestataire`, one row per provider for good, corrected in place, so that
+  price lists, vouchers and invoices can point to it; `Convention`, its dated agreements, the end being the last day
+  covered. `Prestataire.convention_au(jour)` says whether a provider is under agreement on a day: **the vouchers ask
+  it, nothing else decides**. The screens are in `features/social`, one tab per list.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

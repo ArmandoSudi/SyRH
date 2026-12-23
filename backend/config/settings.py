@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.stagiaires",
     "apps.journaliers",
     "apps.paie",
+    "apps.social",
     "apps.alertes",
 ]
 

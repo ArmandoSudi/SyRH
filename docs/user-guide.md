@@ -6,8 +6,8 @@ find your way around, and use the screens that are available today.
 > **Where the application stands (November 2026).** The foundations are in place: sign-in,
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent, and the validation of every entry. The Paie module holds the pay items so far. The
-> Carrière, Social and Formation modules appear in the menu but are not built yet. The dashboard shows demonstration figures only.
+> each agent, and the validation of every entry. The Paie module holds the pay items so far, the Social
+> module the hospitals and providers. The Carrière and Formation modules appear in the menu but are not built yet. The dashboard shows demonstration figures only.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -24,10 +24,11 @@ in **bold**.
 8. [Validations](#8-validations)
 9. [Alerts (Alertes)](#9-alerts-alertes)
 10. [Pay (Paie)](#10-pay-paie)
-11. [The audit log (Journal d'audit)](#11-the-audit-log-journal-daudit)
-12. [System status and mail (Système, Messagerie)](#12-system-status-and-mail-système-messagerie)
-13. [Using SyRH on a smaller screen](#13-using-syrh-on-a-smaller-screen)
-14. [Common questions](#14-common-questions)
+11. [Social](#11-social)
+12. [The audit log (Journal d'audit)](#12-the-audit-log-journal-daudit)
+13. [System status and mail (Système, Messagerie)](#13-system-status-and-mail-système-messagerie)
+14. [Using SyRH on a smaller screen](#14-using-syrh-on-a-smaller-screen)
+15. [Common questions](#15-common-questions)
 
 ---
 
@@ -122,9 +123,9 @@ and Direction RH only.
 
 ### Modules that are not built yet
 
-Carrière, Social and Formation open a page that says
+Carrière and Formation open a page that says
 **Ce module n'est pas encore développé** (this module is not built yet). **Paie** opens the
-[pay items](#10-pay-paie), **Agents** the [agent list](#6-agents), **Pièces des agents** the
+[pay items](#10-pay-paie), **Social** the [providers](#11-social), **Agents** the [agent list](#6-agents), **Pièces des agents** the
 agents' documents and **Présences** the [monthly attendance report](#the-monthly-attendance-report-présences).
 
 ![The Carrière module: not built yet](./screenshots/06-module-upcoming.png)
@@ -634,7 +635,7 @@ Gestion de carrière.
 A reorganisation, a reform, a rename or a merger is recorded by closing the old row on a date and
 opening the new one, never by deleting it, so the history stays readable. The administration site
 (`/admin/`) still offers the same lists to the administrator, as a fallback. Every change is recorded in the
-[audit log](#11-the-audit-log-journal-daudit).
+[audit log](#12-the-audit-log-journal-daudit).
 
 ## 6. Agents
 
@@ -2772,7 +2773,51 @@ A month takes the header in force on its last day; the months before the first h
 Once a month is closed, the headers it can print are no longer corrected, and the page says why: add a new
 one, dated after that month. The Direction RH reads the list without these buttons.
 
-## 11. The audit log (Journal d'audit)
+## 11. Social
+
+The **Social** module is open to Social, its Chef de service and the Direction RH. For now it holds the **providers**:
+the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with. Their price lists, the care
+vouchers and the check of the invoices will be added beside them.
+
+### Hospitals and providers (Prestataires)
+
+The list shows each provider with its type, its town and the state of its agreement (convention) **today**:
+
+| State | Meaning |
+| --- | --- |
+| **En vigueur** | An agreement covers today; below, its last day, or **sans fin** |
+| **À venir** | Nothing covers today, but an agreement will start |
+| **Terminée** | The last agreement has ended |
+| **Aucune** | No agreement is recorded |
+
+Find a provider by its code, name or town, or keep one **Type** or one state (**Convention**).
+
+![The list of providers, with the state of their agreement](./screenshots/179-social-prestataires.png)
+
+Click a name to open its card: the contact details, then every agreement, newest first. The Direction RH reads the
+same pages, without the buttons described below.
+
+![The card of a hospital, with its two agreements](./screenshots/180-social-fiche.png)
+
+**Add a provider.** **Ajouter un prestataire** asks for a type, a code, a name and a town; the rest can wait. The code
+is yours to choose, and is never given to another provider. Enter the agreement in the same form, or untick
+**Enregistrer aussi sa convention** and add it later. SyRH refuses a second provider with the same type, name and town.
+
+![A new provider with its agreement](./screenshots/181-social-nouveau.png)
+
+**Correct a provider.** **Corriger**, on its card. When a hospital changes its name or address, correct it here rather
+than adding another one, so that everything about it stays together. The [audit log](#12-the-audit-log-journal-daudit)
+keeps the old values.
+
+**Renew an agreement.** **Ajouter**, beside **Conventions**, and give the new dates. The last day is included: an
+agreement that ends on 31/12 is followed by one that starts on 01/01. Two agreements of a provider cannot overlap. If
+the current one has no last day, give it one first, with its pencil.
+
+**End an agreement early.** Click its pencil and change its **Dernier jour couvert**.
+
+Nothing is deleted here. A provider added by mistake can stay without an agreement.
+
+## 12. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,
 and the values before and after. Nobody can change or delete an entry.
@@ -2811,7 +2856,7 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 12. System status and mail (Système, Messagerie)
+## 13. System status and mail (Système, Messagerie)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
@@ -2845,9 +2890,9 @@ connection that fails. Then **Enregistrer**: the next email uses the new setting
 **En service** says where the settings come from. Until they are saved here, SyRH uses those its
 server was installed with, if any; otherwise the emails are only written to the server's log.
 **Revenir aux réglages du serveur** forgets the settings saved here. Every change is in the
-[audit log](#11-the-audit-log-journal-daudit), without the password.
+[audit log](#12-the-audit-log-journal-daudit), without the password.
 
-## 13. Using SyRH on a smaller screen
+## 14. Using SyRH on a smaller screen
 
 On a narrow window or a tablet, the side menu shrinks to icons. Hover over an icon to see the
 module's name. The agent search field is hidden, and the buttons of the Référentiels screen move
@@ -2855,7 +2900,7 @@ to their own line.
 
 ![Référentiels on a narrow screen: the side menu shows icons only](./screenshots/21-narrow-screen.png)
 
-## 14. Common questions
+## 15. Common questions
 
 **I forgot my password.**
 Ask the system administrator to set a new one, then change it from your account menu

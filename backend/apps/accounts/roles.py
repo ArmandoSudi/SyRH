@@ -314,6 +314,14 @@ SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
 # and the Direction RH.
 NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
 
+# The providers and their agreements, never deleted (hospitals and providers D12): Social and its
+# chef. Whoever opens Social reads them.
+PRESTATAIRE_EDIT_PERMISSIONS = tuple(
+    f"social.{action}_{model}"
+    for model in ("prestataire", "convention")
+    for action in ("view", "add", "change")
+)
+
 # The month's days of absence for pay (maternity and sickness D13, days of absence for pay D21):
 # read, and submitted by Administration du personnel and its chef.
 ABSENCE_PAIE_READ_PERMISSIONS = ("agents.view_absences_paie",)
@@ -472,12 +480,13 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# Group name -> read rights of profiles that do not work in Django admin (their demo
-# accounts get no "Statut équipe"): the Auditeur reads the sanctions (sanctions D14).
-READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
+# Group name -> rights of profiles that do not work in Django admin (their demo accounts get no
+# "Statut équipe"): the Auditeur reads the sanctions (sanctions D14), Social works in its own
+# screens.
+SCREEN_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Auditeur": SANCTION_READ_PERMISSIONS,
-    "Social": NAISSANCE_READ_PERMISSIONS,
-    "Chef de service — Social": NAISSANCE_READ_PERMISSIONS,
+    "Social": NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS,
+    "Chef de service — Social": NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS,
 }
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
@@ -504,7 +513,7 @@ def group_permissions(name: str) -> list[str]:
     return (
         [module_permission(module) for module in modules]
         + list(EXTRA_PERMISSIONS.get(name, ()))
-        + list(READ_PERMISSIONS.get(name, ()))
+        + list(SCREEN_PERMISSIONS.get(name, ()))
     )
 
 

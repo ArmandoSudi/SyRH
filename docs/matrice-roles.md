@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 22/12/2026 (après la phase 6.18, double paie). Source : `backend/apps/accounts/roles.py`,
+État au 23/12/2026 (après la phase 7.1, hôpitaux et prestataires). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -90,6 +90,12 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Virement retourné par la banque | — | — | — | ✏️ chef | — | — | 👁 | — | — |
 | En-tête du bulletin (adresse, logo) | — | — | — | ✏️ | — | — | 👁 | — | — |
 
+### Social
+
+| Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
+|---|---|---|---|---|---|---|---|---|---|
+| Hôpitaux et prestataires, et leurs conventions | — | — | — | — | ✏️ | — | 👁 | — | — |
+
 ### Validation, alertes, administration
 
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
@@ -121,8 +127,8 @@ Autres points :
 - **Validation** : qui valide une saisie ne dépend pas du profil mais de la hiérarchie. Ce sont
   les supérieurs de l'auteur, d'après l'affectation de l'agent lié à son compte. Un compte sans
   agent lié ne peut pas faire valider ses saisies.
-- **Social et Formation** : ces modules s'ouvrent, mais ils n'ont encore aucun écran propre.
-  Leurs profils consultent pour l'instant les dossiers agents et les référentiels.
+- **Formation** : ce module s'ouvre, mais il n'a encore aucun écran propre. Son profil consulte pour
+  l'instant les dossiers agents et les référentiels.
 - **Données sensibles** : les salaires et comptes bancaires sont lus par Rémunération et la DRH.
   Les coordonnées sont lues par la DRH seule. L'Auditeur ne lit ni la paie ni les données de
   santé.
