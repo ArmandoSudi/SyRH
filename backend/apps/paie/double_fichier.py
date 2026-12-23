@@ -5,28 +5,37 @@ A structural problem refuses the file at once (FichierInvalide); the errors of t
 gathered and refuse it together (FichierErrone)."""
 
 import re
-import zipfile
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 
 from django.db.models import Q
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
-from openpyxl.utils.exceptions import InvalidFileException
+from openpyxl import Workbook
+from openpyxl.styles import PatternFill
 
 from apps.agents.jours_paie import fin_du_mois
 from apps.agents.models import Agent
+from apps.core.classeurs import (
+    COLONNE_DOUBLE,
+    COLONNE_MANQUANTE,
+    FEUILLE_MANQUANTE,
+    FichierErrone,
+    FichierInvalide,
+    decimal,
+    ecrire_aide,
+    ecrire_entete,
+    ecrire_texte,
+    lignes_remplies,
+    ouvrir,
+)
+from apps.core.classeurs import texte as _texte
 
 from .controle_fichiers import nombre
 from .ecarts import nom_mois
 from .models import NatureRubrique, RubriquePaie
 from .tarifs import cle
 
-TAILLE_MAX = 5 * 1024 * 1024
 LIGNES_MAX = 5000
-ERREURS_MAX = 200
 
 FEUILLE = "Paie {mois:%Y-%m}"
 MATRICULE, NOM = "Matricule", "Agent"
@@ -34,17 +43,11 @@ AUTRES_GAINS, AUTRES_RETENUES, NET = "Autres gains", "Autres retenues", "Net à 
 MAXIMUM = Decimal("99999999.99")
 CENT = Decimal("0.01")
 
-PAS_XLSX = "Le fichier n'est pas un classeur Excel (.xlsx) : utilisez le modèle fourni."
-TROP_GROS = "Le fichier dépasse 5 Mo."
-TROP_DE_LIGNES = f"Le fichier dépasse {LIGNES_MAX} lignes."
 AUTRE_MOIS = "Ce fichier est celui de la paie {lu} : téléchargez le modèle de {mois}."
-FEUILLE_MANQUANTE = "La feuille « {feuille} » manque : utilisez le modèle fourni."
-COLONNE_MANQUANTE = "La colonne « {colonne} » manque."
 COLONNE_INCONNUE = (
     "La colonne « {colonne} » n'est pas une rubrique du modèle : portez ses montants dans "
     f"« {AUTRES_GAINS} » ou « {AUTRES_RETENUES} »."
 )
-COLONNE_DOUBLE = "La colonne « {colonne} » est présente deux fois."
 VIDE = "Le fichier ne contient aucun agent."
 
 MATRICULE_REQUIS = "Matricule obligatoire."
@@ -53,18 +56,6 @@ MATRICULE_DOUBLE = "Ce matricule est déjà à la ligne {ligne}."
 NET_REQUIS = "Net à payer obligatoire."
 MONTANT_ILLISIBLE = "Montant illisible : écrivez un nombre, par exemple 1210,50."
 NET_FAUX = "Les rubriques de la ligne donnent {calcule}, pas {net}."
-
-
-class FichierInvalide(ValueError):
-    """The file cannot be read as the template."""
-
-
-class FichierErrone(Exception):
-    """The errors of the cells: ligne, colonne, message."""
-
-    def __init__(self, erreurs: list[dict]):
-        super().__init__(f"{len(erreurs)} erreurs")
-        self.erreurs = erreurs
 
 
 def rubriques(mois: date) -> list[RubriquePaie]:
@@ -91,7 +82,6 @@ def titre(rubrique: RubriquePaie) -> str:
 
 # The template (D6).
 
-ENTETE = Font(bold=True, color="FFFFFF")
 FONDS = {
     NatureRubrique.GAIN: PatternFill("solid", fgColor="2F6B3C"),
     NatureRubrique.RETENUE: PatternFill("solid", fgColor="9A3B2E"),
@@ -122,24 +112,14 @@ def modele(mois: date, agents: list[tuple[str, str]]) -> bytes:
         (AUTRES_GAINS, FONDS[NatureRubrique.GAIN]),
         (AUTRES_RETENUES, FONDS[NatureRubrique.RETENUE]), (NET, FOND),
     ]  # fmt: skip
-    for colonne, (texte, fond) in enumerate(titres, start=1):
-        cellule = ws.cell(row=1, column=colonne, value=texte)
-        cellule.font, cellule.fill = ENTETE, fond
-        cellule.alignment = Alignment(wrap_text=True, vertical="top")
-        ws.column_dimensions[get_column_letter(colonne)].width = 34 if texte == NOM else 17
+    ecrire_entete(ws, titres, lambda titre: 34 if titre == NOM else 17)
     for ligne, (matricule, nom) in enumerate(agents, start=2):
         for colonne, valeur in ((1, matricule), (2, nom)):
-            cellule = ws.cell(row=ligne, column=colonne, value=valeur)
-            cellule.data_type = "s"
+            ecrire_texte(ws, ligne, colonne, valeur)
         for colonne in range(3, len(titres) + 1):
             ws.cell(row=ligne, column=colonne).number_format = "#,##0.00"
     ws.freeze_panes = "C2"
-    aide = wb.create_sheet("Mode d'emploi")
-    aide.column_dimensions["A"].width = 110
-    for texte in (f"Paie officielle de {nom_mois(f'{mois:%Y-%m}')}", *AIDE):
-        aide.append([texte])
-        aide.cell(row=aide.max_row, column=1).alignment = Alignment(wrap_text=True)
-    aide["A1"].font = Font(bold=True, size=13)
+    ecrire_aide(wb, f"Paie officielle de {nom_mois(f'{mois:%Y-%m}')}", AIDE)
     sortie = BytesIO()
     wb.save(sortie)
     return sortie.getvalue()
@@ -148,24 +128,15 @@ def modele(mois: date, agents: list[tuple[str, str]]) -> bytes:
 # Its reading (D7, D8).
 
 
-def _texte(valeur) -> str:
-    return "" if valeur is None else " ".join(str(valeur).split())
-
-
 def _montant(valeur) -> Decimal:
-    """A number, or its French writing; to the cent, as a formula may leave a dust of decimals."""
-    if isinstance(valeur, bool):
-        raise ValueError(MONTANT_ILLISIBLE)
-    texte = re.sub(r"\s", "", _texte(valeur)).replace("−", "-").replace(",", ".")
-    if not texte:
-        return Decimal("0.00")
+    """To the cent, as a formula may leave a dust of decimals; an empty cell is zero."""
     try:
-        montant = Decimal(texte)
-        if not montant.is_finite() or abs(montant) > MAXIMUM:
-            raise ValueError(MONTANT_ILLISIBLE)
-        return montant.quantize(CENT, ROUND_HALF_UP)
-    except InvalidOperation:
+        montant = decimal(valeur) or Decimal(0)
+    except ValueError:
         raise ValueError(MONTANT_ILLISIBLE) from None
+    if abs(montant) > MAXIMUM:
+        raise ValueError(MONTANT_ILLISIBLE)
+    return montant.quantize(CENT, ROUND_HALF_UP)
 
 
 def _feuille(wb, mois: date):
@@ -204,25 +175,11 @@ def _colonnes(entetes: list[str], par_code: dict[str, RubriquePaie]) -> dict[int
 
 def lire(contenu: bytes, mois: date) -> dict:
     """The figures to keep (PaieOfficielle.donnees), or every reason to refuse the file."""
-    if len(contenu) > TAILLE_MAX:
-        raise FichierInvalide(TROP_GROS)
-    try:
-        wb = load_workbook(BytesIO(contenu), read_only=True, data_only=True)
-    except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError, ValueError):
-        raise FichierInvalide(PAS_XLSX) from None
-    try:
+    with ouvrir(contenu) as wb:
         lignes = _feuille(wb, mois).iter_rows(values_only=True)
         choisies = rubriques(mois)
         colonnes = _colonnes([_texte(v) for v in next(lignes, ())], {r.code: r for r in choisies})
-        brutes = []
-        for numero, ligne in enumerate(lignes, start=2):
-            valeurs = {c: ligne[i] if i < len(ligne) else None for i, c in colonnes.items()}
-            if any(_texte(v) for v in valeurs.values()):
-                if len(brutes) >= LIGNES_MAX:
-                    raise FichierInvalide(TROP_DE_LIGNES)
-                brutes.append((numero, valeurs))
-    finally:
-        wb.close()
+        brutes = list(lignes_remplies(lignes, colonnes, LIGNES_MAX))
     if not brutes:
         raise FichierInvalide(VIDE)
     return {

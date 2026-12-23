@@ -6,6 +6,11 @@ GET   /api/social/grilles/<id>/                 one of them, with its categories
 PATCH /api/social/grilles/<id>/                 its date corrected
 POST  /api/social/grilles/<id>/annuler/
 GET   /api/social/grilles/<id>/tarifs/          its acts by page: q, categorie, page
+GET   /api/social/grilles/<id>/comparaison/     what changed since the version before
+GET   /api/social/grilles/<id>/excel/           the template, filled with it
+GET   /api/social/grilles/modele/?prestataire=  the template, empty
+POST  /api/social/grilles/apercu/               what a file would change (multipart)
+POST  /api/social/grilles/importer/             the same file, saved, with the preview's empreinte
 POST  /api/social/tarifs/                       an act typed by hand
 PATCH /api/social/tarifs/<id>/
 POST  /api/social/tarifs/<id>/retirer/
@@ -13,22 +18,25 @@ POST  /api/social/tarifs/<id>/retirer/
 Whoever opens Social reads; writing needs the model's own permission.
 """
 
+import re
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from apps.core.classeurs import FichierErrone, FichierInvalide
 from apps.core.mixins import request_author
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.edition import ModelPermission, ModelRulesSerializerMixin, as_drf_errors
 from apps.validations.serializers import nom_utilisateur
 
-from . import tarifs
+from . import tarifs, tarifs_fichier
 from .models import EtatGrille, GrilleTarifaire, OrigineGrille, Prestataire, Tarif
 from .views import EcritureSociale
 
@@ -83,6 +91,20 @@ class NouvelleSerializer(PrestataireParam, DateSerializer):
     depart = serializers.ChoiceField(choices=["copie", "vide"])
 
 
+class FichierSerializer(PrestataireParam, DateSerializer):
+    fichier = serializers.FileField(
+        error_messages={
+            "required": "Choisissez le fichier à importer.",
+            "empty": "Le fichier est vide.",
+        }
+    )
+
+
+class ImportSerializer(FichierSerializer):
+    empreinte = serializers.CharField()
+    remplacer = serializers.BooleanField(default=False)
+
+
 class ActesPagination(PageNumberPagination):
     page_size = 50
 
@@ -101,6 +123,8 @@ class GrilleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
     def faire(self, fonction, *args, **kwargs):
         try:
             return fonction(*args, **kwargs)
+        except FichierInvalide as error:
+            raise serializers.ValidationError({"fichier": [str(error)]}) from error
         except DjangoValidationError as error:
             raise serializers.ValidationError(as_drf_errors(error)) from error
 
@@ -161,6 +185,60 @@ class GrilleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         pagination = ActesPagination()
         page = pagination.paginate_queryset(lignes, request, view=self)
         return pagination.get_paginated_response(TarifSerializer(page, many=True).data)
+
+    @action(detail=True, methods=["get"])
+    def comparaison(self, request, pk=None):
+        return Response(tarifs.comparaison(self.get_object()))
+
+    @action(detail=True, methods=["get"])
+    def excel(self, request, pk=None):
+        grille = self.get_object()
+        actes = grille.tarifs.filter(retire=False).order_by("code")
+        nom = f"{nom_de_fichier(grille.prestataire)}-{grille.date_effet}.xlsx"
+        return classeur(nom, tarifs_fichier.modele(grille.prestataire, actes))
+
+    @action(detail=False, methods=["get"])
+    def modele(self, request):
+        prestataire = self.valider(PrestataireParam, request.query_params)["prestataire"]
+        nom = f"{nom_de_fichier(prestataire)}-modele.xlsx"
+        return classeur(nom, tarifs_fichier.modele(prestataire))
+
+    @action(detail=False, methods=["post"])
+    def apercu(self, request):
+        data = self.valider(FichierSerializer, request.data)
+        contenu = data["fichier"].read()
+        try:
+            return Response(
+                self.faire(tarifs.apercu, data["prestataire"], data["date_effet"], contenu)
+            )
+        except FichierErrone as error:
+            return Response(error.corps(), status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=False, methods=["post"])
+    def importer(self, request):
+        data = self.valider(ImportSerializer, request.data)
+        fichier = data["fichier"]
+        try:
+            grille = self.faire(
+                tarifs.importer, data["prestataire"], data["date_effet"], fichier.read(),
+                data["empreinte"], request_author(request),
+                fichier_nom=fichier.name, remplacer=data["remplacer"],
+            )  # fmt: skip
+        except FichierErrone as error:
+            return Response(error.corps(), status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.une(grille.pk), status=status.HTTP_201_CREATED)
+
+
+def nom_de_fichier(prestataire: Prestataire) -> str:
+    return "tarifs-" + re.sub(r"[^A-Za-z0-9_-]+", "-", prestataire.code)
+
+
+def classeur(nom: str, contenu: bytes) -> HttpResponse:
+    response = HttpResponse(
+        contenu, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = f'attachment; filename="{nom}"'
+    return response
 
 
 class TarifViewSet(EcritureSociale):

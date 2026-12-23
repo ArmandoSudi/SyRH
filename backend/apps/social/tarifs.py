@@ -5,12 +5,15 @@ reads them (D17). The versions are written here only, under a lock on their prov
 versions in use never share a date.
 """
 
+import hashlib
+import json
 from collections.abc import Iterable
 from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from . import tarifs_fichier
 from .models import (
     GRILLE_EXISTE,
     GRILLE_FIGEE,
@@ -20,8 +23,13 @@ from .models import (
     Prestataire,
     Tarif,
 )
+from .tarifs_ecarts import comparer
 
 RIEN_A_COPIER = "Ce prestataire n'a aucune version avant cette date."
+APERCU_PERIME = (
+    "La grille ou le fichier a changé depuis l'aperçu : relisez les changements avant "
+    "d'enregistrer."
+)
 CHAMPS = ("code", "libelle", "categorie", "prix", "devise")
 
 
@@ -59,6 +67,20 @@ def en_usage_le(prestataire, jour: date) -> GrilleTarifaire | None:
     return GrilleTarifaire.objects.filter(
         prestataire=prestataire, etat=EtatGrille.EN_USAGE, date_effet=jour
     ).first()
+
+
+def actes(grille: GrilleTarifaire | None):
+    return grille.tarifs.filter(retire=False).values(*CHAMPS) if grille else []
+
+
+def comparaison(grille: GrilleTarifaire) -> dict:
+    """With the version in use before it (D16)."""
+    avant = version_avant(grille.prestataire_id, grille.date_effet)
+    return _comparaison(avant, actes(grille))
+
+
+def _comparaison(avant: GrilleTarifaire | None, apres: Iterable[dict]) -> dict:
+    return {"reference": avant and avant.date_effet, **comparer(actes(avant), apres)}
 
 
 def verrouiller(prestataire_id: int) -> None:
@@ -105,8 +127,41 @@ def copier(prestataire: Prestataire, date_effet: date, auteur) -> GrilleTarifair
     source = version_avant(prestataire, date_effet)
     if source is None:
         raise ValidationError({"depart": [RIEN_A_COPIER]})
-    lignes = source.tarifs.filter(retire=False).values(*CHAMPS)
-    return creer(prestataire, date_effet, OrigineGrille.COPIE, auteur, lignes)
+    return creer(prestataire, date_effet, OrigineGrille.COPIE, auteur, actes(source))
+
+
+def _apercu(prestataire: Prestataire, date_effet: date, lignes: list[dict]) -> dict:
+    remplacee = en_usage_le(prestataire, date_effet)
+    avant = version_avant(prestataire, date_effet)
+    vu = {
+        "nombre": len(lignes),
+        "remplace": remplacee is not None,
+        **_comparaison(avant, lignes),
+    }
+    # What was shown is what is saved: the file, and the versions it stands against (D14).
+    cle = [vu, lignes, remplacee and [remplacee.pk, list(actes(remplacee))]]
+    empreinte = hashlib.sha256(json.dumps(cle, default=str).encode()).hexdigest()
+    return {**vu, "empreinte": empreinte}
+
+
+def apercu(prestataire: Prestataire, date_effet: date, contenu: bytes) -> dict:
+    """What a file would change. Saves nothing."""
+    return _apercu(prestataire, date_effet, tarifs_fichier.lire(contenu, prestataire))
+
+
+@transaction.atomic
+def importer(
+    prestataire: Prestataire, date_effet: date, contenu: bytes, empreinte: str, auteur,
+    *, fichier_nom: str, remplacer: bool = False,
+) -> GrilleTarifaire:  # fmt: skip
+    lignes = tarifs_fichier.lire(contenu, prestataire)
+    verrouiller(prestataire.pk)
+    if _apercu(prestataire, date_effet, lignes)["empreinte"] != empreinte:
+        raise ValidationError(APERCU_PERIME)
+    return creer(
+        prestataire, date_effet, OrigineGrille.IMPORT, auteur, lignes,
+        fichier_nom=fichier_nom[:255], remplacer=remplacer,
+    )  # fmt: skip
 
 
 def ecarter(grille: GrilleTarifaire, etat: EtatGrille, auteur) -> None:

@@ -188,11 +188,7 @@ class ImportView(DoubleBase):
         except double_fichier.FichierInvalide as error:
             raise serializers.ValidationError({"fichier": [str(error)]}) from error
         except double_fichier.FichierErrone as error:
-            corps = {
-                "nombre": len(error.erreurs),
-                "erreurs": error.erreurs[: double_fichier.ERREURS_MAX],
-            }
-            return Response(corps, status=status.HTTP_400_BAD_REQUEST)
+            return Response(error.corps(), status=status.HTTP_400_BAD_REQUEST)
         return Response(self.comparaison(self.lire_periode(mois)))
 
 
