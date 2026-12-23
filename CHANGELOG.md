@@ -12,7 +12,14 @@ the work is merged.
 - Social and its chef add and correct, the Direction RH reads, every other profile is refused.
 - Run `migrate` (`social.0001`). Demo: `create_demo_prestataires`; the user guide, roles matrix and open question `Q13`
   cover the providers.
-<!-- commits: 1b7ee57 d0396a2 6c5240f 6908b8e -->
+- Tariff grid (roadmap 7.2): « Social › Tarifs » holds each provider's prices, act by act, in dated versions, in USD or
+  CDF. A version applies until the next one, so that SyRH can say what an act cost on the day of the care.
+- A version starts from SyRH's Excel template, a copy of the one before, or an empty list. The changes of a file are
+  shown before anything is saved; a file with errors is refused whole, with each error's row and column.
+- Any version compares with the one before and downloads as Excel. One replaced or cancelled stays readable and no longer
+  counts. Social and its chef write, the Direction RH reads and downloads.
+- Run `migrate` (`social.0002`). Demo: `create_demo_tarifs`, and `fichier_tarifs_demo` for a file to import.
+<!-- commits: 1b7ee57 d0396a2 6c5240f 6908b8e 1ac235f 337d015 3bac65d c5a9add 41275dc -->
 
 ## 2026-12-22
 

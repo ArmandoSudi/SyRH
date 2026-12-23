@@ -1,0 +1,42 @@
+/* The lists of Social, imported scoped by each component. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sy-space-3);
+  margin-bottom: var(--sy-space-4);
+}
+
+.search {
+  min-width: 16rem;
+}
+
+.search :deep(input) {
+  width: 100%;
+}
+
+.filtre {
+  min-width: 11rem;
+}
+
+.ajouter {
+  margin-left: auto;
+}
+
+.vide {
+  padding: var(--sy-space-4) 0;
+  text-align: center;
+}
+
+/* Narrow screens: the table scrolls inside the card instead of being cut. */
+.liste :deep(.p-datatable-table-container) {
+  overflow-x: auto;
+}
+
+@media (max-width: 640px) {
+  .search,
+  .filtre {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}

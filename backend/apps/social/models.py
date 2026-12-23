@@ -1,10 +1,12 @@
-"""The module Social. See specs/2026-12-23-hospitals-providers.
+"""The module Social. See specs/2026-12-23-hospitals-providers and specs/2026-12-23-tariff-grid.
 
 A provider (Prestataire) is one row for good, corrected in place: price lists, vouchers and
-invoices will all point to it (D5). Its agreements (Convention) are dated records (D7).
+invoices will all point to it (D5). Its agreements (Convention) are dated records (D7), and so are
+the versions of its price list (GrilleTarifaire), each with all its acts (Tarif).
 """
 
 import re
+import unicodedata
 from datetime import date
 
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -232,3 +234,182 @@ class Convention(NonSupprimable, BaseModel):
         a_terminer = autre.date_fin is None and autre.date_debut < self.date_debut
         message = SANS_FIN if a_terminer else CHEVAUCHE
         raise ValidationError({"date_debut": [message.format(periode=autre.periode)]})
+
+
+# The price lists (tariff grid).
+
+GRILLE_EXISTE = "Ce prestataire a déjà une version à cette date."
+GRILLE_FIGEE = "Cette version ne compte plus : elle ne se modifie pas."
+GRILLE_PRESTATAIRE_FIXE = "Une grille ne peut pas passer à un autre prestataire."
+TARIF_GRILLE_FIXE = "Un acte ne peut pas passer à une autre version."
+ACTE_EXISTE = "Cet acte est déjà dans la grille."
+ACTE_RENSEIGNE = "Le code et le libellé sont obligatoires."
+PRIX_POSITIF = "Le prix doit être supérieur à zéro."
+DEVISE_INCONNUE = "Devise inconnue : USD ou CDF."
+
+
+class EtatGrille(models.TextChoices):
+    EN_USAGE = "en_usage", "En usage"
+    REMPLACEE = "remplacee", "Remplacée"
+    ANNULEE = "annulee", "Annulée"
+
+
+class OrigineGrille(models.TextChoices):
+    IMPORT = "import", "Fichier Excel"
+    COPIE = "copie", "Copie de la version précédente"
+    VIDE = "vide", "Saisie"
+
+
+class Devise(models.TextChoices):
+    USD = "USD", "USD"
+    CDF = "CDF", "CDF"
+
+
+class GrilleTarifaire(NonSupprimable, BaseModel):
+    """A version of a provider's whole price list, in force from date_effet until the provider's
+    next version in use (tariff grid D1). Written by apps.social.tarifs; a replaced or cancelled
+    one stays readable and no longer counts (D2, D3)."""
+
+    module = "social"
+
+    prestataire = models.ForeignKey(
+        Prestataire, verbose_name="prestataire", on_delete=models.PROTECT, related_name="grilles"
+    )
+    date_effet = models.DateField("date d'effet")
+    etat = models.CharField(
+        "état", max_length=10, choices=EtatGrille.choices, default=EtatGrille.EN_USAGE
+    )
+    origine = models.CharField("origine", max_length=10, choices=OrigineGrille.choices)
+    fichier_nom = models.CharField("fichier", max_length=255, blank=True)
+    # For the audit log, which does not list the acts of an import (D19).
+    nombre_initial = models.PositiveIntegerField("nombre d'actes à la création", default=0)
+
+    class Meta:
+        verbose_name = "grille tarifaire"
+        verbose_name_plural = "grilles tarifaires"
+        ordering = ["prestataire", "-date_effet", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                fields=["prestataire", "date_effet"],
+                condition=Q(etat="en_usage"),
+                name="grille_une_version_par_date",
+                violation_error_message=GRILLE_EXISTE,
+            ),
+            models.CheckConstraint(
+                condition=Q(etat__in=EtatGrille.values), name="grille_etat_connu"
+            ),
+            models.CheckConstraint(
+                condition=Q(origine__in=OrigineGrille.values), name="grille_origine_connue"
+            ),
+        ]
+
+    def __str__(self):
+        return f"Grille au {fr(self.date_effet)} — {self.prestataire}"
+
+    @property
+    def en_usage(self) -> bool:
+        return self.etat == EtatGrille.EN_USAGE
+
+    def clean(self):
+        super().clean()
+        if self.pk is not None:
+            avant = type(self)._base_manager.get(pk=self.pk)
+            if avant.prestataire_id != self.prestataire_id:
+                raise ValidationError({"prestataire": [GRILLE_PRESTATAIRE_FIXE]})
+            if not avant.en_usage:
+                raise ValidationError(GRILLE_FIGEE)
+
+
+class Tarif(NonSupprimable, BaseModel):
+    """The price of an act in a version (tariff grid D6 to D11). `code` is the provider's own: it
+    follows the act from one version to the next. Withdrawn by hand, it stays in the database."""
+
+    module = "social"
+
+    grille = models.ForeignKey(
+        GrilleTarifaire, verbose_name="grille", on_delete=models.PROTECT, related_name="tarifs"
+    )
+    code = models.CharField("code", max_length=30)
+    libelle = models.CharField("libellé", max_length=250)
+    categorie = models.CharField("catégorie", max_length=100, blank=True)
+    prix = models.DecimalField("prix unitaire", max_digits=12, decimal_places=2)
+    devise = models.CharField("devise", max_length=3, choices=Devise.choices)
+    retire = models.BooleanField("retiré", default=False, editable=False)
+
+    class Meta:
+        verbose_name = "tarif"
+        verbose_name_plural = "tarifs"
+        ordering = ["grille", "code"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                fields=["grille", "code"],
+                condition=Q(retire=False),
+                name="tarif_acte_unique",
+                violation_error_message=ACTE_EXISTE,
+            ),
+            models.CheckConstraint(
+                condition=Q(code__regex=r"\S") & Q(libelle__regex=r"\S") & Q(code=Upper("code")),
+                name="tarif_renseigne",
+                violation_error_message=ACTE_RENSEIGNE,
+            ),
+            models.CheckConstraint(
+                condition=Q(prix__gt=0), name="tarif_prix_positif",
+                violation_error_message=PRIX_POSITIF,
+            ),
+            models.CheckConstraint(
+                condition=Q(devise__in=Devise.values), name="tarif_devise_connue",
+                violation_error_message=DEVISE_INCONNUE,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"{self.code} — {self.libelle} ({self.grille})"
+
+    def normalise(self) -> None:
+        self.code = " ".join((self.code or "").split()).upper()
+        for name in ("libelle", "categorie"):
+            setattr(self, name, " ".join((getattr(self, name) or "").split()))
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        if self.pk is not None:
+            avant = type(self)._base_manager.filter(pk=self.pk).values_list("grille_id", flat=True)
+            if avant.first() != self.grille_id:
+                raise ValidationError({"grille": [TARIF_GRILLE_FIXE]})
+        if self.grille_id is None:
+            return
+        if not self.grille.en_usage:
+            raise ValidationError(GRILLE_FIGEE)
+        erreurs = {}
+        if self.prix is not None and self.prix <= 0:
+            erreurs["prix"] = [PRIX_POSITIF]
+        autres = Tarif.objects.filter(grille=self.grille_id, retire=False).exclude(pk=self.pk)
+        if self.code and autres.filter(code=self.code).exists():
+            erreurs["code"] = [ACTE_EXISTE]
+        if erreurs:
+            raise ValidationError(erreurs)
+
+    def save(self, **kwargs):
+        self.normalise()
+        if self.categorie:
+            autres = Tarif.objects.filter(grille=self.grille_id, retire=False).exclude(pk=self.pk)
+            connues = autres.order_by("pk").values_list("categorie", flat=True)
+            self.categorie = Categories(connues).ecrire(self.categorie)
+        super().save(**kwargs)
+
+
+class Categories:
+    """One spelling per category of a version: the first one met (tariff grid D10)."""
+
+    def __init__(self, connues=()):
+        self.par_cle: dict[str, str] = {}
+        for categorie in connues:
+            self.ecrire(categorie)
+
+    def ecrire(self, categorie: str) -> str:
+        texte = unicodedata.normalize("NFD", categorie.casefold())
+        cle = "".join(c for c in texte if not unicodedata.combining(c))
+        return self.par_cle.setdefault(cle, categorie)

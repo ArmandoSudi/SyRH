@@ -293,8 +293,12 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     - le format complet des fichiers (colonnes), que l'ARPTC définira plus tard ;
     - la liste des hôpitaux et des prestataires conventionnés, avec le type, la ville et le contact de chacun ;
     - leurs conventions : ont-elles un numéro et une date de fin, ou se renouvellent-elles d'elles-mêmes ?
+    - leurs grilles tarifaires : chaque acte a-t-il un code, repris sur les factures ? Les prix sont-ils en USD, en
+      CDF, ou dans les deux devises ?
   - État du SIRH (23 décembre 2026) : « Social › Prestataires » les enregistre avec leurs conventions datées ; le
-    numéro et la date de fin sont facultatifs.
+    numéro et la date de fin sont facultatifs. « Social › Tarifs » garde leurs grilles par versions datées, saisies ou
+    importées dans le modèle Excel de SyRH, où les prix de l'hôpital sont recopiés ; chaque acte y a un code et une
+    devise, USD ou CDF.
 
 ## 5. Technique et organisation
 

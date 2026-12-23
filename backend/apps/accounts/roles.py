@@ -314,11 +314,11 @@ SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
 # and the Direction RH.
 NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
 
-# The providers and their agreements, never deleted (hospitals and providers D12): Social and its
-# chef. Whoever opens Social reads them.
+# The providers, their agreements and their price lists, never deleted (hospitals and providers D12,
+# tariff grid D18): Social and its chef. Whoever opens Social reads them.
 PRESTATAIRE_EDIT_PERMISSIONS = tuple(
     f"social.{action}_{model}"
-    for model in ("prestataire", "convention")
+    for model in ("prestataire", "convention", "grilletarifaire", "tarif")
     for action in ("view", "add", "change")
 )
 

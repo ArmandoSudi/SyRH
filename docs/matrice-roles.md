@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 23/12/2026 (après la phase 7.1, hôpitaux et prestataires). Source : `backend/apps/accounts/roles.py`,
+État au 23/12/2026 (après la phase 7.2, grille tarifaire). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -95,6 +95,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
 |---|---|---|---|---|---|---|---|---|---|
 | Hôpitaux et prestataires, et leurs conventions | — | — | — | — | ✏️ | — | 👁 | — | — |
+| Tarifs des prestataires (versions, actes, import) | — | — | — | — | ✏️ | — | 👁 | — | — |
 
 ### Validation, alertes, administration
 

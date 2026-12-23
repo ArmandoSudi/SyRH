@@ -17,7 +17,7 @@ const props = defineProps<{
   peutCorriger: boolean
   peutAjouter: boolean
 }>()
-defineEmits<{ corriger: []; convention: [convention: Convention | null] }>()
+defineEmits<{ corriger: []; tarifs: []; convention: [convention: Convention | null] }>()
 
 const lignes = computed(() => {
   const p = props.prestataire
@@ -41,16 +41,25 @@ const lignes = computed(() => {
         <dd>{{ valeur || '—' }}</dd>
       </div>
     </dl>
-    <Button
-      v-if="peutCorriger"
-      label="Corriger"
-      icon="pi pi-pencil"
-      severity="secondary"
-      outlined
-      class="gauche"
-      data-test="fiche-corriger"
-      @click="$emit('corriger')"
-    />
+    <div class="boutons">
+      <Button
+        v-if="peutCorriger"
+        label="Corriger"
+        icon="pi pi-pencil"
+        severity="secondary"
+        outlined
+        data-test="fiche-corriger"
+        @click="$emit('corriger')"
+      />
+      <Button
+        label="Voir les tarifs"
+        icon="pi pi-list"
+        severity="secondary"
+        outlined
+        data-test="fiche-tarifs"
+        @click="$emit('tarifs')"
+      />
+    </div>
 
     <div class="entete">
       <h3>Conventions</h3>
@@ -122,8 +131,10 @@ dd {
   overflow-wrap: anywhere;
 }
 
-.gauche {
-  align-self: flex-start;
+.boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-2);
 }
 
 .entete {

@@ -7,10 +7,16 @@ import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 
 import PrestatairesTable from '@/features/social/components/PrestatairesTable.vue'
+import TarifsTab from '@/features/social/components/TarifsTab.vue'
 
-// The module Social: the providers first; the price lists, vouchers and invoices will come beside
-// them (hospitals and providers D16).
+// The module Social: the providers and their price lists; the vouchers and invoices will come
+// beside them (hospitals and providers D16).
 const onglet = ref('prestataires')
+const prestataire = ref<number | null>(null)
+function voirTarifs(id: number) {
+  prestataire.value = id
+  onglet.value = 'tarifs'
+}
 </script>
 
 <template>
@@ -25,10 +31,14 @@ const onglet = ref('prestataires')
     <Tabs v-model:value="onglet" lazy>
       <TabList>
         <Tab value="prestataires" data-test="tab-prestataires">Prestataires</Tab>
+        <Tab value="tarifs" data-test="tab-tarifs">Tarifs</Tab>
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="prestataires">
-          <PrestatairesTable />
+          <PrestatairesTable @tarifs="voirTarifs" />
+        </TabPanel>
+        <TabPanel value="tarifs">
+          <TarifsTab v-model:prestataire="prestataire" />
         </TabPanel>
       </TabPanels>
     </Tabs>

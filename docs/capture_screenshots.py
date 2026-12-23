@@ -509,8 +509,16 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
-    # The providers (roadmap 7.1), on the data of create_demo_prestataires. Nothing is saved.
-    social = {"179-social-prestataires", "180-social-fiche", "181-social-nouveau"}
+    # Social: the providers (roadmap 7.1), on the data of create_demo_prestataires. Nothing is saved.
+    social = {
+        "179-social-prestataires",
+        "180-social-fiche",
+        "181-social-nouveau",
+        "182-social-tarifs",
+        "183-social-changements",
+        "184-social-import",
+        "185-social-import-erreurs",
+    }
     if social & only:
         logout(page)
         login(page, "demo.social")
@@ -526,6 +534,34 @@ with sync_playwright() as p:
         page.locator("[data-test=prestataire-dialog]").wait_for()
         shot(page, "181-social-nouveau")
         page.keyboard.press("Escape")
+
+        # The price lists (roadmap 7.2), on the data of create_demo_tarifs. SYRH_TARIFS is a folder
+        # with bon.xlsx and faux.xlsx, written by fichier_tarifs_demo. Nothing is saved.
+        page.locator("[data-test=prestataire-dialog]").wait_for(state="detached")
+        page.locator("[data-test=tab-tarifs]").click()
+        page.locator("[data-test=tarifs-prestataire]").click()
+        page.get_by_role("option", name="Hôpital du Fleuve").click()
+        page.locator("[data-test=acte-corriger]").first.wait_for()
+        shot(page, "182-social-tarifs")
+        page.locator("[data-test=tarifs-vue]").get_by_text("Changements").click()
+        page.locator("[data-test=ecarts]").wait_for()
+        shot(page, "183-social-changements")
+        if dossier := os.environ.get("SYRH_TARIFS"):
+            page.locator("[data-test=tarifs-nouvelle]").click()
+            debut = page.locator("[data-test=nouvelle-date] input")
+            debut.fill(f"01/01/{date.today().year + 1}")
+            debut.press("Tab")
+            for fichier, attendu, nom in (
+                ("bon.xlsx", "ecarts", "184-social-import"),
+                ("faux.xlsx", "nouvelle-erreurs", "185-social-import-erreurs"),
+            ):
+                page.locator("[data-test=nouvelle-fichier]").set_input_files(
+                    Path(dossier) / fichier
+                )
+                page.locator("[data-test=nouvelle-valider]").click()
+                page.locator(f"[data-test=nouvelle-dialog] [data-test={attendu}]").wait_for()
+                shot(page, nom)
+            page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")
 

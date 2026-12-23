@@ -36,6 +36,8 @@ import PrestatairePanel from './PrestatairePanel.vue'
  * laboratories and opticians, with the state of their agreement today. Social adds and corrects;
  * the Direction RH reads.
  */
+/** Asks for the price lists of a provider. */
+defineEmits<{ tarifs: [prestataire: number] }>()
 const auth = useAuthStore()
 const toast = useToast()
 
@@ -235,6 +237,7 @@ async function fait(texte: string, id?: number) {
       :peut-ajouter="peutAjouterConvention"
       @corriger="saisir(ouvert)"
       @convention="saisirConvention"
+      @tarifs="$emit('tarifs', ouvert.id)"
     />
   </Drawer>
 
@@ -248,38 +251,10 @@ async function fait(texte: string, id?: number) {
   />
 </template>
 
+<style scoped src="./listes.css"></style>
 <style scoped>
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sy-space-3);
-  margin-bottom: var(--sy-space-4);
-}
-
-.search {
-  min-width: 16rem;
-}
-
-.search :deep(input) {
-  width: 100%;
-}
-
-.filtre {
-  min-width: 11rem;
-}
-
-.ajouter {
-  margin-left: auto;
-}
-
 .compte {
   margin: 0 0 var(--sy-space-2);
-}
-
-.vide {
-  padding: var(--sy-space-4) 0;
-  text-align: center;
 }
 
 .lien {
@@ -300,18 +275,5 @@ async function fait(texte: string, id?: number) {
 .bloc {
   display: block;
   font-size: 0.85rem;
-}
-
-/* Narrow screens: the table scrolls inside the card instead of being cut. */
-.liste :deep(.p-datatable-table-container) {
-  overflow-x: auto;
-}
-
-@media (max-width: 640px) {
-  .search,
-  .filtre {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
 }
 </style>
