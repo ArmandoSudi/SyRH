@@ -95,7 +95,11 @@ watch(prestataireId, () => {
   vue.value = 'actes'
   void charger()
 })
-watch(vue, () => grille.value && choisir(grille.value.id))
+// Only the comparison is still to be read: going back to the acts must not reopen a version while
+// another one is being opened.
+watch(vue, (v) => {
+  if (v === 'changements' && grille.value) void choisir(grille.value.id)
+})
 
 const peutCreer = computed(() => auth.can('social.add_grilletarifaire'))
 const peutChanger = computed(

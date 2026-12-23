@@ -128,4 +128,12 @@ The merge waits for none of these answers.
 
 ## Findings
 
-To be completed during the implementation.
+- **F1 — « 15.000 » typed as text is refused**: it may mean fifteen thousand, and would have been read as fifteen. A
+  price written as text has two decimals at most; the message says to leave out the thousands separator (D9).
+- **F2 — A save is tied to its preview**: the preview gives a fingerprint of the file and of the versions it was compared
+  with. If either has changed since, the save is refused and the changes must be read again (D14).
+- **F3 — The last version stayed open after an import** when « Changements » was displayed: two readings crossed. The new
+  version now opens, and a test covers it (D21).
+- **F4 — The current version needs no freeze yet**: an act can be corrected in a version in force, or in a past one.
+  Phase 7.7 must refuse it once a settled invoice has used the version (D4).
+- **F5 — Volume**: with 3,000 acts, a preview takes 0.3 s, an import 0.7 s, a comparison under 0.1 s.

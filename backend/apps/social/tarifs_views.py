@@ -46,6 +46,13 @@ class TarifSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
         model = Tarif
         fields = ["id", "grille", "code", "libelle", "categorie", "prix", "devise"]
         validators = []  # the model's own rules answer, on their field
+        extra_kwargs = {
+            champ: {"error_messages": dict.fromkeys(("required", "null", "blank"), message)}
+            for champ, message in (
+                ("code", "Indiquez le code."), ("libelle", "Indiquez le libellé."),
+                ("prix", "Indiquez le prix."), ("devise", "Choisissez la devise."),
+            )
+        }  # fmt: skip
 
 
 class GrilleSerializer(serializers.ModelSerializer):

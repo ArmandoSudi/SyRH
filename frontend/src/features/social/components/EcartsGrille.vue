@@ -11,16 +11,19 @@ import { formatDate } from '@/shared/utils/dates'
 // for any version afterwards.
 const props = defineProps<{ ecarts: Ecarts }>()
 
-const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 const resume = computed(() => {
   const e = props.ecarts
-  return [
-    pluriel(e.prix.length, 'prix changé', 'prix changés'),
-    pluriel(e.ajoutes.length, 'acte ajouté', 'actes ajoutés'),
-    pluriel(e.retires.length, 'acte retiré', 'actes retirés'),
-    pluriel(e.textes.length, 'libellé ou catégorie changé', 'libellés ou catégories changés'),
-    pluriel(e.inchanges, 'acte inchangé', 'actes inchangés'),
-  ].join(', ')
+  const parties: [number, string, string][] = [
+    [e.prix.length, 'prix changé', 'prix changés'],
+    [e.ajoutes.length, 'acte ajouté', 'actes ajoutés'],
+    [e.retires.length, 'acte retiré', 'actes retirés'],
+    [e.textes.length, 'libellé ou catégorie changé', 'libellés ou catégories changés'],
+    [e.inchanges, 'acte inchangé', 'actes inchangés'],
+  ]
+  return parties
+    .filter(([n]) => n > 0)
+    .map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`)
+    .join(', ')
 })
 const listes = computed(() =>
   [
@@ -39,7 +42,7 @@ const TAILLE = 20
       Aucune version avant celle-ci : tous ses actes sont nouveaux.
     </p>
     <p v-else data-test="ecarts-resume">
-      Par rapport à la version du {{ formatDate(ecarts.reference) }} : {{ resume }}.
+      Par rapport à la version du {{ formatDate(ecarts.reference) }} : {{ resume || 'aucun acte' }}.
     </p>
 
     <template v-if="ecarts.prix.length">
@@ -144,7 +147,12 @@ h4 {
 
 .liste :deep(.nombre) {
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
+}
+
+.liste :deep(.nombre .p-datatable-column-header-content) {
+  justify-content: flex-end;
 }
 
 .liste :deep(.p-datatable-table-container) {

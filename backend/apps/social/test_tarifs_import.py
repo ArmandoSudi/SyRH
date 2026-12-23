@@ -2,13 +2,17 @@
 specs/2026-12-23-tariff-grid/validation.md."""
 
 from datetime import date
-from io import BytesIO
+from io import BytesIO, StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from openpyxl import Workbook, load_workbook
 from rest_framework.test import APIClient
@@ -18,7 +22,14 @@ from apps.core.classeurs import FichierErrone, FichierInvalide
 from apps.referentiels.test_access import member
 
 from . import tarifs, tarifs_fichier
-from .models import DEVISE_INCONNUE, GRILLE_EXISTE, PRIX_POSITIF, GrilleTarifaire, Tarif
+from .models import (
+    DEVISE_INCONNUE,
+    GRILLE_EXISTE,
+    PRIX_POSITIF,
+    GrilleTarifaire,
+    Prestataire,
+    Tarif,
+)
 from .tarifs_ecarts import comparer
 from .test_tarifs import GRILLES, JUILLET, base, grille, ligne
 from .tests import prestataire
@@ -269,3 +280,35 @@ class ImportTests(TestCase):
             self.api.get(f"{GRILLES}{petite.pk}/comparaison/")
         with self.assertNumQueries(len(avant)):
             self.api.get(f"{GRILLES}{grande.pk}/comparaison/")
+
+
+class DemoTests(TestCase):
+    def lancer(self, commande, *args, **options):
+        call_command(commande, *args, stdout=StringIO(), **options)
+
+    def test_refused_without_debug(self):  # A17
+        for commande, args in (("create_demo_tarifs", ()), ("fichier_tarifs_demo", ("x.xlsx",))):
+            with self.assertRaisesMessage(CommandError, "DEBUG est désactivé"):
+                self.lancer(commande, *args)
+        self.assertFalse(GrilleTarifaire.objects.exists())
+
+    @override_settings(DEBUG=True)
+    def test_demo_data_and_files(self):  # A17
+        for _ in range(2):
+            self.lancer("create_demo_tarifs")
+            self.assertEqual((GrilleTarifaire.objects.count(), Tarif.objects.count()), (3, 30))
+        hdf = Prestataire.objects.get(code="HDF")
+        with TemporaryDirectory() as dossier:
+            bon, faux = Path(dossier) / "bon.xlsx", Path(dossier) / "faux.xlsx"
+            self.lancer("fichier_tarifs_demo", bon)
+            self.lancer("fichier_tarifs_demo", faux, erreurs=True)
+            with self.assertRaisesMessage(CommandError, "existe déjà"):
+                self.lancer("fichier_tarifs_demo", bon)
+            vu = tarifs.apercu(hdf, date(2099, 1, 1), bon.read_bytes())
+            with self.assertRaises(FichierErrone) as refus:
+                tarifs.apercu(hdf, date(2099, 1, 1), faux.read_bytes())
+        self.assertEqual(
+            (len(vu["prix"]), len(vu["ajoutes"]), len(vu["retires"]), vu["inchanges"]),
+            (2, 1, 1, 10),
+        )
+        self.assertEqual(len(refus.exception.erreurs), 4)

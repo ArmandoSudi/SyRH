@@ -214,6 +214,11 @@ const RETIRE = 'Acte retiré.'
 
 .liste :deep(.prix) {
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.liste :deep(.prix .p-datatable-column-header-content) {
+  justify-content: flex-end;
 }
 
 .sr {

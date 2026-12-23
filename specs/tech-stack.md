@@ -205,6 +205,11 @@ specs/              this constitution
   price lists, vouchers and invoices can point to it; `Convention`, its dated agreements, the end being the last day
   covered. `Prestataire.convention_au(jour)` says whether a provider is under agreement on a day: **the vouchers ask
   it, nothing else decides**. The screens are in `features/social`, one tab per list.
+- **Price lists** (`apps/social/tarifs.py`, roadmap 7.2): `GrilleTarifaire`, a version of a provider's whole list from a
+  date, and `Tarif`, its acts. **`prix_au(prestataire, code, jour)` and `grille_au()` are the only two that give a
+  price**; the invoice control reads them. An import writes one audit entry, its version's, through `bulk_create`.
+- **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
+  errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.

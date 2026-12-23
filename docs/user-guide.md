@@ -2775,9 +2775,9 @@ one, dated after that month. The Direction RH reads the list without these butto
 
 ## 11. Social
 
-The **Social** module is open to Social, its Chef de service and the Direction RH. For now it holds the **providers**:
-the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with. Their price lists, the care
-vouchers and the check of the invoices will be added beside them.
+The **Social** module is open to Social, its Chef de service and the Direction RH. For now it holds the **providers**,
+the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with, and their **price lists**. The
+care vouchers and the check of the invoices will be added beside them.
 
 ### Hospitals and providers (Prestataires)
 
@@ -2816,6 +2816,50 @@ the current one has no last day, give it one first, with its pencil.
 **End an agreement early.** Click its pencil and change its **Dernier jour couvert**.
 
 Nothing is deleted here. A provider added by mistake can stay without an agreement.
+
+### Price lists (Tarifs)
+
+**Tarifs** holds what each provider charges, act by act. Choose a provider, or click **Voir les tarifs** on its card.
+
+A price list changes over time, so it is kept in **versions**. A version holds the whole list from a date, and applies
+until the day before the next one. SyRH opens the one **En vigueur** today; choose another beside the provider.
+
+![The price list of a hospital, in force today](./screenshots/182-social-tarifs.png)
+
+Search the acts by code or label, or keep one **Catégorie**. **Télécharger** gives the version as an Excel file. The
+Direction RH reads and downloads; only Social and its Chef de service see the buttons described below.
+
+**See what changed.** **Changements** compares the version with the one before: the prices changed, the acts added and
+withdrawn, and the labels or categories changed.
+
+![What changed since the version before](./screenshots/183-social-changements.png)
+
+**Import a new version from Excel.**
+
+1. Click **Nouvelle version** and give the first day the new prices apply.
+2. Download the template: **Modèle rempli** already holds the current list, **Modèle vide** holds none.
+3. Fill it in: one row per act, with its code, label, unit price and currency (USD or CDF). The category is optional.
+   Keep every act: one that is not in the file will have no price.
+4. Choose the file, then **Voir les changements**. Nothing is saved yet.
+5. Read the changes, then click **Enregistrer la version**.
+
+![The changes of a file, shown before saving](./screenshots/184-social-import.png)
+
+If the file has errors, SyRH saves nothing and lists them with their row and column. Correct the file and choose it
+again.
+
+![The errors of a file, by row and column](./screenshots/185-social-import-erreurs.png)
+
+If a version already starts that day, SyRH says so, and the button becomes **Remplacer la version**. The earlier one is
+marked **Remplacée**: you can still read it, but it no longer counts.
+
+**Type a new version.** In **Nouvelle version**, start from a copy of the version before, or from an empty list. Then use
+**Ajouter un acte**, the pencil to correct an act, and the bin to withdraw it.
+
+> A version counts from its date as soon as it is saved, even while you are still correcting it. No approval is asked.
+
+**Correct a mistake.** **Corriger la date** moves the start of a version. **Annuler la version** sets it aside for good,
+and the version before goes on. The [audit log](#12-the-audit-log-journal-daudit) keeps every change.
 
 ## 12. The audit log (Journal d'audit)
 

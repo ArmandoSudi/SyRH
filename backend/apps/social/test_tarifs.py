@@ -310,6 +310,12 @@ class ApiTests(TestCase):
         self.assertEqual((cree.json()["code"], cree.json()["categorie"], cree.json()["prix"]),
                          ("E01", "Imagerie", "60.00"))  # fmt: skip
         self.assertEqual(api.post(TARIFS, corps, format="json").json(), {"code": [ACTE_EXISTE]})
+        vide = {"grille": self.janvier.pk, "code": "", "libelle": "", "prix": None, "devise": None}
+        self.assertEqual(
+            api.post(TARIFS, vide, format="json").json(),
+            {"code": ["Indiquez le code."], "libelle": ["Indiquez le libellé."],
+             "prix": ["Indiquez le prix."], "devise": ["Choisissez la devise."]},
+        )  # fmt: skip
         une = f"{TARIFS}{cree.json()['id']}/"
         self.assertEqual(api.patch(une, {"prix": "0"}, format="json").json(),
                          {"prix": [PRIX_POSITIF]})  # fmt: skip

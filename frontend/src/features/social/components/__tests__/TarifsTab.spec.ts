@@ -283,7 +283,7 @@ describe('Social › Tarifs', () => {
     expect(api.fetchEcarts).toHaveBeenCalledWith(12)
     expect(w.get(t('ecarts-resume')).text()).toBe(
       'Par rapport à la version du 01/01/2026 : 2 prix changés, 1 acte ajouté, 1 acte retiré, ' +
-        '0 libellé ou catégorie changé, 1 acte inchangé.',
+        '1 acte inchangé.',
     )
     const prix = texte(w.get(t('ecarts-prix')).text())
     expect(prix).toContain('15 000,00 CDF')
@@ -293,8 +293,10 @@ describe('Social › Tarifs', () => {
 
   it('shows the changes of a file before saving it', async () => {
     vi.mocked(api.voirFichier).mockResolvedValue(APERCU)
-    vi.mocked(api.importerGrille).mockResolvedValue(grille(12, {}))
+    vi.mocked(api.importerGrille).mockResolvedValue(grille(13, {}))
     const w = await monter()
+    w.findComponent(SelectButton).vm.$emit('update:modelValue', 'changements')
+    await flushPromises()
     await nouvelle(w)
     await joindre(w)
     await valider(w)
@@ -312,6 +314,9 @@ describe('Social › Tarifs', () => {
     expect(w.get(t('nouvelle-valider')).text()).toBe('Remplacer la version')
     await valider(w)
     expect(vi.mocked(api.importerGrille).mock.lastCall?.[3].remplace).toBe(true)
+    // The new version opens, on its acts.
+    expect(select(w, 'tarifs-version').props('modelValue')).toBe(13)
+    expect(w.find(t('actes')).exists()).toBe(true)
     expect(w.find(t('nouvelle-dialog')).exists()).toBe(false)
   })
 
