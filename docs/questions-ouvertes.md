@@ -1,6 +1,6 @@
 # Questions ouvertes — SIRH ARPTC
 
-État au 22 décembre 2026. Ces questions complètent le
+État au 23 décembre 2026. Ces questions complètent le
 [cahier des charges](cahier-des-charges-sirh-arptc.md) (section 13). Cocher une question et noter la
 réponse sous elle quand elle est tranchée, puis reporter la règle dans le cahier des charges.
 
@@ -291,7 +291,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     rapprocher chaque fin de mois les factures soumises.
   - Reste à préciser :
     - le format complet des fichiers (colonnes), que l'ARPTC définira plus tard ;
-    - le nombre d'hôpitaux et de prestataires conventionnés.
+    - la liste des hôpitaux et des prestataires conventionnés, avec le type, la ville et le contact de chacun ;
+    - leurs conventions : ont-elles un numéro et une date de fin, ou se renouvellent-elles d'elles-mêmes ?
+  - État du SIRH (23 décembre 2026) : « Social › Prestataires » les enregistre avec leurs conventions datées ; le
+    numéro et la date de fin sont facultatifs.
 
 ## 5. Technique et organisation
 

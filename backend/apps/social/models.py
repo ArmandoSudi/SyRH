@@ -26,7 +26,7 @@ RENSEIGNE = "Le code, le nom et la ville sont obligatoires."
 TYPE_INCONNU = "Type de prestataire inconnu."
 FIN_AVANT_DEBUT = "La fin ne peut pas précéder le début."
 CHEVAUCHE = "Ce prestataire a déjà une convention {periode}."
-SANS_FIN = "La convention {periode} n'a pas de date de fin : donnez-lui en une d'abord."
+SANS_FIN = "La convention {periode} n'a pas de date de fin : donnez-lui-en une d'abord."
 CHEVAUCHENT = "Deux conventions d'un prestataire ne peuvent pas se chevaucher."
 PRESTATAIRE_FIXE = "Une convention ne peut pas passer à un autre prestataire."
 

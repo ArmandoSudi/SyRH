@@ -509,6 +509,26 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The providers (roadmap 7.1), on the data of create_demo_prestataires. Nothing is saved.
+    social = {"179-social-prestataires", "180-social-fiche", "181-social-nouveau"}
+    if social & only:
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=prestataire]").first.wait_for()
+        shot(page, "179-social-prestataires")
+        page.locator("[data-test=prestataire]", has_text="Hôpital du Fleuve").click()
+        page.locator("[data-test=fiche]").wait_for()
+        shot(page, "180-social-fiche")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=fiche]").wait_for(state="detached")
+        page.locator("[data-test=prestataires-ajouter]").click()
+        page.locator("[data-test=prestataire-dialog]").wait_for()
+        shot(page, "181-social-nouveau")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

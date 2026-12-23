@@ -111,4 +111,14 @@ The merge waits for neither answer.
 
 ## Findings
 
-To be completed during the implementation.
+- **F1 — Errors on both sides come back together**: the first version checked the agreement before the provider, so the
+  form showed a wrong date, then, once corrected, a code already taken. Both now show at once (D19).
+- **F2 — The code is also kept in capitals by the database**, or `hgk` and `HGK` could both exist after a write that
+  skips the model (D3).
+- **F3 — The filters work in the browser**, on the list already loaded: it is short and not paginated (D15, D17).
+- **F4 — Rights without Django admin**: Social edits in SyRH's own screens, so its accounts get no « Statut équipe ».
+  `READ_PERMISSIONS` of `roles.py`, which now also gives rights to write, is renamed `SCREEN_PERMISSIONS`.
+- **F5 — The panel needs its width as a style**: a class is overridden by PrimeVue's own width, 300 px. The panel of the
+  audit log has the same fault, older than this phase and left as it is.
+- **F6 — An older audit test** compared an account's id with every entry of the module, a profile's included; the new
+  rights made the two ids meet. It now looks at the accounts only.

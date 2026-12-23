@@ -29,18 +29,11 @@ class ConventionSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
 
 class PremiereConventionSerializer(serializers.ModelSerializer):
     """The first agreement, typed with its provider (D19): the provider does not exist yet, so
-    only the agreement's own rules are checked."""
+    only the agreement's own rules are checked, by PrestataireSerializer."""
 
     class Meta:
         model = Convention
         fields = ["numero", "date_debut", "date_fin"]
-
-    def validate(self, attrs):
-        try:
-            Convention(**attrs).full_clean(exclude=["prestataire"])
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(as_drf_errors(error)) from error
-        return attrs
 
 
 class PrestataireSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
@@ -66,11 +59,22 @@ class PrestataireSerializer(ModelRulesSerializerMixin, BaseModelSerializer):
         return obj.etat().label
 
     def validate(self, attrs):
+        """The provider's errors and those of its agreement, together."""
         convention = attrs.pop("convention", None)
-        attrs = super().validate(attrs)
-        if convention and self.instance is None:
-            attrs["convention"] = convention
-        return attrs
+        if not convention or self.instance is not None:
+            return super().validate(attrs)
+        erreurs = {}
+        try:
+            attrs = super().validate(attrs)
+        except serializers.ValidationError as error:
+            erreurs = dict(error.detail)
+        try:
+            Convention(**convention).full_clean(exclude=["prestataire"])
+        except DjangoValidationError as error:
+            erreurs["convention"] = as_drf_errors(error)
+        if erreurs:
+            raise serializers.ValidationError(erreurs)
+        return {**attrs, "convention": convention}
 
     def create(self, validated_data):
         convention = validated_data.pop("convention", None)

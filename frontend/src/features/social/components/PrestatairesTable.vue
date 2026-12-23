@@ -225,7 +225,7 @@ async function fait(texte: string, id?: number) {
     v-model:visible="panneau"
     position="right"
     :header="ouvert?.nom"
-    class="prestataire-drawer"
+    :style="{ width: 'min(28rem, 100vw)' }"
     data-test="prestataire-panneau"
   >
     <PrestatairePanel
@@ -313,12 +313,5 @@ async function fait(texte: string, id?: number) {
     flex: 1 1 100%;
     min-width: 0;
   }
-}
-</style>
-
-<style>
-/* Teleported to the body: out of reach of the scoped styles. */
-.prestataire-drawer.p-drawer {
-  width: min(28rem, 100vw);
 }
 </style>

@@ -1,12 +1,14 @@
 """Hospitals and providers. See specs/2026-12-23-hospitals-providers/validation.md."""
 
 from datetime import date, timedelta
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
@@ -20,7 +22,9 @@ from .models import (
     PHONE_HELP,
     PRESTATAIRE_FIXE,
     Convention,
+    EtatConvention,
     Prestataire,
+    TypePrestataire,
 )
 
 URL = "/api/social/prestataires/"
@@ -145,7 +149,7 @@ class ConventionTests(TestCase):
         self.assertEqual(
             erreurs(self.nouvelle(J + 30 * UN_JOUR))["date_debut"],
             ["La convention depuis le 15/06/2026 n'a pas de date de fin : "
-             "donnez-lui en une d'abord."],
+             "donnez-lui-en une d'abord."],
         )  # fmt: skip
         # Entered backwards, the one without an end is not to blame.
         self.assertIn("a déjà", erreurs(self.nouvelle(J - UN_JOUR))["date_debut"][0])
@@ -257,6 +261,9 @@ class ApiTests(TestCase):
         corps = self.corps(code="Z", nom="Autre", convention=accord)
         reponse = api.post(URL, corps, format="json")
         self.assertEqual(reponse.json(), {"convention": {"date_fin": [FIN_AVANT_DEBUT]}})
+        # What is wrong on both sides comes back at once.
+        reponse = api.post(URL, {**corps, "code": "hgk", "telephone": "1"}, format="json")
+        self.assertEqual(set(reponse.json()), {"code", "telephone", "convention"})
         self.assertFalse(Prestataire.objects.filter(code="Z").exists())
 
         corps = self.corps(code="Z", nom="Autre", convention=None)
@@ -284,7 +291,7 @@ class ApiTests(TestCase):
         suite = {"prestataire": self.hopital.pk, "date_debut": "2027-01-01"}
         reponse = api.post(CONVENTIONS, suite, format="json")
         self.assertEqual(reponse.status_code, 400)
-        self.assertIn("donnez-lui en une d'abord", reponse.json()["date_debut"][0])
+        self.assertIn("donnez-lui-en une d'abord", reponse.json()["date_debut"][0])
 
     def test_corrections_and_an_earlier_end(self):  # D5, D10
         api = self.api(self.chef)
@@ -321,3 +328,28 @@ class ApiTests(TestCase):
             convention(prestataire(f"P{i}", f"Pharmacie {i}", "pharmacie"), J)
         with self.assertNumQueries(len(avant)):
             self.assertEqual(len(api.get(URL).json()), 11)
+
+
+class DemoTests(TestCase):  # A15
+    def lancer(self):
+        sortie = StringIO()
+        call_command("create_demo_prestataires", stdout=sortie)
+        return sortie.getvalue()
+
+    def test_refused_without_debug(self):
+        with self.assertRaises(CommandError):
+            self.lancer()
+        self.assertFalse(Prestataire.objects.exists())
+
+    @override_settings(DEBUG=True)
+    def test_every_type_and_state_then_nothing_new(self):
+        self.assertIn("8 créés", self.lancer())
+        rows = list(Prestataire.objects.prefetch_related("conventions"))
+        self.assertEqual({p.type for p in rows}, set(TypePrestataire.values))
+        self.assertEqual({p.etat() for p in rows}, set(EtatConvention))
+        self.assertEqual(max(p.conventions.count() for p in rows), 2)
+        for row in [*rows, *Convention.objects.all()]:
+            self.assertEqual(erreurs(row), {})
+        avant = EntreeAudit.objects.count()
+        self.assertIn("0 créés", self.lancer())
+        self.assertEqual(EntreeAudit.objects.count(), avant)

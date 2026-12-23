@@ -227,7 +227,7 @@ in SyRH.
 
 ## Milestone 7 — Social
 
-- [ ] **7.1 Hospitals and providers** — reference data (`SOC-M-07`, `Q13`).
+- [x] **7.1 Hospitals and providers** — reference data (`SOC-M-07`, `Q13`).
 - [ ] **7.2 Tariff grid** — dated versions, entered by hand or imported from Excel (`SOC-M-08`
   to `SOC-M-10`, `Q13`).
 - [ ] **7.3 Care vouchers** — issued only to active agents and validated dependants
