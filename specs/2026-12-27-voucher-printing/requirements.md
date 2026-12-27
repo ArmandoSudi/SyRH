@@ -118,3 +118,16 @@ Grouped in a new question, `Q69`. The merge waits for none of them.
 | Must hospitals check a voucher by themselves, on the internet? | No: they call Social (D14) |
 | Which telephone number and address must the voucher show? | « Contactez le Service Social de l'ARPTC », no number |
 | Does the ARPTC want a copy for its files, or two copies per page? | One copy; a reprint is marked « Duplicata » |
+
+## Findings
+
+- **F1 — The capture of the guide's screenshots reads a code from the PDF**, since no answer of the API gives it (D4).
+  Anyone testing the check must do the same: print, then read the paper.
+- **F2 — A print counts as soon as the server has made the page.** If the download is then lost, the next copy is a
+  duplicate all the same (D11): SyRH cannot know what became of the file.
+- **F3 — A genuine voucher never printed** has a code that nobody can have read: the check says « Attention : il n'a
+  jamais été imprimé » (D15).
+- **F4 — `bulletin_pdf.py` keeps `pdfmetrics`**, which a test of the payslip reads through it: moving the font to
+  `apps/core` left the payslip's tests unchanged (D24).
+- **F5 — The size of the text**: 11 points for ordinary names, 7 when every name has the 310 characters the database
+  accepts, 6 when such names have no space either (D5).

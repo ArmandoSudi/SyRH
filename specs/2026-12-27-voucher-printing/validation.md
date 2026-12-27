@@ -78,8 +78,8 @@ white stays readable.
 
 ## 7. Definition of done
 
-- [ ] Parts 1 to 6 pass.
-- [ ] Nothing out of scope slipped in: no public page, camera, email, cancellation or use of a voucher.
-- [ ] The decisions changed on the way are under « Findings » in `requirements.md`.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q69` are up to date; **7.4** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 6 pass.
+- [x] Nothing out of scope slipped in: no public page, camera, email, cancellation or use of a voucher.
+- [x] The decisions changed on the way are under « Findings » in `requirements.md`.
+- [x] User guide, role matrix, `tech-stack.md` and `Q69` are up to date; **7.4** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.

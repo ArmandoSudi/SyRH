@@ -2901,6 +2901,30 @@ its number.
 **Change the care types.** **Types de soin** adds a type, renames one, or closes it with its switch. A closed type is no
 longer offered, and stays on the vouchers already issued. Renaming one does not change them either.
 
+**Print a voucher.** Open its card and click **Imprimer**: the PDF downloads, and the beneficiary takes the page to the
+provider. An emergency's voucher prints once it is validated.
+
+![The printed voucher](./screenshots/192-social-bon-papier.png)
+
+The card lists every print, with its day and who made it. To print again, click **Réimprimer**, then **Imprimer le
+duplicata**: the new page is marked « Duplicata n° 1 », then n° 2, so that two copies are never taken for two vouchers.
+
+![The card of a voucher printed several times](./screenshots/190-social-bon-imprime.png)
+
+**Check a voucher.** Each page carries a verification code, in letters and as a QR code. When a provider asks whether a
+voucher is genuine:
+
+1. Click **Vérifier un bon**.
+2. Type the code, such as `K7QF-2M9X`, or read the QR code with a scanner. Capitals, spaces and the hyphen do not matter.
+3. Compare what SyRH shows with the paper: every name and date must be the same.
+
+![A genuine voucher, found by its code](./screenshots/191-social-bon-verifier.png)
+
+« Aucun bon ne porte ce code » means that the paper does not come from SyRH, or that the code was misread. The code is on
+the paper only: no page of SyRH shows it. The check does not say whether the voucher was already used.
+
+> The Direction RH checks codes and sees the prints, but does not print.
+
 ## 12. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,

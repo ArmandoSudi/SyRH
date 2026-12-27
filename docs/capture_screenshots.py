@@ -523,6 +523,9 @@ with sync_playwright() as p:
         "187-social-bon-nouveau",
         "188-social-urgence",
         "189-social-urgence-rejetee",
+        "190-social-bon-imprime",
+        "191-social-bon-verifier",
+        "192-social-bon-papier",
     }
     if social & only:
         logout(page)
@@ -606,6 +609,32 @@ with sync_playwright() as p:
         page.locator("tr", has_text="Rejetée").locator("[data-test=bon]").click()
         page.locator("[data-test=bon-fiche]").wait_for()
         shot(page, "189-social-urgence-rejetee")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=bon-fiche]").wait_for(state="detached")
+        # A voucher printed, once more at each run: only the paper gives its code.
+        page.locator("tr", has_text="Esther").locator("[data-test=bon]").first.click()
+        page.locator("[data-test=bon-imprimer]").wait_for()
+        deja = "Réimprimer" in page.locator("[data-test=bon-imprimer]").inner_text()
+        with page.expect_download() as papier:
+            page.locator("[data-test=bon-imprimer]").click()
+            if deja:
+                page.locator("[data-test=bon-duplicata]").click()
+        pdf = papier.value.path()
+        page.locator("[data-test=bon-imprimer]", has_text="Réimprimer").wait_for()
+        shot(page, "190-social-bon-imprime")
+        if not only or "192-social-bon-papier" in only:
+            subprocess.run(["pdftoppm", "-r", "110", "-png", "-singlefile", pdf,
+                            OUT / "192-social-bon-papier"], check=True)  # fmt: skip
+            print("saved 192-social-bon-papier")
+        texte = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout
+        page.keyboard.press("Escape")
+        page.locator("[data-test=bon-fiche]").wait_for(state="detached")
+        page.locator("[data-test=bons-verifier]").click()
+        code = re.search(r"[2-9A-Z]{4}-[2-9A-Z]{4}", texte).group()
+        page.locator("[data-test=verifier-code]").fill(code)
+        page.locator("[data-test=verifier-envoyer]").click()
+        page.locator("[data-test=verifier-trouve]").wait_for()
+        shot(page, "191-social-bon-verifier")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")
