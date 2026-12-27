@@ -15,7 +15,13 @@ the work is merged.
   except to the superior who must decide.
 - Run `migrate` (`referentiels.0047`, `validations.0043`, `social.0005`). Demo: `create_demo_bons`, after the pay
   commands; it adds two agents to the Service Social. Open question `Q68`.
-<!-- commits: 9188dcc 899d266 65c7758 a168230 e93b825 -->
+- Voucher printing (roadmap 7.4): « Imprimer » on a voucher's card gives one A4 page, with two boxes to sign and a
+  verification code in letters and as a QR code. An emergency prints once validated.
+- Every print is recorded. From the second one the page is marked « Duplicata n° 1 », then n° 2.
+- « Vérifier un bon » finds the genuine voucher of a code, to compare with the paper. The code is on the paper only.
+  Social and its chef print and check; the Direction RH checks and sees the prints.
+- Run `migrate` (`social.0007`): the vouchers already issued receive a code. Open question `Q69`.
+<!-- commits: 9188dcc 899d266 65c7758 a168230 e93b825 92fc2d8 c0a3d58 2bcd3a6 7a21a59 -->
 
 ## 2026-12-23
 
