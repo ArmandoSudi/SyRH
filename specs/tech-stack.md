@@ -208,6 +208,14 @@ specs/              this constitution
 - **Price lists** (`apps/social/tarifs.py`, roadmap 7.2): `GrilleTarifaire`, a version of a provider's whole list from a
   date, and `Tarif`, its acts. **`prix_au(prestataire, code, jour)` and `grille_au()` are the only two that give a
   price**; the invoice control reads them. An import writes one audit entry, its version's, through `bulk_create`.
+- **Care vouchers** (`apps/social/bons.py`, roadmap 7.3): `BonDeSoins`, numbered `BS/26/00001` by year under an advisory
+  lock, keeps the names it was issued with. `refus()` says why a person or a provider is refused on a day, with the
+  rules of the agent's record and of the agreement, and none of its own; the form, the issue and the validation ask it.
+  `emettre()`, `saisir_urgence()` and `corriger_urgence()` are the only writers. An emergency is entered after the care
+  and goes through the validation circuit (`TypeOperation.BON_URGENCE`), whose operation belongs to the Social module:
+  who does not open it finds no trace, except the superior who must decide.
+  **`BonDeSoins.objects.emis()` is the only reading of the vouchers that count**: printing, expiry and the invoice
+  control start from it.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or

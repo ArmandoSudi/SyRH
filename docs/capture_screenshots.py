@@ -5,7 +5,8 @@ Needs both dev servers running (backend on 8000, frontend on 5173), the demo dat
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
 create_demo_calcul, create_demo_periodes, create_demo_elements,
-create_demo_virements, create_demo_prets, create_demo_decomptes, create_demo_envois) and Google Chrome;
+create_demo_virements, create_demo_prets, create_demo_decomptes, create_demo_envois,
+create_demo_tarifs, create_demo_bons) and Google Chrome;
 pdftoppm (Poppler) for the payslip.
 From the repository root:
 
@@ -518,6 +519,10 @@ with sync_playwright() as p:
         "183-social-changements",
         "184-social-import",
         "185-social-import-erreurs",
+        "186-social-bons",
+        "187-social-bon-nouveau",
+        "188-social-urgence",
+        "189-social-urgence-rejetee",
     }
     if social & only:
         logout(page)
@@ -562,6 +567,46 @@ with sync_playwright() as p:
                 page.locator(f"[data-test=nouvelle-dialog] [data-test={attendu}]").wait_for()
                 shot(page, nom)
             page.keyboard.press("Escape")
+            page.locator("[data-test=nouvelle-dialog]").wait_for(state="detached")
+
+        # The care vouchers (roadmap 7.3), on the data of create_demo_bons. Nothing is saved.
+        def option(champ: str, nom: str) -> None:
+            page.locator(f"[data-test={champ}]").click()
+            page.get_by_role("option", name=nom).first.click()
+
+        def agent(matricule: str) -> None:
+            page.locator("[data-test=bon-agent] input").fill(matricule)
+            page.get_by_role("option", name=matricule).click()
+            page.locator("[data-test=bon-beneficiaire]").wait_for()
+
+        page.locator("[data-test=tab-bons]").click()
+        page.locator("[data-test=bon]").first.wait_for()
+        shot(page, "186-social-bons")
+        page.locator("[data-test=bons-nouveau]").click()
+        agent("ARPTC/0003/2010")
+        option("bon-beneficiaire", "Esther")
+        option("bon-prestataire", "Centre médical des Baobabs")
+        option("bon-type", "Consultation")
+        page.locator("[data-test=bon-validite]").wait_for()
+        shot(page, "187-social-bon-nouveau")
+        page.locator("[data-test=bon-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=bon-dialog]").wait_for(state="detached")
+        page.locator("[data-test=bons-urgence]").click()
+        soins = page.locator("[data-test=bon-date-soins] input")
+        soins.fill((date.today() - timedelta(days=2)).strftime("%d/%m/%Y"))
+        soins.press("Tab")
+        agent("ARPTC/0001/2008")
+        option("bon-beneficiaire", "Sarah")
+        option("bon-prestataire", "Hôpital du Fleuve")
+        option("bon-type", "Consultation")
+        page.locator("[data-test=bon-motif]").fill("Forte fièvre un dimanche, service fermé")
+        shot(page, "188-social-urgence")
+        page.locator("[data-test=bon-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=bon-dialog]").wait_for(state="detached")
+        page.locator("tr", has_text="Rejetée").locator("[data-test=bon]").click()
+        page.locator("[data-test=bon-fiche]").wait_for()
+        shot(page, "189-social-urgence-rejetee")
+        page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")
 

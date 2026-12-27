@@ -1,10 +1,15 @@
 """The emergency's voucher and its circuit. The cases K and the criteria A are those of
 specs/2026-12-23-care-vouchers/validation.md."""
 
+from collections import Counter
 from datetime import date
+from io import StringIO
 
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
@@ -285,3 +290,36 @@ class ApiTests(Base):
         for valeur, numero in (("oui", "BS/26/00001"), ("non", "BS/26/00002")):
             lus = self.api(self.social).get(f"{URL}?urgence={valeur}").json()["results"]
             self.assertEqual([b["numero"] for b in lus], [numero])
+
+
+class DemoTests(TestCase):  # A19
+    def lancer(self, commande, **options):
+        call_command(commande, stdout=StringIO(), **options)
+
+    def test_refused_without_debug_or_agents(self):
+        with self.assertRaisesMessage(CommandError, "DEBUG est désactivé"):
+            self.lancer("create_demo_bons")
+        with override_settings(DEBUG=True), self.assertRaisesMessage(CommandError, "d'abord"):
+            self.lancer("create_demo_bons")
+        self.assertFalse(BonDeSoins.objects.exists())
+
+    @override_settings(DEBUG=True)
+    def test_every_kind_once(self):
+        self.lancer("create_demo_users", password="demo-test")
+        for nom in ("organisation", "classification", "fonctions", "types_contrat", "pieces",
+                    "sorties", "banques", "parametres", "agents"):  # fmt: skip
+            self.lancer(f"create_demo_{nom}")
+        for _ in range(2):
+            self.lancer("create_demo_bons")
+            self.assertEqual(BonDeSoins.objects.count(), 11)
+            self.assertEqual(BonDeSoins.objects.emis().count(), 9)
+        self.assertEqual(
+            Counter(
+                Operation.objects.filter(type_operation="bon_urgence").values_list(
+                    "statut", flat=True
+                )
+            ),
+            Counter([S.VALIDEE, S.REJETEE, S.SOUMISE]),
+        )
+        self.assertTrue(BonDeSoins.objects.exclude(conjoint=None).exists())
+        self.assertTrue(BonDeSoins.objects.exclude(enfant=None).exists())

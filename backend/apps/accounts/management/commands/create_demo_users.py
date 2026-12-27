@@ -26,6 +26,9 @@ COMPTES_AGENTS = {
     # Service Rémunération (pay period): an accountant of its bureau and the chef de service.
     "demo.remuneration": "ARPTC/0011/2022",
     "demo.chef-remuneration": "ARPTC/0017/2016",
+    # Service Social (care vouchers): an assistant and the chef de service (create_demo_bons).
+    "demo.social": "ARPTC/0025/2026",
+    "demo.chef-social": "ARPTC/0026/2026",
 }
 
 

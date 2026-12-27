@@ -131,3 +131,18 @@ Grouped in a new question, `Q68`. The merge waits for none of them.
 | Is an emergency at a provider without an agreement covered? | No (D8) |
 | Does the current paper voucher have a numbering to continue? | No, SyRH starts its own (D2) |
 | Is a voucher already issued still honoured when the agent is suspended or leaves before it is used? | To settle in 7.5; this phase only applies what is known on the day of issue (D13) |
+
+## Findings
+
+- **F1 — A superior who does not open Social** sees an emergency only while they may decide on it. The « Suivi » of the
+  Direction RH shows every emergency, since it opens Social (D20).
+- **F2 — Only its author corrects a rejected emergency**, as for every operation of the circuit; a colleague enters a new
+  one (D16).
+- **F3 — The day of the care may not follow the day of entry**, also when the correction comes later: the voucher keeps
+  the day it was first entered (D14, D16).
+- **F4 — An agreement that ends on 31 December shortens every voucher of December** until next year's one is recorded.
+  This is D13 as written; Social should renew the agreements early (`Q13` asks how they renew).
+- **F5 — The demo Service Social had nobody**: `create_demo_bons` hires an assistant and a chef, this month so that no
+  earlier pay changes, and links the two demo accounts to them. It must run after the pay commands (D27).
+- **F6 — Volume**: with 20,000 vouchers for 500 agents, a page takes 25 ms at most, a search under 0.1 s, an issue
+  30 ms.
