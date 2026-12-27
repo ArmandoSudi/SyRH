@@ -2776,8 +2776,8 @@ one, dated after that month. The Direction RH reads the list without these butto
 ## 11. Social
 
 The **Social** module is open to Social, its Chef de service and the Direction RH. For now it holds the **providers**,
-the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with, and their **price lists**. The
-care vouchers and the check of the invoices will be added beside them.
+the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with, their **price lists** and the **care
+vouchers**. The check of the invoices will be added beside them.
 
 ### Hospitals and providers (Prestataires)
 
@@ -2860,6 +2860,46 @@ marked **Remplacée**: you can still read it, but it no longer counts.
 
 **Correct a mistake.** **Corriger la date** moves the start of a version. **Annuler la version** sets it aside for good,
 and the version before goes on. The [audit log](#12-the-audit-log-journal-daudit) keeps every change.
+
+### Care vouchers (Bons de soins)
+
+**Bons de soins** lists every voucher, newest first. Find one by its number, a name or a matricule; keep a period, a
+provider, a care type, or only the emergencies (**Urgences**). Click a number to open its card. The Direction RH reads
+the same pages, without the buttons described below.
+
+![The list of care vouchers](./screenshots/186-social-bons.png)
+
+**Issue a voucher.**
+
+1. Click **Nouveau bon** and find the agent by matricule or name.
+2. Choose the **Bénéficiaire**: the agent, their wife or a child. Those who are not covered are listed below, with the
+   reason.
+3. Choose the provider, among those under agreement today, and the care type.
+4. Read the last day of validity, then click **Émettre le bon**.
+
+![A new voucher: who is covered, and its last day](./screenshots/187-social-bon-nouveau.png)
+
+A voucher is valid for 30 days, the day of issue included. It ends earlier when a right already known to end does: the
+contract, the agreement, an exit, a child's 25 years. SyRH then says why.
+
+SyRH refuses a voucher when the agent is not « En activité » (on détachement, en disponibilité, or gone), and then to
+their dependants too. A wife or a child must be validated in the agent's file first.
+
+> A voucher counts as soon as it is issued, and cannot be corrected or deleted. Check it before you click.
+
+**Record an emergency.** When the care came before the voucher, click **Bon d'urgence**. Give the day of the care, then
+the agent, the provider and the reason. SyRH checks who was covered **on that day**. **Soumettre** sends it to your
+superior, who finds it in **Validations**; it counts only once validated.
+
+![An emergency's voucher, entered after the care](./screenshots/188-social-urgence.png)
+
+If it is rejected, its card shows the reason. The one who entered it clicks **Corriger et soumettre**: the voucher keeps
+its number.
+
+![A rejected emergency, with the reason](./screenshots/189-social-urgence-rejetee.png)
+
+**Change the care types.** **Types de soin** adds a type, renames one, or closes it with its switch. A closed type is no
+longer offered, and stays on the vouchers already issued. Renaming one does not change them either.
 
 ## 12. The audit log (Journal d'audit)
 

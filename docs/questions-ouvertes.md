@@ -299,6 +299,16 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     numéro et la date de fin sont facultatifs. « Social › Tarifs » garde leurs grilles par versions datées, saisies ou
     importées dans le modèle Excel de SyRH, où les prix de l'hôpital sont recopiés ; chaque acte y a un code et une
     devise, USD ou CDF.
+- [ ] **Q68 — Bons de soins.** Combien de jours un bon est-il valable ? Quels types de soin l'ARPTC utilise-t-elle ?
+  Une urgence doit-elle être signalée dans un délai, et avec quelle pièce ? Est-elle couverte chez un prestataire sans
+  convention ? Le bon papier actuel a-t-il une numérotation à poursuivre ? Un bon déjà émis reste-t-il honoré quand
+  l'agent est suspendu ou quitte l'ARPTC avant de l'utiliser ?
+  - Concerne : SOC-M-01, SOC-M-02, SOC-M-04, SOC-M-06, roadmap 7.3 et 7.5.
+  - Hypothèse en attendant : 30 jours, à changer dans les paramètres ; huit types de soin, que le service Social
+    modifie ; une urgence sans délai ni pièce, avec un motif, validée par le supérieur de l'auteur, et seulement chez un
+    prestataire sous convention le jour des soins ; une numérotation propre au SIRH (BS/26/00001), qui repart à 1 chaque
+    année. Le bon s'arrête à la fin d'un droit déjà connue le jour de son émission ; ce qui change ensuite sera réglé
+    en 7.5.
 
 ## 5. Technique et organisation
 
@@ -499,7 +509,8 @@ facture importante) et supervise les **opérations** (congés, absences, bons, i
 | **Promotion, changement de grade** | Gestion de carrière | Chef de service | **Oui** : décision formelle avec effet sur la paie | Promotions par année, équité entre services |
 | **Sanction disciplinaire** | Gestion de carrière | Chef de service | **Oui**, souvent avec une commission | Nombre et nature des dossiers |
 | **Paie mensuelle** | Rémunération calcule à partir des données validées | Chef de service Rémunération, sur l'état de contrôle | **Oui, la clôture** : une approbation pour toute la paie, pas bulletin par bulletin | Masse salariale, écarts inexpliqués (REM-12 à REM-17) |
-| **Bons de soins** | Social | Chef de service Social | Non, bon par bon | Dépenses médicales, anomalies de facture |
+| **Bons de soins** | Social | Aucune : le bon est émis aussitôt, le SIRH refusant toute personne non couverte | Non | Dépenses médicales, anomalies de facture |
+| **Bons d'urgence** | Social, après les soins, avec le motif | Chef de service Social | Non, sauf si la règle est activée | Urgences rejetées ou en attente |
 | **Facture hospitalière** | Social, rapprochée des bons et de la grille tarifaire | Chef de service Social | **Oui**, si le montant à payer dépasse un seuil ou est contesté | Dépenses médicales mensuelles |
 | **Plan de formation** | Formation | Chef de service Formation | **Oui**, une fois par an : c'est un budget | Budget consommé, sessions réalisées |
 | **Inscription à une formation** | Formation | Chef de service Formation | Non, si elle figure au plan approuvé | — |

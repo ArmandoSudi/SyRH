@@ -47,6 +47,7 @@ class TypeOperation(models.TextChoices):
     PRET = "pret", "Prêt ou avance"  # advances and loans D1
     CHANGEMENT_PRET = "changement_pret", "Changement d'un prêt"  # advances and loans D13
     DECOMPTE_FINAL = "decompte_final", "Décompte final"  # final settlement D1
+    BON_URGENCE = "bon_urgence", "Bon d'urgence"  # care vouchers D15
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -87,6 +88,12 @@ PRETS = (TypeOperation.PRET, TypeOperation.CHANGEMENT_PRET)
 DECOMPTES = (TypeOperation.DECOMPTE_FINAL,)
 # The end of the parallel run, submitted from « Paie › Double paie » (parallel run D18).
 BASCULES_PAIE = (TypeOperation.BASCULE_PAIE,)
+# A care voucher issued after an emergency, corrected from « Social › Bons de soins » (care
+# vouchers D15, D16).
+BONS_URGENCE = (TypeOperation.BON_URGENCE,)
+# Operations about care: read by who opens Social, their author and who decides on them (care
+# vouchers D20), and audited under Social (D21).
+RESERVEES_AU_SOCIAL = BONS_URGENCE
 # Submitted from their own page, never from « Validations ».
 DEPUIS_LEUR_PAGE = (
     *RELEVES,
@@ -95,6 +102,7 @@ DEPUIS_LEUR_PAGE = (
     *COMPTES_BANCAIRES,
     *PRETS,
     *DECOMPTES,
+    *BONS_URGENCE,
 )
 # About a month, an intern or a day labourer, not an agent.
 SANS_AGENT = (*RELEVES, *CLOTURES_PAIE, *BASCULES_PAIE, *STAGES, *JOURNALIERS)
@@ -181,6 +189,10 @@ class Operation(BaseModel):
             ),
         ]
 
+    @property
+    def audit_module(self) -> str:
+        return "social" if self.type_operation in RESERVEES_AU_SOCIAL else ""
+
     def __str__(self):
         objet = self.agent.matricule if self.agent_id else f"n° {self.pk or '?'}"
         return f"{self.get_type_operation_display()} — {objet} ({self.get_statut_display()})"
@@ -230,6 +242,11 @@ class Decision(BaseModel):
                 violation_error_message="Un rejet doit être motivé.",
             ),
         ]
+
+    @property
+    def audit_module(self) -> str:
+        """Read with its operation: a rejection's reason may tell about care."""
+        return self.operation.audit_module
 
     def __str__(self):
         return f"{self.get_etape_display()} : {self.get_resultat_display()}"

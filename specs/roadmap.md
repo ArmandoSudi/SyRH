@@ -230,8 +230,8 @@ in SyRH.
 - [x] **7.1 Hospitals and providers** — reference data (`SOC-M-07`, `Q13`).
 - [x] **7.2 Tariff grid** — dated versions, entered by hand or imported from Excel (`SOC-M-08`
   to `SOC-M-10`, `Q13`).
-- [ ] **7.3 Care vouchers** — issued only to active agents and validated dependants
-  (`SOC-M-01`, `SOC-M-02`).
+- [x] **7.3 Care vouchers** — issued only to active agents and validated dependants; emergencies entered
+  after the care and validated (`SOC-M-01`, `SOC-M-02`, `SOC-M-06`, `Q68`).
 - [ ] **7.4 Voucher printing** — with verification code (`SOC-M-03`).
 - [ ] **7.5 Voucher lifecycle** — issued, used, invoiced, expired, cancelled (`SOC-M-04`).
 - [ ] **7.6 Invoice entry and import** — line by line (`SOC-M-11`).
