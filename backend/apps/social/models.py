@@ -1,4 +1,5 @@
-"""The module Social. See specs/2026-12-23-hospitals-providers and specs/2026-12-23-tariff-grid.
+"""The module Social. See specs/2026-12-23-hospitals-providers, 2026-12-23-tariff-grid and
+2026-12-23-care-vouchers.
 
 A provider (Prestataire) is one row for good, corrected in place: price lists, vouchers and
 invoices will all point to it (D5). Its agreements (Convention) are dated records (D7), and so are
@@ -413,3 +414,158 @@ class Categories:
         texte = unicodedata.normalize("NFD", categorie.casefold())
         cle = "".join(c for c in texte if not unicodedata.combining(c))
         return self.par_cle.setdefault(cle, categorie)
+
+
+# The care vouchers (care vouchers).
+
+TYPE_SOIN_PRIS = "Ce type de soin existe déjà."
+TYPE_SOIN_NOM = "Indiquez le nom du type de soin."
+BON_FIGE = "Un bon émis ne se modifie pas."
+UN_BENEFICIAIRE = "Un bon a un seul bénéficiaire."
+PAS_SON_DEPENDANT = "Cette personne n'est pas un dépendant de l'agent."
+BON_INCOMPLET = "Le bon garde le nom de l'agent, du bénéficiaire, du prestataire et du soin."
+NUMERO_BON = r"^BS/[0-9]{2}/[0-9]{5,}$"
+
+
+class TypeSoin(NonSupprimable, BaseModel):
+    """A kind of care a voucher asks for, kept by Social (D11). Closed, it is no longer offered."""
+
+    module = "social"
+
+    nom = models.CharField("nom", max_length=100)
+    propose = models.BooleanField("proposé", default=True)
+
+    class Meta:
+        verbose_name = "type de soin"
+        verbose_name_plural = "types de soin"
+        ordering = ["nom", "pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                Lower("nom"), name="type_soin_unique", violation_error_message=TYPE_SOIN_PRIS
+            ),
+            models.CheckConstraint(
+                condition=Q(nom__regex=r"\S"),
+                name="type_soin_renseigne",
+                violation_error_message=TYPE_SOIN_NOM,
+            ),
+        ]
+
+    def __str__(self):
+        return self.nom
+
+    def normalise(self) -> None:
+        self.nom = " ".join((self.nom or "").split())
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        # Here, so that the message comes beside its field.
+        autres = TypeSoin.objects.filter(nom__iexact=self.nom).exclude(pk=self.pk)
+        if self.nom and autres.exists():
+            raise ValidationError({"nom": [TYPE_SOIN_PRIS]})
+
+    def save(self, **kwargs):
+        self.normalise()
+        super().save(**kwargs)
+
+
+class Lien(models.TextChoices):
+    AGENT = "agent", "Agent"
+    CONJOINT = "conjoint", "Épouse"
+    ENFANT = "enfant", "Enfant"
+
+
+class BonDeSoins(NonSupprimable, BaseModel):
+    """A voucher that sends an agent, or a dependant, to a provider (D1). Written by
+    apps.social.bons only, which decides who may receive one. It keeps the names it was issued
+    with (D4) and never changes (D5)."""
+
+    module = "social"
+
+    # The number is BS/<yy>/<rang>, the rank starting again each year (D2).
+    annee = models.PositiveSmallIntegerField("année", editable=False)
+    rang = models.PositiveIntegerField("rang", editable=False)
+    numero = models.CharField("numéro", max_length=20, unique=True, editable=False)
+
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="bons"
+    )
+    # Neither for the agent's own voucher (D3).
+    conjoint = models.ForeignKey(
+        "agents.Conjoint", verbose_name="épouse", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="bons",
+    )  # fmt: skip
+    enfant = models.ForeignKey(
+        "agents.Enfant", verbose_name="enfant", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="bons",
+    )  # fmt: skip
+    prestataire = models.ForeignKey(
+        Prestataire, verbose_name="prestataire", on_delete=models.PROTECT, related_name="bons"
+    )
+    type_soin = models.ForeignKey(
+        TypeSoin, verbose_name="type de soin", on_delete=models.PROTECT, related_name="bons"
+    )
+
+    agent_matricule = models.CharField("matricule de l'agent", max_length=30)
+    agent_nom = models.CharField("nom de l'agent", max_length=310)
+    beneficiaire_nom = models.CharField("bénéficiaire", max_length=310)
+    beneficiaire_naissance = models.DateField("date de naissance du bénéficiaire")
+    prestataire_nom = models.CharField("nom du prestataire", max_length=150)
+    type_soin_nom = models.CharField("soin demandé", max_length=100)
+
+    date_emission = models.DateField("date d'émission")
+    date_fin = models.DateField("dernier jour de validité")
+
+    class Meta:
+        verbose_name = "bon de soins"
+        verbose_name_plural = "bons de soins"
+        ordering = ["-date_emission", "-pk"]
+        default_permissions = NO_DELETE
+        indexes = [models.Index(fields=["-date_emission", "-id"], name="bon_recents_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["annee", "rang"], name="bon_rang_unique"),
+            models.CheckConstraint(
+                condition=Q(numero__regex=NUMERO_BON, rang__gt=0), name="bon_numero_valide"
+            ),
+            models.CheckConstraint(
+                condition=Q(conjoint__isnull=True) | Q(enfant__isnull=True),
+                name="bon_un_beneficiaire",
+                violation_error_message=UN_BENEFICIAIRE,
+            ),
+            models.CheckConstraint(
+                condition=Q(date_fin__gte=F("date_emission")), name="bon_fin_apres_emission"
+            ),
+            models.CheckConstraint(
+                condition=Q(agent_matricule__regex=r"\S")
+                & Q(agent_nom__regex=r"\S")
+                & Q(beneficiaire_nom__regex=r"\S")
+                & Q(prestataire_nom__regex=r"\S")
+                & Q(type_soin_nom__regex=r"\S"),
+                name="bon_noms_gardes",
+                violation_error_message=BON_INCOMPLET,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.numero} — {self.beneficiaire_nom}"
+
+    @property
+    def dependant(self):
+        return self.conjoint or self.enfant
+
+    @property
+    def lien(self) -> Lien:
+        if self.conjoint_id:
+            return Lien.CONJOINT
+        return Lien.ENFANT if self.enfant_id else Lien.AGENT
+
+    def clean(self):
+        super().clean()
+        if self.dependant is not None and self.dependant.agent_id != self.agent_id:
+            raise ValidationError({"beneficiaire": [PAS_SON_DEPENDANT]})
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(BON_FIGE)
+        super().save(**kwargs)

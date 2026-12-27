@@ -1,5 +1,6 @@
 from rest_framework.routers import SimpleRouter
 
+from .bons_views import BonViewSet, TypeSoinViewSet
 from .tarifs_views import GrilleViewSet, TarifViewSet
 from .views import ConventionViewSet, PrestataireViewSet
 
@@ -8,5 +9,7 @@ router.register("prestataires", PrestataireViewSet, basename="social-prestataire
 router.register("conventions", ConventionViewSet, basename="social-convention")
 router.register("grilles", GrilleViewSet, basename="social-grille")
 router.register("tarifs", TarifViewSet, basename="social-tarif")
+router.register("bons", BonViewSet, basename="social-bon")
+router.register("types-soin", TypeSoinViewSet, basename="social-type-soin")
 
 urlpatterns = router.urls

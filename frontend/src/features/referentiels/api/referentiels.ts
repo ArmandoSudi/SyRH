@@ -250,6 +250,7 @@ export type CleParametre =
   | 'nuit_debut'
   | 'nuit_fin'
   | 'plafond_heures_sup'
+  | 'validite_bon'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {

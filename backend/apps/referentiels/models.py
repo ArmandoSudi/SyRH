@@ -1877,6 +1877,7 @@ class Cle(models.TextChoices):
     NUIT_DEBUT = "nuit_debut", "Début de la nuit, pour les heures supplémentaires"
     NUIT_FIN = "nuit_fin", "Fin de la nuit, pour les heures supplémentaires"
     PLAFOND_HEURES_SUP = "plafond_heures_sup", "Plafond mensuel d'heures supplémentaires"
+    VALIDITE_BON = "validite_bon", "Validité d'un bon de soins"
 
 
 class Definition(NamedTuple):
@@ -1901,6 +1902,7 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.NUIT_DEBUT: Definition("h", 17, 23),
     Cle.NUIT_FIN: Definition("h", 3, 8),
     Cle.PLAFOND_HEURES_SUP: Definition("h", 1, 200),  # overtime D5; no value, no ceiling
+    Cle.VALIDITE_BON: Definition("jours", 1, 90),  # care vouchers D12
 }
 
 

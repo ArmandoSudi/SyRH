@@ -1255,6 +1255,7 @@ describe('ReferentielsView', () => {
         ['Début de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
         ['Fin de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
         ["Plafond mensuel d'heures supplémentaires", 'Non renseigné', '', ''],
+        ["Validité d'un bon de soins", 'Non renseigné', '', ''],
       ])
     })
 
