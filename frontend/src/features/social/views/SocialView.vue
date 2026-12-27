@@ -6,11 +6,12 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 
+import BonsTab from '@/features/social/components/BonsTab.vue'
 import PrestatairesTable from '@/features/social/components/PrestatairesTable.vue'
 import TarifsTab from '@/features/social/components/TarifsTab.vue'
 
-// The module Social: the providers and their price lists; the vouchers and invoices will come
-// beside them (hospitals and providers D16).
+// The module Social: the providers, their price lists and the care vouchers; the invoices will
+// come beside them (hospitals and providers D16).
 const onglet = ref('prestataires')
 const prestataire = ref<number | null>(null)
 function voirTarifs(id: number) {
@@ -32,6 +33,7 @@ function voirTarifs(id: number) {
       <TabList>
         <Tab value="prestataires" data-test="tab-prestataires">Prestataires</Tab>
         <Tab value="tarifs" data-test="tab-tarifs">Tarifs</Tab>
+        <Tab value="bons" data-test="tab-bons">Bons de soins</Tab>
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="prestataires">
@@ -39,6 +41,9 @@ function voirTarifs(id: number) {
         </TabPanel>
         <TabPanel value="tarifs">
           <TarifsTab v-model:prestataire="prestataire" />
+        </TabPanel>
+        <TabPanel value="bons">
+          <BonsTab />
         </TabPanel>
       </TabPanels>
     </Tabs>

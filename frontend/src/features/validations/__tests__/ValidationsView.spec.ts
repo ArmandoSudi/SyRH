@@ -144,6 +144,35 @@ describe('ValidationsView', () => {
     wrapper.unmount()
   })
 
+  it("shows an emergency's care voucher, in the list and in the dialog", async () => {
+    const bon = {
+      id: 4,
+      numero: 'BS/26/00004',
+      beneficiaire: 'Kabongo Paul',
+      lien_libelle: 'Enfant',
+      prestataire: 'Hôpital du Fleuve',
+      type_soin: 'Consultation',
+      date_soins: '2026-03-05',
+      motif: 'Malaise',
+    }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'bon_urgence', bon }),
+      operation({ id: 2, bon: null }),
+    ])
+    const wrapper = await mountView()
+    const bons = wrapper.findAll('[data-test="bon-saisi"]').map((c) => c.text())
+    expect(bons).toHaveLength(1)
+    expect(bons[0]).toContain('BS/26/00004')
+    expect(bons[0]).toContain('05/03/2026')
+    expect(bons[0]).toContain('Kabongo Paul (enfant)')
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-dialog"]')!.textContent).toContain(
+      'Malaise',
+    )
+    wrapper.unmount()
+  })
+
   it('shows a loan beside the last net pay, and a change beside what is left', async () => {
     const pret = {
       nature_libelle: 'Prêt',

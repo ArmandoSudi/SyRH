@@ -55,6 +55,18 @@ export interface DecompteOperation {
   dernier_net: { net: string; mois: string } | null
 }
 
+/** An emergency's care voucher to validate (care vouchers D20). */
+export interface BonOperation {
+  id: number
+  numero: string
+  beneficiaire: string
+  lien_libelle: string
+  prestataire: string
+  type_soin: string
+  date_soins: string
+  motif: string
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -71,6 +83,8 @@ export interface Operation {
   compte?: CompteOperation | null
   pret?: PretOperation | null
   decompte?: DecompteOperation | null
+  /** Null too for who may not read about care. */
+  bon?: BonOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null
