@@ -1,16 +1,52 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 
-import type { Bon } from '@/features/social/api/bons'
+import { imprimerBon, type Bon, type BonDetail } from '@/features/social/api/bons'
 import { formatDate } from '@/shared/utils/dates'
+import { telecharger } from '@/shared/utils/http'
 
 import StatutBon from './StatutBon.vue'
+import { useEnvoi } from './useEnvoi'
 
-// All that a voucher carries and, for an emergency, where it stands (care vouchers D26).
-const props = defineProps<{ bon: Bon }>()
-defineEmits<{ corriger: [] }>()
+// All that a voucher carries, where an emergency stands (care vouchers D26), and its prints once
+// read (voucher printing D13).
+const props = defineProps<{ bon: Bon | BonDetail; peutImprimer?: boolean }>()
+const emit = defineEmits<{ corriger: []; imprime: [] }>()
+
+const impressions = computed(() => ('impressions' in props.bon ? props.bon.impressions : null))
+const statut = computed(() => props.bon.validation?.statut ?? 'validee')
+const imprimable = computed(
+  () => props.peutImprimer && impressions.value !== null && statut.value === 'validee',
+)
+const nomImpression = (rang: number) => (rang === 1 ? 'Original' : `Duplicata n° ${rang - 1}`)
+
+const { errors, general, sending, effacer, envoyer } = useEnvoi()
+const refus = computed(() =>
+  [general.value, ...Object.values(errors.value).flat()].filter(Boolean).join(' '),
+)
+const avertir = ref(false)
+watch(
+  () => props.bon.id,
+  () => {
+    effacer()
+    avertir.value = false
+  },
+)
+const pied = ref<HTMLElement | null>(null)
+async function demander() {
+  if (!impressions.value?.length) return imprimer()
+  avertir.value = true
+  await nextTick()
+  // The panel may be longer than the screen.
+  pied.value?.scrollIntoView?.({ block: 'nearest' })
+}
+async function imprimer() {
+  const id = props.bon.id
+  avertir.value = false
+  if (await envoyer(async () => telecharger(await imprimerBon(id)))) emit('imprime')
+}
 
 const lignes = computed(() => {
   const b = props.bon
@@ -56,6 +92,50 @@ const lignes = computed(() => {
         <dd>{{ valeur || '—' }}</dd>
       </div>
     </dl>
+    <section v-if="impressions" class="impressions" data-test="bon-impressions">
+      <h3>Impressions</h3>
+      <p v-if="!impressions.length" class="sy-muted">Jamais imprimé.</p>
+      <ul v-else>
+        <li v-for="i in impressions" :key="i.rang">
+          {{ nomImpression(i.rang) }}
+          <span class="sy-muted">
+            le
+            {{ new Date(i.le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+            }}<template v-if="i.par"> par {{ i.par }}</template>
+          </span>
+        </li>
+      </ul>
+    </section>
+    <div v-if="imprimable" ref="pied" class="pied">
+      <Message v-if="refus" severity="error" :closable="false" data-test="bon-impression-refus">
+        {{ refus }}
+      </Message>
+      <Message v-if="avertir" severity="warn" :closable="false" data-test="bon-avertir">
+        <p>
+          Ce bon a déjà été imprimé. La nouvelle copie portera la mention « Duplicata n°
+          {{ impressions!.length }} ».
+        </p>
+        <div class="choix">
+          <Button
+            label="Imprimer le duplicata"
+            size="small"
+            data-test="bon-duplicata"
+            @click="imprimer"
+          />
+          <Button label="Annuler" size="small" severity="secondary" text @click="avertir = false" />
+        </div>
+      </Message>
+      <Button
+        v-else
+        :label="impressions!.length ? 'Réimprimer' : 'Imprimer'"
+        icon="pi pi-print"
+        :severity="impressions!.length ? 'secondary' : undefined"
+        :outlined="impressions!.length > 0"
+        :loading="sending"
+        data-test="bon-imprimer"
+        @click="demander"
+      />
+    </div>
     <Button
       v-if="bon.validation?.peut_corriger"
       label="Corriger et soumettre"
@@ -83,6 +163,34 @@ dl {
 
 dt {
   font-size: 0.85rem;
+}
+
+.impressions h3 {
+  margin: 0 0 var(--sy-space-1);
+  font-size: 1rem;
+}
+
+.impressions p,
+.impressions ul {
+  margin: 0;
+}
+
+.impressions ul {
+  padding-left: var(--sy-space-4);
+}
+
+.pied {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sy-space-3);
+}
+
+.choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-2);
+  margin-top: var(--sy-space-2);
 }
 
 dd {
