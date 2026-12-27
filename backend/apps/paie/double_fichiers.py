@@ -10,10 +10,11 @@ from openpyxl import Workbook
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, Table
 
+from apps.core.pdf import BLEU
 from apps.referentiels.models import fr
 
 from . import controle_fichiers
-from .bulletin_pdf import BLEU, nombre
+from .bulletin_pdf import nombre
 from .controle_fichiers import ALERTE, balise, signe
 from .ecarts import nom_mois
 

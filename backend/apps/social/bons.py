@@ -7,6 +7,8 @@
 - emettre() issues an ordinary voucher. saisir_urgence() enters an emergency's, submitted at once,
   and corriger_urgence() a rejected one, submitted again (D14 to D16). They are the only writers.
 - BonDeSoins.objects.emis() reads the vouchers that count (D18).
+- imprimer() records a print and gives its PDF; verifier() finds the voucher of a code read on a
+  paper (specs/2026-12-27-voucher-printing, whose decisions are named P1 to P24 here).
 """
 
 from dataclasses import dataclass, field
@@ -23,9 +25,19 @@ from apps.agents.models import Agent, Conjoint, Enfant, StatutAgent, fin_au, fin
 from apps.referentiels.models import Cle, Parametre, ParametreManquant, fr
 from apps.validations import services
 from apps.validations.models import BONS_URGENCE, Operation, StatutOperation, TypeOperation
-from apps.validations.serializers import nom_agent
+from apps.validations.serializers import nom_agent, nom_utilisateur
 
-from .models import PAS_SON_DEPENDANT, BonDeSoins, Lien, Prestataire, TypeSoin
+from . import bon_pdf
+from .models import (
+    ALPHABET_CODE,
+    PAS_SON_DEPENDANT,
+    BonDeSoins,
+    ImpressionBon,
+    Lien,
+    Prestataire,
+    TypeSoin,
+    tirer_code,
+)  # fmt: skip
 
 VERROU = 0x53795248_0703  # pg_advisory_xact_lock key: "SyRH" + 7.3
 UN_JOUR = timedelta(days=1)
@@ -35,6 +47,14 @@ JOUR_FUTUR = "Le jour des soins ne peut pas suivre l'enregistrement du bon."
 PAS_REJETE = "Seul un bon d'urgence rejeté se corrige."
 AUTEUR_SEUL = "Seul l'auteur de ce bon peut le corriger."
 TYPE_SOIN_FERME = "Ce type de soin n'est plus proposé."
+EN_ATTENTE = "Ce bon d'urgence n'est pas encore validé : il ne s'imprime pas."
+REJETE = "Ce bon d'urgence est rejeté : il ne s'imprime pas."
+CODE_FORME = (
+    "Un code compte huit lettres ou chiffres, comme K7QF-2M9X. Il n'a jamais les caractères "
+    "0, O, 1, I, L et U."
+)
+CODE_INCONNU = "Aucun bon ne porte ce code."
+CODE_SANS_VALEUR = "Le bon d'urgence qui porte ce code n'est pas validé : il ne vaut rien."
 
 Dependant = Conjoint | Enfant
 
@@ -193,13 +213,16 @@ def fin_de_validite(
 
 
 def _numeroter(bon: BonDeSoins) -> None:
-    """The next number of the year; the lock is held until the transaction ends (D2)."""
+    """The next number of the year, and a code no other voucher has; the lock is held until the
+    transaction ends (D2)."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU])
     bon.annee = bon.date_emission.year
     dernier = BonDeSoins.objects.filter(annee=bon.annee).aggregate(rang=Max("rang"))["rang"]
     bon.rang = (dernier or 0) + 1
     bon.numero = f"BS/{bon.annee % 100:02d}/{bon.rang:05d}"
+    while BonDeSoins.objects.filter(code=bon.code).exists():  # P1
+        bon.code = tirer_code()
 
 
 def _garder_les_noms(bon: BonDeSoins) -> None:
@@ -351,3 +374,52 @@ def pour_validations(operations) -> dict[int, dict]:
         if op.type_operation in BONS_URGENCE
         for bon in [op.bon_de_soins]
     }
+
+
+# The paper.
+
+
+@transaction.atomic
+def imprimer(bon: BonDeSoins, auteur) -> tuple[ImpressionBon, bytes]:
+    """Record a print, then give its page (P10 to P12). The voucher is locked, so that two prints
+    asked at once have two ranks."""
+    bon = BonDeSoins.objects.select_for_update().get(pk=bon.pk)
+    if not BonDeSoins.objects.emis().filter(pk=bon.pk).exists():
+        rejete = bon.operation.statut == StatutOperation.REJETEE
+        raise ValidationError(REJETE if rejete else EN_ATTENTE)
+    dernier = bon.impressions.aggregate(rang=Max("rang"))["rang"] or 0
+    impression = ImpressionBon(bon=bon, rang=dernier + 1, cree_par=auteur, modifie_par=auteur)
+    impression.save()
+    return impression, bon_pdf.produire(
+        bon_pdf.Bon(
+            numero=bon.numero,
+            code=bon.code,
+            beneficiaire=bon.beneficiaire_nom,
+            lien=bon.lien.label,
+            naissance=bon.beneficiaire_naissance,
+            agent=bon.agent_nom,
+            matricule=bon.agent_matricule,
+            prestataire=bon.prestataire_nom,
+            type_soin=bon.type_soin_nom,
+            date_emission=bon.date_emission,
+            date_fin=bon.date_fin,
+            emetteur=nom_utilisateur(bon.cree_par) or "",
+            imprime_le=timezone.localdate(),
+            duplicata=dernier,
+            date_soins=bon.date_soins,
+        )
+    )
+
+
+def verifier_code(saisie: str) -> BonDeSoins:
+    """The voucher of a code scanned or typed, whatever the case, the spaces and the hyphen
+    (P14 to P17). Writes nothing."""
+    code = "".join(c for c in saisie.upper() if c.isalnum())
+    if len(code) != 8 or not set(code) <= set(ALPHABET_CODE):
+        raise ValidationError({"code": [CODE_FORME]})
+    bon = BonDeSoins.objects.filter(code=code).first()
+    if bon is None:
+        raise ValidationError({"code": [CODE_INCONNU]})
+    if not BonDeSoins.objects.emis().filter(pk=bon.pk).exists():
+        raise ValidationError({"code": [CODE_SANS_VALEUR]})
+    return bon

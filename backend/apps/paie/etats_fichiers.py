@@ -15,10 +15,10 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
+from apps.core.pdf import ARPTC, BLEU, ENCRE, FILET, FOND, GRAS, LOGO_ARPTC, TEXTE
 from apps.referentiels.models import fr
 
-# bulletin_pdf registers the fonts.
-from .bulletin_pdf import ARPTC, BLEU, ENCRE, FILET, FOND, GRAS, LOGO_ARPTC, TEXTE, nombre
+from .bulletin_pdf import nombre
 from .ecarts import nom_mois
 from .etats import LIGNE, MONTANT, NOMBRE, SOUS_TOTAL, TAUX, TITRE, TOTAL, Etat, Rang, Tableau
 from .etats import TEXTE as EN_TEXTE

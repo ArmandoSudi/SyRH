@@ -8,9 +8,11 @@ GET   /api/social/bons/<id>/
 PATCH /api/social/bons/<id>/         a rejected emergency, corrected and submitted again
 GET   /api/social/bons/couverture/   ?agent=&jour=: who may receive one, and why not the others
 GET   /api/social/bons/validite/     the last day of the voucher about to be issued
+POST  /api/social/bons/<id>/imprimer/  records a print and answers its PDF
+POST  /api/social/bons/verifier/  code: the voucher of a code read on a paper
 GET, POST /api/social/types-soin/, PATCH /api/social/types-soin/<id>/
 
-Whoever opens Social reads; writing needs the model's own permission.
+Whoever opens Social reads, and checks a code; writing needs the model's own permission.
 """
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -21,9 +23,11 @@ from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from apps.accounts.roles import module_permission
 from apps.agents.models import Agent, Conjoint, Enfant
 from apps.agents.recherche import sans_accents
 from apps.core.mixins import request_author
+from apps.core.pdf import reponse_pdf
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.edition import ModelPermission, ModelRulesSerializerMixin, as_drf_errors
 from apps.validations.models import StatutOperation
@@ -82,6 +86,34 @@ class BonSerializer(serializers.ModelSerializer):
             "dernier_motif": rejets[-1] if rejetee and rejets else None,
             "peut_corriger": rejetee and operation.auteur_id == self.context["request"].user.pk,
         }
+
+
+class BonDetailSerializer(BonSerializer):
+    """One voucher, with its prints (voucher printing D13, D15)."""
+
+    impressions = serializers.SerializerMethodField()
+    expire = serializers.SerializerMethodField()
+
+    class Meta(BonSerializer.Meta):
+        fields = [*BonSerializer.Meta.fields, "impressions", "expire"]
+        read_only_fields = fields
+
+    def get_impressions(self, bon) -> list[dict]:
+        return [
+            {"rang": i.rang, "le": i.date_creation, "par": nom_utilisateur(i.cree_par)}
+            for i in bon.impressions.select_related("cree_par__agent")
+        ]
+
+    def get_expire(self, bon) -> bool:
+        """An emergency's care is already given: it has no last day to pass."""
+        return not bon.urgence and bon.date_fin < timezone.localdate()
+
+
+class CodeSerializer(serializers.Serializer):
+    code = serializers.CharField(
+        max_length=50,
+        error_messages=dict.fromkeys(("required", "null", "blank", "max_length"), bons.CODE_FORME),
+    )
 
 
 class CouvertureParams(serializers.Serializer):
@@ -156,14 +188,29 @@ class BonsPagination(PageNumberPagination):
     page_size = 25
 
 
+class BonPermission(ModelPermission):
+    """Printing has its own right; a check writes nothing, so reading is enough (D19)."""
+
+    message = "Vous ne pouvez ni émettre ni imprimer un bon de soins."
+
+    def has_permission(self, request, view):
+        if view.action == "verifier":
+            return request.user.has_perm(module_permission("social"))
+        if view.action == "imprimer" and not request.user.has_perm("social.add_impressionbon"):
+            return False
+        return super().has_permission(request, view)
+
+
 class BonViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     MODULE = "social"
-    permission_classes = [ModelPermission]
+    permission_classes = [BonPermission]
     pagination_class = BonsPagination
-    serializer_class = BonSerializer
     queryset = BonDeSoins.objects.select_related("cree_par__agent", "operation").prefetch_related(
         "operation__decisions"
     )
+
+    def get_serializer_class(self):
+        return BonSerializer if self.action == "list" else BonDetailSerializer
 
     def filter_queryset(self, queryset):
         if self.action != "list":
@@ -201,6 +248,18 @@ class BonViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gene
         return Response(
             self.json(self.faire(bons.corriger_urgence, bon, request_author(request), **data))
         )
+
+    @action(detail=True, methods=["post"])
+    def imprimer(self, request, pk=None):
+        impression, contenu = self.faire(bons.imprimer, self.get_object(), request_author(request))
+        nom = impression.bon.numero.replace("/", "-")
+        suffixe = f"-duplicata-{impression.rang - 1}" if impression.rang > 1 else ""
+        return reponse_pdf(f"bon-{nom}{suffixe}.pdf", contenu)
+
+    @action(detail=False, methods=["post"])
+    def verifier(self, request):
+        data = self.valider(CodeSerializer, request.data)
+        return Response(self.json(self.faire(bons.verifier_code, data["code"])))
 
     @action(detail=False, methods=["get"])
     def couverture(self, request):

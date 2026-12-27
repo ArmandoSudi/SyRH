@@ -22,6 +22,7 @@ from rest_framework.response import Response
 
 from apps.agents.recherche import sous_unites
 from apps.core.mixins import request_author
+from apps.core.pdf import reponse_pdf
 from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import UniteOrganisationnelle
 from apps.validations.serializers import nom_utilisateur
@@ -29,7 +30,6 @@ from apps.validations.serializers import nom_utilisateur
 from . import double_bascule, double_comparaison, double_fichier, double_fichiers, double_paie
 from .calcul_views import CalculPermission, CalculView
 from .controle_views import XLSX, avec_unites
-from .impression_views import reponse_pdf
 from .models import (
     CauseDouble,
     DoublePaie,

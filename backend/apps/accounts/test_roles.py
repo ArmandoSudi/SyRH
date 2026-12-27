@@ -182,6 +182,7 @@ class MePayloadTests(TestCase):
                 "social.add_bondesoins",  # care vouchers D19
                 "social.add_convention",  # hospitals and providers D12
                 "social.add_grilletarifaire",  # tariff grid D18
+                "social.add_impressionbon",  # voucher printing D19
                 "social.add_prestataire",
                 "social.add_tarif",
                 "social.add_typesoin",
@@ -194,6 +195,7 @@ class MePayloadTests(TestCase):
                 "social.view_bondesoins",
                 "social.view_convention",
                 "social.view_grilletarifaire",
+                "social.view_impressionbon",
                 "social.view_prestataire",
                 "social.view_tarif",
                 "social.view_typesoin",

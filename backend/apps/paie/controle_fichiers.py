@@ -18,10 +18,10 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from reportlab.platypus.doctemplate import LayoutError
 
+from apps.core.pdf import ARPTC, BLEU, ENCRE, GRAS, LOGO_ARPTC, TEXTE
 from apps.referentiels.models import fr
 
-# bulletin_pdf registers the fonts.
-from .bulletin_pdf import ARPTC, BLEU, ENCRE, GRAS, LOGO_ARPTC, TEXTE, nombre
+from .bulletin_pdf import nombre
 from .ecarts import nom_mois
 
 GENRES = {"variation": "Variation", "entree": "Entrée", "sortie": "Sortie"}

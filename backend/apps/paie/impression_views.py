@@ -11,28 +11,20 @@ POST  /api/paie/en-tetes/specimen/                 an invented payslip with the 
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.utils import timezone
-from django.utils.http import content_disposition_header
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.mixins import request_author
+from apps.core.pdf import reponse_pdf
 from apps.referentiels.edition import ModelPermission, as_drf_errors
 
 from . import bulletin_pdf as pdf
 from . import en_tetes, impression
 from .calcul_views import CalculPermission, CalculView
 from .models import EnTeteBulletin
-
-
-def reponse_pdf(nom: str, contenu: bytes) -> HttpResponse:
-    reponse = HttpResponse(contenu, content_type="application/pdf")
-    reponse["Content-Disposition"] = content_disposition_header(True, nom)
-    reponse["X-Content-Type-Options"] = "nosniff"
-    reponse["Cache-Control"] = "private, no-store"
-    return reponse
 
 
 class ImpressionPermission(CalculPermission):
