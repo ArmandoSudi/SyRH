@@ -3,6 +3,20 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-27
+
+- Care vouchers (roadmap 7.3): « Social › Bons de soins » issues a voucher at once to an agent « En activité », their
+  validated wife or child, at a provider under agreement. Anyone else is refused, with the reason.
+- Each voucher has its number (`BS/26/00001`), is never changed or deleted, and is valid 30 days (a dated parameter), or
+  less when a right already known to end does. Social keeps the list of care types.
+- Emergencies are entered after the care, checked on the day of the care, and count only once the author's superior has
+  validated them. A rejected one is corrected and submitted again under its number.
+- Social and its chef write, the Direction RH reads. Outside Social nothing shows, in « Validations » or the audit log,
+  except to the superior who must decide.
+- Run `migrate` (`referentiels.0047`, `validations.0043`, `social.0005`). Demo: `create_demo_bons`, after the pay
+  commands; it adds two agents to the Service Social. Open question `Q68`.
+<!-- commits: 9188dcc 899d266 65c7758 a168230 e93b825 -->
+
 ## 2026-12-23
 
 - Hospitals and providers (roadmap 7.1): « Social » gets its first screen, « Prestataires », the hospitals, pharmacies,
