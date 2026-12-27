@@ -12,32 +12,30 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 from xml.sax.saxutils import escape
 
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfbase import pdfmetrics  # noqa: F401 - the tests measure the text with it
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Paragraph
 
-GABARITS = Path(__file__).parent / "gabarits"
-LOGO_ARPTC = GABARITS / "logo-arptc.jpg"
-ARPTC = "Autorité de Régulation de la Poste et des Télécommunications du Congo"
+from apps.core.pdf import (
+    ARPTC,
+    BLEU,
+    ENCRE,
+    FILET,
+    FOND,
+    GRAS,
+    GRIS,
+    LOGO_ARPTC,
+    TEXTE,
+    style,
+)  # fmt: skip
 
-TEXTE, GRAS = "PlusJakartaSans", "PlusJakartaSans-Bold"
-pdfmetrics.registerFont(TTFont(TEXTE, GABARITS / "PlusJakartaSans-Regular.ttf"))
-pdfmetrics.registerFont(TTFont(GRAS, GABARITS / "PlusJakartaSans-Bold.ttf"))
-pdfmetrics.registerFontFamily(TEXTE, normal=TEXTE, bold=GRAS, italic=TEXTE, boldItalic=GRAS)
-
-BLEU = HexColor("#0270BC")  # the logo's
-ENCRE, GRIS = HexColor("#1B2430"), HexColor("#5B6675")
-FILET, FOND = HexColor("#C9D1DA"), HexColor("#EAF2F8")
 FILIGRANE = HexColor("#E3E7EC")
 
 LARGEUR, HAUTEUR = A4
@@ -131,14 +129,6 @@ def produire(
     return sortie.getvalue()
 
 
-def _style(nom: str, taille: float, couleur=ENCRE, **autres) -> ParagraphStyle:
-    # Without splitLongWords, a name without spaces would leave its column.
-    return ParagraphStyle(
-        nom, fontName=TEXTE, fontSize=taille, leading=taille * 1.25, textColor=couleur,
-        splitLongWords=1, **autres,
-    )  # fmt: skip
-
-
 def _deux(fr: str, en: str) -> str:
     """French, then English in grey."""
     return f'{escape(fr)} <font color="{GRIS.hexval().replace("0x", "#")}">/ {escape(en)}</font>'
@@ -219,7 +209,7 @@ class _Document:
         bloc = Paragraph(
             f"<b>{_deux('Direction des Ressources humaines', 'Human Resources Department')}</b>"
             + "".join(f"<br/>{escape(li)}" for li in self.en_tete.adresse.splitlines()),
-            _style("adresse", 7.5, alignment=TA_RIGHT),
+            style("adresse", 7.5, alignment=TA_RIGHT),
         )
         _, h = bloc.wrap(UTILE - LOGO_LARGE - 8 * mm, HAUTEUR)
         bloc.drawOn(c, MARGE + LOGO_LARGE + 8 * mm, haut - 46 - h)
@@ -262,10 +252,10 @@ class _Document:
             etiquette = 33 * mm if rang == 0 else 48 * mm
             large = colonne - etiquette - 4 * mm
             for fr, en, valeur in champs:
-                nom = Paragraph(_deux(fr, en), _style("champ", 7, GRIS))
+                nom = Paragraph(_deux(fr, en), style("champ", 7, GRIS))
                 # A very long name or function takes a smaller text rather than the page.
                 taille = 8 if len(valeur) < 120 else 7
-                texte = Paragraph(f"<b>{escape(valeur)}</b>", _style("valeur", taille))
+                texte = Paragraph(f"<b>{escape(valeur)}</b>", style("valeur", taille))
                 _, hn = nom.wrap(etiquette, HAUTEUR)
                 _, hv = texte.wrap(large, HAUTEUR)
                 nom.drawOn(self.canvas, x, y - hn - 0.6)
@@ -276,14 +266,14 @@ class _Document:
 
     def _rangs(self, b: Bulletin, taille: float) -> list[_Rang]:
         """The table for a size of text; the rows tighten with it."""
-        style = _style("ligne", taille)
+        du_texte = style("ligne", taille)
         marge = {8.5: 6.5, 8: 5, 7.5: 3.5, 7: 2}[taille]
 
         def rang(genre, fr, en, montant="", quantite="", taux="") -> _Rang:
             texte = _deux(fr, en)
             if genre in ("titre", "total", "net"):
                 texte = f"<b>{texte}</b>"
-            p = Paragraph(texte, style)
+            p = Paragraph(texte, du_texte)
             large = DESCRIPTION if quantite or taux else FIN_TAUX - MARGE - 4 * mm
             _, h = p.wrap(large, HAUTEUR)
             return _Rang(

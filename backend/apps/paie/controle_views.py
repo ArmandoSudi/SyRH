@@ -20,12 +20,12 @@ from rest_framework.response import Response
 from apps.agents.models import Agent
 from apps.agents.recherche import sous_unites
 from apps.core.mixins import request_author
+from apps.core.pdf import reponse_pdf
 from apps.referentiels.edition import as_drf_errors
 from apps.referentiels.models import ParametreManquant, UniteOrganisationnelle
 
 from . import controle, controle_fichiers, justifications
 from .calcul_views import CalculPermission, CalculView
-from .impression_views import reponse_pdf
 from .models import CauseEcart, EtatPeriode, JustificationEcart
 from .periodes import blocage
 from .views import MoisSerializer

@@ -150,8 +150,8 @@ specs/              this constitution
   that the audit log must not copy goes in the model's `HORS_AUDIT`.
   Payslip (roadmap 6.11): `impression.py` turns the saved rows of a closing into plain values and
   `bulletin_pdf.py` draws them with ReportLab; the second reads no database, so the specimen of the
-  header shares it, and the emails of 6.20 will. A PDF is made at each request, never stored. The font
-  files and the logo are in `apps/paie/gabarits/`. `en_tetes.py` writes the dated versions of the header
+  header shares it, and the emails of 6.20 will. A PDF is made at each request, never stored. The font,
+  the colours, the logo and `reponse_pdf()`, shared by every PDF, are in `apps/core/pdf.py`. `en_tetes.py` writes the dated versions of the header
   (`EnTeteBulletin`) and locks those a closed month prints. `CloturePaie.jours_mois` keeps the days of a
   month of pay, for the daily rates. In the frontend, `fetchFichier()` and `telecharger()` of `http.ts`
   ask for a file made on demand and hand it to the browser.
@@ -216,6 +216,11 @@ specs/              this constitution
   who does not open it finds no trace, except the superior who must decide.
   **`BonDeSoins.objects.emis()` is the only reading of the vouchers that count**: printing, expiry and the invoice
   control start from it.
+- **Voucher printing** (roadmap 7.4): `bons.imprimer()` writes an `ImpressionBon`, then gives the page that
+  `bon_pdf.py` draws from plain values; from the second print it is a duplicate. `BonDeSoins.code` proves that a paper is
+  genuine: drawn at random, on the paper only, **in no answer of the API and in no audit entry** (`HORS_AUDIT`).
+  `verifier_code()` finds the voucher of a code. The tests draw the page with `pypdfium2` and read its QR code with
+  `zxing-cpp`, both development dependencies.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or

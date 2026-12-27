@@ -1,8 +1,9 @@
 """Demo care vouchers (care vouchers D27): for agents, a wife and children at several providers,
 the last ones today, then three emergencies: validated, rejected and waiting. Posts two agents at
 the Service Social for demo.social and its chef, hired this month: an
-emergency needs a superior. Needs create_demo_agents. Refuses to run when DEBUG is off; does nothing
-once vouchers exist, so running it twice changes nothing."""
+emergency needs a superior. Prints some of them, one twice (voucher printing D22). Needs
+create_demo_agents. Refuses to run when DEBUG is off; does nothing once vouchers exist, so running
+it twice changes nothing."""
 
 from datetime import date, timedelta
 
@@ -47,6 +48,8 @@ URGENCES = [
     (-1, "0001", "Sarah", "HDF", "Consultation",
      "Forte fièvre un dimanche, service fermé", ATTENTE),
 ]  # fmt: skip
+# prints made by demo.social, on vouchers of BONS by their order in it
+IMPRESSIONS = {0: 1, 1: 2, 2: 1, 4: 1}
 MOTIF_REJET = "Le motif ne dit pas pourquoi ces soins ne pouvaient pas attendre."
 
 
@@ -74,7 +77,10 @@ class Command(BaseCommand):
                 auteur, chef = get_user_model().objects.filter(username__in=USERS).order_by(
                     "-username"
                 )  # fmt: skip
-                crees = sum(self.emettre(auteur, *ligne) for ligne in BONS)
+                crees = sum(
+                    self.emettre(auteur, IMPRESSIONS.get(i, 0), *ligne)
+                    for i, ligne in enumerate(BONS)
+                )
                 crees += sum(self.urgence(auteur, chef, *ligne) for ligne in URGENCES)
         self.stdout.write(self.style.SUCCESS(f"Bons de soins de démonstration : {crees} créés."))
 
@@ -122,11 +128,13 @@ class Command(BaseCommand):
         return {"agent": agent, "dependant": dependant, "prestataire": prestataire,
                 "type_soin": TypeSoin.objects.get(nom=soin)}  # fmt: skip
 
-    def emettre(self, auteur, jours, *ligne) -> int:
+    def emettre(self, auteur, impressions, jours, *ligne) -> int:
         jour = timezone.localdate() + timedelta(days=jours)
         qui = self.qui(jour, *ligne)
         if qui:
-            bons.emettre(auteur=auteur, jour=jour, **qui)
+            bon = bons.emettre(auteur=auteur, jour=jour, **qui)
+            for _ in range(impressions):
+                bons.imprimer(bon, auteur)
         return int(bool(qui))
 
     def urgence(self, auteur, chef, jours, *ligne) -> int:

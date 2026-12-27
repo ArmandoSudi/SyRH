@@ -1,6 +1,6 @@
 import type { Prestataire } from '@/features/social/api/prestataires'
 import type { StatutOperation } from '@/features/validations/api/validations'
-import { request } from '@/shared/utils/http'
+import { fetchFichier, request, type Fichier } from '@/shared/utils/http'
 
 export type Lien = 'agent' | 'conjoint' | 'enfant'
 
@@ -42,6 +42,20 @@ export interface Bon {
     peut_corriger: boolean
   } | null
   emetteur: string | null
+}
+
+export interface Impression {
+  /** 1 for the original; the next ones are duplicates (voucher printing D12). */
+  rang: number
+  le: string
+  par: string | null
+}
+
+/** One voucher read on its own: with its prints, which the list leaves out (voucher printing D13). */
+export interface BonDetail extends Bon {
+  impressions: Impression[]
+  /** Its last day has passed. */
+  expire: boolean
 }
 
 export interface FiltresBons {
@@ -92,8 +106,18 @@ export function fetchBons(filtres: FiltresBons): Promise<{ count: number; result
   return request(`${BONS}?${query(filtres)}`)
 }
 
-export function fetchBon(id: number): Promise<Bon> {
-  return request<Bon>(`${BONS}${id}/`)
+export function fetchBon(id: number): Promise<BonDetail> {
+  return request<BonDetail>(`${BONS}${id}/`)
+}
+
+/** Records a print and gives its PDF: never called just to look (voucher printing D11). */
+export function imprimerBon(id: number): Promise<Fichier> {
+  return fetchFichier(`${BONS}${id}/imprimer/`, new FormData())
+}
+
+/** The voucher of a code scanned or typed; the server forgives the case, the spaces and the hyphen. */
+export function verifierCode(code: string): Promise<BonDetail> {
+  return request<BonDetail>(`${BONS}verifier/`, { method: 'POST', body: { code } })
 }
 
 /** Who of an agent's family is covered on a day, today by default (D24, D25). */

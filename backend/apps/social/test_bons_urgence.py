@@ -19,7 +19,7 @@ from apps.validations.models import Operation, RegleApprobation, StatutOperation
 from apps.validations.testing import Hierarchie
 
 from . import bons
-from .models import BON_FIGE, BonDeSoins, TypeSoin
+from .models import BON_FIGE, BonDeSoins, ImpressionBon, TypeSoin
 from .test_bons import JOUR, UN_JOUR, URL, Donnees, au, brut
 
 S = StatutOperation
@@ -313,6 +313,8 @@ class DemoTests(TestCase):  # A19
             self.lancer("create_demo_bons")
             self.assertEqual(BonDeSoins.objects.count(), 11)
             self.assertEqual(BonDeSoins.objects.emis().count(), 9)
+            self.assertEqual(ImpressionBon.objects.count(), 5)
+            self.assertEqual(ImpressionBon.objects.filter(rang=2).count(), 1)
         self.assertEqual(
             Counter(
                 Operation.objects.filter(type_operation="bon_urgence").values_list(

@@ -309,6 +309,13 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
     prestataire sous convention le jour des soins ; une numérotation propre au SIRH (BS/26/00001), qui repart à 1 chaque
     année. Le bon s'arrête à la fin d'un droit déjà connue le jour de son émission ; ce qui change ensuite sera réglé
     en 7.5.
+- [ ] **Q69 — Bon de soins imprimé.** Le bon papier actuel a-t-il des mentions que celui du SIRH n'a pas ? Qui le signe
+  à l'ARPTC, et faut-il un cachet ? Quel numéro de téléphone ou quelle adresse donner au prestataire pour faire
+  vérifier un code ? Un hôpital devrait-il pouvoir le vérifier lui-même, sans appeler ? Combien d'exemplaires remet-on ?
+  - Concerne : SOC-M-03, SOC-M-04, roadmap 7.4 et 7.5.
+  - Hypothèse en attendant : une page A4 en français, avec une case à signer pour le service Social et une pour le
+    prestataire ; le prestataire contacte le service Social, qui vérifie le code dans le SIRH ; un exemplaire, les
+    suivants portant la mention « Duplicata ».
 
 ## 5. Technique et organisation
 

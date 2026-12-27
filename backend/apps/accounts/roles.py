@@ -321,7 +321,7 @@ PRESTATAIRE_EDIT_PERMISSIONS = tuple(
     f"social.{action}_{model}"
     for model in ("prestataire", "convention", "grilletarifaire", "tarif", "bondesoins", "typesoin")
     for action in ("view", "add", "change")
-)
+) + ("social.view_impressionbon", "social.add_impressionbon")  # voucher printing D19
 
 # The month's days of absence for pay (maternity and sickness D13, days of absence for pay D21):
 # read, and submitted by Administration du personnel and its chef.

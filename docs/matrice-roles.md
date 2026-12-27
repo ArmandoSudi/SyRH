@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 27/12/2026 (après la phase 7.3, bons de soins). Source : `backend/apps/accounts/roles.py`,
+État au 27/12/2026 (après la phase 7.4, impression des bons de soins). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -98,6 +98,8 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Tarifs des prestataires (versions, actes, import) | — | — | — | — | ✏️ | — | 👁 | — | — |
 | Bons de soins (émission) et types de soin | — | — | — | — | ✏️ | — | 👁 | — | — |
 | Bons d'urgence, après les soins (validés par le supérieur de l'auteur) | — | — | — | — | ✏️ soumet | — | 👁 | — | — |
+| Impression d'un bon, duplicatas compris | — | — | — | — | ✏️ | — | 👁 qui et quand | — | — |
+| Vérification du code d'un bon | — | — | — | — | 👁 | — | 👁 | — | — |
 
 ### Validation, alertes, administration
 

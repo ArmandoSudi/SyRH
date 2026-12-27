@@ -232,7 +232,8 @@ in SyRH.
   to `SOC-M-10`, `Q13`).
 - [x] **7.3 Care vouchers** — issued only to active agents and validated dependants; emergencies entered
   after the care and validated (`SOC-M-01`, `SOC-M-02`, `SOC-M-06`, `Q68`).
-- [ ] **7.4 Voucher printing** — with verification code (`SOC-M-03`).
+- [x] **7.4 Voucher printing** — one A4 page with a verification code and its QR code, checked by Social; duplicates
+  are marked (`SOC-M-03`, `Q69`).
 - [ ] **7.5 Voucher lifecycle** — issued, used, invoiced, expired, cancelled (`SOC-M-04`).
 - [ ] **7.6 Invoice entry and import** — line by line (`SOC-M-11`).
 - [ ] **7.7 Invoice control** — match lines to vouchers and to the tariff grid; list anomalies

@@ -14,6 +14,7 @@ from django.utils.http import content_disposition_header
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from apps.core.pdf import reponse_pdf
 from apps.referentiels.edition import as_drf_errors
 from apps.validations.models import StatutOperation
 
@@ -21,7 +22,6 @@ from . import documents, etats_fichiers
 from .calcul_views import CalculPermission, CalculView
 from .controle_views import XLSX
 from .etats import Etat
-from .impression_views import reponse_pdf
 from .models import PeriodePaie
 
 

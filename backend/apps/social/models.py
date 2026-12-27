@@ -1,5 +1,5 @@
 """The module Social. See specs/2026-12-23-hospitals-providers, 2026-12-23-tariff-grid and
-2026-12-23-care-vouchers.
+2026-12-23-care-vouchers, and 2026-12-27-voucher-printing.
 
 A provider (Prestataire) is one row for good, corrected in place: price lists, vouchers and
 invoices will all point to it (D5). Its agreements (Convention) are dated records (D7), and so are
@@ -7,6 +7,7 @@ the versions of its price list (GrilleTarifaire), each with all its acts (Tarif)
 """
 
 import re
+import secrets
 import unicodedata
 from datetime import date
 
@@ -428,6 +429,14 @@ BON_INCOMPLET = "Le bon garde le nom de l'agent, du bénéficiaire, du prestatai
 URGENCE_INCOMPLETE = "Un bon d'urgence porte le jour des soins et un motif, un autre n'en a pas."
 VALIDITE_INCOHERENTE = "Les dates du bon ne s'accordent pas."
 NUMERO_BON = r"^BS/[0-9]{2}/[0-9]{5,}$"
+# Neither 0, O, 1, I, L nor U, misread or misheard on paper (voucher printing D1).
+ALPHABET_CODE = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+CODE_BON = rf"^[{ALPHABET_CODE}]{{8}}$"
+IMPRESSION_FIGEE = "Une impression ne se modifie pas."
+
+
+def tirer_code() -> str:
+    return "".join(secrets.choice(ALPHABET_CODE) for _ in range(8))
 
 
 class TypeSoin(NonSupprimable, BaseModel):
@@ -492,11 +501,16 @@ class BonDeSoins(NonSupprimable, BaseModel):
     with (D4) and never changes (D5), except an emergency's while it is rejected (D16)."""
 
     module = "social"
+    HORS_AUDIT = ("code",)  # read on the paper only (voucher printing D4)
 
     # The number is BS/<yy>/<rang>, the rank starting again each year (D2).
     annee = models.PositiveSmallIntegerField("année", editable=False)
     rang = models.PositiveIntegerField("rang", editable=False)
     numero = models.CharField("numéro", max_length=20, unique=True, editable=False)
+    # What proves that a paper is genuine. No screen and no answer of the API gives it.
+    code = models.CharField(
+        "code de vérification", max_length=8, unique=True, editable=False, default=tirer_code
+    )
 
     agent = models.ForeignKey(
         "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="bons"
@@ -549,6 +563,7 @@ class BonDeSoins(NonSupprimable, BaseModel):
             models.CheckConstraint(
                 condition=Q(numero__regex=NUMERO_BON, rang__gt=0), name="bon_numero_valide"
             ),
+            models.CheckConstraint(condition=Q(code__regex=CODE_BON), name="bon_code_valide"),
             models.CheckConstraint(
                 condition=Q(conjoint__isnull=True) | Q(enfant__isnull=True),
                 name="bon_un_beneficiaire",
@@ -605,4 +620,34 @@ class BonDeSoins(NonSupprimable, BaseModel):
             )
             if not modifiable.exists():
                 raise PermissionError(BON_FIGE)
+        super().save(**kwargs)
+
+
+class ImpressionBon(NonSupprimable, BaseModel):
+    """One print of a voucher: when is date_creation, by whom cree_par (voucher printing D11).
+    Written by apps.social.bons.imprimer only. The second one and the next are duplicates."""
+
+    module = "social"
+
+    bon = models.ForeignKey(
+        BonDeSoins, verbose_name="bon", on_delete=models.PROTECT, related_name="impressions"
+    )
+    rang = models.PositiveSmallIntegerField("rang")
+
+    class Meta:
+        verbose_name = "impression d'un bon"
+        verbose_name_plural = "impressions des bons"
+        ordering = ["bon", "rang"]
+        default_permissions = ("view", "add")
+        constraints = [
+            models.UniqueConstraint(fields=["bon", "rang"], name="impression_rang_unique"),
+            models.CheckConstraint(condition=Q(rang__gt=0), name="impression_rang_positif"),
+        ]
+
+    def __str__(self):
+        return f"{self.bon.numero}, impression n° {self.rang}"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(IMPRESSION_FIGEE)
         super().save(**kwargs)

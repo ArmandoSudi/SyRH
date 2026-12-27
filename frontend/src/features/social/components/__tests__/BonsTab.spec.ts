@@ -12,11 +12,11 @@ import * as agentsApi from '@/features/agents/api/agents'
 import type { AgentResume } from '@/features/agents/api/agents'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as api from '@/features/social/api/bons'
-import type { Bon, Couverture } from '@/features/social/api/bons'
+import type { Bon, BonDetail, Couverture } from '@/features/social/api/bons'
 import * as prestatairesApi from '@/features/social/api/prestataires'
 import type { Prestataire } from '@/features/social/api/prestataires'
 import BonsTab from '@/features/social/components/BonsTab.vue'
-import { ApiError } from '@/shared/utils/http'
+import { ApiError, telecharger } from '@/shared/utils/http'
 
 vi.mock('@/features/social/api/bons', async (original) => ({
   ...(await original<typeof api>()),
@@ -27,6 +27,8 @@ vi.mock('@/features/social/api/bons', async (original) => ({
   emettreBon: vi.fn<typeof api.emettreBon>(),
   saisirUrgence: vi.fn<typeof api.saisirUrgence>(),
   corrigerUrgence: vi.fn<typeof api.corrigerUrgence>(),
+  imprimerBon: vi.fn<typeof api.imprimerBon>(),
+  verifierCode: vi.fn<typeof api.verifierCode>(),
   fetchTypesSoin: vi.fn<typeof api.fetchTypesSoin>(),
   creerTypeSoin: vi.fn<typeof api.creerTypeSoin>(),
   corrigerTypeSoin: vi.fn<typeof api.corrigerTypeSoin>(),
@@ -38,6 +40,11 @@ vi.mock('@/features/social/api/prestataires', async (original) => ({
 vi.mock('@/features/agents/api/agents', async (original) => ({
   ...(await original<typeof agentsApi>()),
   fetchAgent: vi.fn<typeof agentsApi.fetchAgent>(),
+}))
+
+vi.mock('@/shared/utils/http', async (original) => ({
+  ...(await original<typeof import('@/shared/utils/http')>()),
+  telecharger: vi.fn<typeof telecharger>(),
 }))
 
 const bon = (id: number, extra: Partial<Bon> = {}): Bon => ({
@@ -63,6 +70,13 @@ const bon = (id: number, extra: Partial<Bon> = {}): Bon => ({
   motif: '',
   validation: null,
   emetteur: 'Mbuyi Anne',
+  ...extra,
+})
+const impression = (rang: number) => ({ rang, le: '2026-03-10T09:00:00Z', par: 'Mbuyi Anne' })
+const detail = (id: number, prints = 0, extra: Partial<BonDetail> = {}): BonDetail => ({
+  ...bon(id),
+  impressions: Array.from({ length: prints }, (_, i) => impression(i + 1)),
+  expire: false,
   ...extra,
 })
 const rejete = bon(2, {
@@ -135,9 +149,13 @@ const COUVERTURE: Couverture = {
   ],
 }
 
-const ECRIRE = ['add_bondesoins', 'change_bondesoins', 'add_typesoin', 'change_typesoin'].map(
-  (p) => `social.${p}`,
-)
+const ECRIRE = [
+  'add_bondesoins',
+  'change_bondesoins',
+  'add_typesoin',
+  'change_typesoin',
+  'add_impressionbon',
+].map((p) => `social.${p}`)
 async function monter(permissions = ECRIRE) {
   useAuthStore().user = {
     id: 1,
@@ -179,7 +197,9 @@ describe('BonsTab', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })) // prettier-ignore
     setActivePinia(createPinia())
     vi.mocked(api.fetchBons).mockResolvedValue({ count: 2, results: [rejete, bon(1)] })
-    vi.mocked(api.fetchBon).mockImplementation(async (id) => bon(id))
+    vi.mocked(api.fetchBon).mockImplementation(async (id) =>
+      id === 2 ? { ...rejete, impressions: [], expire: false } : detail(id),
+    )
     vi.mocked(api.fetchTypesSoin).mockResolvedValue([
       { id: 1, nom: 'Consultation', propose: true },
       { id: 2, nom: 'Optique', propose: false },
@@ -334,6 +354,76 @@ describe('BonsTab', () => {
       date_soins: '2026-03-05',
       motif: 'Malaise',
     })
+  })
+
+  it('prints, then shows the print on the card', async () => {
+    const fichier = { nom: 'bon.pdf', contenu: new Blob() }
+    vi.mocked(api.imprimerBon).mockResolvedValue(fichier)
+    const wrapper = await monter()
+    await wrapper.findAll(t('bon'))[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find(t('bon-impressions')).text()).toContain('Jamais imprimé.')
+    vi.mocked(api.fetchBon).mockResolvedValue(detail(1, 1))
+    await wrapper.find(t('bon-imprimer')).trigger('click')
+    await flushPromises()
+    expect(api.imprimerBon).toHaveBeenCalledWith(1)
+    expect(telecharger).toHaveBeenCalledWith(fichier)
+    expect(wrapper.find(t('bon-impressions')).text()).toContain('Original')
+    expect(wrapper.find(t('bon-imprimer')).text()).toBe('Réimprimer')
+  })
+
+  it('warns before a duplicate, and says why a print is refused', async () => {
+    vi.mocked(api.fetchBon).mockResolvedValue(detail(1, 2))
+    vi.mocked(api.imprimerBon).mockRejectedValue(new Error('Panne'))
+    const wrapper = await monter()
+    await wrapper.findAll(t('bon'))[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find(t('bon-impressions')).text()).toContain('Duplicata n° 1')
+    await wrapper.find(t('bon-imprimer')).trigger('click')
+    expect(api.imprimerBon).not.toHaveBeenCalled()
+    expect(wrapper.find(t('bon-avertir')).text()).toMatch(/Duplicata n°\s+2/)
+    await wrapper.find(t('bon-duplicata')).trigger('click')
+    await flushPromises()
+    expect(wrapper.find(t('bon-impression-refus')).text()).toBe('Panne')
+    expect(telecharger).not.toHaveBeenCalled()
+  })
+
+  it('prints neither for the Direction RH nor an emergency that does not count', async () => {
+    const direction = await monter([])
+    await direction.findAll(t('bon'))[1]!.trigger('click')
+    await flushPromises()
+    expect(direction.find(t('bon-impressions')).exists()).toBe(true)
+    expect(direction.find(t('bon-imprimer')).exists()).toBe(false)
+    const social = await monter()
+    await social.findAll(t('bon'))[0]!.trigger('click')
+    await flushPromises()
+    expect(social.find(t('bon-imprimer')).exists()).toBe(false)
+  })
+
+  it('checks a code and shows the genuine voucher', async () => {
+    vi.mocked(api.verifierCode).mockResolvedValue(detail(1, 2, { expire: true }))
+    const wrapper = await monter([])
+    await wrapper.find(t('bons-verifier')).trigger('click')
+    await wrapper.find(t('verifier-code')).setValue('k7qf 2m9x')
+    await wrapper.find(`${t('verifier-dialog')} form`).trigger('submit')
+    await flushPromises()
+    expect(api.verifierCode).toHaveBeenCalledWith('k7qf 2m9x')
+    expect(wrapper.find(t('verifier-trouve')).text()).toContain('imprimé 2 fois')
+    expect(wrapper.find(t('verifier-expire')).text()).toContain('08/04/2026')
+    expect(wrapper.find(`${t('verifier-dialog')} ${t('bon-fiche')}`).text()).toContain('Kabongo')
+    // Another code being typed is not the one that was found.
+    await wrapper.find(t('verifier-code')).setValue('k')
+    expect(wrapper.find(t('verifier-trouve')).exists()).toBe(false)
+  })
+
+  it('says that no voucher has the code', async () => {
+    const texte = 'Aucun bon ne porte ce code.'
+    vi.mocked(api.verifierCode).mockRejectedValue(new ApiError(400, 'x', { code: [texte] }))
+    const wrapper = await monter()
+    await wrapper.find(t('bons-verifier')).trigger('click')
+    await wrapper.find(`${t('verifier-dialog')} form`).trigger('submit')
+    await flushPromises()
+    expect(wrapper.find(t('verifier-refus')).text()).toBe(texte)
   })
 
   it('adds a care type and closes another', async () => {
