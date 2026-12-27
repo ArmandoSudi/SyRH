@@ -4,7 +4,9 @@
   record and the provider's agreement, and has no rule of its own.
 - couverture() lists who the form offers, with the same reasons for the others (D24).
 - fin_de_validite() is the last day, brought back to the end of a right already known (D13).
-- emettre() is the only writer.
+- emettre() issues an ordinary voucher. saisir_urgence() enters an emergency's, submitted at once,
+  and corriger_urgence() a rejected one, submitted again (D14 to D16). They are the only writers.
+- BonDeSoins.objects.emis() reads the vouchers that count (D18).
 """
 
 from dataclasses import dataclass, field
@@ -19,12 +21,19 @@ from apps.agents.dependants import date_limite, limite_au
 from apps.agents.durees import avec_anciennete, avec_famille
 from apps.agents.models import Agent, Conjoint, Enfant, StatutAgent, fin_au, fin_de, validee
 from apps.referentiels.models import Cle, Parametre, ParametreManquant, fr
+from apps.validations import services
+from apps.validations.models import BONS_URGENCE, Operation, StatutOperation, TypeOperation
 from apps.validations.serializers import nom_agent
 
 from .models import PAS_SON_DEPENDANT, BonDeSoins, Lien, Prestataire, TypeSoin
 
 VERROU = 0x53795248_0703  # pg_advisory_xact_lock key: "SyRH" + 7.3
 UN_JOUR = timedelta(days=1)
+MOTIF_OBLIGATOIRE = "Indiquez le motif de l'urgence."
+JOUR_OBLIGATOIRE = "Indiquez le jour des soins."
+JOUR_FUTUR = "Le jour des soins ne peut pas suivre l'enregistrement du bon."
+PAS_REJETE = "Seul un bon d'urgence rejeté se corrige."
+AUTEUR_SEUL = "Seul l'auteur de ce bon peut le corriger."
 TYPE_SOIN_FERME = "Ce type de soin n'est plus proposé."
 
 Dependant = Conjoint | Enfant
@@ -215,6 +224,21 @@ def dependant_de(agent: Agent, dependant: Dependant | None) -> Dependant | None:
     return trouve
 
 
+def _remplir(bon: BonDeSoins, agent, dependant, prestataire, type_soin, jour: date) -> dict:
+    """Who, where and for what, with the names. Returns the refusals on the day (D9)."""
+    agent = charger(agent.pk)
+    dependant = dependant_de(agent, dependant)
+    erreurs = refus(agent, dependant, prestataire, jour)
+    # A type closed since stays on the voucher being corrected.
+    if not type_soin.propose and bon.type_soin_id != type_soin.pk:
+        erreurs["type_soin"] = [TYPE_SOIN_FERME]
+    bon.agent, bon.prestataire, bon.type_soin = agent, prestataire, type_soin
+    bon.conjoint = dependant if isinstance(dependant, Conjoint) else None
+    bon.enfant = dependant if isinstance(dependant, Enfant) else None
+    _garder_les_noms(bon)
+    return erreurs
+
+
 @transaction.atomic
 def emettre(
     agent: Agent,
@@ -226,26 +250,104 @@ def emettre(
 ) -> BonDeSoins:
     """An ordinary voucher, issued at once (D17)."""
     jour = jour or timezone.localdate()
-    agent = charger(agent.pk)
-    dependant = dependant_de(agent, dependant)
-    erreurs = refus(agent, dependant, prestataire, jour)
-    if not type_soin.propose:
-        erreurs["type_soin"] = [TYPE_SOIN_FERME]
-    if erreurs:
+    bon = BonDeSoins(date_emission=jour, cree_par=auteur, modifie_par=auteur)
+    if erreurs := _remplir(bon, agent, dependant, prestataire, type_soin, jour):
         raise ValidationError(erreurs)
-    bon = BonDeSoins(
-        agent=agent,
-        conjoint=dependant if isinstance(dependant, Conjoint) else None,
-        enfant=dependant if isinstance(dependant, Enfant) else None,
-        prestataire=prestataire,
-        type_soin=type_soin,
-        date_emission=jour,
-        date_fin=fin_de_validite(agent, dependant, prestataire, jour).fin,
-        cree_par=auteur,
-        modifie_par=auteur,
-    )
-    _garder_les_noms(bon)
+    bon.date_fin = fin_de_validite(bon.agent, bon.dependant, prestataire, jour).fin
     _numeroter(bon)
     bon.full_clean()
     bon.save()
     return bon
+
+
+# The emergency.
+
+
+def _remplir_urgence(bon: BonDeSoins, date_soins: date | None, motif: str, **qui) -> None:
+    motif = " ".join((motif or "").split())
+    erreurs = {}
+    if not motif:
+        erreurs["motif"] = [MOTIF_OBLIGATOIRE]
+    if date_soins is None:
+        erreurs["date_soins"] = [JOUR_OBLIGATOIRE]
+    elif date_soins > bon.date_emission:
+        erreurs["date_soins"] = [JOUR_FUTUR]
+    else:
+        erreurs |= _remplir(bon, jour=date_soins, **qui)
+    if erreurs:
+        raise ValidationError(erreurs)
+    bon.date_soins = bon.date_fin = date_soins
+    bon.motif = motif
+
+
+@transaction.atomic
+def saisir_urgence(auteur, date_soins: date | None, motif: str, **qui) -> BonDeSoins:
+    """A voucher for care already given, submitted to the author's superior (D14, D15). `qui`:
+    agent, dependant, prestataire, type_soin."""
+    bon = BonDeSoins(
+        urgence=True, date_emission=timezone.localdate(), cree_par=auteur, modifie_par=auteur
+    )
+    _remplir_urgence(bon, date_soins, motif, **qui)
+    bon.operation = Operation.objects.create(
+        type_operation=TypeOperation.BON_URGENCE, agent=bon.agent, auteur=auteur,
+        cree_par=auteur, modifie_par=auteur,
+    )  # fmt: skip
+    _numeroter(bon)
+    bon.full_clean()
+    bon.save()
+    bon.operation = services.soumettre(bon.operation, auteur)
+    return bon
+
+
+@transaction.atomic
+def corriger_urgence(
+    bon: BonDeSoins, auteur, date_soins: date | None, motif: str, **qui
+) -> BonDeSoins:
+    """Its author corrects a rejected emergency, which submits it again under its number (D16)."""
+    if bon.operation_id is None:
+        raise ValidationError(PAS_REJETE)
+    operation = Operation.objects.select_for_update().get(pk=bon.operation_id)
+    bon = BonDeSoins.objects.get(pk=bon.pk)
+    if operation.statut != StatutOperation.REJETEE:
+        raise ValidationError(PAS_REJETE)
+    if operation.auteur_id != auteur.pk:
+        raise ValidationError(AUTEUR_SEUL)
+    _remplir_urgence(bon, date_soins, motif, **qui)
+    bon.modifie_par = auteur
+    bon.full_clean()
+    bon.save()
+    if operation.agent_id != bon.agent_id:
+        operation.agent, operation.modifie_par = bon.agent, auteur
+        operation.save()
+    bon.operation = services.soumettre(operation, auteur)
+    return bon
+
+
+def verifier_bon(operation: Operation) -> list[str]:
+    """What stops an emergency at its submission, validation and approval: the rules, on the day
+    of the care, as the records now stand (D16)."""
+    if operation.type_operation not in BONS_URGENCE:
+        return []
+    bon = operation.bon_de_soins
+    agent = charger(bon.agent_id)
+    raisons = refus(agent, dependant_de(agent, bon.dependant), bon.prestataire, bon.date_soins)
+    return [raison for liste in raisons.values() for raison in liste]
+
+
+def pour_validations(operations) -> dict[int, dict]:
+    """By operation, the voucher « Validations » shows to who may read it (D20)."""
+    return {
+        op.pk: {
+            "id": bon.pk,
+            "numero": bon.numero,
+            "beneficiaire": bon.beneficiaire_nom,
+            "lien_libelle": bon.lien.label,
+            "prestataire": bon.prestataire_nom,
+            "type_soin": bon.type_soin_nom,
+            "date_soins": bon.date_soins,
+            "motif": bon.motif,
+        }
+        for op in operations
+        if op.type_operation in BONS_URGENCE
+        for bon in [op.bon_de_soins]
+    }

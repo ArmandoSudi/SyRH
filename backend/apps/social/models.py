@@ -19,9 +19,10 @@ from django.db.models.functions import Lower, Upper
 from django.utils import timezone
 
 from apps.agents.models import PHONE_HELP, PHONE_PATTERN, phone_ok
-from apps.core.models import NO_DELETE, BaseModel
+from apps.core.models import NO_DELETE, BaseModel, BaseQuerySet
 from apps.referentiels.models import DateRange, fr
 from apps.registres.models import NonSupprimable
+from apps.validations.models import StatutOperation
 
 CODE_PRIS = "Un autre prestataire porte déjà ce code."
 DOUBLON = "Un prestataire du même type porte déjà ce nom dans cette ville."
@@ -424,6 +425,8 @@ BON_FIGE = "Un bon émis ne se modifie pas."
 UN_BENEFICIAIRE = "Un bon a un seul bénéficiaire."
 PAS_SON_DEPENDANT = "Cette personne n'est pas un dépendant de l'agent."
 BON_INCOMPLET = "Le bon garde le nom de l'agent, du bénéficiaire, du prestataire et du soin."
+URGENCE_INCOMPLETE = "Un bon d'urgence porte le jour des soins et un motif, un autre n'en a pas."
+VALIDITE_INCOHERENTE = "Les dates du bon ne s'accordent pas."
 NUMERO_BON = r"^BS/[0-9]{2}/[0-9]{5,}$"
 
 
@@ -476,10 +479,17 @@ class Lien(models.TextChoices):
     ENFANT = "enfant", "Enfant"
 
 
+class BonQuerySet(BaseQuerySet):
+    def emis(self) -> "BonQuerySet":
+        """The vouchers that count: the ordinary ones and the validated emergencies (D18). What
+        is printed, invoiced or reported reads these, never the others."""
+        return self.filter(Q(urgence=False) | Q(operation__statut=StatutOperation.VALIDEE))
+
+
 class BonDeSoins(NonSupprimable, BaseModel):
     """A voucher that sends an agent, or a dependant, to a provider (D1). Written by
     apps.social.bons only, which decides who may receive one. It keeps the names it was issued
-    with (D4) and never changes (D5)."""
+    with (D4) and never changes (D5), except an emergency's while it is rejected (D16)."""
 
     module = "social"
 
@@ -517,6 +527,17 @@ class BonDeSoins(NonSupprimable, BaseModel):
     date_emission = models.DateField("date d'émission")
     date_fin = models.DateField("dernier jour de validité")
 
+    # An emergency, entered after the care: valid that day only, once validated (D14 to D16).
+    urgence = models.BooleanField("urgence", default=False)
+    date_soins = models.DateField("jour des soins", null=True, blank=True)
+    motif = models.CharField("motif de l'urgence", max_length=255, blank=True)
+    operation = models.OneToOneField(
+        "validations.Operation", verbose_name="opération", on_delete=models.PROTECT, null=True,
+        blank=True, editable=False, related_name="bon_de_soins",
+    )  # fmt: skip
+
+    objects = BonQuerySet.as_manager()
+
     class Meta:
         verbose_name = "bon de soins"
         verbose_name_plural = "bons de soins"
@@ -534,7 +555,19 @@ class BonDeSoins(NonSupprimable, BaseModel):
                 violation_error_message=UN_BENEFICIAIRE,
             ),
             models.CheckConstraint(
-                condition=Q(date_fin__gte=F("date_emission")), name="bon_fin_apres_emission"
+                condition=(
+                    Q(urgence=True, date_soins__isnull=False, operation__isnull=False)
+                    & Q(motif__regex=r"\S")
+                )
+                | Q(urgence=False, date_soins__isnull=True, operation__isnull=True, motif=""),
+                name="bon_urgence_complete",
+                violation_error_message=URGENCE_INCOMPLETE,
+            ),
+            models.CheckConstraint(
+                condition=Q(urgence=False, date_fin__gte=F("date_emission"))
+                | Q(urgence=True, date_fin=F("date_soins"), date_soins__lte=F("date_emission")),
+                name="bon_dates_coherentes",
+                violation_error_message=VALIDITE_INCOHERENTE,
             ),
             models.CheckConstraint(
                 condition=Q(agent_matricule__regex=r"\S")
@@ -567,5 +600,9 @@ class BonDeSoins(NonSupprimable, BaseModel):
 
     def save(self, **kwargs):
         if not self._state.adding:
-            raise PermissionError(BON_FIGE)
+            modifiable = type(self)._base_manager.filter(
+                pk=self.pk, operation__statut=StatutOperation.REJETEE
+            )
+            if not modifiable.exists():
+                raise PermissionError(BON_FIGE)
         super().save(**kwargs)

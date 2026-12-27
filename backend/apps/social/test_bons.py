@@ -77,7 +77,7 @@ class Donnees:
         )
 
     @classmethod
-    def agent(cls, nom="Kabongo", contrat=True, fin=None):
+    def engager(cls, nom="Kabongo", contrat=True, fin=None):
         Donnees.numero += 1
         agent = Agent.objects.create(
             matricule=f"B/{Donnees.numero:04d}", nom=nom, prenom="Jean", sexe="M",
@@ -135,26 +135,26 @@ class Base(Donnees, TestCase):
 
 class CasTests(Base):
     def test_k1_k2_the_agent_then_his_wife(self):
-        agent = self.agent()
+        agent = self.engager()
         bon = self.emettre(agent)
         self.assertEqual((bon.numero, bon.date_fin), ("BS/26/00001", date(2026, 4, 8)))
         bon = self.emettre(agent, self.epouse(agent))
         self.assertEqual((bon.numero, bon.agent, bon.lien), ("BS/26/00002", agent, Lien.CONJOINT))
 
     def test_k3_marriage_waiting(self):
-        agent = self.agent()
+        agent = self.engager()
         epouse = self.epouse(agent, operation=self.attente("mariage", agent))
         self.refuse("beneficiaire", "pas encore validé", agent, epouse)
 
     def test_k4_divorced(self):
-        agent = self.agent()
+        agent = self.engager()
         epouse = self.epouse(agent)
         brut(FinDependance(agent=agent, conjoint=epouse, motif="divorce",
                            date_fin=date(2026, 3, 1)))  # fmt: skip
         self.refuse("beneficiaire", "Fin de la qualité de dépendant : 01/03/2026", agent, epouse)
 
     def test_k5_k6_the_age_limit(self):
-        agent = self.agent()
+        agent = self.engager()
         bon = self.emettre(agent, self.enfant(agent, date(2001, 3, 20)))
         self.assertEqual(bon.date_fin, date(2026, 3, 19))
         lu = bons.charger(agent.pk)
@@ -164,14 +164,14 @@ class CasTests(Base):
         self.refuse("beneficiaire", "Limite de 25 ans atteinte le 10/03/2026", agent, aine)
 
     def test_k7_on_detachement(self):
-        agent = self.agent()
+        agent = self.engager()
         self.suspendre(agent, date(2026, 2, 1))
         for dependant in (None, self.enfant(agent)):
             self.refuse("beneficiaire", "Agent en détachement à partir du 01/02/2026",
                         agent, dependant)  # fmt: skip
 
     def test_k8_k9_the_exit(self):
-        agent, autre = self.agent(), self.agent()
+        agent, autre = self.engager(), self.engager()
         self.sortir(agent, date(2026, 3, 9))
         for dependant in (None, self.enfant(agent)):
             self.refuse("beneficiaire", "Dernier jour de service", agent, dependant)
@@ -179,7 +179,7 @@ class CasTests(Base):
         self.assertEqual(self.emettre(autre).date_fin, date(2026, 3, 20))
 
     def test_k10_the_agreement(self):
-        agent = self.agent()
+        agent = self.engager()
         accord = self.hdf.conventions.get()
         accord.date_fin = date(2026, 3, 31)
         accord.save()
@@ -189,7 +189,7 @@ class CasTests(Base):
         self.refuse("prestataire", "aucune convention en vigueur le 10/03/2026", agent)
 
     def test_k14_the_parameter_changes(self):
-        agent = self.agent()
+        agent = self.engager()
         premier = self.emettre(agent)
         row = Parametre.objects.get(cle=Cle.VALIDITE_BON)
         row.date_fermeture = date(2026, 4, 1)
@@ -200,7 +200,7 @@ class CasTests(Base):
         self.assertEqual(self.emettre(agent, jour=date(2026, 4, 1)).date_fin, date(2026, 4, 15))
 
     def test_k15_the_sequence_restarts(self):
-        agent = self.agent()
+        agent = self.engager()
         self.emettre(agent)
         self.assertEqual(self.emettre(agent, jour=date(2027, 1, 4)).numero, "BS/27/00001")
         self.assertEqual(self.emettre(agent).numero, "BS/26/00002")
@@ -209,25 +209,25 @@ class CasTests(Base):
 class ReglesTests(Base):
     def test_each_other_refusal(self):  # A6
         cas = [
-            ("Aucun contrat", self.agent(contrat=False)),
-            ("Aucun contrat", self.agent(fin=date(2026, 3, 9))),
+            ("Aucun contrat", self.engager(contrat=False)),
+            ("Aucun contrat", self.engager(fin=date(2026, 3, 9))),
         ]
-        attente = self.agent(contrat=False)
+        attente = self.engager(contrat=False)
         operation = self.attente("engagement", attente)
         brut(Contrat(agent=attente, type_contrat=self.cdi, date_debut=D2015, operation=operation))
         cas.append(("engagement de l'agent n'est pas encore validé", attente))
-        dispo = self.agent()
+        dispo = self.engager()
         self.suspendre(dispo, JOUR, genre="disponibilite")
         cas.append(("Agent en disponibilité", dispo))
         for texte, agent in cas:
             with self.subTest(texte):
                 self.refuse("beneficiaire", texte, agent)
-        agent = self.agent()
+        agent = self.engager()
         ne_demain = self.enfant(agent, JOUR + UN_JOUR)
         self.refuse("beneficiaire", "Dépendant à partir du 11/03/2026", agent, ne_demain)
 
     def test_a_pending_event_changes_nothing(self):  # D6, D7
-        agent = self.agent()
+        agent = self.engager()
         epouse = self.epouse(agent)
         self.suspendre(agent, JOUR, operation=self.attente("detachement", agent))
         self.sortir(agent, JOUR, operation=self.attente("sortie", agent))
@@ -237,12 +237,12 @@ class ReglesTests(Base):
 
     def test_ends_already_known(self):  # A9
         fin = date(2026, 3, 25)
-        contrat = self.agent(fin=fin)
-        suspendu = self.agent()
+        contrat = self.engager(fin=fin)
+        suspendu = self.engager()
         self.suspendre(suspendu, fin + UN_JOUR)
         for agent in (contrat, suspendu):
             self.assertEqual(self.emettre(agent).date_fin, fin)
-        parent = self.agent()
+        parent = self.engager()
         enfant = self.enfant(parent)
         brut(FinDependance(agent=parent, enfant=enfant, motif="mariage_enfant",
                            date_fin=fin + UN_JOUR))  # fmt: skip
@@ -252,10 +252,10 @@ class ReglesTests(Base):
         accord.date_fin = date(2026, 3, 28)
         accord.save()
         self.assertEqual(self.emettre(contrat).date_fin, fin)
-        self.assertEqual(self.emettre(self.agent()).date_fin, date(2026, 3, 28))
+        self.assertEqual(self.emettre(self.engager()).date_fin, date(2026, 3, 28))
 
     def test_a_right_renewed_the_next_day_goes_on(self):  # D13
-        agent = self.agent(fin=date(2026, 3, 25))
+        agent = self.engager(fin=date(2026, 3, 25))
         brut(Contrat(agent=agent, type_contrat=self.cdi, date_debut=date(2026, 3, 26)))
         accord = self.hdf.conventions.get()
         accord.date_fin = date(2026, 3, 31)
@@ -264,12 +264,12 @@ class ReglesTests(Base):
         self.assertEqual(self.emettre(agent).date_fin, date(2026, 4, 8))
 
     def test_valid_on_its_last_covered_day(self):
-        agent = self.agent()
+        agent = self.engager()
         self.sortir(agent, JOUR)
         self.assertEqual(self.emettre(agent).date_fin, JOUR)
 
     def test_what_is_offered_is_what_is_accepted(self):  # A7
-        agent = self.agent()
+        agent = self.engager()
         self.epouse(agent, operation=self.attente("mariage", agent))
         self.enfant(agent)
         self.enfant(agent, date(2000, 1, 1))
@@ -286,7 +286,7 @@ class ReglesTests(Base):
                     self.emettre(agent, dependant)
 
     def test_several_reasons_come_together(self):
-        agent = self.agent(contrat=False)
+        agent = self.engager(contrat=False)
         self.soin.propose = False
         with self.assertRaises(ValidationError) as ctx:
             self.emettre(agent, chez=prestataire("SANS", "Sans convention"))
@@ -296,7 +296,7 @@ class ReglesTests(Base):
 
 class BonTests(Base):
     def base(self, **valeurs):
-        agent = valeurs.pop("agent", None) or self.agent()
+        agent = valeurs.pop("agent", None) or self.engager()
         return BonDeSoins(**{
             "annee": 2026, "rang": 9, "numero": "BS/26/00009", "agent": agent,
             "prestataire": self.hdf, "type_soin": self.soin, "agent_matricule": "X",
@@ -306,7 +306,7 @@ class BonTests(Base):
         })  # fmt: skip
 
     def test_the_database_refuses(self):  # A2, A3
-        agent = self.agent()
+        agent = self.engager()
         self.emettre(agent)
         cas = {
             "bon_rang_unique": {"rang": 1},
@@ -314,7 +314,7 @@ class BonTests(Base):
             "bon_numero_valide": {"numero": "26/00009"},
             "bon_un_beneficiaire": {"agent": agent, "conjoint": self.epouse(agent),
                                     "enfant": self.enfant(agent)},
-            "bon_fin_apres_emission": {"date_fin": JOUR - UN_JOUR},
+            "bon_dates_coherentes": {"date_fin": JOUR - UN_JOUR},
             "bon_noms_gardes": {"beneficiaire_nom": " "},
         }  # fmt: skip
         for contrainte, valeurs in cas.items():
@@ -326,7 +326,7 @@ class BonTests(Base):
                 brut(self.base(**valeurs))
 
     def test_another_agents_dependant(self):  # A3
-        agent, autre = self.agent(), self.agent()
+        agent, autre = self.engager(), self.engager()
         enfant = self.enfant(autre)
         self.refuse("beneficiaire", PAS_SON_DEPENDANT, agent, enfant)
         with self.assertRaises(ValidationError) as ctx:
@@ -334,7 +334,7 @@ class BonTests(Base):
         self.assertEqual(ctx.exception.message_dict["beneficiaire"], [PAS_SON_DEPENDANT])
 
     def test_it_keeps_its_names(self):  # A4
-        agent = self.agent()
+        agent = self.engager()
         bon = self.emettre(agent, self.epouse(agent))
         Agent._base_manager.filter(pk=agent.pk).update(nom="Autre")
         Conjoint._base_manager.filter(agent=agent).update(nom="Autre")
@@ -349,7 +349,7 @@ class BonTests(Base):
         )
 
     def test_never_changed_nor_deleted(self):  # A5
-        bon = self.emettre(self.agent())
+        bon = self.emettre(self.engager())
         bon.date_fin = date(2026, 12, 31)
         for faire in (bon.save, bon.delete):
             with self.assertRaises(PermissionError):
@@ -379,7 +379,7 @@ class NumerosSimultanesTests(Donnees, TransactionTestCase):
             cle=Cle.VALIDITE_BON, defaults={"valeur": 30, "date_ouverture": D2015}
         )
         self.donnees()
-        agents = [self.agent() for _ in range(4)]
+        agents = [self.engager() for _ in range(4)]
         depart, numeros = Barrier(4, timeout=10), []
 
         def emettre(agent):
@@ -418,7 +418,7 @@ class ApiTests(Base):
         return client
 
     def corps(self, agent=None, **autres):
-        return {"agent": (agent or self.agent()).pk, "prestataire": self.hdf.pk,
+        return {"agent": (agent or self.engager()).pk, "prestataire": self.hdf.pk,
                 "type_soin": self.soin.pk, **autres}  # fmt: skip
 
     def test_who_reads_and_writes(self):  # section 4
@@ -429,7 +429,7 @@ class ApiTests(Base):
                  "Chef de service — Rémunération", "Administrateur système")
             )
         ]  # fmt: skip
-        agent = self.agent()
+        agent = self.engager()
         bon = self.emettre(agent)
         cas = [(None, 401, 401, 401), (self.social, 200, 201, 200), (self.chef, 200, 201, 200),
                (self.drh, 200, 403, 403), (self.auditeur, 403, 403, 403),
@@ -452,7 +452,7 @@ class ApiTests(Base):
                 )  # fmt: skip
 
     def test_issued_with_its_number_and_author(self):  # A2, K1
-        agent = self.agent()
+        agent = self.engager()
         enfant = self.enfant(agent)
         corps = self.corps(agent, enfant=enfant.pk, numero="BS/26/99999", rang=99999,
                            date_fin="2030-01-01")  # fmt: skip
@@ -466,21 +466,24 @@ class ApiTests(Base):
         self.assertEqual(BonDeSoins.objects.get().cree_par, self.social)
 
     def test_no_change_nor_deletion(self):  # A5
-        url = f"{URL}{self.emettre(self.agent()).pk}/"
-        for methode in ("put", "patch", "delete"):
+        url = f"{URL}{self.emettre(self.engager()).pk}/"
+        for methode in ("put", "delete"):
             with self.subTest(methode):
                 reponse = getattr(self.api(self.social), methode)(url, {}, format="json")
                 self.assertEqual(reponse.status_code, 405)
+        corps = self.corps(date_soins="2026-03-01", motif="Malaise")
+        reponse = self.api(self.social).patch(url, corps, format="json")
+        self.assertEqual(reponse.json(), {"non_field_errors": [bons.PAS_REJETE]})
 
     def test_refusals_beside_their_field(self):  # A6
         api = self.api(self.social)
         self.assertEqual(set(api.post(URL, {}, format="json").json()),
                          {"agent", "prestataire", "type_soin"})  # fmt: skip
-        agent = self.agent()
+        agent = self.engager()
         deux = self.corps(agent, conjoint=self.epouse(agent).pk, enfant=self.enfant(agent).pk)
         self.assertEqual(api.post(URL, deux, format="json").json(),
                          {"beneficiaire": [UN_BENEFICIAIRE]})  # fmt: skip
-        sorti = self.agent()
+        sorti = self.engager()
         self.sortir(sorti, JOUR - UN_JOUR)
         self.assertEqual(
             api.post(URL, self.corps(sorti), format="json").json(),
@@ -488,7 +491,7 @@ class ApiTests(Base):
         )
 
     def test_the_last_day_before_issuing(self):  # D13, D24
-        agent = self.agent()
+        agent = self.engager()
         enfant = self.enfant(agent, date(2001, 3, 20))
         api = self.api(self.social)
         base = f"{URL}validite/?agent={agent.pk}&prestataire={self.hdf.pk}"
@@ -499,7 +502,7 @@ class ApiTests(Base):
         )
 
     def test_who_is_covered(self):
-        agent = self.agent()
+        agent = self.engager()
         self.enfant(agent, date(2000, 1, 1))
         url = f"{URL}couverture/?agent={agent.pk}"
         lu = self.api(self.social).get(url).json()
@@ -518,7 +521,7 @@ class ApiTests(Base):
         self.assertEqual(double.json(), {"nom": [TYPE_SOIN_PRIS]})
 
     def test_filters(self):  # D23
-        kasa, ilunga = self.agent("Kasà"), self.agent("Ilunga")
+        kasa, ilunga = self.engager("Kasà"), self.engager("Ilunga")
         autre = prestataire("PHA", "Pharmacie", "pharmacie")
         convention(autre, D2015)
         optique = TypeSoin.objects.get(nom="Optique")
@@ -545,12 +548,12 @@ class ApiTests(Base):
 
     def test_queries_do_not_grow(self):  # A17
         api = self.api(self.drh)
-        self.emettre(self.agent(), auteur=self.social)
+        self.emettre(self.engager(), auteur=self.social)
         api.get(URL)  # the reader's rights are read once
         with CaptureQueriesContext(connection) as avant:
             api.get(URL)
         for i in range(8):
-            agent = self.agent()
+            agent = self.engager()
             auteur = member(f"s{i}", "Social")
             self.emettre(agent, self.enfant(agent), auteur=auteur)
         with self.assertNumQueries(len(avant)):

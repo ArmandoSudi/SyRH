@@ -1,8 +1,11 @@
 """The care vouchers (care vouchers D19, D23, D24).
 
-GET   /api/social/bons/              by page, newest first: q, debut, fin, prestataire, type_soin
+GET   /api/social/bons/              by page, newest first: q, debut, fin, prestataire, type_soin,
+                                     urgence (oui, non)
 POST  /api/social/bons/              issues one: agent, conjoint or enfant, prestataire, type_soin
+POST  /api/social/bons/urgence/      an emergency's, submitted at once: date_soins and motif too
 GET   /api/social/bons/<id>/
+PATCH /api/social/bons/<id>/         a rejected emergency, corrected and submitted again
 GET   /api/social/bons/couverture/   ?agent=&jour=: who may receive one, and why not the others
 GET   /api/social/bons/validite/     the last day of the voucher about to be issued
 GET, POST /api/social/types-soin/, PATCH /api/social/types-soin/<id>/
@@ -23,6 +26,7 @@ from apps.agents.recherche import sans_accents
 from apps.core.mixins import request_author
 from apps.core.serializers import BaseModelSerializer
 from apps.referentiels.edition import ModelPermission, ModelRulesSerializerMixin, as_drf_errors
+from apps.validations.models import StatutOperation
 from apps.validations.serializers import nom_utilisateur
 
 from . import bons
@@ -51,17 +55,33 @@ class BonSerializer(serializers.ModelSerializer):
     lien = serializers.CharField(source="lien.value")
     lien_libelle = serializers.CharField(source="lien.label")
     emetteur = serializers.SerializerMethodField()
+    validation = serializers.SerializerMethodField()
 
     class Meta:
         model = BonDeSoins
         fields = ["id", "numero", "agent", "agent_matricule", "agent_nom", "beneficiaire_nom",
                   "beneficiaire_naissance", "lien", "lien_libelle", "prestataire",
                   "prestataire_nom", "type_soin", "type_soin_nom", "date_emission", "date_fin",
+                  "urgence", "date_soins", "motif", "conjoint", "enfant", "validation",
                   "emetteur", "date_creation"]  # fmt: skip
         read_only_fields = fields
 
     def get_emetteur(self, bon) -> str | None:
         return nom_utilisateur(bon.cree_par)
+
+    def get_validation(self, bon) -> dict | None:
+        """Where an emergency stands in the circuit, or None (D26)."""
+        operation = bon.operation
+        if operation is None:
+            return None
+        rejetee = operation.statut == StatutOperation.REJETEE
+        rejets = [d.motif for d in operation.decisions.all() if d.resultat == "rejetee"]
+        return {
+            "statut": operation.statut,
+            "statut_libelle": operation.get_statut_display(),
+            "dernier_motif": rejets[-1] if rejetee and rejets else None,
+            "peut_corriger": rejetee and operation.auteur_id == self.context["request"].user.pk,
+        }
 
 
 class CouvertureParams(serializers.Serializer):
@@ -101,12 +121,19 @@ class NouveauBonSerializer(BeneficiaireParams):
     )
 
 
+class UrgenceSerializer(NouveauBonSerializer):
+    # Their absence is answered by the rules, with the rest.
+    date_soins = serializers.DateField(allow_null=True, default=None)
+    motif = serializers.CharField(allow_blank=True, default="", max_length=255)
+
+
 class FiltresSerializer(serializers.Serializer):
     q = serializers.CharField(required=False, allow_blank=True, max_length=100)
     debut = serializers.DateField(required=False)
     fin = serializers.DateField(required=False)
     prestataire = serializers.IntegerField(required=False)
     type_soin = serializers.IntegerField(required=False)
+    urgence = serializers.ChoiceField(choices=["oui", "non"], required=False)
 
 
 def filtrer(queryset, filtres: dict):
@@ -118,6 +145,8 @@ def filtrer(queryset, filtres: dict):
             | Q(agent_nom__unaccent__icontains=mot)
             | Q(beneficiaire_nom__unaccent__icontains=mot)
         )
+    if "urgence" in filtres:
+        queryset = queryset.filter(urgence=filtres["urgence"] == "oui")
     champs = {"debut": "date_emission__gte", "fin": "date_emission__lte",
               "prestataire": "prestataire", "type_soin": "type_soin"}  # fmt: skip
     return queryset.filter(**{c: filtres[f] for f, c in champs.items() if f in filtres})
@@ -132,7 +161,9 @@ class BonViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gene
     permission_classes = [ModelPermission]
     pagination_class = BonsPagination
     serializer_class = BonSerializer
-    queryset = BonDeSoins.objects.select_related("cree_par__agent")
+    queryset = BonDeSoins.objects.select_related("cree_par__agent", "operation").prefetch_related(
+        "operation__decisions"
+    )
 
     def filter_queryset(self, queryset):
         if self.action != "list":
@@ -157,6 +188,19 @@ class BonViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gene
         data = self.valider(NouveauBonSerializer, request.data)
         bon = self.faire(bons.emettre, **data, auteur=request_author(request))
         return Response(self.json(bon), status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"])
+    def urgence(self, request):
+        data = self.valider(UrgenceSerializer, request.data)
+        bon = self.faire(bons.saisir_urgence, request_author(request), **data)
+        return Response(self.json(bon), status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, pk=None):
+        bon = self.get_object()
+        data = self.valider(UrgenceSerializer, request.data)
+        return Response(
+            self.json(self.faire(bons.corriger_urgence, bon, request_author(request), **data))
+        )
 
     @action(detail=False, methods=["get"])
     def couverture(self, request):

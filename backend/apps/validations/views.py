@@ -11,7 +11,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
@@ -21,9 +21,10 @@ from apps.agents.comptes import pour_validations
 from apps.core.mixins import request_author
 from apps.paie import decomptes, prets
 from apps.referentiels.edition import as_drf_errors
+from apps.social import bons
 
 from . import circuit, services
-from .models import EN_COURS, Decision, Operation, RegleApprobation
+from .models import EN_COURS, RESERVEES_AU_SOCIAL, Decision, Operation, RegleApprobation
 from .serializers import (
     OperationDetailSerializer,
     OperationSerializer,
@@ -36,7 +37,7 @@ LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "sta
          "changement_engagement__engagement__journalier", "cloture_paie__periode",
          "bascule_paie",
          "compte_bancaire__banque", "pret__banque", "changement_pret__pret__banque",
-         "decompte_final")  # fmt: skip
+         "decompte_final", "bon_de_soins")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
@@ -60,8 +61,25 @@ def a_valider(user, operations) -> list[Operation]:
     return found
 
 
+def lisible(user, operation) -> bool:
+    """An operation about care, for who opens Social, its author and who decides on it (care
+    vouchers D20); the others, for every reader of this page."""
+    return (
+        operation.type_operation not in RESERVEES_AU_SOCIAL
+        or user.has_perm(module_permission("social"))
+        or operation.auteur_id == user.pk
+        or services.peut_decider(operation, user)
+    )
+
+
 class OperationViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [HasModuleAccess("agents")]
+
+    def get_object(self):
+        operation = super().get_object()
+        if not lisible(self.request.user, operation):
+            raise NotFound  # as if it did not exist
+        return operation
 
     def get_queryset(self):
         rejets = Decision.objects.filter(resultat=Decision.Resultat.REJETEE).order_by(
@@ -109,6 +127,8 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
             "decomptes": decomptes.pour_validations(operations)
             if user.has_perm(module_permission("paie"))
             else {},
+            # An emergency's voucher (care vouchers D20).
+            "bons": bons.pour_validations([op for op in operations if lisible(user, op)]),
             "postes": {pk: circuit.poste(auteur, jour) for pk, auteur in auteurs.items()},
             "problemes": {
                 op.pk: [p for check in services.verifications for p in check(op)]
@@ -123,7 +143,8 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
         if boite == "mes_saisies":
             operations = list(queryset.filter(auteur=request.user))
         elif boite == "suivi":
-            operations = list(queryset.filter(statut__in=EN_COURS).order_by("date_modification"))
+            pending = queryset.filter(statut__in=EN_COURS).order_by("date_modification")
+            operations = [op for op in pending if lisible(request.user, op)]
         else:
             pending = queryset.filter(statut__in=EN_COURS).order_by("date_modification")
             operations = a_valider(request.user, list(pending))

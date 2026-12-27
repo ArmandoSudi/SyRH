@@ -47,6 +47,7 @@ class OperationSerializer(serializers.ModelSerializer):
     compte = serializers.SerializerMethodField()
     pret = serializers.SerializerMethodField()
     decompte = serializers.SerializerMethodField()
+    bon = serializers.SerializerMethodField()
     auteur = serializers.SerializerMethodField()
     etape = serializers.SerializerMethodField()
     unite = serializers.SerializerMethodField()
@@ -59,7 +60,7 @@ class OperationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Operation
         fields = ["id", "type_operation", "type_libelle", "statut", "statut_libelle", "agent",
-                  "mois", "stagiaire", "journalier", "compte", "pret", "decompte", "auteur",
+                  "mois", "stagiaire", "journalier", "compte", "pret", "decompte", "bon", "auteur",
                   "etape", "unite",
                   "approbation_requise", "motif_approbation", "date_creation",
                   "date_soumission", "jours_attente", "dernier_motif", "problemes",
@@ -117,6 +118,10 @@ class OperationSerializer(serializers.ModelSerializer):
     def get_decompte(self, operation) -> dict | None:
         """A final settlement, for who opens Paie (final settlement D20)."""
         return self.context.get("decomptes", {}).get(operation.pk)
+
+    def get_bon(self, operation) -> dict | None:
+        """An emergency's care voucher, for who may read it (care vouchers D20)."""
+        return self.context.get("bons", {}).get(operation.pk)
 
     def get_auteur(self, operation) -> dict | None:
         if operation.auteur is None:
