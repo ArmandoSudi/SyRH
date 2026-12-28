@@ -105,8 +105,9 @@ def _feuille(wb, prestataire: Prestataire):
     raise FichierInvalide(FEUILLE_MANQUANTE.format(feuille=attendue))
 
 
-def _colonnes(entetes: list[str]) -> dict[int, str]:
-    connues = {titre.lower(): titre for titre in COLONNES}
+def lire_colonnes(entetes: list[str], attendues: tuple[str, ...]) -> dict[int, str]:
+    """The position of each column of a template, in any order (the invoices use it too)."""
+    connues = {titre.lower(): titre for titre in attendues}
     resultat: dict[int, str] = {}
     for position, entete in enumerate(entetes):
         if not entete:
@@ -117,7 +118,7 @@ def _colonnes(entetes: list[str]) -> dict[int, str]:
         if colonne in resultat.values():
             raise FichierInvalide(COLONNE_DOUBLE.format(colonne=entete))
         resultat[position] = colonne
-    for attendue in COLONNES:
+    for attendue in attendues:
         if attendue not in resultat.values():
             raise FichierInvalide(COLONNE_MANQUANTE.format(colonne=attendue))
     return resultat
@@ -146,7 +147,7 @@ def lire(contenu: bytes, prestataire: Prestataire) -> list[dict]:
     """The acts of the file, as tarifs.creer() takes them."""
     with ouvrir(contenu) as wb:
         lignes = _feuille(wb, prestataire).iter_rows(values_only=True)
-        colonnes = _colonnes([texte(v) for v in next(lignes, ())])
+        colonnes = lire_colonnes([texte(v) for v in next(lignes, ())], COLONNES)
         brutes = list(lignes_remplies(lignes, colonnes, ACTES_MAX))
     if not brutes:
         raise FichierInvalide(VIDE)

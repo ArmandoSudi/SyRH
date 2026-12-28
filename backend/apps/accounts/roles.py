@@ -319,7 +319,16 @@ NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
 # Whoever opens Social reads them.
 PRESTATAIRE_EDIT_PERMISSIONS = tuple(
     f"social.{action}_{model}"
-    for model in ("prestataire", "convention", "grilletarifaire", "tarif", "bondesoins", "typesoin")
+    for model in (
+        "prestataire",
+        "convention",
+        "grilletarifaire",
+        "tarif",
+        "bondesoins",
+        "typesoin",
+        "facturesoins",  # invoice entry D10
+        "lignefacture",
+    )
     for action in ("view", "add", "change")
 ) + (
     "social.view_impressionbon",  # voucher printing D19

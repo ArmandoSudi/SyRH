@@ -116,16 +116,9 @@ class ActesPagination(PageNumberPagination):
     page_size = 50
 
 
-class GrilleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    MODULE = "social"
-    permission_classes = [ModelPermission]
-    pagination_class = None
-    serializer_class = GrilleSerializer
-    queryset = (
-        GrilleTarifaire.objects.select_related("prestataire", "cree_par__agent")
-        .annotate(nombre=Count("tarifs", filter=Q(tarifs__retire=False)))
-        .order_by("-date_effet", "-pk")
-    )  # the count drops the model's own order
+class Services:
+    """What the views calling the services of Social share: the parameters checked, the refusals of
+    the rules and of a file answered as those of a form."""
 
     def faire(self, fonction, *args, **kwargs):
         try:
@@ -139,6 +132,20 @@ class GrilleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
         serializer = classe(data=data)
         serializer.is_valid(raise_exception=True)
         return serializer.validated_data
+
+
+class GrilleViewSet(
+    Services, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet
+):
+    MODULE = "social"
+    permission_classes = [ModelPermission]
+    pagination_class = None
+    serializer_class = GrilleSerializer
+    queryset = (
+        GrilleTarifaire.objects.select_related("prestataire", "cree_par__agent")
+        .annotate(nombre=Count("tarifs", filter=Q(tarifs__retire=False)))
+        .order_by("-date_effet", "-pk")
+    )  # the count drops the model's own order
 
     def json(self, grilles, prestataire_id: int, **options):
         dates = GrilleTarifaire.objects.filter(
