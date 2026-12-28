@@ -1,0 +1,89 @@
+/* An invoice of Social, imported scoped by its components. */
+.entete {
+  margin-bottom: var(--sy-space-2);
+}
+
+.titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sy-space-3);
+  margin-bottom: var(--sy-space-3);
+}
+
+.titre h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-2);
+  margin-left: auto;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--sy-space-3);
+  margin: 0 0 var(--sy-space-4);
+}
+
+dt {
+  font-size: 0.85rem;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.toolbar {
+  margin-top: var(--sy-space-4);
+}
+
+.compte {
+  margin: 0 0 var(--sy-space-2);
+}
+
+.liste :deep(.fixe),
+.liste :deep(.nombre) {
+  white-space: nowrap;
+}
+
+.liste :deep(.nombre) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.liste :deep(.nombre .p-datatable-column-header-content) {
+  justify-content: flex-end;
+}
+
+.lien {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lien:hover {
+  text-decoration: underline;
+}
+
+.bloc {
+  display: block;
+  font-size: 0.85rem;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

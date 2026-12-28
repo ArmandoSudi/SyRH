@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
@@ -16,14 +14,16 @@ import {
   importerGrille,
   voirFichier,
   type Apercu,
-  type ErreurFichier,
   type Grille,
 } from '@/features/social/api/tarifs'
 import { formatDate, localDate } from '@/shared/utils/dates'
-import { ApiError, telecharger, type Fichier } from '@/shared/utils/http'
+import { telecharger, type Fichier } from '@/shared/utils/http'
 
+import ChoixFichier from './ChoixFichier.vue'
 import EcartsGrille from './EcartsGrille.vue'
+import ErreursFichier from './ErreursFichier.vue'
 import { useEnvoi } from './useEnvoi'
+import { useFichier } from './useFichier'
 
 // A new version (tariff grid D22): from a file, whose changes are shown before anything is saved
 // (D13, D14), from a copy of the version before, or empty.
@@ -35,10 +35,9 @@ type Depart = 'fichier' | 'copie' | 'vide'
 const debut = ref<Date | null>(null)
 const depart = ref<Depart>('fichier')
 const fichier = ref<File | null>(null)
-const input = ref<HTMLInputElement | null>(null)
 const apercu = ref<Apercu | null>(null)
-const erreurs = ref<{ nombre: number; erreurs: ErreurFichier[] } | null>(null)
 const { errors, general, sending, effacer, envoyer } = useEnvoi()
+const { erreurs, envoyerFichier } = useFichier(envoyer)
 
 const enUsage = computed(() => props.grilles.filter((g) => g.etat === 'en_usage'))
 /** The version the template is filled with: the one in force, or the latest. */
@@ -62,29 +61,8 @@ watch(visible, (ouvert) => {
 // What was shown no longer describes what would be saved.
 watch([jour, depart, fichier], oublier)
 
-function choisir(event: Event) {
-  const champ = event.target as HTMLInputElement
-  const choisi = champ.files?.[0]
-  if (choisi) fichier.value = choisi
-  champ.value = '' // the same file, corrected, can be chosen again
-}
-
 async function prendre(appel: () => Promise<Fichier>) {
   await envoyer(async () => telecharger(await appel()))
-}
-
-/** The errors of a file come as a list of their own, not as those of a form. */
-async function envoyerFichier(appel: () => Promise<unknown>): Promise<boolean> {
-  erreurs.value = null
-  return envoyer(async () => {
-    try {
-      await appel()
-    } catch (e) {
-      const corps = e instanceof ApiError ? (e.body as { erreurs?: ErreurFichier[] } | null) : null
-      if (!corps?.erreurs) throw e
-      erreurs.value = corps as { nombre: number; erreurs: ErreurFichier[] }
-    }
-  })
 }
 
 const pret = computed(() =>
@@ -208,27 +186,12 @@ const libelle = computed(() => {
             @click="prendre(() => fetchModele(prestataire.id))"
           />
         </div>
-        <div class="ligne">
-          <input
-            ref="input"
-            type="file"
-            accept=".xlsx"
-            hidden
-            aria-label="Fichier de la grille"
-            data-test="nouvelle-fichier"
-            @change="choisir"
-          />
-          <Button
-            :label="fichier ? 'Choisir un autre fichier' : 'Choisir le fichier'"
-            icon="pi pi-paperclip"
-            severity="secondary"
-            outlined
-            type="button"
-            :disabled="sending"
-            @click="input?.click()"
-          />
-          <span v-if="fichier" class="sy-muted nom">{{ fichier.name }}</span>
-        </div>
+        <ChoixFichier
+          v-model="fichier"
+          libelle="Fichier de la grille"
+          nom="nouvelle"
+          :disabled="sending"
+        />
       </template>
 
       <Message
@@ -240,26 +203,7 @@ const libelle = computed(() => {
         {{ [general, ...(errors.fichier ?? [])].filter(Boolean).join(' ') }}
       </Message>
 
-      <template v-if="erreurs">
-        <Message severity="error" :closable="false" data-test="nouvelle-erreurs-titre">
-          {{ erreurs.nombre }} erreur{{ erreurs.nombre > 1 ? 's' : '' }} à corriger dans le fichier
-          : rien n'a été enregistré.
-          <template v-if="erreurs.nombre > erreurs.erreurs.length">
-            Les {{ erreurs.erreurs.length }} premières sont affichées.
-          </template>
-        </Message>
-        <DataTable
-          :value="erreurs.erreurs"
-          size="small"
-          scrollable
-          scroll-height="18rem"
-          data-test="nouvelle-erreurs"
-        >
-          <Column field="ligne" header="Ligne" class="sy-num" />
-          <Column field="colonne" header="Colonne" />
-          <Column field="message" header="Erreur" />
-        </DataTable>
-      </template>
+      <ErreursFichier v-if="erreurs" :erreurs="erreurs" nom="nouvelle" />
 
       <template v-if="apercu">
         <Message
@@ -321,9 +265,5 @@ legend {
 
 .ligne {
   flex-wrap: wrap;
-}
-
-.nom {
-  overflow-wrap: anywhere;
 }
 </style>
