@@ -391,6 +391,18 @@ JOURNALIER_EDIT_PERMISSIONS = (
     + ("journaliers.view_contact_journalier", "journaliers.soumettre_releve")
 )
 
+# The templates of the documents and the documents issued, never deleted (document templates D4,
+# D13).
+MODELE_DOCUMENT_EDIT_PERMISSIONS = tuple(
+    f"editions.{action}_modeledocument" for action in ("view", "add", "change")
+)
+DOCUMENT_EDITE_READ_PERMISSIONS = ("editions.view_documentedite",)
+DOCUMENT_EDITE_PERMISSIONS = DOCUMENT_EDITE_READ_PERMISSIONS + (
+    "editions.add_documentedite",
+    "editions.change_documentedite",
+)
+EDITIONS_PERMISSIONS = MODELE_DOCUMENT_EDIT_PERMISSIONS + DOCUMENT_EDITE_PERMISSIONS
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -422,14 +434,20 @@ IMPORT_PERMISSIONS = ("agents.importer_dossiers", "agents.view_importdossiers")
 # Django admin, so their demo accounts get "Statut équipe".
 EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ADMIN_GROUP: (
-        ACCOUNT_ADMIN_PERMISSIONS + REFERENTIELS_EDIT_PERMISSIONS + BANQUE_EDIT_PERMISSIONS
+        ACCOUNT_ADMIN_PERMISSIONS
+        + REFERENTIELS_EDIT_PERMISSIONS
+        + BANQUE_EDIT_PERMISSIONS
+        + MODELE_DOCUMENT_EDIT_PERMISSIONS
     ),
-    "Gestion de carrière": REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS,
+    "Gestion de carrière": (
+        REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS + EDITIONS_PERMISSIONS
+    ),
     "Chef de service — Gestion de carrière": (
-        REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS
+        REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS + EDITIONS_PERMISSIONS
     ),
     "Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS
+        EDITIONS_PERMISSIONS
+        + AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
         + HEURES_SUP_EDIT_PERMISSIONS
@@ -440,7 +458,8 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + JOURNALIER_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS
+        EDITIONS_PERMISSIONS
+        + AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
         + HEURES_SUP_EDIT_PERMISSIONS
@@ -505,6 +524,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + DOCUMENT_STAGIAIRE_READ_PERMISSIONS
         + IDENTITE_STAGIAIRE_PERMISSIONS
         + DIRECTION_JOURNALIERS_PERMISSIONS
+        + DOCUMENT_EDITE_READ_PERMISSIONS
     ),
 }
 
@@ -512,7 +532,7 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
 # "Statut équipe"): the Auditeur reads the sanctions (sanctions D14), Social works in its own
 # screens.
 SCREEN_PERMISSIONS: dict[str, tuple[str, ...]] = {
-    "Auditeur": SANCTION_READ_PERMISSIONS,
+    "Auditeur": SANCTION_READ_PERMISSIONS + DOCUMENT_EDITE_READ_PERMISSIONS,
     "Social": NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS,
     "Chef de service — Social": (
         NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS + ANNULER_URGENCE_PERMISSIONS
