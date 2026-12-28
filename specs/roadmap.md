@@ -255,7 +255,7 @@ in SyRH.
 
 ## Milestone 9 — Cross-cutting and go-live
 
-- [ ] **9.1 Document templates** — certificates and decisions generated from editable templates
+- [x] **9.1 Document templates** — certificates and decisions generated from editable templates
   (`TRA-09`, `CAR-20`).
 - [ ] **9.2 List builder and exports** — PDF and Excel (`TRA-06`, `TRA-07`).
 - [ ] **9.3 Dashboard** — headcount, payroll mass, absenteeism, medical spend (`TRA-08`).

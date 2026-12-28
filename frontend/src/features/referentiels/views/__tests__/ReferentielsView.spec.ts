@@ -1233,8 +1233,14 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(16)
-      expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
+      expect(tabs).toHaveLength(17)
+      expect(tabs.slice(-5)).toEqual([
+        'Banques',
+        'Paramètres',
+        'Modèles de documents',
+        'Circuits de validation',
+        'Alertes',
+      ])
     })
 
     it('lists every parameter of today, in order, with "Non renseigné" when missing', async () => {
