@@ -7,7 +7,7 @@ find your way around, and use the screens that are available today.
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
 > each agent, and the validation of every entry. The Paie module holds the pay items so far, the Social
-> module the medical care, and the Formation module the training sessions. The Carrière module appears in the menu but is not built yet. The dashboard shows demonstration figures only.
+> module the medical care, and the Formation module the training sessions. The Carrière module appears in the menu but is not built yet.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -69,18 +69,28 @@ is one of these alerts.
 
 ![The « Mes alertes » card for Gestion de carrière](./screenshots/93-mes-alertes.png)
 
-Below it, the **Données de démonstration** label means the figures are examples: they are not calculated
-from real data yet. The cards preview what the dashboard will show once the business modules are
-built:
+Below it come the figures of the moment. You see those of the modules you open:
 
-- **Effectif total**, **Masse salariale**, **Taux de présence** and **Bons de soins émis**, with
-  the change since last month;
-- **Effectif par direction** and **Répartition par catégorie**;
-- **Échéances à venir** (upcoming deadlines: end of probation, retirement, ...);
-- **Clôture de la paie** (payroll closing progress) and **Derniers mouvements** (latest
-  personnel movements), further down the page.
+| Figures | For |
+| --- | --- |
+| Staff: headcount, splits, planned departures | everyone who opens **Agents** |
+| **Masse salariale** | Rémunération and the Direction RH |
+| **Absentéisme** | those who open **Présences** |
+| **Dépenses médicales** | Social and the Direction RH |
 
-![The whole dashboard, scrolled to the bottom](./screenshots/03b-dashboard-full.png)
+- **Effectif** counts the agents « En activité » today, as the list of agents does. Those detached or on leave of absence are
+  given apart.
+- **Répartition de l'effectif** shows them by service, category, grade, sex or age: click the one you want.
+- **Départs prévus** covers the next twelve months: retirement, end of a contract, or an exit already decided. **En retard**
+  means the date has passed and the agent is still there.
+- **Masse salariale** is what the pay costs the ARPTC: gross pay, legal benefits and employer's contributions. Only the closed
+  months appear.
+- **Absentéisme** is the rate of the attendance report. The current month stops today.
+- **Dépenses médicales** adds up the validated invoices. Dollars and francs are never added together.
+
+In a chart, point at a month (or touch it) to read its figure.
+
+![The whole dashboard of the Direction RH](./screenshots/03b-dashboard-full.png)
 
 If the dashboard shows **Aucun profil ne vous est attribué**, your account has no profile yet and
 you can open nothing else. Ask the system administrator to give you a profile.
