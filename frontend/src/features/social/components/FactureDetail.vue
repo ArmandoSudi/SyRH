@@ -390,6 +390,7 @@ async function fait(texte: string) {
         v-model:visible="soumission"
         titre="Soumettre cette facture ?"
         action="Soumettre"
+        ordinaire
         :faire="() => soumettreFacture(facture!.id)"
         @fait="fait('Facture soumise.')"
       >

@@ -2983,7 +2983,7 @@ differ: first check that no line is missing.
 and is final: the invoice stays readable, and its number can be used again.
 
 **Control the invoice.** **Contrôle** compares each line with its voucher and with the price list of the day of the care. It
-shows the amount invoiced, admitted and contested, then the lines that do not agree, each with every reason:
+shows the amount invoiced, contested and to pay, then the lines that do not agree, each with every reason:
 
 | Anomaly | Meaning | Contested |
 | --- | --- | --- |
@@ -2998,11 +2998,34 @@ shows the amount invoiced, admitted and contested, then the lines that do not ag
 ![The control of an invoice](./screenshots/197-social-controle.png)
 
 Choose an anomaly to read its lines alone. The pencil corrects a line you typed wrong; the control follows at once.
-**État des écarts** gives all of it in Excel. A total written above the sum of the lines is contested too.
+**État des écarts** gives all of it in Excel. A total written above the sum of the lines is contested too, and SyRH never
+pays more than the total written.
+
+**Decide otherwise.** When a line deserves another amount than the control gives, click its tick box icon, then give the
+amount admitted and the reason. Zero refuses the whole line. **Revenir au contrôle** withdraws the decision, and so does
+correcting the line.
+
+![Deciding on the amount admitted](./screenshots/198-social-decision.png)
+
+**Submit it.** **Soumettre** shows the amount to pay and the amount contested, then sends the invoice to your superior, who
+opens it from [Validations](#8-validations). The Direction RH approves it too when an amount is contested, when the amount
+to pay is above the parameter **Facture de soins : seuil d'approbation**, when that parameter has no value, or when the
+invoice is in CDF.
+
+- **Soumise** or **À approuver**: it no longer changes, whatever happens to the price lists.
+- **Rejetée**: the reason is shown on top. Correct the invoice, then submit it again; only its author can.
+- **Validée**: **Montant à payer** is what ARPTC owes. The invoice can no longer be cancelled. SyRH does not record the
+  payment.
+
+![A validated invoice, with the amount to pay](./screenshots/199-social-facture-validee.png)
+
+**Tell the provider.** On a validated invoice with an amount contested, **Relevé des contestations** gives a PDF to sign and
+send: each line contested, with its reason, and the totals. It names no other patient and no other provider. The provider
+may put a corrected line on its next invoice: the voucher of a line refused whole can be invoiced again.
 
 > Several lines on one voucher are normal, for a stay in hospital for example.
 
-> The Direction RH reads the invoices and their control. Nobody else does: they name patients.
+> The Direction RH reads the invoices and their control, and approves them. Nobody else sees them: they name patients.
 
 ## 12. The audit log (Journal d'audit)
 

@@ -7,7 +7,13 @@ import Message from 'primevue/message'
 import { useEnvoi } from './useEnvoi'
 
 // Asks before what cannot be undone from the screen; the slot says what follows.
-const props = defineProps<{ titre: string; action: string; faire: () => Promise<unknown> }>()
+const props = defineProps<{
+  titre: string
+  action: string
+  faire: () => Promise<unknown>
+  /** Nothing is lost: an ordinary button, not a red one. */
+  ordinaire?: boolean
+}>()
 const visible = defineModel<boolean>('visible', { required: true })
 const emit = defineEmits<{ fait: [] }>()
 
@@ -40,7 +46,7 @@ async function confirmer() {
         <Button label="Ne rien changer" severity="secondary" text @click="visible = false" />
         <Button
           :label="action"
-          severity="danger"
+          :severity="ordinaire ? undefined : 'danger'"
           :loading="sending"
           data-test="confirmer"
           @click="confirmer"

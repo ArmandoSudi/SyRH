@@ -327,8 +327,11 @@ class DemoTests(TestCase):  # A19
             self.assertEqual(AnnulationBon.objects.count(), 1)
         for _ in range(2):  # invoice entry A12
             self.lancer("create_demo_factures")
-            facture = FactureSoins.objects.get()
-            self.assertEqual(facture.lignes.count(), 7)
+            contestee, validee = FactureSoins.objects.order_by("pk")
+            self.assertEqual(contestee.lignes.count(), 7)
+            # Without dispute, whatever the day it runs (dispute statement D11).
+            self.assertEqual(validee.operation.statut, S.VALIDEE)
+            self.assertEqual(validee.a_payer, validee.total_annonce)
         self.assertEqual(
             Counter(
                 Operation.objects.filter(type_operation="bon_urgence").values_list(

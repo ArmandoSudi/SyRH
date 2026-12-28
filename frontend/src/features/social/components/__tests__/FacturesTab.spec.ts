@@ -183,6 +183,17 @@ describe('the invoices of the providers', () => {
     )
   })
 
+  it('opens the invoice it is given', async () => {
+    setActivePinia(createPinia())
+    useAuthStore().user = { permissions: ECRITURE } as never
+    monte = mount(FacturesTab, {
+      props: { ouvrir: 7 },
+      global: { plugins: [PrimeVue, ToastService] },
+    })
+    await flushPromises()
+    expect(api.fetchFacture).toHaveBeenCalledWith(7)
+  })
+
   it('says why the list is missing', async () => {
     vi.mocked(api.fetchFactures).mockRejectedValue(new ApiError(500, 'HTTP 500'))
     await monter()

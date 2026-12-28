@@ -59,3 +59,9 @@ the provider to a dispute: it sends another invoice.
 | From what amount does the Direction RH approve an invoice? | No value yet: it approves them all until one is set |
 | Must SyRH record the day an invoice is paid? | No |
 | Who signs the statement sent to the hospital? | Social's chef de service |
+
+## Findings
+
+- **F1 — A validator opens the invoice from « Validations »**: its name there is a link (`/social?facture=5`).
+- **F2 — An emergency's voucher counts from the day of the care**, not of its entry: the demo invoice first got this wrong,
+  and the control said so.

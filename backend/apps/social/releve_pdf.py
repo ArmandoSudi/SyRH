@@ -31,7 +31,7 @@ SANS_NOM = {
     Anomalie.DEJA_FACTURE: "Ce bon et cet acte ont déjà été facturés.",
 }
 TITRES = ("Patient", "Soins", "Bon", "Acte", "Facturé", "Admis", "Contesté", "Motif")
-LARGEURS = [m * mm for m in (42, 20, 25, 52, 21, 21, 21, 67)]
+LARGEURS = [m * mm for m in (38, 23, 26, 52, 21, 21, 21, 67)]
 
 
 def releve(facture: FactureSoins) -> bytes:

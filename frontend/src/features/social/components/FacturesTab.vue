@@ -26,6 +26,7 @@ import FactureDialog from './FactureDialog.vue'
  * « Social › Factures » (invoice entry D11): the providers' invoices, newest month first. One of them
  * opens in the place of the list.
  */
+const props = defineProps<{ ouvrir?: number | null }>()
 const auth = useAuthStore()
 const toast = useToast()
 
@@ -99,7 +100,7 @@ onMounted(async () => {
   }
 })
 
-const ouverte = ref<number | null>(null)
+const ouverte = ref<number | null>(props.ouvrir ?? null)
 function fermer() {
   ouverte.value = null
   void charger()

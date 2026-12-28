@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 7.7, contrôle des factures de soins). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 7.8, relevé des contestations et montant à payer). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -104,6 +104,8 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Vérification du code d'un bon | — | — | — | — | 👁 | — | 👁 | — | — |
 | Factures des prestataires (saisie, import, annulation) | — | — | — | — | ✏️ | — | 👁 | — | — |
 | Contrôle d'une facture et état des écarts | — | — | — | — | 👁 | — | 👁 | — | — |
+| Décision sur une ligne, soumission d'une facture (validée par le supérieur de l'auteur) | — | — | — | — | ✏️ soumet | — | 👁 approuve | — | — |
+| Relevé des contestations (PDF), une fois la facture validée | — | — | — | — | 👁 | — | 👁 | — | — |
 
 ### Validation, alertes, administration
 
