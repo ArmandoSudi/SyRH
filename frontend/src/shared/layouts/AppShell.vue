@@ -72,6 +72,7 @@ const mainNav: NavItem[] = [
     icon: 'pi pi-hammer',
     permission: MODULE_PERMISSIONS.agents,
   },
+  { to: '/listes', label: 'Listes', icon: 'pi pi-table', permission: MODULE_PERMISSIONS.agents },
   {
     to: '/validations',
     label: 'Validations',
