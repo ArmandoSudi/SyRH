@@ -2328,6 +2328,7 @@ ABSENCE_SUSPENDU = "L'agent est en disponibilité ou détaché sur une partie de
 ABSENCE_HEURES_SUP = (
     "L'agent a des heures supplémentaires le {jour} : faites-les annuler ou rejeter d'abord."
 )
+ABSENCE_FORMATION = "L'agent est en formation du {debut} au {fin} : {formation}."
 ABSENCE_VALIDEE = (
     "Cette absence est validée : elle ne se corrige plus ; annulez-la ou raccourcissez-la."
 )
@@ -2680,6 +2681,18 @@ class Absence(BaseModel):
                 ABSENCE_HEURES_SUP.format(jour=fr(heures.date))
             )
 
+    def check_formation(self, errors: dict[str, list[str]]) -> None:
+        """Training and absences D3: no unpaid absence nor annual leave on a day of training."""
+        from .formations import incompatible, periodes
+
+        if not incompatible(self.type):
+            return
+        suivies = periodes(self.date_debut, self.fin_effective, [self.agent_id])
+        for formation in suivies.get(self.agent_id, [])[:1]:
+            errors.setdefault("date_debut", []).append(ABSENCE_FORMATION.format(
+                debut=fr(formation.debut), fin=fr(formation.fin), formation=formation.libelle
+            ))  # fmt: skip
+
     def check_figee(self, errors: dict[str, list[str]]) -> None:
         """A validated or cancelled absence no longer changes but by D13, D14."""
         if self.pk is None:
@@ -2713,6 +2726,7 @@ class Absence(BaseModel):
                         TYPE_FERME.format(ref=self.type.code, jour=fr(self.date_debut))
                     )
                 self.check_duree(errors)
+                self.check_formation(errors)
             self.check_chevauchement(errors)
             self.check_heures_sup(errors)
             self.check_service(errors)

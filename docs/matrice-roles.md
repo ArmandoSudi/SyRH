@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 8.3, résultats et certificats). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 8.4, formations et absences). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -52,6 +52,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
 |---|---|---|---|---|---|---|---|---|---|
 | Absences | 👁 | ✏️ | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | — |
+| Agents en formation, sur la page Absences | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | — |
 | Date de naissance des congés de maternité | — | ✏️ | ✏️ | — | 👁 | — | 👁 | — | — |
 | Soldes de congé annuel (soldes d'ouverture) | 👁 | ✏️ | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | — |
 | Heures supplémentaires | 👁 | ✏️ | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | — |

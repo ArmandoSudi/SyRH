@@ -17,10 +17,9 @@ from datetime import date
 from django.db import models
 
 from apps.agents.heures_sup import decompte
-from apps.agents.jours_paie import absences_paie, fin_du_mois
+from apps.agents.jours_paie import fin_du_mois, periodes_paie
 from apps.agents.models import LigneHeures, LigneReleve
 from apps.agents.releves import valides
-from apps.agents.service import par_agent
 
 
 class Source(models.TextChoices):
@@ -166,17 +165,11 @@ class Variables:
 
     def _lire_dossiers(self, mois: date) -> None:
         fin = fin_du_mois(mois)
-        for agent_id, rows in par_agent(absences_paie(mois, fin)).items():
-            if self._garder(agent_id):
-                self.absences[agent_id] = [
-                    AbsencePaie(
-                        row.type.nom,
-                        row.type.effet_paie,
-                        max(row.date_debut, mois),
-                        min(row.fin_absence, fin),
-                    )
-                    for row in rows
-                ]
+        for row, du, au in periodes_paie(mois, fin):
+            if self._garder(row.agent_id):
+                self.absences[row.agent_id].append(
+                    AbsencePaie(row.type.nom, row.type.effet_paie, du, au)
+                )
         for (agent_id, tranche), minutes in decompte(mois, mois)[mois].items():
             if self._garder(agent_id) and minutes:
                 self.minutes[agent_id][tranche] = minutes

@@ -246,6 +246,9 @@ specs/              this constitution
 - **Training results** (roadmap 8.3): `formation/resultats.py` is the only writer of the attendance, result and certificate of
   an `Inscription`. Read the hours followed from `Inscription.heures`, never from the field. A certificate is an agent's
   `Document`, of a type required for the event « Formation »; `documents.deposer_une_fois` stores a file once.
+- **Training and absences** (roadmap 8.4): `agents/formations.py` gives the days of training to absences, pay and attendance.
+  The app Formation registers its source there at start, so that `agents` never imports it. Count unpaid days with
+  `jours_paie.periodes_paie`, which leaves out the training, not with `absences_paie`.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.

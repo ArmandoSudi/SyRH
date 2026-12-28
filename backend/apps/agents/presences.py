@@ -3,7 +3,8 @@ the validated files; nothing is stored.
 
 - An expected day is a day from Monday to Friday, not a public holiday, on which the agent is under
   contract, not gone and not suspended (D1, D2). The current month stops today (D5).
-- An expected day covered by a validated absence is absent, any other present (D3, D4).
+- An expected day covered by a validated absence is absent, any other present (D3, D4). A day of
+  training is neither, unless another absence than an unpaid one covers it (training and absences).
 - Each day goes to the unit the agent is assigned to that day (D9).
 """
 
@@ -21,6 +22,7 @@ from apps.referentiels.models import JourFerie, TypeAbsence, UniteOrganisationne
 from apps.validations.models import StatutOperation as S
 from apps.validations.serializers import nom_agent
 
+from .formations import periodes, sans_solde
 from .jours_paie import fin_du_mois, unites_au
 from .models import VALIDEE, Absence, Affectation, Agent, fr
 from .recherche import sous_unites
@@ -35,10 +37,12 @@ class Jours:
 
     attendus: int = 0
     absents: Counter = field(default_factory=Counter)
+    formation: int = 0  # training and absences D5
 
     def ajouter(self, autre: "Jours") -> None:
         self.attendus += autre.attendus
         self.absents.update(autre.absents)
+        self.formation += autre.formation
 
     def as_dict(self, comptes: set[int]) -> dict:
         """With the rate (D6): the absent days of the types that count, over the expected
@@ -49,7 +53,8 @@ class Jours:
             taux = (2000 * absents + self.attendus) // (2 * self.attendus) / 10
         return {
             "attendus": self.attendus,
-            "presents": self.attendus - self.absents.total(),
+            "presents": self.attendus - self.absents.total() - self.formation,
+            "formation": self.formation,
             "absents": dict(self.absents),
             "taux": taux,
         }
@@ -72,7 +77,9 @@ def decompte(debut: date, fin: date) -> Decompte:
         Absence.objects.filter(VALIDEE, date_debut__lte=fin, date_annulation__isnull=True)
         .with_fin_effective()
         .filter(fin_absence__gte=debut)
+        .select_related("type")
     )
+    formations = periodes(debut, fin)
     resultat: Decompte = {}
     for agent_id in service.agents:
         unites: dict[int | None, Jours] = {}
@@ -84,10 +91,15 @@ def decompte(debut: date, fin: date) -> Decompte:
             # Moved to the end: the last key is the last unit, even after a return to it.
             compte = unites[unite_id] = unites.pop(unite_id, None) or Jours()
             compte.attendus += 1
-            for absence in absences.get(agent_id, []):
-                if absence.date_debut <= jour <= absence.fin_absence:
-                    compte.absents[absence.type_id] += 1
-                    break
+            absence = next(
+                (a for a in absences.get(agent_id, []) if a.date_debut <= jour <= a.fin_absence),
+                None,
+            )
+            en_formation = any(f.debut <= jour <= f.fin for f in formations.get(agent_id, []))
+            if en_formation and (absence is None or sans_solde(absence.type)):
+                compte.formation += 1
+            elif absence is not None:
+                compte.absents[absence.type_id] += 1
         if unites:
             resultat[agent_id] = unites
     return resultat
@@ -196,18 +208,18 @@ def _feuille(ws, data: dict, entetes: list[str], largeurs: list[int], lignes: li
     ws["A1"].font = Font(bold=True, size=13)
     ws.append(["Jours du lundi au vendredi, sans les jours fériés. * compte dans l'absentéisme."])
     types = data["types"]
-    ws.append([*entetes, "Attendus", "Présents",
+    ws.append([*entetes, "Attendus", "Présents", "En formation",
                *(f"{t['nom']}{' *' if t['compte'] else ''}" for t in types),
                "Absentéisme (%)"])  # fmt: skip
     for cell in ws[3]:
         cell.font = Font(bold=True)
     for debut, jours in [*lignes, (["Total", *[None] * (len(entetes) - 1)], data["total"])]:
-        ws.append([*debut, jours["attendus"], jours["presents"],
+        ws.append([*debut, jours["attendus"], jours["presents"], jours["formation"],
                    *(jours["absents"].get(t["id"], 0) for t in types), jours["taux"]])  # fmt: skip
-        ws.cell(row=ws.max_row, column=len(entetes) + len(types) + 3).number_format = "0.0"
+        ws.cell(row=ws.max_row, column=len(entetes) + len(types) + 4).number_format = "0.0"
     for cell in ws[ws.max_row]:
         cell.font = Font(bold=True)
-    for index, largeur in enumerate([*largeurs, 12, 12, *[18] * len(types), 16], start=1):
+    for index, largeur in enumerate([*largeurs, 12, 12, 14, *[18] * len(types), 16], start=1):
         ws.column_dimensions[get_column_letter(index)].width = largeur
     ws.freeze_panes = "A4"
 

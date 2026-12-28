@@ -10,6 +10,7 @@ import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import TreeSelect from 'primevue/treeselect'
 
@@ -21,7 +22,9 @@ import {
   type FiltresAbsences,
   type StatutAbsence,
 } from '@/features/agents/api/absences'
+import EnFormationListe from '@/features/agents/components/EnFormation.vue'
 import { arbreUnites, type NoeudUnite } from '@/features/agents/components/unites'
+import { fetchEnFormation, type EnFormation } from '@/features/formation/api/sessions'
 import {
   fetchTypesAbsence,
   fetchUnites,
@@ -68,8 +71,19 @@ async function charger() {
   }
 }
 
+// The agents in training, a plus: without it the absences still show.
+const enFormation = ref<EnFormation[]>([])
+const vue = ref<'absences' | 'formation'>('absences')
+const vues = computed(() => [
+  { value: 'absences', label: 'Absences' },
+  { value: 'formation', label: `En formation (${enFormation.value.length})` },
+])
+
 onMounted(async () => {
   void charger()
+  fetchEnFormation()
+    .then((lues) => (enFormation.value = lues))
+    .catch(() => {})
   const [t, u] = await Promise.allSettled([fetchTypesAbsence({ toutes: true }), fetchUnites()])
   types.value = t.status === 'fulfilled' ? t.value : []
   unites.value = u.status === 'fulfilled' ? arbreUnites(u.value) : []
@@ -144,147 +158,160 @@ function severity(statut: StatutAbsence): string {
 
 <template>
   <div class="page">
-    <div class="toolbar" role="search" aria-label="Filtrer les absences">
-      <IconField class="search">
-        <InputIcon class="pi pi-search" />
-        <InputText
-          v-model="texte"
-          placeholder="Matricule ou nom"
-          aria-label="Matricule ou nom"
-          data-test="absences-q"
-        />
-      </IconField>
-      <Select
-        :model-value="filtres.type ?? null"
-        :options="typeOptions"
-        option-label="nom"
-        option-value="id"
-        placeholder="Type"
-        aria-label="Type d'absence"
-        show-clear
-        class="filtre"
-        data-test="absences-type"
-        @update:model-value="(v: number | null) => appliquer({ type: v ?? undefined })"
-      />
-      <TreeSelect
-        v-model="uniteSelection"
-        :options="unites"
-        selection-mode="single"
-        placeholder="Service"
-        aria-label="Service"
-        show-clear
-        filter
-        class="filtre"
-        data-test="absences-unite"
-      />
-      <DatePicker
-        v-model="du"
-        date-format="dd/mm/yy"
-        placeholder="Du"
-        aria-label="Du"
-        show-icon
-        icon-display="input"
-        show-button-bar
-        class="date"
-        data-test="absences-du"
-      />
-      <DatePicker
-        v-model="au"
-        date-format="dd/mm/yy"
-        placeholder="Au"
-        aria-label="Au"
-        show-icon
-        icon-display="input"
-        show-button-bar
-        :min-date="du ?? undefined"
-        class="date"
-        data-test="absences-au"
-      />
-      <Select
-        :model-value="filtres.statut ?? null"
-        :options="STATUTS_ABSENCE"
-        option-label="label"
-        option-value="value"
-        placeholder="Statut"
-        aria-label="Statut"
-        show-clear
-        class="filtre"
-        data-test="absences-statut"
-        @update:model-value="(v: StatutAbsence | null) => appliquer({ statut: v ?? undefined })"
-      />
-      <Button
-        v-if="filtre"
-        label="Effacer les filtres"
-        icon="pi pi-filter-slash"
-        severity="secondary"
-        text
-        data-test="absences-effacer"
-        @click="effacer"
-      />
-    </div>
-
-    <p class="sy-muted resume" data-test="absences-compte">
-      {{ compte }}. Les absences se saisissent sur la fiche de l'agent.
-    </p>
-
-    <Message v-if="error" severity="error" :closable="false" data-test="absences-error">
-      Les absences n'ont pas pu être chargées : {{ error }}
-    </Message>
-
-    <DataTable
-      :value="rows"
-      :loading="loading"
-      data-key="id"
-      lazy
-      paginator
-      :rows="TAILLE"
-      :total-records="total"
-      :first="((filtres.page ?? 1) - 1) * TAILLE"
-      class="absences"
-      data-test="absences"
-      @page="page"
-    >
-      <template #empty>
-        <p class="sy-muted empty">
-          {{ filtre ? 'Aucune absence ne correspond à ces filtres.' : 'Aucune absence.' }}
-        </p>
-      </template>
-      <Column header="Agent">
-        <template #body="{ data }">
-          <RouterLink :to="lien(data)" class="lien" data-test="absences-agent">
-            <span class="sy-num">{{ data.matricule }}</span> {{ data.agent_nom }}
-          </RouterLink>
-          <span v-if="data.unite_nom" class="sy-muted bloc">{{ data.unite_nom }}</span>
-        </template>
-      </Column>
-      <Column header="Type">
-        <template #body="{ data }">{{ data.type_nom }}</template>
-      </Column>
-      <Column header="Période">
-        <template #body="{ data }">
-          <span class="sy-num nowrap">
-            {{ formatDate(data.date_debut) }} → {{ formatDate(data.fin_effective) }}
-          </span>
-          <span v-if="data.date_fin_reelle" class="sy-muted bloc">
-            prévue au {{ formatDate(data.date_fin) }}
-          </span>
-        </template>
-      </Column>
-      <Column header="Durée">
-        <template #body="{ data }">
-          <span class="sy-num nowrap">{{ formatDuree(data.duree) }}</span>
-        </template>
-      </Column>
-      <Column header="Statut">
-        <template #body="{ data }">
-          <Tag
-            :value="data.statut_libelle"
-            :severity="severity(data.statut)"
-            data-test="absences-statut-tag"
+    <SelectButton
+      v-if="enFormation.length"
+      v-model="vue"
+      :options="vues"
+      option-label="label"
+      option-value="value"
+      :allow-empty="false"
+      aria-label="Présentation"
+      data-test="absences-vue"
+    />
+    <EnFormationListe v-if="vue === 'formation'" :agents="enFormation" />
+    <template v-else>
+      <div class="toolbar" role="search" aria-label="Filtrer les absences">
+        <IconField class="search">
+          <InputIcon class="pi pi-search" />
+          <InputText
+            v-model="texte"
+            placeholder="Matricule ou nom"
+            aria-label="Matricule ou nom"
+            data-test="absences-q"
           />
+        </IconField>
+        <Select
+          :model-value="filtres.type ?? null"
+          :options="typeOptions"
+          option-label="nom"
+          option-value="id"
+          placeholder="Type"
+          aria-label="Type d'absence"
+          show-clear
+          class="filtre"
+          data-test="absences-type"
+          @update:model-value="(v: number | null) => appliquer({ type: v ?? undefined })"
+        />
+        <TreeSelect
+          v-model="uniteSelection"
+          :options="unites"
+          selection-mode="single"
+          placeholder="Service"
+          aria-label="Service"
+          show-clear
+          filter
+          class="filtre"
+          data-test="absences-unite"
+        />
+        <DatePicker
+          v-model="du"
+          date-format="dd/mm/yy"
+          placeholder="Du"
+          aria-label="Du"
+          show-icon
+          icon-display="input"
+          show-button-bar
+          class="date"
+          data-test="absences-du"
+        />
+        <DatePicker
+          v-model="au"
+          date-format="dd/mm/yy"
+          placeholder="Au"
+          aria-label="Au"
+          show-icon
+          icon-display="input"
+          show-button-bar
+          :min-date="du ?? undefined"
+          class="date"
+          data-test="absences-au"
+        />
+        <Select
+          :model-value="filtres.statut ?? null"
+          :options="STATUTS_ABSENCE"
+          option-label="label"
+          option-value="value"
+          placeholder="Statut"
+          aria-label="Statut"
+          show-clear
+          class="filtre"
+          data-test="absences-statut"
+          @update:model-value="(v: StatutAbsence | null) => appliquer({ statut: v ?? undefined })"
+        />
+        <Button
+          v-if="filtre"
+          label="Effacer les filtres"
+          icon="pi pi-filter-slash"
+          severity="secondary"
+          text
+          data-test="absences-effacer"
+          @click="effacer"
+        />
+      </div>
+
+      <p class="sy-muted resume" data-test="absences-compte">
+        {{ compte }}. Les absences se saisissent sur la fiche de l'agent.
+      </p>
+
+      <Message v-if="error" severity="error" :closable="false" data-test="absences-error">
+        Les absences n'ont pas pu être chargées : {{ error }}
+      </Message>
+
+      <DataTable
+        :value="rows"
+        :loading="loading"
+        data-key="id"
+        lazy
+        paginator
+        :rows="TAILLE"
+        :total-records="total"
+        :first="((filtres.page ?? 1) - 1) * TAILLE"
+        class="absences"
+        data-test="absences"
+        @page="page"
+      >
+        <template #empty>
+          <p class="sy-muted empty">
+            {{ filtre ? 'Aucune absence ne correspond à ces filtres.' : 'Aucune absence.' }}
+          </p>
         </template>
-      </Column>
-    </DataTable>
+        <Column header="Agent">
+          <template #body="{ data }">
+            <RouterLink :to="lien(data)" class="lien" data-test="absences-agent">
+              <span class="sy-num">{{ data.matricule }}</span> {{ data.agent_nom }}
+            </RouterLink>
+            <span v-if="data.unite_nom" class="sy-muted bloc">{{ data.unite_nom }}</span>
+          </template>
+        </Column>
+        <Column header="Type">
+          <template #body="{ data }">{{ data.type_nom }}</template>
+        </Column>
+        <Column header="Période">
+          <template #body="{ data }">
+            <span class="sy-num nowrap">
+              {{ formatDate(data.date_debut) }} → {{ formatDate(data.fin_effective) }}
+            </span>
+            <span v-if="data.date_fin_reelle" class="sy-muted bloc">
+              prévue au {{ formatDate(data.date_fin) }}
+            </span>
+          </template>
+        </Column>
+        <Column header="Durée">
+          <template #body="{ data }">
+            <span class="sy-num nowrap">{{ formatDuree(data.duree) }}</span>
+          </template>
+        </Column>
+        <Column header="Statut">
+          <template #body="{ data }">
+            <Tag
+              :value="data.statut_libelle"
+              :severity="severity(data.statut)"
+              data-test="absences-statut-tag"
+            />
+          </template>
+        </Column>
+      </DataTable>
+    </template>
   </div>
 </template>
 

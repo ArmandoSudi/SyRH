@@ -356,6 +356,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   et combien de temps après ?
   - Concerne : FOR-08, qui n'a pas de phase dans la feuille de route.
   - Hypothèse en attendant : le SIRH garde la présence, le résultat et le certificat, pas l'évaluation.
+- [ ] **Q77 — Agents en formation.** Le transport est-il versé pendant une formation ? L'Administration du personnel doit-elle
+  être prévenue par courriel, ou la liste de la page « Absences » suffit-elle ?
+  - Concerne : FOR-06, roadmap 8.4.
+  - Hypothèse en attendant : le transport est versé ; la liste suffit.
 
 ## 5. Technique et organisation
 

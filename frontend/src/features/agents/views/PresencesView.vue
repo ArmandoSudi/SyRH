@@ -245,6 +245,14 @@ function imprimer() {
               <span class="sy-num">{{ data.presents }}</span>
             </template>
           </Column>
+          <Column v-if="donnees.total.formation" key="formation" header="En formation">
+            <template #body="{ data }">
+              <span v-if="data.formation" class="sy-num" data-test="presences-formation">{{
+                data.formation
+              }}</span>
+              <span v-else class="sy-muted">—</span>
+            </template>
+          </Column>
           <Column
             v-for="t in donnees.types"
             :key="t.id"

@@ -234,13 +234,14 @@ class ExportTests(Base):
                 wb = load_workbook(BytesIO(response.content))
                 self.assertEqual(wb.sheetnames, ["Par agent", "Par service"])
                 self.assertIn(data["unite_nom"] or "toute l'ARPTC", wb["Par agent"]["A1"].value)
-                self.assertEqual([c.value for c in wb["Par agent"][3]][5:7],
-                                 ["Absence injustifiée *", "Congé annuel"])  # fmt: skip
+                entetes = [c.value for c in wb["Par agent"][3]][5:8]
+                self.assertEqual(entetes, ["En formation", "Absence injustifiée *", "Congé annuel"])
                 ids = [str(t["id"]) for t in data["types"]]
                 for feuille, cle in (("Par agent", "agents"), ("Par service", "services")):
                     rows = [r[3:] for r in wb[feuille].iter_rows(min_row=4, values_only=True)]
                     self.assertEqual(rows, [
-                        (li["attendus"], li["presents"], *(li["absents"].get(i, 0) for i in ids),
+                        (li["attendus"], li["presents"], li["formation"],
+                         *(li["absents"].get(i, 0) for i in ids),
                          li["taux"])
                         for li in [*data[cle], data["total"]]
                     ])  # fmt: skip

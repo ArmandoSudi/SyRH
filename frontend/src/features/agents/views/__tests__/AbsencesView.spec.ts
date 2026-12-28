@@ -7,6 +7,7 @@ import * as api from '@/features/agents/api/absences'
 import type { AbsenceListe } from '@/features/agents/api/absences'
 import * as referentiels from '@/features/referentiels/api/referentiels'
 
+import { fetchEnFormation } from '@/features/formation/api/sessions'
 import AbsencesView from '../AbsencesView.vue'
 
 vi.mock('@/features/agents/api/absences', async (original) => ({
@@ -14,6 +15,7 @@ vi.mock('@/features/agents/api/absences', async (original) => ({
   fetchAbsences: vi.fn<typeof api.fetchAbsences>(),
 }))
 vi.mock('@/features/referentiels/api/referentiels')
+vi.mock('@/features/formation/api/sessions')
 
 const LIGNE: AbsenceListe = {
   id: 1,
@@ -78,6 +80,7 @@ describe('AbsencesView', () => {
       results: [LIGNE],
     })
     vi.mocked(referentiels.fetchTypesAbsence).mockResolvedValue([])
+    vi.mocked(fetchEnFormation).mockResolvedValue([])
     vi.mocked(referentiels.fetchUnites).mockResolvedValue([])
   })
   afterEach(() => {
@@ -97,6 +100,30 @@ describe('AbsencesView', () => {
     expect(text).toContain('2 jours')
     const lien = wrapper.find('[data-test="absences-agent"]')
     expect(lien.attributes('href')).toBe('/agents/12#absences')
+  })
+
+  it('shows the agents in training, when there are some', async () => {
+    expect((await mountView()).wrapper.find('[data-test=absences-vue]').exists()).toBe(false)
+    vi.mocked(fetchEnFormation).mockResolvedValue([
+      {
+        id: 1,
+        agent: 7,
+        agent_nom: 'Kabongo Jean',
+        matricule: 'B/1',
+        unite: 'Service Social',
+        formation: 'Excel avancé',
+        lieu: 'Genève, Suisse',
+        date_debut: '2026-03-02',
+        date_fin: '2026-03-06',
+        en_cours: true,
+      },
+    ])
+    const { wrapper } = await mountView()
+    const vue = wrapper.get('[data-test=absences-vue]')
+    expect(vue.text()).toContain('En formation (1)')
+    await vue.findAll('button')[1]!.trigger('click')
+    expect(wrapper.get('[data-test=en-formation]').text()).toContain('Excel avancé')
+    expect(wrapper.find('[data-test=absences]').exists()).toBe(false)
   })
 
   it('filters by status and by text, back to the first page', async () => {
