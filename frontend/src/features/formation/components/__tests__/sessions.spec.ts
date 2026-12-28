@@ -10,6 +10,7 @@ import ToastService from 'primevue/toastservice'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import * as catalogue from '@/features/formation/api/catalogue'
 import * as api from '@/features/formation/api/sessions'
+import FormationsCard from '@/features/agents/components/FormationsCard.vue'
 import SessionsTab from '@/features/formation/components/SessionsTab.vue'
 import { ApiError } from '@/shared/utils/http'
 
@@ -22,6 +23,9 @@ vi.mock('@/features/formation/api/sessions', async (reel) => ({
   validerInscriptions: vi.fn<typeof api.validerInscriptions>(),
   annulerSession: vi.fn<typeof api.annulerSession>(),
   retirerInscription: vi.fn<typeof api.retirerInscription>(),
+  enregistrerResultats: vi.fn<typeof api.enregistrerResultats>(),
+  joindreCertificat: vi.fn<typeof api.joindreCertificat>(),
+  fetchFormationsAgent: vi.fn<typeof api.fetchFormationsAgent>(),
 }))
 vi.mock('@/features/formation/api/catalogue', async (reel) => ({
   ...(await reel<typeof catalogue>()),
@@ -52,6 +56,7 @@ const SESSION: api.Session = {
   motif_annulation: '',
   inscrits: 2,
   valides: 1,
+  a_saisir: 0,
 }
 const JEAN: api.Participant = {
   id: 1,
@@ -64,6 +69,11 @@ const JEAN: api.Participant = {
   rejet: null,
   retiree: false,
   motif_retrait: '',
+  presence: '',
+  heures_suivies: null,
+  resultat: '',
+  certificat_intitule: '',
+  certificat: null,
 }
 const DETAIL: api.SessionDetail = {
   ...SESSION,
@@ -72,6 +82,7 @@ const DETAIL: api.SessionDetail = {
     { ...JEAN, id: 2, agent_nom: 'Ngoy Anne', statut: 'rejetee', rejet: 'Service fermé' },
   ],
   a_valider: 1,
+  types_certificat: [{ id: 4, nom: 'Certificat' }],
 }
 const corps = (nom: string) => document.body.querySelector<HTMLElement>(`[data-test=${nom}]`)
 const cliquer = async (nom: string) => {
@@ -87,7 +98,12 @@ let monte: ReturnType<typeof mount> | undefined
 async function monter(ecrit = true, ouvrir: number | null = null) {
   setActivePinia(createPinia())
   const permissions = ecrit
-    ? ['formation.add_session', 'formation.change_session', 'formation.add_inscription']
+    ? [
+        'formation.add_session',
+        'formation.change_session',
+        'formation.add_inscription',
+        'formation.change_inscription',
+      ]
     : []
   useAuthStore().user = { permissions } as never
   monte = mount(SessionsTab, {
@@ -198,5 +214,79 @@ describe('the training sessions', () => {
       await envoyer('motif-dialog')
       expect(faire).toHaveBeenCalledWith(cible, 'Malade')
     }
+  })
+
+  it('enters the results of a session that is over, then a certificate', async () => {
+    const suivi = { ...JEAN, presence: 'present', resultat: 'reussite' } as const
+    vi.mocked(api.fetchSession).mockResolvedValue({
+      ...DETAIL,
+      etat: 'terminee',
+      a_saisir: 1,
+      participants: [suivi, { ...JEAN, id: 3, agent_nom: 'Mbala Luc' }, DETAIL.participants[1]!],
+    })
+    const w = await monter(true, 9)
+    // One cannot leave a session already followed.
+    expect(document.body.querySelectorAll('[data-test=participant-retirer]')).toHaveLength(1)
+    await cliquer('session-resultats')
+    expect(document.body.querySelectorAll('[data-test=resultat-ligne]')).toHaveLength(2)
+    const presences = w
+      .findAllComponents(Select)
+      .filter((s) => s.attributes('data-test') === 'resultat-presence')
+    presences[1]!.vm.$emit('update:modelValue', 'absent')
+    await flushPromises()
+    vi.mocked(api.enregistrerResultats).mockResolvedValue(DETAIL)
+    await envoyer('resultats-dialog')
+    expect(api.enregistrerResultats).toHaveBeenCalledWith(9, [
+      { id: 1, presence: 'present', heures_suivies: null, resultat: 'reussite' },
+      { id: 3, presence: 'absent', heures_suivies: null, resultat: '' },
+    ])
+
+    await cliquer('participant-certificat')
+    const fichier = new File(['%PDF-'], 'excel.pdf', { type: 'application/pdf' })
+    const champ = corps('certificat-fichier') as HTMLInputElement
+    Object.defineProperty(champ, 'files', { value: [fichier] })
+    champ.dispatchEvent(new Event('change'))
+    await flushPromises()
+    await envoyer('certificat-dialog')
+    expect(api.joindreCertificat).toHaveBeenCalledWith(1, 'Excel avancé', fichier, 4)
+  })
+
+  it("shows the agent's trainings and skills", async () => {
+    const suivie = {
+      ...JEAN,
+      session: 9,
+      formation: 'Excel avancé',
+      organisme: 'Institut',
+      lieu: 'Kinshasa, RD Congo',
+      date_debut: '2026-03-02',
+      date_fin: '2026-03-06',
+      presence_libelle: '',
+      resultat_libelle: '',
+    }
+    vi.mocked(api.fetchFormationsAgent).mockResolvedValue({
+      formations: [
+        { ...suivie, id: 1, etat: 'prevue', heures: null },
+        {
+          ...suivie,
+          id: 2,
+          etat: 'terminee',
+          heures: 14,
+          presence: 'partiel',
+          heures_suivies: 14,
+          resultat: 'reussite',
+          certificat_intitule: 'Certificat Excel',
+          certificat: { id: 31, nom: 'excel.pdf' },
+        },
+      ],
+      competences: ['Tableaux croisés'],
+    })
+    monte = mount(FormationsCard, { props: { agentId: 7 }, global: { plugins: [PrimeVue] } })
+    await flushPromises()
+    expect(monte.text()).toContain('À venir')
+    expect(monte.text()).toContain('Présent en partie : 14 h')
+    expect(monte.text()).toContain('Tableaux croisés')
+    expect(monte.get('[data-test=certificat]').attributes('href')).toBe(
+      '/api/agents/7/documents/31/fichier/',
+    )
   })
 })

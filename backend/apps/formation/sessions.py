@@ -5,6 +5,7 @@ from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.agents.models import Agent
@@ -30,6 +31,7 @@ PLACES = "Il reste {n} place(s) sur {places}."
 TROP_DE_PARTICIPANTS = "{n} agents sont déjà inscrits."
 A_REJETER = "Cette inscription attend sa validation : c'est à votre supérieur de la rejeter."
 DEJA_RETIREE = "Cette inscription ne compte déjà plus."
+RESULTATS = "Des résultats sont enregistrés pour cette session : {suite}"
 RIEN_A_VALIDER = "Aucune inscription de cette session n'attend votre validation."
 
 
@@ -55,12 +57,27 @@ def enregistrer(auteur, session: Session | None, **champs) -> Session:
     session.modifie_par = auteur
     session.full_clean()
     session.save()
+    _verifier_resultats(session)
     inscrits = [i.agent for i in session.inscriptions.filter(ACTIVES).select_related("agent")]
     if session.places is not None and len(inscrits) > session.places:
         raise ValidationError({"places": [TROP_DE_PARTICIPANTS.format(n=len(inscrits))]})
     if erreurs := empechements(session, inscrits):
         raise ValidationError({"date_debut": erreurs})
     return session
+
+
+def _verifier_resultats(session: Session) -> None:
+    """A session with results stays over, and as long as what its agents followed (training
+    results D6)."""
+    saisies = session.inscriptions.exclude(presence="")
+    if not saisies.exists():
+        return
+    if session.date_fin >= timezone.localdate():
+        raise ValidationError({"date_fin": [RESULTATS.format(suite="elle doit rester terminée.")]})
+    suivies = saisies.aggregate(m=Max("heures_suivies"))["m"]
+    if suivies is not None and session.heures <= suivies:
+        suite = f"un agent en a suivi {suivies} heures sans la finir."
+        raise ValidationError({"heures": [RESULTATS.format(suite=suite)]})
 
 
 def empechements(session: Session, agents: list[Agent]) -> list[str]:
@@ -151,6 +168,8 @@ def retirer(inscription: Inscription, motif: str, auteur) -> Inscription:
         raise ValidationError(DEJA_RETIREE)
     if not inscription.validee:
         raise ValidationError(A_REJETER)
+    if inscription.presence:
+        raise ValidationError(RESULTATS.format(suite="marquez plutôt l'agent absent."))
     inscription.motif_retrait = _motif(motif)
     inscription.date_retrait = timezone.now()
     inscription.retire_par = inscription.modifie_par = auteur
@@ -162,6 +181,8 @@ def retirer(inscription: Inscription, motif: str, auteur) -> Inscription:
 def annuler(session: Session, motif: str, auteur) -> Session:
     """The session does not take place (D5)."""
     session = _verrouiller(session)
+    if session.inscriptions.exclude(presence="").exists():
+        raise ValidationError(RESULTATS.format(suite="elle a eu lieu."))
     session.motif_annulation = _motif(motif)
     session.date_annulation = timezone.now()
     session.modifie_par = auteur

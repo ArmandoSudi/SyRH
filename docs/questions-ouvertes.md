@@ -352,6 +352,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   service Formation suffit-il pour valider une inscription, ou le supérieur de l'agent doit-il aussi donner son accord ?
   - Concerne : FOR-04, FOR-09, roadmap 8.2 et 8.5.
   - Hypothèse en attendant : un seul coût total, voyage compris ; le chef du service Formation valide seul.
+- [ ] **Q76 — Évaluation des formations.** Le participant et son supérieur évaluent-ils la formation ? Sur quel formulaire,
+  et combien de temps après ?
+  - Concerne : FOR-08, qui n'a pas de phase dans la feuille de route.
+  - Hypothèse en attendant : le SIRH garde la présence, le résultat et le certificat, pas l'évaluation.
 
 ## 5. Technique et organisation
 

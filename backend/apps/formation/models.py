@@ -290,6 +290,21 @@ class Session(NonSupprimable, BaseModel):
         super().save(**kwargs)
 
 
+class Presence(models.TextChoices):
+    PRESENT = "present", "Présent"
+    PARTIEL = "partiel", "Présent en partie"
+    ABSENT = "absent", "Absent"
+
+
+class Resultat(models.TextChoices):
+    REUSSITE = "reussite", "Réussite"
+    ECHEC = "echec", "Échec"
+    SANS_EVALUATION = "sans_evaluation", "Sans évaluation"
+
+
+RESULTAT_INCOHERENT = "Une présence partielle a des heures ; une absence n'a pas de résultat."
+
+
 class Inscription(NonSupprimable, BaseModel):
     """An agent enrolled in a session (training sessions D6 to D9), once its operation is
     validated. Written by apps.formation.sessions."""
@@ -314,6 +329,20 @@ class Inscription(NonSupprimable, BaseModel):
         blank=True, editable=False, related_name="+",
     )  # fmt: skip
 
+    # What came of it, once the session is over (training results D1 to D5). Empty until entered;
+    # written by apps.formation.resultats.
+    presence = models.CharField("présence", max_length=10, choices=Presence.choices, blank=True)
+    # Only for a partial attendance: otherwise the session's, or none.
+    heures_suivies = models.PositiveSmallIntegerField("heures suivies", null=True, blank=True)
+    resultat = models.CharField("résultat", max_length=20, choices=Resultat.choices, blank=True)
+    certificat_intitule = models.CharField(
+        "certificat ou diplôme obtenu", max_length=150, blank=True
+    )
+    certificat = models.ForeignKey(
+        "agents.Document", verbose_name="certificat", on_delete=models.PROTECT, null=True,
+        blank=True, related_name="+",
+    )  # fmt: skip
+
     class Meta:
         verbose_name = "inscription à une formation"
         verbose_name_plural = "inscriptions à une formation"
@@ -324,6 +353,16 @@ class Inscription(NonSupprimable, BaseModel):
                 condition=Q(date_retrait__isnull=True, motif_retrait="")
                 | (Q(date_retrait__isnull=False) & Q(motif_retrait__regex=r"\S")),
                 name="inscription_retrait_motive", violation_error_message=MOTIF_OBLIGATOIRE,
+            ),
+            models.CheckConstraint(
+                condition=Q(presence="", heures_suivies__isnull=True, resultat="",
+                            certificat__isnull=True)
+                | (Q(presence="present", heures_suivies__isnull=True) & ~Q(resultat=""))
+                | (Q(presence="partiel", heures_suivies__isnull=False, heures_suivies__gte=1)
+                   & ~Q(resultat=""))
+                | Q(presence="absent", heures_suivies__isnull=True, resultat=""),
+                name="inscription_resultat_coherent",
+                violation_error_message=RESULTAT_INCOHERENT,
             ),
         ]  # fmt: skip
 
@@ -339,6 +378,21 @@ class Inscription(NonSupprimable, BaseModel):
     def validee(self) -> bool:
         return self.date_retrait is None and self.operation.statut == StatutOperation.VALIDEE
 
+    @property
+    def heures(self) -> int | None:
+        """The hours the agent followed; None until the attendance is entered."""
+        if not self.presence:
+            return None
+        if self.presence == Presence.ABSENT:
+            return 0
+        return self.session.heures if self.heures_suivies is None else self.heures_suivies
+
+    @property
+    def acquise(self) -> bool:
+        """It gives its skills (training results D8)."""
+        suivie = self.presence in (Presence.PRESENT, Presence.PARTIEL)
+        return suivie and self.resultat != Resultat.ECHEC
+
 
 # The enrolments that take a place, as Inscription.active, and those that count.
 ACTIVES = Q(
@@ -346,3 +400,4 @@ ACTIVES = Q(
     operation__statut__in=[s for s in StatutOperation.values if s != StatutOperation.REJETEE],
 )
 VALIDEES = Q(date_retrait__isnull=True, operation__statut=StatutOperation.VALIDEE)
+SANS_RESULTAT = VALIDEES & Q(presence="")

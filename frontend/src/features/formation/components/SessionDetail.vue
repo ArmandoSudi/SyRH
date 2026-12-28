@@ -22,7 +22,10 @@ import { messagesErreur, statutOperationSeverity } from '@/features/validations/
 import MotifDialog from '@/shared/forms/MotifDialog.vue'
 import { formatDate } from '@/shared/utils/dates'
 
+import CertificatDialog from './CertificatDialog.vue'
 import InscrireDialog from './InscrireDialog.vue'
+import IssueFormation from './IssueFormation.vue'
+import ResultatsDialog from './ResultatsDialog.vue'
 import SessionDialog from './SessionDialog.vue'
 
 /** A session and its participants (training sessions D5 to D9). */
@@ -64,6 +67,20 @@ const infos = computed(() => {
   if (s.places) lues.push(['Places', `${s.inscrits} prises sur ${s.places}`])
   return lues
 })
+
+/** Those whose attendance and result can be entered (training results D1). */
+const suivis = computed(() =>
+  session.value?.etat === 'terminee'
+    ? session.value.participants.filter((p) => p.statut === 'validee' && !p.retiree)
+    : [],
+)
+const peutSaisir = computed(() => auth.can('formation.change_inscription'))
+const saisie = ref(false)
+const depot = ref(false)
+function certifier(participant: Participant) {
+  choisi.value = participant
+  depot.value = true
+}
 
 const formulaire = ref(false)
 const inscription = ref(false)
@@ -121,7 +138,7 @@ async function valider() {
           @click="formulaire = true"
         />
         <Button
-          v-if="peutCorriger"
+          v-if="peutCorriger && !session.participants.some((p) => p.presence)"
           label="Annuler la session"
           size="small"
           severity="danger"
@@ -159,11 +176,20 @@ async function valider() {
           @click="valider"
         />
         <Button
+          v-if="peutSaisir && suivis.length"
+          :label="session.a_saisir ? 'Saisir les résultats' : 'Corriger les résultats'"
+          icon="pi pi-list-check"
+          size="small"
+          :severity="session.a_saisir ? undefined : 'secondary'"
+          data-test="session-resultats"
+          @click="saisie = true"
+        />
+        <Button
           v-if="peutInscrire"
           label="Inscrire des agents"
           icon="pi pi-user-plus"
           size="small"
-          :severity="session.a_valider ? 'secondary' : undefined"
+          :severity="session.a_valider || suivis.length ? 'secondary' : undefined"
           data-test="session-inscrire"
           @click="inscription = true"
         />
@@ -203,11 +229,26 @@ async function valider() {
           </span>
         </template>
       </Column>
+      <Column v-if="suivis.length" header="Résultat">
+        <template #body="{ data }">
+          <IssueFormation :issue="data" :agent="data.agent" />
+        </template>
+      </Column>
       <Column v-if="peutCorriger">
         <template #header><span class="sr">Actions</span></template>
         <template #body="{ data }">
           <Button
-            v-if="data.statut === 'validee' && !data.retiree"
+            v-if="peutSaisir && data.presence && data.presence !== 'absent'"
+            label="Certificat"
+            size="small"
+            severity="secondary"
+            text
+            :aria-label="`Certificat de ${data.agent_nom}`"
+            data-test="participant-certificat"
+            @click="certifier(data)"
+          />
+          <Button
+            v-if="data.statut === 'validee' && !data.retiree && !data.presence"
             label="Retirer"
             size="small"
             severity="secondary"
@@ -229,6 +270,19 @@ async function valider() {
       v-model:visible="inscription"
       :session="id"
       @fait="(n) => fait(n > 1 ? `${n} agents inscrits.` : 'Agent inscrit.')"
+    />
+    <ResultatsDialog
+      v-model:visible="saisie"
+      :session="id"
+      :heures="session.heures"
+      :participants="suivis"
+      @fait="fait('Résultats enregistrés.')"
+    />
+    <CertificatDialog
+      v-model:visible="depot"
+      :participant="choisi"
+      :session="session"
+      @fait="fait('Certificat enregistré.')"
     />
     <MotifDialog
       v-model:visible="annulation"

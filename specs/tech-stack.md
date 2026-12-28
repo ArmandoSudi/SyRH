@@ -243,6 +243,9 @@ specs/              this constitution
 - **Training sessions** (roadmap 8.2): `formation/sessions.py` is the only writer of `Session` and `Inscription`. An enrolment
   has one operation (`inscription_formation`), so its status is the operation's. `ACTIVES` and `VALIDEES` say which take a
   place and which count; use them rather than a new filter. `Session.cout_usd` is the cost for the budget.
+- **Training results** (roadmap 8.3): `formation/resultats.py` is the only writer of the attendance, result and certificate of
+  an `Inscription`. Read the hours followed from `Inscription.heures`, never from the field. A certificate is an agent's
+  `Document`, of a type required for the event « Formation »; `documents.deposer_une_fois` stores a file once.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
