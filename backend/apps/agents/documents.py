@@ -91,6 +91,19 @@ def lire_fichier(uploaded_file) -> tuple[bytes, str]:
     return content, mime
 
 
+def deposer_une_fois(agent: Agent, type_document, fichier, jour: date | None, auteur):
+    """The document, and whether it is new: the same file already in the agent's documents is used
+    again."""
+    fichier.seek(0)
+    empreinte = hashlib.sha256(fichier.read()).hexdigest()
+    existant = Document.objects.filter(
+        agent=agent, type_document=type_document, empreinte=empreinte, retire=False
+    ).first()
+    if existant is not None:
+        return existant, False
+    return create_document(agent, type_document, fichier, date_document=jour, auteur=auteur), True
+
+
 def create_document(
     agent: Agent,
     type_document,

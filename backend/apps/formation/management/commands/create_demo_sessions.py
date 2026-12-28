@@ -14,7 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.agents.models import Agent
-from apps.formation import sessions
+from apps.formation import resultats, sessions
 from apps.formation.models import Formation, Organisme, Session
 from apps.social.management.commands.create_demo_bons import poster
 from apps.validations import services
@@ -61,6 +61,17 @@ class Command(BaseCommand):
                 creees = self.creer()
         self.stdout.write(self.style.SUCCESS(f"Sessions de démonstration : {creees} créées."))
 
+    def resultats(self, session, auteur) -> None:
+        """The last agent stayed part of the time; the others passed (training results)."""
+        inscriptions = list(session.inscriptions.order_by("pk"))
+        lignes = [{"id": i.pk, "presence": "present", "resultat": "reussite"} for i in inscriptions]
+        if len(lignes) > 1:
+            lignes[-1] |= {
+                "presence": "partiel", "heures_suivies": 14, "resultat": "sans_evaluation"
+            }  # fmt: skip
+        if lignes:
+            resultats.enregistrer(session, lignes, auteur)
+
     def creer(self) -> int:
         compte = get_user_model().objects.get
         auteur, chef = compte(username="demo.formation"), compte(username="demo.chef-formation")
@@ -84,4 +95,6 @@ class Command(BaseCommand):
                     services.valider(inscription.operation, chef)
                 elif sort == REJETE:
                     services.rejeter(inscription.operation, chef, MOTIF_REJET)
+            if intitule == "Excel avancé":
+                self.resultats(session, auteur)
         return len(SESSIONS)
