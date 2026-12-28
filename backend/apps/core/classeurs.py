@@ -6,6 +6,7 @@ import re
 import zipfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 
@@ -103,6 +104,19 @@ def ecrire_texte(ws, ligne: int, colonne: int, valeur: str) -> None:
     """Never a formula, never a number: `0012` stays `0012`."""
     cellule = ws.cell(row=ligne, column=colonne, value=valeur)
     cellule.data_type, cellule.number_format = "s", "@"
+
+
+def ecrire_ligne(ws, rang: int, valeurs: Iterable) -> None:
+    """A row, each value in the format of its type."""
+    for colonne, valeur in enumerate(valeurs, start=1):
+        if isinstance(valeur, str):
+            ecrire_texte(ws, rang, colonne, valeur)
+        elif valeur is not None:
+            cellule = ws.cell(row=rang, column=colonne, value=valeur)
+            if isinstance(valeur, Decimal):
+                cellule.number_format = "#,##0.00"
+            elif isinstance(valeur, date):
+                cellule.number_format = "dd/mm/yyyy"
 
 
 def ecrire_aide(wb, titre: str, textes: Iterable[str]) -> None:
