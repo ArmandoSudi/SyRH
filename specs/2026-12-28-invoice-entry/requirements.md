@@ -65,3 +65,9 @@ A new question, `Q70`. The merge waits for none of them.
 | Which columns do the hospitals' invoices have? | SyRH's template (D6) |
 | Can one invoice mix USD and CDF? | No: one currency per invoice (D1) |
 | Must the paper invoice be scanned into SyRH? | No |
+
+## Findings
+
+- **F1 — The dialogs that read an Excel file share their parts**: `ChoixFichier.vue`, `ErreursFichier.vue` and
+  `useFichier.ts`, taken out of the price-list dialog. The two viewsets share `Services` (`tarifs_views.py`).
+- **F2 — The dialog of a line says what quantity × price gives** when the amount differs, and keeps the amount typed (D4).

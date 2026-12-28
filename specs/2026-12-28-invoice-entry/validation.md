@@ -32,6 +32,6 @@ read, no action. At 1280 and 390 px, both themes, no console error.
 
 ## 5. Definition of done
 
-- [ ] Parts 1 to 4 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q70` are up to date; **7.6** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 4 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix, `tech-stack.md` and `Q70` are up to date; **7.6** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.

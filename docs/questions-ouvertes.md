@@ -317,6 +317,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : une page A4 en français, avec une case à signer pour le service Social et une pour le
     prestataire ; le prestataire contacte le service Social, qui vérifie le code dans le SIRH ; un exemplaire, les
     suivants portant la mention « Duplicata ».
+- [ ] **Q70 — Factures des prestataires.** Quelles colonnes les fichiers Excel des hôpitaux ont-ils ? Une même facture
+  peut-elle mêler des USD et des CDF ? Faut-il joindre la facture papier numérisée ?
+  - Concerne : SOC-M-11, Q13, roadmap 7.6.
+  - Hypothèse en attendant : le modèle Excel du SIRH (bon, patient, date des soins, code et libellé de l'acte, quantité,
+    prix unitaire, montant), où la facture est recopiée ; une seule devise par facture ; pas de pièce jointe.
 
 ## 5. Technique et organisation
 

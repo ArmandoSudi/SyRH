@@ -237,7 +237,7 @@ async function fait(texte: string) {
       </Column>
       <Column header="Acte">
         <template #body="{ data }">
-          <span v-if="data.code" class="sy-num">{{ data.code }} </span>{{ data.libelle }}
+          {{ [data.code, data.libelle].filter(Boolean).join(' — ') }}
         </template>
       </Column>
       <Column header="Quantité" class="nombre">

@@ -19,7 +19,15 @@ from apps.validations.models import Operation, RegleApprobation, StatutOperation
 from apps.validations.testing import Hierarchie
 
 from . import bons
-from .models import BON_FIGE, AnnulationBon, BonDeSoins, ImpressionBon, TypeSoin, UtilisationBon
+from .models import (
+    BON_FIGE,
+    AnnulationBon,
+    BonDeSoins,
+    FactureSoins,
+    ImpressionBon,
+    TypeSoin,
+    UtilisationBon,
+)
 from .test_bons import JOUR, UN_JOUR, URL, Donnees, au, brut
 
 S = StatutOperation
@@ -317,6 +325,10 @@ class DemoTests(TestCase):  # A19
             self.assertEqual(ImpressionBon.objects.filter(rang=2).count(), 1)
             self.assertEqual(UtilisationBon.objects.count(), 1)  # voucher lifecycle A17
             self.assertEqual(AnnulationBon.objects.count(), 1)
+        for _ in range(2):  # invoice entry A12
+            self.lancer("create_demo_factures")
+            facture = FactureSoins.objects.get()
+            self.assertEqual(facture.lignes.count(), 7)
         self.assertEqual(
             Counter(
                 Operation.objects.filter(type_operation="bon_urgence").values_list(
