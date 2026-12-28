@@ -1,5 +1,7 @@
 # Test server
 
+For the production, see [`production.md`](production.md).
+
 The test server lets stakeholders try SyRH before each milestone ships. It pulls the code from
 GitHub by hand for now; a CI/CD pipeline will later run the same update script.
 
@@ -49,6 +51,8 @@ These steps were done by hand the first time; they don't need repeating for an u
    DJANGO_DEBUG=False
    DJANGO_ALLOWED_HOSTS=192.168.1.67,localhost
    DJANGO_SECURE_COOKIES=False
+   SYRH_ENVIRONNEMENT=test
+   SYRH_DOUBLE_AUTHENTIFICATION=False
    DATABASE_URL=postgres://syrh:<generated>@localhost:5432/syrh
    SYRH_DOCUMENT_KEYS=<generated Fernet key>
    SYRH_DOCUMENT_ROOT=/var/lib/syrh/documents
@@ -57,6 +61,9 @@ These steps were done by hand the first time; they don't need repeating for an u
    `DJANGO_SECURE_COOKIES=False` because the server has no HTTPS yet: without it the browser
    would never send the session cookie back, and sign-in would fail. Remove it once the server
    has a certificate.
+   `SYRH_DOUBLE_AUTHENTIFICATION=False` because the stakeholders share the demo accounts, and a code belongs to one
+   phone (roadmap 9.4). **Add it before the first update that includes 9.4**, or the sensitive demo accounts ask for a
+   phone. In production, leave it out.
    **Scanned documents** (roadmap 2.6, done before the first update that includes it): SyRH
    refuses to start without `SYRH_DOCUMENT_KEYS` (system check `core.E002`), so add it before
    running `update.sh`. Generate the key and create the directory once:
@@ -85,7 +92,7 @@ These steps were done by hand the first time; they don't need repeating for an u
    . ~/syrh-secrets.env
    export DJANGO_DEBUG=True
    uv run --no-sync python manage.py create_demo_users --password "$DEMO"
-   for c in organisation classification fonctions types_contrat pieces sorties banques parametres agents absences conges maladies releves heures_sup stagiaires journaliers; do
+   for c in organisation classification fonctions types_contrat pieces sorties banques parametres agents absences conges maladies releves heures_sup stagiaires journaliers baremes calcul periodes elements virements prets decomptes; do
      uv run --no-sync python manage.py create_demo_$c
    done
    ```
@@ -93,6 +100,21 @@ These steps were done by hand the first time; they don't need repeating for an u
    The demo accounts' password is `DEMO` in `~/syrh-secrets.env` on the server. It is the same
    as in the developer's local `demo-users.md`, so that list works on the test server too, with
    <http://192.168.1.67:8080> in place of `localhost:5173`.
+
+## Sign-in
+
+| Setting | What |
+| --- | --- |
+| `SYRH_DOUBLE_AUTHENTIFICATION` | The code of a phone for Paie, Social, Système and Django admin. On unless `DEBUG`. |
+| `SYRH_INACTIVITE` | Minutes without activity before signing out: 30. |
+
+The clock of the server must be right, or no code is: `timedatectl` says « System clock synchronized: yes ».
+
+The administrator resets the phone of the others in Django admin. For their own:
+
+```bash
+cd /srv/syrh/backend && uv run --no-sync python manage.py reinitialiser_double_authentification <identifiant>
+```
 
 ## Daily alerts
 
@@ -118,6 +140,65 @@ uv run --no-sync python manage.py calculer_alertes --jour 2026-12-03
 The worker keeps the result of every task in the `django_tasks_db_dbtaskresult` table; prune
 the old ones from time to time with `manage.py prune_db_task_results`.
 
+## Backups
+
+Every night at 01:30, `sauvegarder` writes the database, encrypted, and the new documents into a folder, then copies them to
+another site (roadmap 9.5). At 07:00, `verifier_sauvegarde` writes to the Administrateur système if something is missing. Every
+quarter, `essayer_restauration` restores the last backup in a database of its own and removes it. « Système » shows all three.
+To restore for good: [`restauration.md`](restauration.md).
+
+**Set up once**, on the server:
+
+```bash
+sudo apt install gnupg rsync
+sudo install -d -o armando -g armando -m 700 /var/backups/syrh
+sudo install -d -o armando -g armando -m 700 /etc/syrh
+(umask 077; openssl rand -base64 48 > /etc/syrh/sauvegarde.phrase)
+sudo -u postgres psql -c 'ALTER ROLE syrh CREATEDB'   # for the restore test
+```
+
+Then in `backend/.env`, and `deploy/update.sh` starts the timers:
+
+```ini
+SYRH_SAUVEGARDE_DOSSIER=/var/backups/syrh
+SYRH_SAUVEGARDE_PHRASE=/etc/syrh/sauvegarde.phrase
+SYRH_SAUVEGARDE_DISTANTE=syrh@<other site>:/srv/sauvegardes/syrh
+```
+
+- **The folder** should be on another disk than the database.
+- **The passphrase**: copy it, with `SYRH_DOCUMENT_KEYS`, to a safe place off the server. **Without both, no backup can be read.** They
+  must not be kept with the copy.
+- **The other site** (`Q83`): an account of its own, opened by an SSH key without a passphrase:
+  `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519`, then `ssh-copy-id`. Connect once by hand to accept its host key. SyRH removes nothing there:
+  clear the old dumps from that machine.
+
+Thirty days are kept, then the first backup of each month for a year.
+
+```bash
+systemctl list-timers 'syrh-*'
+sudo systemctl start syrh-sauvegarde            # a backup now
+sudo journalctl -u syrh-sauvegarde -n 20
+sudo systemctl start syrh-essai-restauration    # a test now
+```
+
+To test the copy of the other site, bring it back in a folder and give it: `manage.py essayer_restauration --depuis <folder>`.
+
+## Going live with the pay
+
+The first months of pay run beside the official payroll (roadmap 6.18). Nothing is set on the server: the switch
+is a decision taken in SyRH, not a deployment.
+
+1. Rémunération opens the first month in « Paie › Périodes », then starts « Paie › Double paie » **before that
+   month is closed**. A month closed without it is paid by SyRH, for good.
+2. While it lasts, SyRH refuses the transfer orders and the payslips by email of those months.
+3. After two months in a row are closed, compared and explained, Rémunération submits the switch and the Direction RH
+   approves it. SyRH pays the next month, and the official payroll must stop. The approval cannot be undone: back
+   up the database first.
+
+`create_demo_double` loads a demo run on a development database without `create_demo_periodes`;
+`ecrire_paie_officielle_demo 2026-12 officiel.xlsx` writes a filled file to import. Both refuse to run when
+`DEBUG` is off.
+
 ## Email
 
 After a successful morning run, the worker sends each recipient of the new alerts one email (the
@@ -125,7 +206,16 @@ daily digest, roadmap 4.4). A user gets it when their account is active, has an 
 (set by the Administrateur système in Django admin) and « Recevoir le résumé quotidien par
 courriel » is on in « Mes préférences » (the default).
 
-Three settings in `backend/.env`, then `sudo systemctl restart syrh syrh-worker`:
+The payslips of an approved month go the same way (roadmap 6.20), through the worker, one PDF to
+each agent's address.
+
+**The mail account is set in SyRH**: « Messagerie », for the Administrateur système, holds the
+server, the account, its password (stored encrypted with `SYRH_DOCUMENT_KEYS`) and the sender,
+with a test message. Once saved there, those settings are used and the ones below are not; no
+restart is needed. « Revenir aux réglages du serveur » goes back to them. Losing
+`SYRH_DOCUMENT_KEYS` loses the password: type it again in « Messagerie ».
+
+Until then, three settings in `backend/.env`, then `sudo systemctl restart syrh syrh-worker`:
 
 | Setting | What |
 | --- | --- |
@@ -161,6 +251,8 @@ uv run --no-sync python manage.py envoyer_resume --execution 12
 | 400 Bad Request | The address used is not in `DJANGO_ALLOWED_HOSTS` |
 | nginx errors | `sudo nginx -t` and `sudo tail /var/log/nginx/error.log` |
 | « Dernier calcul » is not today | `systemctl list-timers syrh-alertes.timer`, then `sudo systemctl status syrh-worker` and `sudo journalctl -u syrh-worker -n 50` |
-| No daily email | The user's address, active account and « Mes préférences »; any new alert that morning? `EMAIL_URL` set? The errors on the run in Django admin; `manage.py sendtestemail`; then `manage.py envoyer_resume` |
+| No daily email | The user's address, active account and « Mes préférences »; any new alert that morning? « Messagerie » or `EMAIL_URL` set? « Envoyer l'essai » in « Messagerie »; The errors on the run in Django admin; `manage.py sendtestemail`; then `manage.py envoyer_resume` |
+| Payslips not sent | The worker running (`systemctl status syrh-worker`)? « Bulletins par courriel » in the month's detail gives each agent's outcome and the server's answer; « Envoyer l'essai » in « Messagerie »; then « Renvoyer ce qui reste ». A sending stuck for two hours is closed as interrupted by the next one |
+| « Sauvegardes » shows a warning | It says what; `sudo journalctl -u syrh-sauvegarde`. « Host key verification failed »: connect once by hand to the other site. « permission denied to create database »: `ALTER ROLE syrh CREATEDB` |
 | Email sent but the link is wrong | `SYRH_URL` in `.env` |
 | « Dernier calcul … échoué » | The error on the « Alertes » page (as administrator) or `sudo journalctl -u syrh-worker`; fix, then `manage.py calculer_alertes` |

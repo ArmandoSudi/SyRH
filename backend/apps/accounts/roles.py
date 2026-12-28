@@ -168,6 +168,63 @@ BANQUE_EDIT_PERMISSIONS = tuple(
     f"referentiels.{action}_banque" for action in ("view", "add", "change")
 )
 
+# Editing the pay items, never deleted: Rémunération and its chef (pay items D11). Whoever
+# opens Paie reads them in SyRH.
+RUBRIQUE_PAIE_EDIT_PERMISSIONS = tuple(
+    f"paie.{action}_{model}"
+    # and the pay scales (pay scales D11), and the header of the payslip (payslip D26)
+    for model in ("rubriquepaie", "bareme", "entetebulletin")
+    for action in ("view", "add", "change")
+)
+
+# Opening and starting the months of pay and submitting their closing: Rémunération and its chef
+# (pay period D12). Who validates and approves is the circuit's.
+PERIODE_PAIE_PERMISSIONS = (
+    "paie.view_periodepaie",
+    "paie.add_periodepaie",
+    "paie.change_periodepaie",
+    "paie.view_cloturepaie",
+    "paie.view_versementscolarite",
+    "paie.soumettre_cloture",
+)
+
+# Reading the month's calculation, with every agent's pay: Rémunération, its chef and the
+# Direction RH (base salary D14).
+CALCUL_PAIE_READ_PERMISSIONS = ("paie.view_calcul",)
+
+# The entries of the month: typed by Rémunération and its chef, read by them and the Direction RH
+# (typed items D29). They are validated with the month's closing.
+SAISIE_PAIE_READ_PERMISSIONS = ("paie.view_saisiepaie",)
+SAISIE_PAIE_PERMISSIONS = SAISIE_PAIE_READ_PERMISSIONS + ("paie.saisir_elements",)
+
+# Writing why an anomaly of the control report is accepted: Rémunération and its chef. The report
+# itself is read with the calculation (control report D12, D16).
+JUSTIFICATION_ECART_PERMISSIONS = ("paie.justifier_ecarts",)
+
+# The transfer orders: made by Rémunération and its chef, read by them and the Direction RH. Only
+# the chef marks a returned transfer, which allows a second payment (bank transfer D17, D20).
+VIREMENT_READ_PERMISSIONS = ("paie.view_ordrevirement",)
+VIREMENT_PERMISSIONS = VIREMENT_READ_PERMISSIONS + ("paie.creer_virement",)
+RETOUR_VIREMENT_PERMISSIONS = ("paie.signaler_retour",)
+
+# The loans and the advances: entered by Rémunération and its chef, read by them and the Direction
+# RH (advances and loans D19). Who validates them is the circuit's.
+PRET_READ_PERMISSIONS = ("paie.view_pret",)
+PRET_PERMISSIONS = PRET_READ_PERMISSIONS + ("paie.saisir_prets",)
+
+# The final settlements, by the same people (final settlement D20).
+DECOMPTE_READ_PERMISSIONS = ("paie.view_decomptefinal",)
+DECOMPTE_PERMISSIONS = DECOMPTE_READ_PERMISSIONS + ("paie.saisir_decomptes",)
+
+# The parallel run: kept by Rémunération and its chef, read by them and the Direction RH, who
+# approves the switch in the circuit (parallel run D22).
+DOUBLE_PAIE_READ_PERMISSIONS = ("paie.view_doublepaie",)
+DOUBLE_PAIE_PERMISSIONS = DOUBLE_PAIE_READ_PERMISSIONS + ("paie.gerer_double_paie",)
+
+# Emailing the payslips of an approved month: Rémunération and its chef; the report is read by
+# whoever opens Paie (payslips by email D15).
+ENVOI_BULLETINS_PERMISSIONS = ("paie.envoyer_bulletins",)
+
 # Editing the agents in Django admin until the creation form of phase 2.9, never
 # deleted: an agent's matricule is never reused (agent identity D14, D15).
 AGENT_EDIT_PERMISSIONS = tuple(f"agents.{action}_agent" for action in ("view", "add", "change"))
@@ -212,7 +269,13 @@ SUSPENSION_EDIT_PERMISSIONS = tuple(
 COMPTE_BANCAIRE_EDIT_PERMISSIONS = tuple(
     f"agents.{action}_comptebancaire" for action in ("view", "add", "change")
 )
-PAIE_RECORD_EDIT_PERMISSIONS = COMPTE_BANCAIRE_EDIT_PERMISSIONS + ("agents.view_agent",)
+# The CNSS numbers, the same way (deductions D2).
+AFFILIATION_CNSS_EDIT_PERMISSIONS = tuple(
+    f"agents.{action}_affiliationcnss" for action in ("view", "add", "change")
+)
+PAIE_RECORD_EDIT_PERMISSIONS = (
+    COMPTE_BANCAIRE_EDIT_PERMISSIONS + AFFILIATION_CNSS_EDIT_PERMISSIONS + ("agents.view_agent",)
+)
 
 # Uploading and retiring the agents' scanned documents through the API, never
 # deleted (document storage D15); view also opens the read-only admin page.
@@ -250,6 +313,42 @@ SOLDE_CONGE_EDIT_PERMISSIONS = tuple(
 # The birth dates of maternity leave (maternity and sickness D6): those who enter them, Social
 # and the Direction RH.
 NAISSANCE_READ_PERMISSIONS = ("agents.view_naissance_absence",)
+
+# The providers, their agreements, their price lists, the care vouchers and their care types, never
+# deleted (hospitals and providers D12, tariff grid D18, care vouchers D19): Social and its chef.
+# Whoever opens Social reads them.
+PRESTATAIRE_EDIT_PERMISSIONS = tuple(
+    f"social.{action}_{model}"
+    for model in (
+        "prestataire",
+        "convention",
+        "grilletarifaire",
+        "tarif",
+        "bondesoins",
+        "typesoin",
+        "facturesoins",  # invoice entry D10
+        "lignefacture",
+        "exclusion",  # exclusions D3
+    )
+    for action in ("view", "add", "change")
+) + (
+    "social.view_impressionbon",  # voucher printing D19
+    "social.add_impressionbon",
+    "social.view_utilisationbon",  # voucher lifecycle D12
+    "social.add_utilisationbon",
+    "social.change_utilisationbon",
+    "social.view_annulationbon",
+    "social.add_annulationbon",
+)
+# The catalogue of the trainings and the organisations, never deleted: Formation and its chef.
+# Whoever opens Formation reads it (training catalogue D6).
+FORMATION_EDIT_PERMISSIONS = tuple(
+    f"formation.{action}_{model}"
+    for model in ("formation", "organisme", "session", "inscription", "besoin", "planformation")
+    for action in ("view", "add", "change")
+)
+# Cancelling an emergency undoes what a superior validated (voucher lifecycle D7).
+ANNULER_URGENCE_PERMISSIONS = ("social.annuler_urgence",)
 
 # The month's days of absence for pay (maternity and sickness D13, days of absence for pay D21):
 # read, and submitted by Administration du personnel and its chef.
@@ -292,6 +391,18 @@ JOURNALIER_EDIT_PERMISSIONS = (
     + ("journaliers.view_contact_journalier", "journaliers.soumettre_releve")
 )
 
+# The templates of the documents and the documents issued, never deleted (document templates D4,
+# D13).
+MODELE_DOCUMENT_EDIT_PERMISSIONS = tuple(
+    f"editions.{action}_modeledocument" for action in ("view", "add", "change")
+)
+DOCUMENT_EDITE_READ_PERMISSIONS = ("editions.view_documentedite",)
+DOCUMENT_EDITE_PERMISSIONS = DOCUMENT_EDITE_READ_PERMISSIONS + (
+    "editions.add_documentedite",
+    "editions.change_documentedite",
+)
+EDITIONS_PERMISSIONS = MODELE_DOCUMENT_EDIT_PERMISSIONS + DOCUMENT_EDITE_PERMISSIONS
+
 # What the Gestion de carrière profiles edit on the agent record.
 AGENT_RECORD_EDIT_PERMISSIONS = (
     AGENT_EDIT_PERMISSIONS
@@ -323,14 +434,20 @@ IMPORT_PERMISSIONS = ("agents.importer_dossiers", "agents.view_importdossiers")
 # Django admin, so their demo accounts get "Statut équipe".
 EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ADMIN_GROUP: (
-        ACCOUNT_ADMIN_PERMISSIONS + REFERENTIELS_EDIT_PERMISSIONS + BANQUE_EDIT_PERMISSIONS
+        ACCOUNT_ADMIN_PERMISSIONS
+        + REFERENTIELS_EDIT_PERMISSIONS
+        + BANQUE_EDIT_PERMISSIONS
+        + MODELE_DOCUMENT_EDIT_PERMISSIONS
     ),
-    "Gestion de carrière": REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS,
+    "Gestion de carrière": (
+        REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS + EDITIONS_PERMISSIONS
+    ),
     "Chef de service — Gestion de carrière": (
-        REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS
+        REFERENTIELS_EDIT_PERMISSIONS + AGENT_RECORD_EDIT_PERMISSIONS + EDITIONS_PERMISSIONS
     ),
     "Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS
+        EDITIONS_PERMISSIONS
+        + AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
         + HEURES_SUP_EDIT_PERMISSIONS
@@ -341,7 +458,8 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + JOURNALIER_EDIT_PERMISSIONS
     ),
     "Chef de service — Administration du personnel": (
-        AGENT_FILE_EDIT_PERMISSIONS
+        EDITIONS_PERMISSIONS
+        + AGENT_FILE_EDIT_PERMISSIONS
         + DEPENDANT_EDIT_PERMISSIONS
         + ABSENCE_EDIT_PERMISSIONS
         + HEURES_SUP_EDIT_PERMISSIONS
@@ -355,6 +473,16 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "Rémunération": (
         BANQUE_EDIT_PERMISSIONS
+        + RUBRIQUE_PAIE_EDIT_PERMISSIONS
+        + PERIODE_PAIE_PERMISSIONS
+        + CALCUL_PAIE_READ_PERMISSIONS
+        + SAISIE_PAIE_PERMISSIONS
+        + JUSTIFICATION_ECART_PERMISSIONS
+        + VIREMENT_PERMISSIONS
+        + PRET_PERMISSIONS
+        + DECOMPTE_PERMISSIONS
+        + ENVOI_BULLETINS_PERMISSIONS
+        + DOUBLE_PAIE_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -362,6 +490,17 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "Chef de service — Rémunération": (
         BANQUE_EDIT_PERMISSIONS
+        + RUBRIQUE_PAIE_EDIT_PERMISSIONS
+        + PERIODE_PAIE_PERMISSIONS
+        + CALCUL_PAIE_READ_PERMISSIONS
+        + SAISIE_PAIE_PERMISSIONS
+        + JUSTIFICATION_ECART_PERMISSIONS
+        + VIREMENT_PERMISSIONS
+        + PRET_PERMISSIONS
+        + DECOMPTE_PERMISSIONS
+        + ENVOI_BULLETINS_PERMISSIONS
+        + DOUBLE_PAIE_PERMISSIONS
+        + RETOUR_VIREMENT_PERMISSIONS
         + PAIE_RECORD_EDIT_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
@@ -374,20 +513,32 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
         + SANCTION_READ_PERMISSIONS
         + NAISSANCE_READ_PERMISSIONS
         + ABSENCE_PAIE_READ_PERMISSIONS
+        + CALCUL_PAIE_READ_PERMISSIONS
+        + VIREMENT_READ_PERMISSIONS
+        + PRET_READ_PERMISSIONS
+        + DECOMPTE_READ_PERMISSIONS
+        + DOUBLE_PAIE_READ_PERMISSIONS
+        + SAISIE_PAIE_READ_PERMISSIONS
         + PRIMES_STAGE_READ_PERMISSIONS
         + CONTACT_STAGIAIRE_READ_PERMISSIONS
         + DOCUMENT_STAGIAIRE_READ_PERMISSIONS
         + IDENTITE_STAGIAIRE_PERMISSIONS
         + DIRECTION_JOURNALIERS_PERMISSIONS
+        + DOCUMENT_EDITE_READ_PERMISSIONS
     ),
 }
 
-# Group name -> read rights of profiles that do not work in Django admin (their demo
-# accounts get no "Statut équipe"): the Auditeur reads the sanctions (sanctions D14).
-READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
-    "Auditeur": SANCTION_READ_PERMISSIONS,
-    "Social": NAISSANCE_READ_PERMISSIONS,
-    "Chef de service — Social": NAISSANCE_READ_PERMISSIONS,
+# Group name -> rights of profiles that do not work in Django admin (their demo accounts get no
+# "Statut équipe"): the Auditeur reads the sanctions (sanctions D14), Social works in its own
+# screens.
+SCREEN_PERMISSIONS: dict[str, tuple[str, ...]] = {
+    "Auditeur": SANCTION_READ_PERMISSIONS + DOCUMENT_EDITE_READ_PERMISSIONS,
+    "Social": NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS,
+    "Chef de service — Social": (
+        NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS + ANNULER_URGENCE_PERMISSIONS
+    ),
+    "Formation": FORMATION_EDIT_PERMISSIONS,
+    "Chef de service — Formation": FORMATION_EDIT_PERMISSIONS,
 }
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
@@ -414,7 +565,7 @@ def group_permissions(name: str) -> list[str]:
     return (
         [module_permission(module) for module in modules]
         + list(EXTRA_PERMISSIONS.get(name, ()))
-        + list(READ_PERMISSIONS.get(name, ()))
+        + list(SCREEN_PERMISSIONS.get(name, ()))
     )
 
 

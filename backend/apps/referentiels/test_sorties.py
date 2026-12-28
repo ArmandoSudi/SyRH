@@ -9,7 +9,7 @@ from django.test import TestCase
 
 from apps.audit.models import EntreeAudit
 
-from .models import MotifSortie, PieceRequise, TypeDocument, TypeSuspension
+from .models import AUCUNE_POPULATION, MotifSortie, PieceRequise, TypeDocument, TypeSuspension
 from .test_pieces import errors_of, raw, type_document
 
 D2015 = date(2015, 1, 1)
@@ -216,6 +216,49 @@ class MotifSortieAuditTests(TestCase):
             set(entries.values_list("module", "objet_libelle")),
             {("referentiels", "DEM — Démision"), ("referentiels", "DEM — Démission")},
         )
+
+
+class MotifSortiePopulationTests(TestCase):
+    """Who a reason applies to: agents, interns, consultants (exit reasons 3.9, D1 to D3)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ldm = type_document("LDM", "Lettre de démission")
+
+    def test_a_new_reason_applies_to_agents_only(self):
+        dem = motif("DEM")
+        dem.refresh_from_db()
+        self.assertEqual((dem.agents, dem.stagiaires, dem.consultants), (True, False, False))
+
+    def test_no_population_reported_on_agents(self):
+        obj = MotifSortie(code="X", nom="X", type_document=self.ldm, date_ouverture=D2015,
+                          agents=False)  # fmt: skip
+        errors = errors_of(obj.full_clean)
+        self.assertEqual(errors["agents"], [AUCUNE_POPULATION])
+        self.assertNotIn("__all__", errors)
+
+    def test_no_population_refused_by_the_database(self):
+        with self.assertRaises(IntegrityError):
+            raw(MotifSortie, code="X", nom="x", type_document=self.ldm, date_ouverture=D2015,
+                agents=False, stagiaires=False, consultants=False)  # fmt: skip
+
+    def test_interns_or_consultants_only_are_accepted(self):
+        for code, values in (("FIN-STA", {"stagiaires": True}), ("FIN-CON", {"consultants": True})):
+            with self.subTest(code):
+                obj = MotifSortie(code=code, nom=code, type_document=self.ldm,
+                                  date_ouverture=D2015, agents=False, **values)  # fmt: skip
+                obj.full_clean()
+                obj.save()
+
+    def test_flags_are_corrected_in_place_and_audited(self):
+        lic = motif("LIC", "Licenciement")
+        lic.stagiaires = True
+        lic.full_clean()
+        lic.save()
+
+        self.assertEqual(MotifSortie.objects.filter(code="LIC").count(), 1)
+        entry = EntreeAudit.objects.filter(table__model="motifsortie", objet_id=lic.pk).latest("pk")
+        self.assertIn("stagiaires", str(entry.changements))
 
 
 def suspension(code, nom=None, document=None, *, compte=False, duree=None, renouvellements=None,

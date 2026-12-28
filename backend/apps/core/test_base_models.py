@@ -88,7 +88,10 @@ class BaseModelTests(ProbeTestCase):
         state = MigrationLoader(connection, ignore_no_migrations=True).project_state()
 
         self.assertNotIn(("core", "probe"), state.models)
-        self.assertEqual([m for (app, m) in state.models if app == "core"], [])
+        # The mail settings are core's only real model (payslips by email D1).
+        self.assertEqual(
+            [m for (app, m) in state.models if app == "core"], ["parametresmessagerie"]
+        )
 
 
 class AuthorMixinTests(ProbeTestCase):

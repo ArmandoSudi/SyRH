@@ -191,6 +191,9 @@ const MOTIFS: MotifSortie[] = [
     type_document_libelle: 'ADC — Acte de décès',
     retraite: false,
     deces: true,
+    agents: true,
+    stagiaires: false,
+    consultants: false,
     ...PERIODE,
   },
   {
@@ -201,6 +204,9 @@ const MOTIFS: MotifSortie[] = [
     type_document_libelle: 'LDM — Lettre de démission',
     retraite: false,
     deces: false,
+    agents: true,
+    stagiaires: true,
+    consultants: false,
     ...PERIODE,
   },
   {
@@ -211,6 +217,9 @@ const MOTIFS: MotifSortie[] = [
     type_document_libelle: 'DRT — Décision de retraite',
     retraite: true,
     deces: false,
+    agents: true,
+    stagiaires: false,
+    consultants: false,
     ...PERIODE,
   },
 ]
@@ -865,11 +874,13 @@ describe('ReferentielsView', () => {
       expect(api.fetchMotifsSortie).toHaveBeenCalledWith(today)
       expect(api.fetchTypesSuspension).toHaveBeenCalledWith(today)
       expect(table(wrapper, 'motifs')).toEqual([
-        ['DCD', 'Décès Décès', 'ADC — Acte de décès', '01/01/2015', '—'],
-        ['DEM', 'Démission', 'LDM — Lettre de démission', '01/01/2015', '—'],
+        ['DCD', 'Décès Décès', 'Agents', 'ADC — Acte de décès', '01/01/2015', '—'],
+        // One tag per population, spaced by CSS: the text runs together.
+        ['DEM', 'Démission', 'AgentsStagiaires', 'LDM — Lettre de démission', '01/01/2015', '—'],
         [
           'RET-ANC',
           'Retraite pour ancienneté Retraite',
+          'Agents',
           'DRT — Décision de retraite',
           '01/01/2015',
           '—',
@@ -1222,8 +1233,14 @@ describe('ReferentielsView', () => {
     it('comes after the banks tab, before the validation circuits and alerts', async () => {
       const wrapper = await mountView()
       const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
-      expect(tabs).toHaveLength(16)
-      expect(tabs.slice(-4)).toEqual(['Banques', 'Paramètres', 'Circuits de validation', 'Alertes'])
+      expect(tabs).toHaveLength(17)
+      expect(tabs.slice(-5)).toEqual([
+        'Banques',
+        'Paramètres',
+        'Modèles de documents',
+        'Circuits de validation',
+        'Alertes',
+      ])
     })
 
     it('lists every parameter of today, in order, with "Non renseigné" when missing', async () => {
@@ -1240,9 +1257,13 @@ describe('ReferentielsView', () => {
         ["Années d'ancienneté pour un jour de congé en plus", 'Non renseigné', '', ''],
         ['Congés de maladie en 12 mois avant une alerte', 'Non renseigné', '', ''],
         ["Jours de paie d'un mois complet", 'Non renseigné', '', ''],
+        ["Heures de travail d'un jour de paie", 'Non renseigné', '', ''],
         ['Début de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
         ['Fin de la nuit, pour les heures supplémentaires', 'Non renseigné', '', ''],
         ["Plafond mensuel d'heures supplémentaires", 'Non renseigné', '', ''],
+        ["Validité d'un bon de soins", 'Non renseigné', '', ''],
+        ["Facture de soins : seuil d'approbation", 'Non renseigné', '', ''],
+        ["Soins : quote-part de l'agent", 'Non renseigné', '', ''],
       ])
     })
 
@@ -1284,6 +1305,7 @@ describe('ReferentielsView', () => {
         agent: null,
         recoit_alertes: false,
         resume_quotidien: true,
+        inactivite: 30,
       }
     }
 

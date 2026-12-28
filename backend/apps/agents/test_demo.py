@@ -28,7 +28,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_creates_valid_agents_once(self):
-        self.assertIn("16 créés", self.run_command())
+        self.assertIn("17 créés", self.run_command())
         for obj in Agent.objects.all():
             obj.full_clean()  # every rule holds
         self.assertEqual(set(Agent.objects.values_list("sexe", flat=True)), {"M", "F"})
@@ -43,10 +43,10 @@ class DemoAgentsTests(TestCase):
         self.assertEqual((Agent.objects.count(), EntreeAudit.objects.count()), before)
 
     @override_settings(DEBUG=True)
-    def test_gives_fifteen_agents_valid_contact_details_once(self):
-        self.assertIn("15 fiches de coordonnées créées", self.run_command())
+    def test_gives_sixteen_agents_valid_contact_details_once(self):
+        self.assertIn("16 fiches de coordonnées créées", self.run_command())
         rows = Coordonnees.objects.all()
-        self.assertEqual(rows.count(), 15)
+        self.assertEqual(rows.count(), 16)
         for row in rows:
             row.full_clean()  # every rule holds
         self.assertEqual(
@@ -69,7 +69,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_types_then_valid_contracts_once(self):
-        self.assertIn("20 contrats créés", self.run_command())
+        self.assertIn("21 contrats créés", self.run_command())
         for row in Contrat.objects.select_related("type_contrat"):
             row.full_clean()  # every rule holds, the type open on the start date
 
@@ -105,8 +105,8 @@ class DemoAgentsTests(TestCase):
     @override_settings(DEBUG=True)
     def test_loads_the_reference_data_then_valid_positions_once(self):
         out = self.run_command()
-        self.assertIn("19 affectations créées", out)
-        self.assertIn("21 classements créés", out)
+        self.assertIn("20 affectations créées", out)
+        self.assertIn("22 classements créés", out)
         for model in (Affectation, Classement):
             for row in model.objects.all():
                 row.full_clean()  # references open and the date under contract
@@ -167,7 +167,7 @@ class DemoAgentsTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_loads_the_banks_then_valid_accounts_once(self):
-        self.assertIn("18 comptes bancaires créés", self.run_command())
+        self.assertIn("19 comptes bancaires créés", self.run_command())
         for row in CompteBancaire.objects.all():
             row.full_clean()  # format, bank open on the date, number held by one agent
         numbers = CompteBancaire.objects.values_list("banque_id", "numero", "agent_id")

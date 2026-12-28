@@ -3,6 +3,280 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-28
+
+- Voucher lifecycle (roadmap 7.5): every care voucher shows where it stands today, « Émis », « Utilisé », « Expiré » or
+  « Annulé », in the list, its filter, its card and the check of a code.
+- Social marks a voucher used with the day of the care, withdraws a wrong mark, and cancels a voucher for good with a
+  reason. A cancelled one no longer prints. Only the chef cancels a validated emergency.
+- When a right ends after the issue (exit, suspension, end of a dependant or of an agreement), SyRH lists the open
+  vouchers concerned and Social decides. An alert warns Social 3 days before an unused voucher expires.
+- Run `migrate` (`referentiels.0048`, `social.0008`).
+- Social › Factures: the providers' invoices, typed line by line or imported from SyRH's Excel template, kept as the
+  provider wrote them, with the total written beside the sum of the lines (roadmap 7.6). Run `migrate`; demo:
+  `create_demo_factures`.
+- Invoice control: each line compared with its voucher and the price list of the day of the care, ten anomalies with the
+  amount contested, an Excel statement, and the status « Facturé » of a voucher (roadmap 7.7). Run `migrate`.
+- Circuit of the providers' invoices: Social decides on a contested line, submits, the chef validates and the Direction RH
+  approves above a threshold or when an amount is contested; the amount to pay, and a PDF statement of disputes for the
+  provider (roadmap 7.8). Run `migrate`, and set « Facture de soins : seuil d'approbation » in Référentiels.
+- Medical consumption, from the validated invoices: by agent, beneficiary, provider or month, with an Excel file and the
+  acts behind it (roadmap 7.9).
+- Exclusions from medical cover, by person or family, dated and approved by the Direction RH; the agents' share of the
+  care, taken into the month's pay. Milestone 7 is complete (roadmap 7.10).
+- Module Formation: the catalogue of the trainings and the organisations that give them (roadmap 8.1).
+- Training sessions: where, when, by whom and at what cost a training is given; agents enrolled together, validated by the
+  chef of Formation, withdrawn or refused with a reason (roadmap 8.2).
+- Attendance, results and certificates of a training, and a card in the agent's record with the trainings followed and the
+  skills acquired (roadmap 8.3).
+- Agents in training: neither absent nor unpaid on these days, in pay, on « Présences » and in overtime; an unpaid absence
+  or a leave on them is refused, and « Absences » lists who is in training (roadmap 8.4).
+- « Formation › Besoins » and « Plan et budget »: what the services ask for, a yearly plan approved by the Direction RH and
+  revised by versions, and its budget against the sessions; an enrolment outside the plan needs the Direction RH
+  (roadmap 8.5). Run `migrate`.
+- « Formation › Statistiques »: agents trained, hours and cost by service, sex, category and training, with an Excel file (roadmap 8.6).
+- Documents filled from the agent's record: attestations, decisions and letters, numbered, in PDF, from templates HR edits in « Référentiels › Modèles de documents » (roadmap 9.1). Run `migrate`.
+- « Listes »: any list of the staff (agents, dependants, career events, absences, trainings), with chosen columns, filters and sorts, saved, shared, exported in Excel and PDF (roadmap 9.2). Run `migrate`.
+- The home page shows the real figures, each by rights: headcount and its splits, planned departures, payroll mass, absenteeism, medical spend (roadmap 9.3).
+- Sign-in: a code from a phone for the sensitive profiles, a lock after five failures, a sign-out after thirty minutes without activity, passwords of twelve characters; Django admin signs in through SyRH (roadmap 9.4). Run `migrate`; on a server with shared accounts, set `SYRH_DOUBLE_AUTHENTIFICATION=False` before updating.
+- Backups: every night the database, encrypted, and the documents, copied to another site; a restore test every quarter; an email when something is missing; « Système » shows it all; `docs/restauration.md` (roadmap 9.5). On the server, set them up once (`docs/deployment.md`).
+- Production prepared: HTTPS site for nginx with a strict content policy, the environment named in a band on test and training, `verifier_production` before opening, updates by version with a backup first, and `docs/production.md` (roadmap 9.6). The installation waits for the ARPTC's server. On the test server, set `SYRH_ENVIRONNEMENT=test`.
+- Manuals in French, one per profile, with a common « Prise en main », an administration manual and a training plan with exercises: `docs/manuels`, in Markdown and PDF (roadmap 9.7). The sessions wait for their dates (`Q85`). The full guide in English is up to date, and its HTML went from 79 to 21 MB.
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c b8d89dd 1934c72 545882d 4188c20 02f369a 189807c 074f0b4 ebe49e1 b2aa8db 71b2b10 f209635 d190896 343b4ba c990f05 94a9445 dcfa8b2 88628cc a356d00 b19d12c 8ecbadd 0f77313 c33e8e6 ea7b8a9 7e5fed5 c905115 0c7fb24 8edb0bc 9e1ee8a f989b9a 48b100a c6ee295 e32dd38 a8a6824 e8dc92b ce31182 dd37ebb 6b55ab8 4008a88 79b4c56 6b4cf54 c25e9ad 8b3a96f e89419f 367470a c9ac379 ea064d5 92bc100 ed82f19 be8f5df e02786c 62c6b19 adb7a74 a7ff631 b2a8e9d b28f3f8 0c6c6f1 35a0fff 7490cbb 81df260 4b78882 ec4f64f caa8ce0 f65c3f3 e62471d 8a11c99 1578f41 -->
+
+## 2026-12-27
+
+- Care vouchers (roadmap 7.3): « Social › Bons de soins » issues a voucher at once to an agent « En activité », their
+  validated wife or child, at a provider under agreement. Anyone else is refused, with the reason.
+- Each voucher has its number (`BS/26/00001`), is never changed or deleted, and is valid 30 days (a dated parameter), or
+  less when a right already known to end does. Social keeps the list of care types.
+- Emergencies are entered after the care, checked on the day of the care, and count only once the author's superior has
+  validated them. A rejected one is corrected and submitted again under its number.
+- Social and its chef write, the Direction RH reads. Outside Social nothing shows, in « Validations » or the audit log,
+  except to the superior who must decide.
+- Run `migrate` (`referentiels.0047`, `validations.0043`, `social.0005`). Demo: `create_demo_bons`, after the pay
+  commands; it adds two agents to the Service Social. Open question `Q68`.
+- Voucher printing (roadmap 7.4): « Imprimer » on a voucher's card gives one A4 page, with two boxes to sign and a
+  verification code in letters and as a QR code. An emergency prints once validated.
+- Every print is recorded. From the second one the page is marked « Duplicata n° 1 », then n° 2.
+- « Vérifier un bon » finds the genuine voucher of a code, to compare with the paper. The code is on the paper only.
+  Social and its chef print and check; the Direction RH checks and sees the prints.
+- Run `migrate` (`social.0007`): the vouchers already issued receive a code. Open question `Q69`.
+<!-- commits: 9188dcc 899d266 65c7758 a168230 e93b825 92fc2d8 c0a3d58 2bcd3a6 7a21a59 -->
+
+## 2026-12-23
+
+- Hospitals and providers (roadmap 7.1): « Social » gets its first screen, « Prestataires », the hospitals, pharmacies,
+  laboratories and opticians the ARPTC works with, with their contact details and the state of their agreement today.
+- Agreements are dated and never overlap for one provider; a renewal is added after the earlier one, which stays. The
+  number and the end date are optional. Nothing is deleted, and the audit log keeps every change.
+- Social and its chef add and correct, the Direction RH reads, every other profile is refused.
+- Run `migrate` (`social.0001`). Demo: `create_demo_prestataires`; the user guide, roles matrix and open question `Q13`
+  cover the providers.
+- Tariff grid (roadmap 7.2): « Social › Tarifs » holds each provider's prices, act by act, in dated versions, in USD or
+  CDF. A version applies until the next one, so that SyRH can say what an act cost on the day of the care.
+- A version starts from SyRH's Excel template, a copy of the one before, or an empty list. The changes of a file are
+  shown before anything is saved; a file with errors is refused whole, with each error's row and column.
+- Any version compares with the one before and downloads as Excel. One replaced or cancelled stays readable and no longer
+  counts. Social and its chef write, the Direction RH reads and downloads.
+- Run `migrate` (`social.0002`). Demo: `create_demo_tarifs`, and `fichier_tarifs_demo` for a file to import.
+<!-- commits: 1b7ee57 d0396a2 6c5240f 6908b8e 1ac235f 337d015 3bac65d c5a9add 41275dc -->
+
+## 2026-12-22
+
+- Payslips by email (roadmap 6.20): once a month's closing is approved, Rémunération sends each agent their own payslip
+  as a PDF, at the address of their contact details, from the month's detail in « Paie › Périodes ». The worker does
+  the sending; a confirmation says how many will leave and how many have no address.
+- The report counts the payslips sent, failed, without address or of a deceased agent, with each agent's outcome and
+  the mail server's answer. « Renvoyer ce qui reste » never sends a payslip twice. No address is ever shown.
+- « Messagerie », for the Administrateur système: the mail server, account, password (stored encrypted) and sender,
+  with a test message. Every email of SyRH uses them, the daily digest included; `EMAIL_URL` remains the fallback.
+  Needs `migrate` and the worker running.
+- Demo: `create_demo_envois` and a local test mail server, `serveur_smtp_essai`; the user guide, deployment notes,
+  roles matrix and open question `Q66` cover the sending.
+- Parallel run (roadmap 6.18): « Paie › Double paie » compares SyRH's pay with the official payroll's, item by item,
+  while the official payroll still pays. Its figures come in an Excel template filled by Rémunération; a file with an
+  error is refused whole, with the list of errors. Start it before the first month is closed.
+- Every difference is explained in writing, one by one or for many agents at once; the comparison downloads as PDF and
+  Excel. During the run SyRH refuses transfers and payslips by email, and marks the payslips not to be issued.
+- After two months in a row fully explained, Rémunération submits the switch and the Direction RH approves it: SyRH pays
+  the next month. A late change to a month of the run is named in « Calcul » and « État de contrôle », never paid.
+- Run `migrate` (`paie.0029`, `validations.0041`). Demo: `create_demo_double`, in place of `create_demo_periodes`, and
+  `ecrire_paie_officielle_demo` for a file to import; the open question is `Q67`.
+<!-- commits: 213a9f0 b374d79 88370f2 77f6a16 7f30604 ee62bc1 b3748b4 ad11607 0b6d0a6 e133832 0cf01f1 -->
+
+## 2026-12-18
+
+- Bank loan deductions (roadmap 6.19): in « Paie › Prêts et avances », a third kind, « Prêt bancaire », for an agent
+  who changed bank or died owing a bank. It is entered from the bank's letter, which is attached, and validated by the
+  superior.
+- After a change of bank it is withheld by instalments, and refused while the agent is still paid by that bank. After
+  a death all of it is withheld with the final settlement. It comes after the ARPTC's own advances and loans, never
+  below a net pay of zero.
+- « États et déclarations » gives « Retenues pour prêts bancaires » for one bank at a time: what the ARPTC pays that
+  bank, in PDF and Excel. SyRH pays no bank (`Q42` to confirm with the ARPTC).
+- Run `migrate` (`paie.0027`). `create_demo_prets` and `create_demo_decomptes` add a bank loan each.
+<!-- commits: fbeb2b7 45736a1 ff86ed8 41d01bd -->
+
+## 2026-12-17
+
+- Final settlement (roadmap 6.16): « Paie › Décomptes finals » lists the agents who left. Rémunération prepares the
+  leave not taken, the indemnities and the deductions with an estimate of the pay, and their superior validates it.
+- It is paid with the month of the exit, or with the next one open, even with no day in service. What the agent owes
+  is withheld within the net pay, loans in full; what is left is shown.
+- « Calcul », the control report and the payslip (« Décompte final / Final settlement ») show it. After a death, the
+  pay is left out of the bank transfer and the heirs are named.
+- The amounts of the indemnities are typed, until the ARPTC sets its rules (`Q64`).
+- Run `migrate`: it adds three items to « Rubriques », `IND-CGE`, `IND-PRE` and `IND-FIN`.
+  `create_demo_decomptes` loads examples; run it last.
+- Payroll registers and returns (roadmap 6.17), in « Paie › États et déclarations »: the livre, the journal and the
+  summary of a month, on the screen, in PDF and in Excel, from the saved payslips. « PROVISOIRE » until approved.
+- The figures to declare to the CNSS, the DGI, the INPP and the ONEM, per agent, to copy onto their forms. SyRH sends
+  nothing (`Q65` to confirm with the ARPTC).
+- « Rubriques »: an « Organisme » says which return counts a deduction or an employer's share.
+- Run `migrate`: it adds the INPP and the ONEM, without a rate. Enter it in « Barèmes » before closing a month, or their
+  returns give the base and « à renseigner ».
+- `create_demo_agents` can be run again after `create_demo_periodes`.
+<!-- commits: 420c83b bf9c6a9 a24cb76 28a555b 1f4edda 7831625 df0e0f8 51cce54 0839fd5 e8a69e9 2d4c870 -->
+
+## 2026-12-16
+
+- Typed items and bonuses (roadmap 6.21): every item added in « Paie › Rubriques » now counts in the pay,
+  whatever its mode: an amount per grade by days due, a rate of the base salary or of the gross total,
+  or an amount or a quantity × rate typed for the month.
+- « Paie › Éléments du mois »: Rémunération types bonuses, allowances and advances, for one or several agents
+  at once; the Direction RH reads them. They are locked when the closing is submitted and validated with it.
+- « Calcul » shows the added items in « Variables », « Avantages » (housing, transport and added benefits) and
+  « Retenues ». Deductions above the pay make the agent « À compléter », with the excess.
+- The CNSS, the IPR and the union dues stay on the base salary only (`Q56`, `Q57` to confirm with the ARPTC).
+- Run `migrate`. Then check « Rubriques » and « Barèmes »: an item already open and without a scale makes the
+  agents « À compléter »; close it or enter its scale.
+- `create_demo_elements` loads four items and five entries; run `create_demo_calcul` first.
+- Payroll run (roadmap 6.10): submitting the closing of a month saves the figures of every agent, a payslip
+  with its lines, and the circuit approves them. It is refused while an agent is « À compléter ». A
+  rejected month is computed live again.
+- « Calcul » offers the closed months and says whether it shows a simulation or saved figures;
+  « Périodes » and « Soumettre la clôture » show the agents paid, the gross, the deductions and the net.
+- A submitted month locks the scale versions dated before its end, and the rules of the items it paid:
+  enter a new version instead.
+- The CNSS of the months paid before an agent's affiliation is withheld with the first pay after it, as far
+  as the net pay allows (`Q51` to confirm with the ARPTC).
+- Run `migrate`. The months already closed have no figures and give no CNSS catch-up; a closing still in
+  the circuit must be rejected, then submitted again.
+- Payslips as PDF (roadmap 6.11), in French and English with the ARPTC's logo, for an agent or the whole staff,
+  from « Calcul » and « Périodes ». They print the saved figures, so a reprint gives the same content.
+- Until the Direction RH approves the closing, a payslip is marked « PROVISOIRE », and so is its file name.
+- « Paie › En-tête du bulletin »: Rémunération enters the address and, if needed, another logo, by date, with a
+  preview. A closed month locks its header.
+- Run `uv sync` (ReportLab) and `migrate`, sign in again for the new rights, then enter the ARPTC's address:
+  payslips print without one until then (`Q58`, `Q59` to confirm with the ARPTC).
+- `create_demo_periodes` also loads a header with an example address.
+- Control report (roadmap 6.12): « Paie › État de contrôle » compares each agent's pay with the month before, or
+  any earlier one, item by item, with the cause of every difference, the entries, the exits and the totals;
+  filters, PDF and Excel.
+- A file changed after the last paid month without a validated event is an anomaly. The closing is refused until
+  it is corrected, or justified in writing by Rémunération or its chef.
+- The report is saved with the closing, for the chef and the Direction RH who approve it (`Q60` to confirm).
+- Run `migrate`, then sign in again for the new rights. In the demo months, one hiring date is now corrected after
+  the closing, so there is an anomaly to justify.
+- Bank accounts (roadmap 6.13): « Paie › Comptes bancaires » lists every agent's account. Rémunération enters one,
+  its superior validates it in « Validations », and only a validated account is paid. A validated account no longer
+  changes: the next one takes over from its date. The administration site only shows them.
+- « Paie › Virements »: the transfer order of a closed month and one Excel file per bank, with the name, the account
+  number and the amount. Agents without a usable account are listed with the reason, then paid by an additional
+  order; nobody is paid twice.
+- The Chef de service of Rémunération can mark a transfer sent back by the bank: the agent is paid again once a new
+  account is validated (`Q61` to confirm with the ARPTC).
+- Run `migrate`, then sign in again for the new rights. The accounts already recorded count as validated: read the
+  list before the first real order. `create_demo_virements` loads accounts and an order.
+- Retroactive adjustments (roadmap 6.14): what a late decision changes in the closed months is paid, or withheld,
+  with the next pay, item by item, at the rates of the month concerned: a promotion, a birth or an absence
+  recorded late, a scale dated back. The payslip names each month.
+- When an agent owes more than the net pay, it is zero and the rest, the « Trop-perçu », waits for the next pay.
+- « Calcul » shows the adjustments with their causes, and names the agents no longer in service. « État de
+  contrôle » asks for a justification, under « Rappel », when no validated event explains one.
+- Run `migrate`: it adds the item « Trop-perçu » (`TRP`). The first closing afterwards settles every difference since
+  the first month with saved figures: read « Calcul » and « État de contrôle » with care (`Q62` to confirm with the
+  ARPTC).
+- Loans and advances (roadmap 6.15): « Paie › Prêts et avances » holds what the ARPTC lent. Once the superior has
+  validated it, the pay withholds the instalment each month until it is repaid. The payslip prints what is left.
+- The instalments come last and never bring the net pay below zero: what a pay cannot bear is withheld after the last
+  month. Rémunération can suspend a loan, record an early repayment or stop it, each change being validated.
+- Run `migrate`, then sign in again for the new rights. It adds the item « Remboursement d'avance »: an advance
+  recorded in the new tab must not be typed in « Éléments du mois » too. `create_demo_prets` loads examples. No limit
+  is set on the amounts yet (`Q63` to confirm with the ARPTC).
+<!-- commits: 175063f 9c94d44 7adad95 67957cf 1d81daf 9b021fd 8f471db ef96afc dd07f3e 23abc36 69fbe9f e4d91af d497b9a 0070520 980508a 887adbe f257d8d 721428e 252370b 5f5e70d 6d894a4 35f4e5b ea725d3 82ee47c b182847 8f40277 4618e4f db09929 38aeafd 35f3012 13e6885 2548184 3c750a6 a3fd65f abb091f ee5c949 -->
+
+## 2026-12-15
+
+- Pay scales: each pay item that takes values gets dated versions — an amount per grade, a rate,
+  the IPR brackets or the family allowance amounts — shown in a new « Paie › Barèmes » tab, where
+  Rémunération adds a version from an effective date or corrects one, and the Direction RH reads
+  them (roadmap 6.2). Run `migrate`: it creates CNSS 5 %, union dues 2 % and family allowances
+  20/30 USD from 1 January 2015.
+- `create_demo_baremes` loads fictional grade amounts and the example IPR brackets.
+- Pay period: « Paie › Périodes », now the first tab of Paie. Rémunération opens the months in
+  order, starts the work once the month before is closed, and submits the closing; its chef
+  validates it and the Direction RH approves it. A closed month never changes nor reopens (roadmap
+  6.3). Run `migrate`.
+- `create_demo_periodes` loads two closed months and one in progress; run `create_demo_agents`
+  first, which links the demo accounts of Rémunération to agents.
+- « Mes saisies »: a rejected monthly statement is no longer tagged « Incomplet ».
+- Base salary and prestation: « Paie › Calcul » shows, for an open month, each agent's days due on
+  26, base salary, transport and deduction for unjustified absence, split by days when the agent
+  is hired, leaves, is suspended or changes grade. Computed live, not stored (roadmap 6.4). Run
+  `migrate`: the transport item gets its role.
+- `create_demo_calcul` loads three agents for it; run `create_demo_baremes` and
+  `create_demo_periodes` too.
+- Seniority bonus: « Paie › Calcul » adds each month the grade's amount per year × the completed
+  years on the 1st, by days due, and the gross total so far (roadmap 6.5). Rémunération must enter
+  the seniority scale first: without it, agents with a completed year are « À compléter ».
+- `create_demo_calcul` adds a fourth agent, whose anniversary falls in the current month.
+- Housing and transport: « Paie › Calcul » adds the housing of the grade, by days due, and no longer
+  pays the transport for days of sickness and maternity (roadmap 6.6). Run `migrate`: the housing
+  item gets its role. An agent whose grade has no housing amount is « À compléter ».
+- Family allowances: « Paie › Calcul » adds an amount per dependent child and one for the wife to the
+  gross total, counted on the 1st of the month and paid by days due (roadmap 6.7).
+- School bonus: Rémunération marks the month that pays it, one per calendar year, in « Paie ›
+  Périodes »; it is paid per child by grade, six children at most (roadmap 6.7). Run `migrate`, and
+  enter its scale first: without it, agents with a child are « À compléter » that month.
+- `create_demo_calcul` adds a fifth agent, with seven children.
+- Deductions and net pay (roadmap 6.8): « Calcul » takes the CNSS, the IPR and the union dues from the
+  base salary really paid, and shows the net pay and the employer share; the catch-up comes with 6.10.
+- CNSS numbers, entered by Rémunération in Django admin. New migration: run `migrate`; an agent
+  without a number pays no CNSS.
+- Variable items (roadmap 6.9): pay takes absences and overtime from the month's validated « Relevé pour
+  la paie ». Until then « Calcul » says the figures are provisional, and the month cannot be closed.
+- « Calcul » pays overtime (base salary / 26 / 8, plus the band's rate) and interims (the agent's own grade),
+  and withholds the deduction decided by a sanction, without showing the sanction to Rémunération.
+- Run `migrate`: it adds the parameter « Heures de travail d'un jour de paie » (8) and the pay item `DEC`.
+  Enter the interim scale and the overtime rates, or the agents concerned are « À compléter ».
+- Corrections of earlier months are shown, not paid yet (6.14). Open questions Q52 to Q55 added.
+- `create_demo_calcul` adds a sixth agent, with overtime, an interim and a deduction by decision.
+<!-- commits: 7560b83 187102e 0611ff8 401843c f9f97d4 148495f 056e4cf 33cc39b 8364502 b8a42c2 db3b1fd 2568736 a1857cc 2a9e539 596def3 064481d b8e92e2 9956da6 3fffd40 0cef1b1 f9d0034 32b231c 9f297e8 5289372 e52aedd a57d940 ee45e9f 7e1e142 a43be04 6c9c3e7 75c79af 8199f42 ce81f4d c7ffb34 1d764e3 e76741a c5bf953 3e0bbc3 69b3a22 053869f -->
+
+## 2026-12-14
+
+- Constitution: the pay rules settled with Rémunération (prestation over 26 days, IPR brackets,
+  union dues, CNSS, family allowances, school bonus, loans, payslips by email) and new exit reasons.
+- Roadmap: consultants register (5.10), new exit reasons (3.9), bank loan deductions (6.19) and
+  payslips by email (6.20); open questions Q40 to Q43 added.
+- Role matrix (`docs/matrice-roles.md` and its PDF): which modules and features each profile reads
+  or edits. The stakeholder PDFs and the scripts that build them and the test guides are now in git.
+- Exit reasons (roadmap 3.9): each reason says whether it applies to agents, interns or
+  consultants, at least one; « S'applique à » column and switches in Référentiels › Sorties et
+  suspensions. An agent's exit only takes the agents' reasons. Run `migrate`: existing reasons
+  apply to agents.
+- `create_demo_sorties` adds licenciement, révocation, inaptitude, the two contract ruptures, the
+  end of an internship and of a consultancy.
+- Roadmap: the consultants register (5.10) moves to a backlog section after Milestone 9, ARPTC
+  rarely hiring consultants; Milestone 5 is complete.
+- Pay items: a new Paie module whose « Rubriques » tab lists the items a payslip can hold, in
+  payslip order, with French and English labels, nature, calculation mode with its base or role,
+  taxable and contributable tags; the ARPTC's sixteen items are created by a migration, and
+  Rémunération edits them while the Direction RH reads them (roadmap 6.1).
+<!-- commits: 1cf6bde 83ed5eb e5bdd90 608c892 f89537d 2b9e481 b572446 2e98228 dde2fb3 d38a85b cc34e4b 0e594ec c2cc60d cb3bb8e -->
+
 ## 2026-12-08
 
 - Monthly attendance report (roadmap 5.7): « Présences » in the menu shows each month's expected,

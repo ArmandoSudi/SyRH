@@ -33,6 +33,8 @@ import CarriereCard from '@/features/agents/components/CarriereCard.vue'
 import CongeAnnuelCard from '@/features/agents/components/CongeAnnuelCard.vue'
 import ConjointDialog from '@/features/agents/components/ConjointDialog.vue'
 import EnfantDialog from '@/features/agents/components/EnfantDialog.vue'
+import FormationsCard from '@/features/agents/components/FormationsCard.vue'
+import DocumentsEditesCard from '@/features/editions/components/DocumentsEditesCard.vue'
 import HeuresSupCard from '@/features/agents/components/HeuresSupCard.vue'
 import FinDependanceDialog, {
   type DependantCible,
@@ -71,6 +73,8 @@ const introuvable = ref(false)
 const error = ref<string | null>(null)
 
 const voitPaie = computed(() => auth.can(MODULE_PERMISSIONS.paie))
+// An account that waits for its validation, or was rejected (bank transfer D1).
+const compteOuvert = computed(() => comptes.value?.comptes.find((c) => c.statut !== 'validee'))
 // Contact details: the Direction RH only (stakeholders, 2026-11-26, Q35).
 const voitCoordonnees = computed(() => auth.can('agents.view_coordonnees'))
 
@@ -505,6 +509,11 @@ const coordonnees = computed<[string, string][]>(() => {
             <dd class="sy-num">{{ formatDate(comptes.compte_actuel.date_effet) }}</dd>
           </dl>
           <p v-else class="sy-muted">Aucun compte en vigueur.</p>
+          <p v-if="compteOuvert" class="sy-muted" data-test="fiche-compte-attente">
+            Nouveau compte : {{ compteOuvert.banque_code }}
+            <span class="sy-num">{{ compteOuvert.numero }}</span
+            >, {{ compteOuvert.statut_libelle.toLowerCase() }}
+          </p>
         </section>
         <CarriereCard :agent-id="agent.id" @change="charger(agent.id)" />
         <AbsencesCard
@@ -514,6 +523,8 @@ const coordonnees = computed<[string, string][]>(() => {
         />
         <CongeAnnuelCard :agent-id="agent.id" />
         <HeuresSupCard :agent="agent" />
+        <FormationsCard :agent-id="agent.id" />
+        <DocumentsEditesCard v-if="auth.can('editions.view_documentedite')" :agent-id="agent.id" />
         <section class="sy-card" data-test="fiche-dependants">
           <h2 class="sy-card-title titre-carte">
             <span class="sy-icon"><i class="pi pi-users" aria-hidden="true" /></span>

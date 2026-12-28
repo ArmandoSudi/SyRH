@@ -9,8 +9,8 @@ from django.utils import timezone
 
 MASK = "••••••"
 
-# Never stored, even hashed (D7).
-MASKED_FIELDS = frozenset({"password"})
+# Never stored, even hashed (D7), nor the mail password, even encrypted (payslips by email D4).
+MASKED_FIELDS = frozenset({"password", "mot_de_passe_chiffre", "double_secret"})
 
 
 def label(obj) -> str:

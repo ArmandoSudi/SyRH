@@ -24,6 +24,7 @@ function user(extra: Partial<authApi.User> = {}): authApi.User {
     agent: null,
     recoit_alertes: true,
     resume_quotidien: true,
+    inactivite: 30,
     ...extra,
   }
 }

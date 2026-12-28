@@ -65,6 +65,7 @@ function signIn(...permissions: string[]) {
     agent: { id: 9, matricule: 'AR/0009/20', nom: 'Chef' },
     recoit_alertes: false,
     resume_quotidien: true,
+    inactivite: 30,
   }
 }
 
@@ -79,6 +80,7 @@ async function mountView(component: object = ValidationsView) {
       { path: '/journaliers/:id', name: 'journaliers-fiche', component: { template: '<div />' } },
       { path: '/agents/pieces', name: 'agents-pieces', component: { template: '<div />' } },
       { path: '/paie', name: 'agents-absences-paie', component: { template: '<div />' } },
+      { path: '/paie-periodes', name: 'paie', component: { template: '<div />' } },
     ],
   })
   await router.push('/')
@@ -114,6 +116,125 @@ describe('ValidationsView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
+  })
+
+  it('shows a new bank account beside the one it replaces', async () => {
+    const compte = {
+      banque_code: 'BIK',
+      banque_nom: 'Banque de Kinshasa',
+      numero: '0077-01',
+      date_effet: '2026-12-01',
+    }
+    const remplace = { ...compte, banque_nom: 'Banque du Fleuve', numero: '0012-01' }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'compte_bancaire', compte: { ...compte, remplace } }),
+      operation({ id: 2, compte: { ...compte, remplace: null } }),
+      operation({ id: 3, compte: null }),
+    ])
+    const wrapper = await mountView()
+    const comptes = wrapper.findAll('[data-test="compte-saisi"]').map((c) => c.text())
+    expect(comptes).toHaveLength(2)
+    expect(comptes[0]).toContain('0077-01')
+    expect(comptes[0]).toContain('0012-01')
+    expect(comptes[1]).toContain("Premier compte de l'agent")
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-dialog"]')!.textContent).toContain(
+      '0077-01',
+    )
+    wrapper.unmount()
+  })
+
+  it("shows an emergency's care voucher, in the list and in the dialog", async () => {
+    const bon = {
+      id: 4,
+      numero: 'BS/26/00004',
+      beneficiaire: 'Kabongo Paul',
+      lien_libelle: 'Enfant',
+      prestataire: 'Hôpital du Fleuve',
+      type_soin: 'Consultation',
+      date_soins: '2026-03-05',
+      motif: 'Malaise',
+    }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'bon_urgence', bon }),
+      operation({ id: 2, bon: null }),
+    ])
+    const wrapper = await mountView()
+    const bons = wrapper.findAll('[data-test="bon-saisi"]').map((c) => c.text())
+    expect(bons).toHaveLength(1)
+    expect(bons[0]).toContain('BS/26/00004')
+    expect(bons[0]).toContain('05/03/2026')
+    expect(bons[0]).toContain('Kabongo Paul (enfant)')
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-dialog"]')!.textContent).toContain(
+      'Malaise',
+    )
+    wrapper.unmount()
+  })
+
+  it('shows a loan beside the last net pay, and a change beside what is left', async () => {
+    const pret = {
+      nature_libelle: 'Prêt',
+      montant: '1200.00',
+      mensualite: '100.00',
+      premier_mois: '2026-12-01',
+      nombre_mois: 12,
+      motif: 'Décision 14',
+      reste: '900.00',
+      dernier_net: { net: '800.00', mois: '2026-11' },
+      changement: null,
+      pret: 7,
+      banque_libelle: null,
+      cause: null,
+      cause_libelle: null,
+      reference: '',
+      courrier: null,
+    }
+    const bancaire = {
+      ...pret,
+      pret: 8,
+      nature_libelle: 'Prêt bancaire',
+      montant: '500.00',
+      banque_libelle: 'B2 — Banque B2',
+      cause: 'deces' as const,
+      cause_libelle: 'Décès',
+      reference: 'PR-7',
+      courrier: 'courrier.pdf',
+    }
+    const changement = {
+      genre_libelle: 'Remboursement anticipé',
+      premier_mois: null,
+      nombre_mois: null,
+      montant: '300.00',
+      recu_le: '2026-12-10',
+      motif: 'Versement à la caisse',
+    }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'pret', pret }),
+      operation({ id: 2, pret: { ...pret, changement } }),
+      operation({ id: 3, pret: null }),
+      operation({ id: 4, type_operation: 'pret', pret: bancaire }),
+    ])
+    const wrapper = await mountView()
+    const prets = wrapper.findAll('[data-test="pret-saisi"]').map((c) => c.text())
+    expect(prets).toHaveLength(3)
+    expect(prets[2]).toMatch(/500,00 USD, retenus avec le décompte final/)
+    expect(prets[2]).toContain('Dû à B2 — Banque B2, décès (référence PR-7)')
+    expect(wrapper.get('[data-test="pret-saisi-courrier"]').attributes('href')).toBe(
+      '/api/paie/prets/8/courrier/',
+    )
+    expect(prets[0]).toMatch(/100,00 USD par mois, 12 mois à partir de décembre 2026/)
+    expect(prets[0]).toContain('800,00 USD')
+    expect(prets[1]).toMatch(/300,00 USD, reçus le 10\/12\/2026/)
+    expect(prets[1]).toContain('900,00 USD')
+    await wrapper.get('[data-test="action-valider"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-test="validation-dialog"]')!.textContent).toContain(
+      '800,00',
+    )
+    wrapper.unmount()
   })
 
   it('opens on À valider, with the rows and their actions', async () => {
@@ -177,6 +298,50 @@ describe('ValidationsView', () => {
     await flushPromises()
     const dialog = document.querySelector('[data-test="validation-dialog"]')
     expect(dialog?.textContent).toContain('novembre 2026')
+  })
+
+  it('links a pay closing to its month for those who open Paie only', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'cloture_paie', agent: null, mois: '2026-11' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').element.tagName).toBe('SPAN')
+    wrapper.unmount()
+
+    signIn('accounts.access_paie')
+    wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').attributes('href')).toBe(
+      '/paie-periodes?mois=2026-11',
+    )
+  })
+
+  it('links the switch to the parallel run for those who read it only', async () => {
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ type_operation: 'bascule_paie', agent: null, mois: '2027-01' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.get('[data-test="validation-mois"]').element.tagName).toBe('SPAN')
+    wrapper.unmount()
+
+    signIn('paie.view_doublepaie')
+    wrapper = await mountView()
+    const lien = wrapper.get('[data-test="validation-mois"]')
+    expect(lien.text()).toBe('janvier 2027')
+    expect(lien.attributes('href')).toBe('/paie-periodes?onglet=double')
+  })
+
+  it('does not call a rejected month incomplete: it has no pieces', async () => {
+    const mois = { agent: null, mois: '2026-11', problemes: ['Soumettez depuis sa page.'] }
+    vi.mocked(api.listOperations).mockResolvedValue([
+      operation({ ...mois, type_operation: 'cloture_paie', statut: 'rejetee' }),
+    ])
+    let wrapper = await mountView()
+    expect(wrapper.find('[data-test="validation-incomplet"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    vi.mocked(api.listOperations).mockResolvedValue([operation(mois)])
+    wrapper = await mountView()
+    expect(wrapper.find('[data-test="validation-incomplet"]').exists()).toBe(true)
   })
 
   it('hides Suivi outside the Direction RH', async () => {

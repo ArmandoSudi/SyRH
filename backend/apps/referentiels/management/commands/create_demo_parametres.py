@@ -18,6 +18,8 @@ PARAMETRES = [
     (Cle.AGE_RETRAITE, 65),
     (Cle.DUREE_CARRIERE, 30),
     (Cle.TAILLE_MAX_PIECE, 10),  # document storage D12
+    (Cle.SEUIL_FACTURE, 500),  # fictional too (Q72, dispute statement D5)
+    (Cle.QUOTE_PART_SOINS, 20),  # fictional too (Q12, agent share D7)
 ]
 
 

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -8,11 +9,12 @@ class UserSerializer(serializers.ModelSerializer):
     permissions = serializers.SerializerMethodField()
     agent = serializers.SerializerMethodField()
     recoit_alertes = serializers.SerializerMethodField()
+    inactivite = serializers.SerializerMethodField()
 
     class Meta:
         model = get_user_model()
         fields = ["id", "username", "first_name", "last_name", "email", "groups", "permissions",
-                  "agent", "recoit_alertes", "resume_quotidien"]  # fmt: skip
+                  "agent", "recoit_alertes", "resume_quotidien", "inactivite"]  # fmt: skip
         read_only_fields = fields
 
     def get_agent(self, user) -> dict | None:
@@ -30,6 +32,10 @@ class UserSerializer(serializers.ModelSerializer):
         from apps.alertes.acces import recoit_alertes
 
         return recoit_alertes(user)
+
+    def get_inactivite(self, user) -> int:
+        """The minutes without a gesture before the page signs out (hardening D8)."""
+        return settings.SYRH_INACTIVITE
 
     def get_groups(self, user) -> list[str]:
         return sorted(user.groups.values_list("name", flat=True))
@@ -50,6 +56,14 @@ class PreferencesSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField()
     password = serializers.CharField(trim_whitespace=False)
+
+
+class CodeSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=20)
+
+    def validate_code(self, value):
+        """The applications show it in two groups."""
+        return value.replace(" ", "")
 
 
 class PasswordChangeSerializer(serializers.Serializer):

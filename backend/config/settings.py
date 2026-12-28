@@ -25,6 +25,14 @@ ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 # local network without HTTPS sets DJANGO_SECURE_COOKIES=False (see docs/deployment.md).
 SECURE_COOKIES = env.bool("DJANGO_SECURE_COOKIES", default=not DEBUG)
 
+# test, formation or production (production D3): the first two say so on every page.
+SYRH_ENVIRONNEMENT = env("SYRH_ENVIRONNEMENT", default="developpement" if DEBUG else "production")
+if not DEBUG:
+    # nginx holds the certificate and always writes this header itself (production D2).
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # nginx also sends HTTP to HTTPS and tells the browsers to remember it.
+    SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -43,12 +51,18 @@ INSTALLED_APPS = [
     "apps.validations",
     "apps.stagiaires",
     "apps.journaliers",
+    "apps.paie",
+    "apps.social",
+    "apps.formation",
+    "apps.editions",
+    "apps.listes",
     "apps.alertes",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "apps.accounts.middleware.terminer_les_sessions_inactives",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -87,13 +101,20 @@ AUTH_USER_MODEL = "accounts.User"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = SECURE_COOKIES
+# Signed out after so many minutes without activity, and after twelve hours whatever is done
+# (hardening D8).
+SYRH_INACTIVITE = env.int("SYRH_INACTIVITE", default=30)
+SESSION_COOKIE_AGE = 12 * 60 * 60
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = SECURE_COOKIES
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -114,6 +135,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # encrypts, all of them decrypt (key rotation); system check core.E002 refuses to
 # start without a valid one. A test run gets a throwaway key and directory.
 TESTING = sys.argv[1:2] == ["test"]
+# The code of a phone for the sensitive profiles (hardening D2, D11).
+SYRH_DOUBLE_AUTHENTIFICATION = env.bool(
+    "SYRH_DOUBLE_AUTHENTIFICATION", default=not DEBUG and not TESTING
+)
 SYRH_DOCUMENT_KEYS = env.list("SYRH_DOCUMENT_KEYS", default=[])
 # The address users open SyRH at: links in the emails (notifications D12).
 SYRH_URL = env("SYRH_URL", default="http://localhost:5173")
@@ -123,6 +148,12 @@ if TESTING:
 
     SYRH_DOCUMENT_KEYS = [Fernet.generate_key().decode()]
     SYRH_DOCUMENT_ROOT = Path(tempfile.mkdtemp(prefix="syrh-documents-"))
+
+# The daily backup (docs/deployment.md): its folder, the file of the passphrase that encrypts the
+# database, and the copy on another site, as rsync writes it (user@host:/path).
+SYRH_SAUVEGARDE_DOSSIER = env("SYRH_SAUVEGARDE_DOSSIER", default="")
+SYRH_SAUVEGARDE_PHRASE = env("SYRH_SAUVEGARDE_PHRASE", default="")
+SYRH_SAUVEGARDE_DISTANTE = env("SYRH_SAUVEGARDE_DISTANTE", default="")
 
 # No request body above 50 Mo, the highest value of the size limit parameter (D12).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
@@ -163,7 +194,13 @@ def mailer(url: str) -> dict:
     return entry
 
 
-MAILERS = {"default": mailer(env("EMAIL_URL", default="consolemail://"))}
+# SyRH's own settings when saved in « Messagerie », else EMAIL_URL (payslips by email D1, D5).
+MAILERS = {
+    "default": {
+        "BACKEND": "apps.core.messagerie.Backend",
+        "OPTIONS": {"repli": mailer(env("EMAIL_URL", default="consolemail://"))},
+    }
+}
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="SyRH <syrh@localhost>")
 
 REST_FRAMEWORK = {

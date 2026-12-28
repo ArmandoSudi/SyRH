@@ -16,7 +16,13 @@ vi.mock('@/features/agents/api/presences', async (original) => ({
 }))
 vi.mock('@/features/referentiels/api/referentiels')
 
-const JOURS: api.JoursPresence = { attendus: 21, presents: 18, absents: { 3: 2, 4: 1 }, taux: 9.5 }
+const JOURS: api.JoursPresence = {
+  attendus: 21,
+  presents: 18,
+  formation: 0,
+  absents: { 3: 2, 4: 1 },
+  taux: 9.5,
+}
 const etat = (extra: Partial<api.EtatPresence> = {}): api.EtatPresence => ({
   mois: '2025-03',
   debut: '2025-03-01',

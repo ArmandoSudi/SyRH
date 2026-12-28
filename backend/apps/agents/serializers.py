@@ -345,7 +345,9 @@ class AgentDetailSerializer(AgentSerializer):
         return anciennete.as_dict() if anciennete else None
 
 
-COMPTE_BANCAIRE_FIELDS = ["id", "banque", "banque_code", "banque_nom", "numero", "date_effet"]
+COMPTE_BANCAIRE_FIELDS = [
+    "id", "banque", "banque_code", "banque_nom", "numero", "date_effet", "statut", "statut_libelle",
+]  # fmt: skip
 
 
 class CompteBancaireSerializer(BaseModelSerializer):
@@ -353,6 +355,15 @@ class CompteBancaireSerializer(BaseModelSerializer):
 
     banque_code = serializers.CharField(source="banque.code", read_only=True)
     banque_nom = serializers.CharField(source="banque.nom", read_only=True)
+    # Bank transfer D1, D2.
+    statut = serializers.SerializerMethodField()
+    statut_libelle = serializers.SerializerMethodField()
+
+    def get_statut(self, compte) -> str:
+        return compte.operation.statut if compte.operation_id else StatutOperation.VALIDEE
+
+    def get_statut_libelle(self, compte) -> str:
+        return StatutOperation(self.get_statut(compte)).label
 
     class Meta:
         model = CompteBancaire

@@ -117,6 +117,7 @@ function signIn(...permissions: string[]) {
     agent: null,
     recoit_alertes: false,
     resume_quotidien: true,
+    inactivite: 30,
   }
 }
 

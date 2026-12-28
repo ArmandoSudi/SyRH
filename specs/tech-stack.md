@@ -35,8 +35,9 @@ the server.
 | Audit log | Custom, in `apps.audit`; append-only table guarded by a PostgreSQL trigger | In place |
 | Document encryption | `cryptography` (Fernet), in a custom Django storage | In place |
 | Background tasks | Django's Tasks framework, queued in PostgreSQL by `django-tasks-db` and run by its `db_worker` (systemd unit `syrh-worker`); a systemd timer queues the daily alert run (roadmap 4.1) | In place |
-| Email | Django 6.1 `MAILERS`, from `EMAIL_URL` (SMTP, parsed by `django-environ`) and `DEFAULT_FROM_EMAIL`; the console backend without them (roadmap 4.4) | In place; ARPTC's SMTP server not configured yet |
+| Email | Django 6.1 `MAILERS` with one backend of SyRH's own, `apps.core.messagerie.Backend`: the account saved in « Messagerie » (password encrypted with `SYRH_DOCUMENT_KEYS`), else `EMAIL_URL` and `DEFAULT_FROM_EMAIL`, else the console (roadmap 4.4, 6.20) | In place; ARPTC's SMTP server not configured yet (`Q66`). The payslips go through the worker, one connection per sending |
 | Excel files | `openpyxl`, reading and writing `.xlsx` (data import, roadmap 2.15; retirement forecast export, 3.7) | In place |
+| PDF files | `reportlab` (BSD), pure Python, with its own copies of the SyRH font (payslip, roadmap 6.11); `pypdf` reads them back in the tests | In place |
 | Version control | Git | In place |
 
 ## Repository layout
@@ -96,9 +97,183 @@ specs/              this constitution
 - **Django + DRF.** Django gives us the ORM, migrations, admin, auth and permissions that an HR
   back office needs. DRF exposes the JSON API consumed by the Vue app.
 - **One app per domain**, under `backend/apps/`: `accounts`, `core`, `audit`, `referentiels`,
-  `agents`, `validations`, `alertes`, then `carriere`, `personnel`, `paie`, `social`, `formation` as the roadmap reaches
-  them.
+  `agents`, `validations`, `alertes`, `paie`, `social`, then `carriere`, `personnel`, `formation` as the roadmap
+  reaches them.
   An app owns its tables; other apps reference them by foreign key and never duplicate them.
+- **Pay** (`apps/paie`, roadmap 6.1): `RubriquePaie`, a dated list like the reference data,
+  audited under `paie`. Its `mode_calcul` is a fixed list, not a formula; the engine finds an
+  item it computes by its `role` (one open item per role, an exclusion constraint), never by its
+  code. The API reuses the reference lists' edition (`EditionMixin`; `ModelPermission` reads the
+  view's `MODULE`), and the frontend their edit dialog (`Edition.app`, `Champ.si`).
+  Pay scales (roadmap 6.2): `Bareme`, a version of an item's values from `date_effet` until the
+  next one, with `MontantGrade` and `TrancheIPR` lines; `RubriquePaie.genre_bareme` says which
+  kind an item takes. `apps/paie/baremes.py` saves a version with its lines at once
+  (`enregistrer()`) and is what the pay engine reads (`valeur_au(rubrique, jour, grade)`).
+  Pay periods (roadmap 6.3): `PeriodePaie`, one per month, stores only the start of the work; it
+  is closed when the operation of its current `CloturePaie` is validated, and then refuses any
+  save. Whatever writes to a month calls `apps/paie/periodes.py` `verifier_modifiable(periode)`
+  first, in the same transaction: it takes the period's lock and refuses a month not started,
+  submitted or closed.
+  Base salary (roadmap 6.4): `apps/paie/prestation.py` `calculer(mois, agents=None)` gives each
+  agent's periods, days due, base salary, transport and absence deduction, or the reasons why it
+  cannot; it stores nothing. Amounts are `Decimal`, multiplied before they are divided and rounded
+  to the cent once per period (`arrondi()`). `apps/agents/service.py` `JoursDeService` says who is
+  in service each day in a fixed number of queries; the attendance report reads it too.
+  Seniority bonus (roadmap 6.5): the same function adds it from `anciennete_au()` on the first of
+  the month, and gives the gross total so far; load the agents with `durees.avec_anciennete()`.
+  Housing and transport (roadmap 6.6): `SANS_TRANSPORT` in `prestation.py` lists the effects on pay
+  that withhold the transport; the answer to `Q8` changes it there.
+  Family allowances and school bonus (roadmap 6.7): the same function counts the dependants once, on
+  the first of the month; load the agents with `durees.avec_famille()`. `VersementScolarite` marks the
+  month that carries the year's school bonus, set and taken off by `periodes.verser_scolarite()` and
+  `retirer_scolarite()`.
+  Deductions and net pay (roadmap 6.8): `cotisations.py` reads once the items, rates and brackets of
+  the first of the month; the IPR and the CNSS are found by their role, the rest by their mode
+  « Taux × base ». `agents.AffiliationCNSS` holds the agent's number; none on the 1st is a pending
+  affiliation, whose CNSS is zero.
+  Variable items (roadmap 6.9): `variables.py` `Variables(mois, agents)` gives the month's absences and
+  overtime, from its validated statement (`agents.releves.valides()`) or, until then, from today's
+  validated records; pay reads them nowhere else. `heures.py` prices the overtime, `carriere.py` the
+  interims and the deductions decided by a sanction; the pay API never gives the sanction itself.
+  `periodes.verifier_cloture()` refuses the closing of a month whose statement is not validated.
+  Typed items (roadmap 6.21): an item without a role is found by its mode and its nature.
+  `SaisiePaie` holds what is typed for an agent and a month, written only through `saisies.py`;
+  `elements.py` gives the lines per grade and the entries, `cotisations.py` every rate. A new kind of gain
+  goes before the gains that are a rate of the gross total.
+  Payroll run (roadmap 6.10): `bulletins.py` saves the month in bulk when its closing is submitted: a
+  `BulletinPaie` per agent (who they were, the totals, the detail of « Calcul » as JSON, for the display
+  only) and its `LigneBulletin` rows. Both refuse any save. The later phases (payslip, control report, bank
+  file, declarations) read these rows, never the JSON nor `calculer()`, and only those of a closing whose
+  `fait_foi` is true: submitted or validated. `reponses.py` builds the answers of « Calcul », live or to
+  save. `rattrapage.py` finds the pending CNSS of closed months; `LigneBulletin.mois` is the month a line
+  catches up. `baremes.correction_refusee()` locks a scale version that a saved month used. A large field
+  that the audit log must not copy goes in the model's `HORS_AUDIT`.
+  Payslip (roadmap 6.11): `impression.py` turns the saved rows of a closing into plain values and
+  `bulletin_pdf.py` draws them with ReportLab; the second reads no database, so the specimen of the
+  header shares it, and the emails of 6.20 will. A PDF is made at each request, never stored. The font,
+  the colours, the logo and `reponse_pdf()`, shared by every PDF, are in `apps/core/pdf.py`. `en_tetes.py` writes the dated versions of the header
+  (`EnTeteBulletin`) and locks those a closed month prints. `CloturePaie.jours_mois` keeps the days of a
+  month of pay, for the daily rates. In the frontend, `fetchFichier()` and `telecharger()` of `http.ts`
+  ask for a file made on demand and hand it to the browser.
+  Control report (roadmap 6.12): `controle.lire()` gives the report of a month: the one saved in
+  `CloturePaie.controle`, else computed. `bulletins.construire()` builds the payslips of the month in
+  progress without saving them, so `ecarts.py` compares the same rows on both sides. It reads the causes
+  from the month's detail, `evenements.py` from the files, `tarifs.py` from the scales. A late change is
+  explained only by a row validated through the circuit. **A phase that adds something to the pay adds its
+  cause to `CauseEcart` and to `ecarts.py`**; forgotten, it shows as « Sans cause trouvée » and stops the
+  closing. `justifications.py` writes why an anomaly is accepted; `periodes.controler()` refuses the
+  closing without it.
+  Parallel run (roadmap 6.18): `double_paie.plage()` gives the months the official payroll pays, from
+  `DoublePaie.premier_mois` to the approved `BasculePaie`. **Anything that pays or tells an agent they are paid asks
+  `double_paie.refus_de_payer()` first**, as the transfers and the emails do; what a closed month of the run would
+  catch up later is named by `rappels.double_paie()`, never paid. `double_fichier.py` writes and reads the Excel
+  template, `double_comparaison.py` compares, `double_bascule.py` holds the switch.
+  Bank transfer (roadmap 6.13): an account is written by `apps/agents/comptes.py` only, which submits it;
+  `Agent.compte_bancaire_au()` reads the validated ones, and a validated row refuses any change.
+  `virements.lire(cloture)` says who is paid, who can be and who is left out, from the saved payslips;
+  `creer()` freezes an `OrdreVirement` with its `LigneVirement` rows, under the lock of the month. **What an
+  agent was paid is their active lines** (`retour_le` empty): a later phase that corrects a closed month
+  starts from there.
+  Retroactive adjustments (roadmap 6.14): `calcul_mois.PaieDuMois` is the month and what it settles of the
+  closed ones. `rappels.py` computes a closed month again (`calculer(..., affilies=...)`, with the statements
+  validated since) and compares it with what was paid: its payslip and the `RappelPaie` rows since, whose
+  `detail` says how the month was last computed. An adjustment is the `LigneBulletin` rows with a `rappel`,
+  the only ones that may be negative with the « Trop-perçu » postponed. `touches.py` limits the work to the
+  agents whose files changed: **a phase that computes the pay from a new table adds it there**, and the test
+  `test_nobody_is_missed` covers it. **A phase that changes how a month is computed must keep the former rule
+  for the closed months**, or everyone gets an adjustment.
+  Loans and advances (roadmap 6.15): a `Pret` and its `ChangementPret` (suspension, repayment, end) each have
+  their `Operation` and never change once validated. **What is left is never stored**: `prets.comptes()` takes it
+  from the `LigneBulletin` rows with a `pret`, of the closings submitted or validated, less the repayments.
+  `Prets.retenir()` withholds last, after the adjustments, within the net pay. `prets.verrouiller()` keeps an
+  entry, a change and a closing apart. A closed month computed again ignores the loans.
+  Final settlement (roadmap 6.16): a `DecompteFinal` and its `LigneDecompte`, through the circuit. `reglement.py`
+  gives those a month pays: only the first month not closed, the exit being of that month or before. An agent with no
+  day in service is then on the month with zero lines (`prestation.sans_service()`). `BulletinPaie.decompte` says
+  what was paid, never the décompte itself, and `LigneBulletin.decompte` marks its lines, which a closed month
+  computed again ignores.
+  Registers and returns (roadmap 6.17): `etats.py` reads the saved payslips of a month once (`Paye`) and describes a
+  document as tables of typed columns and rows; `declarations.py` does it for the four bodies, from
+  `RubriquePaie.organisme`; `documents.py` lists the seven. The API, the PDF and the Excel file (`etats_fichiers.py`)
+  render the same description, so they cannot differ. Nothing is computed again.
+  Bank loans (roadmap 6.19): a third `NaturePret`, `pret_bancaire`, with its bank, cause, reference and letter on
+  `Pret` (a check constraint keeps them to that kind). It reuses everything of 6.15: the circuit, the changes, what
+  is left and `Prets.retenir()`, whose order by nature puts it last. The letter is stored encrypted like the agents'
+  documents and served by `CourrierView`. `etats.retenues_bancaires()` gives a bank's statement from the saved
+  payslips; `documents.dresser()` takes the bank for the documents with `par_banque`.
+- **Social** (`apps/social`, roadmap 7.1): `Prestataire`, one row per provider for good, corrected in place, so that
+  price lists, vouchers and invoices can point to it; `Convention`, its dated agreements, the end being the last day
+  covered. `Prestataire.convention_au(jour)` says whether a provider is under agreement on a day: **the vouchers ask
+  it, nothing else decides**. The screens are in `features/social`, one tab per list.
+- **Price lists** (`apps/social/tarifs.py`, roadmap 7.2): `GrilleTarifaire`, a version of a provider's whole list from a
+  date, and `Tarif`, its acts. **`prix_au(prestataire, code, jour)` and `grille_au()` are the only two that give a
+  price**; the invoice control reads them. An import writes one audit entry, its version's, through `bulk_create`.
+- **Care vouchers** (`apps/social/bons.py`, roadmap 7.3): `BonDeSoins`, numbered `BS/26/00001` by year under an advisory
+  lock, keeps the names it was issued with. `refus()` says why a person or a provider is refused on a day, with the
+  rules of the agent's record and of the agreement, and none of its own; the form, the issue and the validation ask it.
+  `emettre()`, `saisir_urgence()` and `corriger_urgence()` are the only writers. An emergency is entered after the care
+  and goes through the validation circuit (`TypeOperation.BON_URGENCE`), whose operation belongs to the Social module:
+  who does not open it finds no trace, except the superior who must decide.
+  **`BonDeSoins.objects.emis()` is the only reading of the vouchers that count**: printing, expiry and the invoice
+  control start from it.
+- **Voucher printing** (roadmap 7.4): `bons.imprimer()` writes an `ImpressionBon`, then gives the page that
+  `bon_pdf.py` draws from plain values; from the second print it is a duplicate. `BonDeSoins.code` proves that a paper is
+  genuine: drawn at random, on the paper only, **in no answer of the API and in no audit entry** (`HORS_AUDIT`).
+  `verifier_code()` finds the voucher of a code. The tests draw the page with `pypdfium2` and read its QR code with
+  `zxing-cpp`, both development dependencies.
+- **Voucher lifecycle** (roadmap 7.5): **`BonDeSoins.objects.avec_statut(jour)` is the only reading of where a voucher
+  stands**, computed from its dates and from `UtilisationBon` and `AnnulationBon`, never stored. `utiliser()`,
+  `retirer_utilisation()` and `annuler()` are the only writers. `a_revoir()` asks `refus()` again for the open
+  vouchers: a right that ended since cancels nothing by itself. The alert `BON_EXPIRE` carries the number only.
+- **Provider invoices** (roadmap 7.6): **`apps/social/factures.py` is the only writer**, under a lock on the invoice.
+  Lines keep what the provider wrote, errors included, and are withdrawn (`retiree`), never deleted. An import writes one
+  audit entry, the invoice's: it bypasses `BaseQuerySet.update()` on purpose, in `importer()` only.
+- **Invoice control** (roadmap 7.7): **`controle.controler(facture)` is the only reading of what an invoice gets wrong**,
+  computed at each call in a fixed number of queries, never stored. `LecteurDePrix` reads the prices of a whole invoice
+  as `prix_au()` does for one act. A voucher is « Facturé » as long as a line in use of its provider carries its number.
+- **Circuit of an invoice** (roadmap 7.8): `factures.soumettre()` keeps on each line the amount admitted (`retenu`) and
+  the reasons (`constats`), and `controler()` reads those while the invoice is submitted or validated. **Only a validated
+  invoice's `retenu` is an expense**; `LigneQuerySet.facturees()` says which lines take their voucher.
+- **Medical expense** (roadmap 7.9): `consommation.consommation(demande)` is its only reading, from the validated invoices,
+  by the month of the invoice. USD and CDF stay apart.
+- **Exclusions and agent share** (roadmap 7.10): `bons.refus_beneficiaire()` asks `exclusions.refus()`, so load agents with
+  `bons.charger()`. `quotes_parts.dues()` is the share not yet taken; `apps/paie` shows it without the care behind it.
+- **Formation** (`apps/formation`, roadmap 8.1): the catalogue (`Formation`, `Organisme`), one row for good, taken out with
+  `actif`. Later lists offer only the active rows, plus the one already chosen.
+- **Training sessions** (roadmap 8.2): `formation/sessions.py` is the only writer of `Session` and `Inscription`. An enrolment
+  has one operation (`inscription_formation`), so its status is the operation's. `ACTIVES` and `VALIDEES` say which take a
+  place and which count; use them rather than a new filter. `Session.cout_usd` is the cost for the budget.
+- **Training results** (roadmap 8.3): `formation/resultats.py` is the only writer of the attendance, result and certificate of
+  an `Inscription`. Read the hours followed from `Inscription.heures`, never from the field. A certificate is an agent's
+  `Document`, of a type required for the event « Formation »; `documents.deposer_une_fois` stores a file once.
+- **Training and absences** (roadmap 8.4): `agents/formations.py` gives the days of training to absences, pay and attendance.
+  The app Formation registers its source there at start, so that `agents` never imports it. Count unpaid days with
+  `jours_paie.periodes_paie`, which leaves out the training, not with `absences_paie`.
+- **Training plan** (roadmap 8.5): `formation/plans.py` writes the versions of a year's plan; `plans.en_vigueur(annee)` is the
+  one to read. `approbation_inscription` sends an enrolment outside it to the Direction RH.
+- **Training statistics** (roadmap 8.6): `formation/statistiques.py` stores nothing. `Situations` gives an agent's service and
+  category on a day; `core/classeurs.ecrire_ligne` writes a row of an Excel file, each value in the format of its type.
+- **Issued documents** (`apps/editions`, roadmap 9.1): `champs.CHAMPS` is the closed list of the fields a template may hold; a
+  new one shows a piece of the record to every editor of templates, so no pay, sanction, care or contact detail.
+  `services.py` is the only writer of `DocumentEdite`, whose text is kept.
+- **List builder** (`apps/listes`, roadmap 9.2): `sources.py` declares the columns, `moteur.py` checks a definition against its
+  reader's rights, reads it and writes the files. A new column is one line; it is open to all who open Agents unless it names a
+  permission. `Fiche` reads an agent on a day, without a query per agent.
+- **Dashboard** (`apps/pilotage`, roadmap 9.3): stores nothing, one endpoint and one right per block; each figure comes from the
+  module that owns it. `shared/ui/BarresListe` and `ColonnesMois` draw them, in one hue.
+- **Sign-in security** (`accounts/securite.py`, `accounts/middleware.py`, roadmap 9.4): TOTP with the standard library, the secret
+  encrypted with the document keys; the lock counts an attempt before checking it; Django admin has no sign-in of its own.
+  `SYRH_DOUBLE_AUTHENTIFICATION` (off with `DEBUG`) and `SYRH_INACTIVITE` set it.
+- **Backups** (`core/sauvegarde.py`, roadmap 9.5): `pg_dump`, GnuPG and rsync, run by systemd timers; their state is a file beside
+  the backups, not in the database they save. `docs/restauration.md` is the way back.
+- **Production** (roadmap 9.6, prepared): nginx with HTTPS and a content policy (`deploy/nginx-syrh-production.conf`), so no inline
+  script in the page; `SYRH_ENVIRONNEMENT` labels test and training; `manage.py verifier_production` says what is missing;
+  the steps are in `docs/production.md`.
+- **Manuals**: one per profile, in French, in `docs/manuels` (Markdown, and the PDF to hand out, by `docs/build_manuels.py`). A label in
+  bold is the text of the screen: change both together. `docs/user-guide.md` is the full reference, in English.
+- **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
+- **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
+  errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
   `get_user_model()`. `User.agent` links an account to the agent it stands for; the validation
   circuit reads the user's post through it.
@@ -177,7 +352,9 @@ specs/              this constitution
   `titulaire_du_poste()`. Entered through `/api/agents/<id>/suspensions/` (chains with their
   periods, reprise and state) and `/api/agents/<id>/reprises/`.
 - **Exit** (roadmap 3.6): `agents.Sortie`, one per agent, records the reason
-  (`referentiels.MotifSortie`, its document the required piece), the last day in service
+  (`referentiels.MotifSortie`, its document the required piece; only a reason whose `agents`
+  flag is on, roadmap 3.9, the `stagiaires` and `consultants` flags waiting for the registers
+  that read them), the last day in service
   (included) and the decision; it opens a Sortie operation the superior validates and the
   directeur approves (rule on). From the day after a validated exit the agent is « Sorti »
   (`Agent.sortie_au`, `AgentQuerySet.sortis()`); `hors_service()` (suspended or exited) keeps
@@ -507,8 +684,4 @@ Decide these when the roadmap reaches them, then record the choice above.
 
 | Topic | Needed for |
 | --- | --- |
-| PDF generation for payslips and certificates | Payslip and document phases |
-| Excel export (bank transfer file, reports) | Pay and report phases; `openpyxl` is already in place |
-| Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |
-| Two-factor authentication for sensitive roles | `NF-01` |

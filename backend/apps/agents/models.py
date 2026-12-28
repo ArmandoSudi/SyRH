@@ -292,7 +292,7 @@ class Agent(BaseModel):
     def _au(self, name: str, jour: date, validees: bool = True):
         """The row of a start-dated history in force on a day: the latest one dated on
         or before it (position history D2, D12), among validated rows unless
-        `validees` is False (validation D14; bank accounts are not operations)."""
+        `validees` is False (validation D14)."""
         if self.pk is None:
             return None
         if self._prefetched(name) is not None:
@@ -340,22 +340,18 @@ class Agent(BaseModel):
             None,
         )
 
-    def enfants_a_charge(self, jour: date) -> list["Enfant"]:
+    def enfants_a_charge(self, jour: date, lire_limite=None) -> list["Enfant"]:
         """The children who are dependants on a day, oldest first: validated, without a
         validated end on or before it, born on or before it, under the age limit read on
-        that day (D8, D9)."""
-        from apps.referentiels.models import Cle, Parametre, ParametreManquant
-
-        from .durees import age_au
+        that day (D8, D9). lire_limite: gives the limit of a day to a caller with many
+        agents, who reads it once."""
+        from .durees import age_au, limite_enfant
 
         rows = [
             e for e in self.validees("enfants") if e.date_naissance <= jour and not fin_au(e, jour)
         ]
         if rows:
-            try:
-                limite = Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
-            except ParametreManquant:
-                limite = None
+            limite = (lire_limite or limite_enfant)(jour)
             if limite is not None:
                 rows = [e for e in rows if age_au(e.date_naissance, jour) < limite]
         return sorted(rows, key=lambda e: (e.date_naissance, e.pk))
@@ -372,12 +368,17 @@ class Agent(BaseModel):
         return cache[jour]
 
     def _suspension_au(self, jour: date) -> "Suspension | None":
-        row = (
-            Suspension.objects.filter(VALIDEE, agent_id=self.pk, date_debut__lte=jour)
-            .select_related("type_suspension", "reprise__operation")
-            .order_by("-date_debut")
-            .first()
-        )
+        prefetched = self._prefetched("suspensions")
+        if prefetched is not None:
+            passees = [s for s in prefetched if s.date_debut <= jour and validee(s)]
+            row = max(passees, key=lambda s: s.date_debut, default=None)
+        else:
+            row = (
+                Suspension.objects.filter(VALIDEE, agent_id=self.pk, date_debut__lte=jour)
+                .select_related("type_suspension", "reprise__operation")
+                .order_by("-date_debut")
+                .first()
+            )
         if row is None:
             return None
         reprise = getattr(row, "reprise", None) if hasattr(row, "reprise") else None
@@ -418,8 +419,9 @@ class Agent(BaseModel):
         return self._au("classements", jour)
 
     def compte_bancaire_au(self, jour: date) -> "CompteBancaire | None":
-        """The bank account pay goes to on a day, or None (bank account D11)."""
-        return self._au("comptes_bancaires", jour, validees=False)
+        """The validated bank account pay goes to on a day, or None (bank account D11, bank
+        transfer D2)."""
+        return self._au("comptes_bancaires", jour)
 
     def normalise(self) -> None:
         if self.matricule:
@@ -1855,6 +1857,8 @@ class Reprise(AvecDecision, BaseModel):
 
 # Exit D1 to D5 (specs/2026-12-02-exit).
 MOTIF_SORTIE_FERME = "Le motif « {ref} » n'est pas ouvert le {jour}."
+# Exit reasons D5 (specs/2026-12-14-exit-reasons).
+MOTIF_SORTIE_AUTRE_POPULATION = "Le motif « {ref} » ne s'applique pas aux agents."
 SORTIE_HORS_CONTRAT = "L'agent n'est sous aucun contrat à cette date."
 SORTIE_AVANT_DERNIER = (
     "La sortie ne peut pas précéder la dernière saisie du dossier ({libelle} du {jour})."
@@ -1963,6 +1967,10 @@ class Sortie(AvecDecision, BaseModel):
         if self.motif_id and ferme_le(self.motif, jour):
             errors.setdefault("motif", []).append(
                 MOTIF_SORTIE_FERME.format(ref=self.motif.code, jour=fr(jour))
+            )
+        if self.motif_id and not self.motif.agents:
+            errors.setdefault("motif", []).append(
+                MOTIF_SORTIE_AUTRE_POPULATION.format(ref=self.motif.code)
             )
         if self.agent_id and not (
             Contrat.objects.filter(agent_id=self.agent_id, date_debut__lte=jour)
@@ -2320,6 +2328,7 @@ ABSENCE_SUSPENDU = "L'agent est en disponibilité ou détaché sur une partie de
 ABSENCE_HEURES_SUP = (
     "L'agent a des heures supplémentaires le {jour} : faites-les annuler ou rejeter d'abord."
 )
+ABSENCE_FORMATION = "L'agent est en formation du {debut} au {fin} : {formation}."
 ABSENCE_VALIDEE = (
     "Cette absence est validée : elle ne se corrige plus ; annulez-la ou raccourcissez-la."
 )
@@ -2672,6 +2681,18 @@ class Absence(BaseModel):
                 ABSENCE_HEURES_SUP.format(jour=fr(heures.date))
             )
 
+    def check_formation(self, errors: dict[str, list[str]]) -> None:
+        """Training and absences D3: no unpaid absence nor annual leave on a day of training."""
+        from .formations import incompatible, periodes
+
+        if not incompatible(self.type):
+            return
+        suivies = periodes(self.date_debut, self.fin_effective, [self.agent_id])
+        for formation in suivies.get(self.agent_id, [])[:1]:
+            errors.setdefault("date_debut", []).append(ABSENCE_FORMATION.format(
+                debut=fr(formation.debut), fin=fr(formation.fin), formation=formation.libelle
+            ))  # fmt: skip
+
     def check_figee(self, errors: dict[str, list[str]]) -> None:
         """A validated or cancelled absence no longer changes but by D13, D14."""
         if self.pk is None:
@@ -2705,6 +2726,7 @@ class Absence(BaseModel):
                         TYPE_FERME.format(ref=self.type.code, jour=fr(self.date_debut))
                     )
                 self.check_duree(errors)
+                self.check_formation(errors)
             self.check_chevauchement(errors)
             self.check_heures_sup(errors)
             self.check_service(errors)
@@ -3390,7 +3412,9 @@ NUMERO_HELP = "Lettres, chiffres, espaces et tirets, de 5 à 34 caractères."
 NUMERO_PRIS = "Ce numéro de compte appartient déjà à un autre agent dans cette banque."
 COMPTE_DATE_PRISE = "Cet agent a déjà un compte bancaire à cette date."
 COMPTE_AGENT_FIXED = "Un compte bancaire ne peut pas passer à un autre agent."
-COMPTE_NEVER_DELETED = "Un compte bancaire n'est jamais supprimé : corrigez-le."
+COMPTE_NEVER_DELETED = "Un compte bancaire n'est jamais supprimé : enregistrez le suivant."
+COMPTE_FIGE = "Un compte bancaire validé ne change plus : enregistrez le nouveau compte, à sa date."
+COMPTE_RETIRE = "Cette saisie a été retirée."
 BANQUE_FERMEE = "La banque « {ref} » n'est pas ouverte le {jour}."
 
 
@@ -3400,6 +3424,9 @@ class CompteBancaire(BaseModel):
     Only the effective date is stored: a row applies until the agent's next row
     (D2). A bank and number belong to one agent only (D8). Pay data: its audit
     entries are seen by the pay profiles only (D15).
+
+    It counts once its operation is validated, and no longer changes then (bank transfer D1 to
+    D4, specs/2026-12-16-bank-transfer). Written through apps.agents.comptes only.
     """
 
     module = "paie"
@@ -3416,6 +3443,17 @@ class CompteBancaire(BaseModel):
         "date d'effet",
         help_text="Premier jour où la paie est versée sur ce compte ; il court jusqu'au suivant.",
     )
+    # None: recorded before the accounts went through the circuit (bank transfer D2).
+    operation = models.OneToOneField(
+        "validations.Operation",
+        verbose_name="opération",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="compte_bancaire",
+    )
+    retire = models.BooleanField("retiré", default=False, editable=False)
 
     class Meta:
         verbose_name = "compte bancaire"
@@ -3425,6 +3463,7 @@ class CompteBancaire(BaseModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["agent", "date_effet"],
+                condition=Q(retire=False),
                 name="compte_bancaire_un_par_date",
                 violation_error_message=COMPTE_DATE_PRISE,
             ),
@@ -3440,6 +3479,7 @@ class CompteBancaire(BaseModel):
                     ("numero", RangeOperators.EQUAL),
                     ("agent", RangeOperators.NOT_EQUAL),
                 ],
+                condition=Q(retire=False),
                 violation_error_message=NUMERO_PRIS,
             ),
         ]
@@ -3457,16 +3497,128 @@ class CompteBancaire(BaseModel):
     def check_rules(self) -> None:
         """Number format and owner, bank open on the date, agent fixed (D7 to D9, D13)."""
         errors: dict[str, list[str]] = {}
+        if self.retire:  # withdrawn: its values no longer matter
+            self._verifier_fige(errors)
+            if errors:
+                raise ValidationError(errors)
+            return
         if self.numero:
             if not re.fullmatch(NUMERO_PATTERN, self.numero):
                 errors["numero"] = [NUMERO_HELP]
             elif self.banque_id and self.agent_id:
-                held = type(self)._base_manager.filter(banque_id=self.banque_id, numero=self.numero)
+                held = type(self)._base_manager.filter(
+                    banque_id=self.banque_id, numero=self.numero, retire=False
+                )
                 if held.exclude(agent_id=self.agent_id).exists():
                     errors["numero"] = [NUMERO_PRIS]
         check_open(self, "banque", BANQUE_FERMEE, lambda banque: banque.code, errors)
         if agent_change(self):
             errors["agent"] = [COMPTE_AGENT_FIXED]
+        check_operation_libre(self, errors)
+        self._verifier_fige(errors)
+        if errors:
+            raise ValidationError(errors)
+
+    def _verifier_fige(self, errors: dict[str, list[str]]) -> None:
+        """Bank transfer D3, D4: a validated or withdrawn account takes no change."""
+        if self.pk is None:
+            return
+        old = type(self)._base_manager.filter(pk=self.pk).select_related("operation").first()
+        if old is None:
+            return
+        if old.retire:
+            errors.setdefault("__all__", []).append(COMPTE_RETIRE)
+        elif validee(old) and any(
+            getattr(old, champ) != getattr(self, champ)
+            for champ in ("banque_id", "numero", "date_effet", "operation_id", "retire")
+        ):
+            errors.setdefault("__all__", []).append(COMPTE_FIGE)
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        self.check_rules()
+
+    def save(self, **kwargs):
+        self.normalise()
+        self.check_rules()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError(COMPTE_NEVER_DELETED)
+
+
+CNSS_PATTERN = r"^(?=.*[0-9])[A-Z0-9][A-Z0-9 ./-]{1,28}[A-Z0-9]$"
+CNSS_HELP = (
+    "Lettres, chiffres, espaces, points, barres et tirets, de 3 à 30 caractères, dont un chiffre."
+)
+CNSS_PRIS = "Ce numéro CNSS appartient déjà à un autre agent."
+CNSS_UNIQUE = "Cet agent a déjà un numéro CNSS : corrigez-le."
+CNSS_AGENT_FIXED = "Un numéro CNSS ne peut pas passer à un autre agent."
+CNSS_FUTURE = "La date d'affiliation ne peut pas être dans le futur."
+CNSS_NEVER_DELETED = "Un numéro CNSS n'est jamais supprimé : corrigez-le."
+
+
+class AffiliationCNSS(BaseModel):
+    """An agent's affiliation to the social security (deductions D1 to D3,
+    specs/2026-12-15-deductions). Without one, the affiliation is pending and the agent's
+    share is zero. Pay data, as the bank accounts."""
+
+    module = "paie"
+
+    agent = models.OneToOneField(
+        Agent, verbose_name="agent", on_delete=models.PROTECT, related_name="affiliation_cnss",
+        error_messages={"unique": CNSS_UNIQUE},
+    )  # fmt: skip
+    # Wider than the 30 allowed, so that the format rule alone reports a long number.
+    numero = models.CharField(
+        "numéro CNSS", max_length=40, unique=True, help_text=CNSS_HELP,
+        error_messages={"unique": CNSS_PRIS},
+    )  # fmt: skip
+    date_affiliation = models.DateField(
+        "date d'affiliation",
+        help_text=(
+            "Affilié le 1er du mois ou dès son entrée en service, l'agent cotise ce mois-là ; "
+            "sinon, dès le mois suivant."
+        ),
+    )
+
+    class Meta:
+        verbose_name = "affiliation à la CNSS"
+        verbose_name_plural = "affiliations à la CNSS"
+        ordering = ["agent__matricule"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(numero__regex=CNSS_PATTERN),
+                name="affiliation_cnss_numero_valide",
+                violation_error_message=CNSS_HELP,
+            ),
+        ]
+
+    def __str__(self):
+        matricule = self.agent.matricule if self.agent_id else "?"
+        debut = fr(self.date_affiliation) if self.date_affiliation else "?"
+        return f"CNSS {self.numero or '?'} depuis le {debut} — {matricule}"
+
+    def normalise(self) -> None:
+        self.numero = " ".join((self.numero or "").split()).upper()
+
+    def check_rules(self) -> None:
+        errors: dict[str, list[str]] = {}
+        autres = type(self)._base_manager.exclude(pk=self.pk)
+        if self.numero:
+            if not re.fullmatch(CNSS_PATTERN, self.numero):
+                errors["numero"] = [CNSS_HELP]
+            elif autres.filter(numero=self.numero).exists():
+                errors["numero"] = [CNSS_PRIS]
+        if self.agent_id and autres.filter(agent_id=self.agent_id).exists():
+            errors["agent"] = [CNSS_UNIQUE]
+        elif agent_change(self):
+            errors["agent"] = [CNSS_AGENT_FIXED]
+        if isinstance(self.date_affiliation, date) and self.date_affiliation > timezone.localdate():
+            errors["date_affiliation"] = [CNSS_FUTURE]
+        check_apres_sortie(self, self.date_affiliation, "date_affiliation", errors)
         if errors:
             raise ValidationError(errors)
 
@@ -3481,7 +3633,7 @@ class CompteBancaire(BaseModel):
         super().save(**kwargs)
 
     def delete(self, *args, **kwargs):
-        raise PermissionError(COMPTE_NEVER_DELETED)
+        raise PermissionError(CNSS_NEVER_DELETED)
 
 
 # Scanned supporting documents (document storage D1 to D6, D11, D17).

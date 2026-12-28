@@ -88,6 +88,7 @@ async function submit() {
           toggle-mask
           fluid
         />
+        <span class="aide sy-muted">12 caractères au moins, difficiles à deviner.</span>
         <small v-for="message in errors.new_password" :key="message" data-test="error-new">
           {{ message }}
         </small>
@@ -146,6 +147,10 @@ label {
 
 small {
   color: var(--sy-danger);
+  font-size: 0.85rem;
+}
+
+.aide {
   font-size: 0.85rem;
 }
 

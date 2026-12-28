@@ -983,6 +983,7 @@ class PieceRequise(ClassificationRules, BaseModel):
 
 
 RETRAITE_ET_DECES = "Un motif ne peut pas être à la fois une retraite et un décès."
+AUCUNE_POPULATION = "Cochez au moins une population : agents, stagiaires ou consultants."
 
 
 DUREE_NULLE = (
@@ -1021,7 +1022,9 @@ class MotifSortie(DocumentRules, BaseModel):
 
     Phase 3.6 records an exit with one of these reasons and requires its document;
     the flags tell later phases which reasons are retirements and deaths. A reason
-    whose rules change is closed and a successor opened (D8).
+    whose rules change is closed and a successor opened (D8). The population flags say
+    who may leave for this reason from now on; they change nothing recorded, so they
+    are corrected in place (exit reasons 3.9, D1 to D3).
     """
 
     module = "referentiels"
@@ -1045,6 +1048,15 @@ class MotifSortie(DocumentRules, BaseModel):
         "décès",
         default=False,
         help_text="La sortie profite aux ayants droit, identifiés parmi les dépendants.",
+    )
+    agents = models.BooleanField(
+        "agents", default=True, help_text="Le motif s'applique à la sortie d'un agent."
+    )
+    stagiaires = models.BooleanField(
+        "stagiaires", default=False, help_text="Le motif s'applique à la fin d'un stagiaire."
+    )
+    consultants = models.BooleanField(
+        "consultants", default=False, help_text="Le motif s'applique à la fin d'un consultant."
     )
     date_ouverture = models.DateField("date d'ouverture")
     date_fermeture = models.DateField(
@@ -1075,11 +1087,21 @@ class MotifSortie(DocumentRules, BaseModel):
                 name="motifsortie_retraite_ou_deces",
                 violation_error_message=RETRAITE_ET_DECES,
             ),
+            models.CheckConstraint(
+                condition=Q(agents=True) | Q(stagiaires=True) | Q(consultants=True),
+                name="motifsortie_au_moins_une_population",
+                violation_error_message=AUCUNE_POPULATION,
+            ),
         ]
 
     def clean(self):
+        errors: dict[str, list[str]] = {}
         if self.retraite and self.deces:
-            raise ValidationError({"deces": [RETRAITE_ET_DECES]})
+            errors["deces"] = [RETRAITE_ET_DECES]
+        if not (self.agents or self.stagiaires or self.consultants):
+            errors["agents"] = [AUCUNE_POPULATION]
+        if errors:
+            raise ValidationError(errors)
         super().clean()
 
 
@@ -1213,21 +1235,26 @@ class RegleFixeMixin:
     REGLES_FIXES: dict[str, str] = {}
     OBJETS = ""
     RELATION = ""
+    MESSAGE = REGLE_FIXE
 
     def check_regles(self) -> None:
         if self.pk is None:
             return
         old = type(self)._base_manager.filter(pk=self.pk).values(*self.REGLES_FIXES).first()
         changed = [f for f in self.REGLES_FIXES if old and old[f] != getattr(self, f)]
-        # The records may come in a later phase (absence types D7): no relation, nothing used.
-        records = getattr(self, self.RELATION, None)
-        if changed and records is not None and records.exists():
+        if changed and (message := self.message_regle()):
             raise ValidationError({
                 f.removesuffix("_id"): [
-                    REGLE_FIXE.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
+                    message.format(objets=self.OBJETS, regle=self.REGLES_FIXES[f])
                 ]
                 for f in changed
             })  # fmt: skip
+
+    def message_regle(self) -> str:
+        """Why the rules are fixed now, or "" while nothing uses them."""
+        # The records may come in a later phase (absence types D7): no relation, nothing used.
+        records = getattr(self, self.RELATION, None)
+        return self.MESSAGE if records is not None and records.exists() else ""
 
     def clean(self):
         super().clean()
@@ -1768,8 +1795,8 @@ MAJORATION_MAX = 300
 class MajorationHeures(BaseModel):
     """The dated percentage added to an hour of one overtime band (overtime D3).
 
-    One rate per band at a time. Nothing reads it yet: pay applies it in Milestone 6, and
-    a band without a rate still collects its hours.
+    One rate per band at a time. Pay applies the one open on the first of the month (variable
+    items D10); a band without a rate still collects its hours.
     """
 
     module = "referentiels"
@@ -1846,9 +1873,13 @@ class Cle(models.TextChoices):
     ANCIENNETE_CONGE = "anciennete_conge", "Années d'ancienneté pour un jour de congé en plus"
     MALADIES_REPETEES = "maladies_repetees", "Congés de maladie en 12 mois avant une alerte"
     JOURS_BASE_PAIE = "jours_base_paie", "Jours de paie d'un mois complet"
+    HEURES_JOUR_PAIE = "heures_jour_paie", "Heures de travail d'un jour de paie"
     NUIT_DEBUT = "nuit_debut", "Début de la nuit, pour les heures supplémentaires"
     NUIT_FIN = "nuit_fin", "Fin de la nuit, pour les heures supplémentaires"
     PLAFOND_HEURES_SUP = "plafond_heures_sup", "Plafond mensuel d'heures supplémentaires"
+    VALIDITE_BON = "validite_bon", "Validité d'un bon de soins"
+    SEUIL_FACTURE = "seuil_facture", "Facture de soins : seuil d'approbation"
+    QUOTE_PART_SOINS = "quote_part_soins", "Soins : quote-part de l'agent"
 
 
 class Definition(NamedTuple):
@@ -1868,10 +1899,15 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.ANCIENNETE_CONGE: Definition("ans", 1, 10),  # annual leave D6
     Cle.MALADIES_REPETEES: Definition("congés", 2, 12),  # maternity and sickness D16
     Cle.JOURS_BASE_PAIE: Definition("jours", 20, 31),  # days of absence for pay D6
+    Cle.HEURES_JOUR_PAIE: Definition("h", 4, 12),  # variable items D8
     # Overtime D4: these bounds keep the night across midnight.
     Cle.NUIT_DEBUT: Definition("h", 17, 23),
     Cle.NUIT_FIN: Definition("h", 3, 8),
     Cle.PLAFOND_HEURES_SUP: Definition("h", 1, 200),  # overtime D5; no value, no ceiling
+    Cle.VALIDITE_BON: Definition("jours", 1, 90),  # care vouchers D12
+    # Dispute statement D5; no value, the Direction RH approves every invoice.
+    Cle.SEUIL_FACTURE: Definition("USD", 50, 30000),
+    Cle.QUOTE_PART_SOINS: Definition("%", 1, 100),  # agent share D7; no value, no share
 }
 
 

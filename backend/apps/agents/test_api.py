@@ -200,7 +200,7 @@ class CoordonneesApiTests(TestCase):
             counts.append(len(queries))
         # The agent with its contact details, then its contracts with their types,
         # its assignments, its classifications, its wife and its children.
-        self.assertEqual(counts, [10, 10])  # interim, suspension, seniority, exit (fixed)
+        self.assertEqual(counts, [9, 9])  # interim, seniority with suspensions, exit (fixed)
 
     def test_contact_details_cannot_be_written(self):
         editor = APIClient()
@@ -281,7 +281,7 @@ class ContratApiTests(TestCase):
         for target in (self.agent, self.without):
             with self.subTest(target=target.matricule), CaptureQueriesContext(connection) as q:
                 self.client.get(f"{AGENTS}{target.pk}/")
-            self.assertEqual(len(q), 10)  # interim, suspension, seniority, exit (fixed)
+            self.assertEqual(len(q), 9)  # interim, seniority with suspensions, exit (fixed)
 
     def test_age_and_seniority_on_today(self):
         with frozen_today(date(2025, 3, 14)):
@@ -572,6 +572,7 @@ class CompteBancaireApiTests(TestCase):
                 "id": self.first.pk, "banque": self.bcf.pk, "banque_code": "BCF",
                 "banque_nom": "Banque du Fleuve", "numero": "05100 0001234",
                 "date_effet": "2020-03-01", "cree_par": None, "modifie_par": None,
+                "statut": "validee", "statut_libelle": "Validée",
             },
         )  # fmt: skip
         self.assertEqual(
@@ -579,7 +580,8 @@ class CompteBancaireApiTests(TestCase):
             {
                 "id": self.first.pk, "banque": self.bcf.pk, "banque_code": "BCF",
                 "banque_nom": "Banque du Fleuve", "numero": "05100 0001234",
-                "date_effet": "2020-03-01",
+                "date_effet": "2020-03-01", "statut": "validee",
+                "statut_libelle": "Validée",
             },
         )  # fmt: skip
 

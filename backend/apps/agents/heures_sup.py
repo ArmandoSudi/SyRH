@@ -6,7 +6,6 @@ night period and the holidays are those open on the minute's own day, so the spl
 each time and never stored on the entry.
 """
 
-import hashlib
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
@@ -28,7 +27,7 @@ from apps.validations import services
 from apps.validations.models import EN_COURS, MODIFIABLES, Operation, StatutOperation, TypeOperation
 from apps.validations.serializers import nom_agent
 
-from .documents import create_document
+from .documents import deposer_une_fois
 from .jours_paie import fin_du_mois, mois_suivant
 from .models import Agent, Document, HeuresSup, StatutAbsence
 
@@ -208,9 +207,11 @@ def verifier_heures(operation: Operation) -> list[str]:
         errors = verifier_autorisation(row, piece)
         if operation.statut in MODIFIABLES:
             row.check_agent(errors)
-    elif operation.type_operation == TypeOperation.ABSENCE and operation.statut in MODIFIABLES:
-        for absence in operation.absences.all():
-            absence.check_heures_sup(errors)
+    elif operation.type_operation == TypeOperation.ABSENCE:
+        for absence in operation.absences.select_related("type"):
+            absence.check_formation(errors)  # training and absences D3
+            if operation.statut in MODIFIABLES:
+                absence.check_heures_sup(errors)
     return [message for messages in errors.values() for message in messages]
 
 
@@ -224,15 +225,7 @@ def type_autorisation() -> TypeDocument:
 def deposer(agent: Agent, fichier, jour: date | None, auteur) -> tuple[Document, bool]:
     """The signed authorisation in the agent's file, and whether it is new: one document may
     authorise several days of work, so a copy already there is used again."""
-    type_ = type_autorisation()
-    fichier.seek(0)
-    empreinte = hashlib.sha256(fichier.read()).hexdigest()
-    existant = Document.objects.filter(
-        agent=agent, type_document=type_, empreinte=empreinte, retire=False
-    ).first()
-    if existant is not None:
-        return existant, False
-    return create_document(agent, type_, fichier, date_document=jour, auteur=auteur), True
+    return deposer_une_fois(agent, type_autorisation(), fichier, jour, auteur)
 
 
 class AgentsRefuses(Exception):

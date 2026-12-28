@@ -131,6 +131,10 @@ export interface MotifSortie extends Periode {
   retraite: boolean
   /** The exit goes to the heirs. */
   deces: boolean
+  /** Who may leave for this reason (exit reasons 3.9, D1). */
+  agents: boolean
+  stagiaires: boolean
+  consultants: boolean
 }
 
 /** A position that suspends a career without ending it (exit reasons D19). */
@@ -242,9 +246,13 @@ export type CleParametre =
   | 'anciennete_conge'
   | 'maladies_repetees'
   | 'jours_base_paie'
+  | 'heures_jour_paie'
   | 'nuit_debut'
   | 'nuit_fin'
   | 'plafond_heures_sup'
+  | 'validite_bon'
+  | 'seuil_facture'
+  | 'quote_part_soins'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {

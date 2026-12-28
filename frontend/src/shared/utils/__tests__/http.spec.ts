@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, request, setUnauthorizedHandler } from '../http'
+import { ApiError, fetchFichier, request, setUnauthorizedHandler } from '../http'
 
 type FetchMock = (url: string, init?: RequestInit) => Promise<unknown>
 
@@ -126,5 +126,37 @@ describe('request', () => {
     )
 
     expect(handler).not.toHaveBeenCalled()
+  })
+})
+
+describe('fetchFichier', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('gives the file with its name, and posts a form with the CSRF token', async () => {
+    document.cookie = 'csrftoken=abc123'
+    const contenu = new Blob(['%PDF-'])
+    const fetchMock = vi.fn<FetchMock>().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'Content-Disposition': 'attachment; filename="bulletin.pdf"' }),
+      blob: async () => contenu,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await fetchFichier('/api/f/')).toEqual({ nom: 'bulletin.pdf', contenu })
+    expect(fetchMock.mock.calls[0]![1]!.method).toBe('GET')
+    await fetchFichier('/api/f/', new FormData())
+    expect(fetchMock.mock.calls[1]![1]!.method).toBe('POST')
+    expect(headersOf(fetchMock.mock.calls[1]!)['X-CSRFToken']).toBe('abc123')
+  })
+
+  it('says why the file is refused', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<FetchMock>().mockResolvedValue(jsonResponse(400, { mois: ['Pas encore.'] })),
+    )
+    await expect(fetchFichier('/api/f/')).rejects.toMatchObject({
+      status: 400,
+      fieldErrors: { mois: ['Pas encore.'] },
+    })
   })
 })

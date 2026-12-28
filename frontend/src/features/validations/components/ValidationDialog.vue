@@ -5,7 +5,15 @@ import Dialog from 'primevue/dialog'
 import Message from 'primevue/message'
 
 import { valider, type Operation } from '@/features/validations/api/validations'
+import BonSaisi from '@/features/validations/components/BonSaisi.vue'
+import ExclusionSaisie from '@/features/validations/components/ExclusionSaisie.vue'
+import FactureSaisie from '@/features/validations/components/FactureSaisie.vue'
+import InscriptionSaisie from '@/features/validations/components/InscriptionSaisie.vue'
+import PlanSaisie from '@/features/validations/components/PlanSaisie.vue'
+import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
 import { objetOperation } from '@/features/validations/components/objet'
+import DecompteSaisi from '@/features/validations/components/DecompteSaisi.vue'
+import PretSaisi from '@/features/validations/components/PretSaisi.vue'
 import { messagesErreur } from '@/features/validations/components/statuts'
 
 /** "Valider" or "Approuver", confirmed first (validation workflow D10, D20). */
@@ -53,6 +61,17 @@ async function confirmer() {
         {{ operation.type_libelle }} : <strong>{{ objetOperation(operation) }}</strong
         >, saisie par {{ operation.auteur?.nom ?? '—' }}.
       </p>
+      <template v-if="operation.compte">
+        <CompteSaisi :compte="operation.compte" />
+        <p class="sy-muted">Comparez le numéro avec le document de la banque.</p>
+      </template>
+      <PretSaisi v-if="operation.pret" :pret="operation.pret" />
+      <DecompteSaisi v-if="operation.decompte" :decompte="operation.decompte" />
+      <BonSaisi v-if="operation.bon" :bon="operation.bon" />
+      <FactureSaisie v-if="operation.facture" :facture="operation.facture" />
+      <ExclusionSaisie v-if="operation.exclusion" :exclusion="operation.exclusion" />
+      <InscriptionSaisie v-if="operation.inscription" :inscription="operation.inscription" />
+      <PlanSaisie v-if="operation.plan" :plan="operation.plan" />
       <p v-if="approbation" class="sy-muted">
         Vous approuvez pour la Direction RH : la saisie entre en vigueur.
       </p>

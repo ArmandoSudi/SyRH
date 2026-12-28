@@ -131,6 +131,47 @@ export async function request<T = void>(path: string, options: RequestOptions = 
   return response.json()
 }
 
+export interface Fichier {
+  nom: string
+  contenu: Blob
+}
+
+/** The name of Content-Disposition; the API gives plain ASCII names to the files it makes. */
+function nomFichier(response: Response): string {
+  return /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? ''
+}
+
+/**
+ * Asks for a file that the server makes on demand, so that the page can show that it is being made
+ * and say why it is refused, which a link cannot. A form makes it a POST.
+ */
+export async function fetchFichier(path: string, form?: FormData): Promise<Fichier> {
+  const response = await fetch(path, {
+    method: form ? 'POST' : 'GET',
+    headers: form ? { 'X-CSRFToken': await csrfToken() } : {},
+    body: form,
+    credentials: 'same-origin',
+  })
+  if (!response.ok) {
+    if (response.status === 401) unauthorizedHandler?.()
+    throw await toApiError(response)
+  }
+  return { nom: nomFichier(response), contenu: await response.blob() }
+}
+
+/** Hands a file to the browser's downloads. */
+export function telecharger(fichier: Fichier): void {
+  const url = URL.createObjectURL(fichier.contenu)
+  const lien = document.createElement('a')
+  lien.href = url
+  lien.download = fichier.nom
+  document.body.append(lien)
+  lien.click()
+  lien.remove()
+  // Some browsers read the address after the click.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /**
  * Sends a multipart form with upload progress (fetch reports none), with the same
  * CSRF token, ApiError and lost-session behaviour as request().

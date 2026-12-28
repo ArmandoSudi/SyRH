@@ -5,6 +5,110 @@ export type StatutOperation = 'brouillon' | 'soumise' | 'a_approuver' | 'validee
 
 export type Boite = 'a_valider' | 'mes_saisies' | 'suivi'
 
+interface CompteBancaire {
+  banque_code: string
+  banque_nom: string
+  numero: string
+  date_effet: string
+}
+
+/** A bank account entered, with the one it replaces (bank transfer D7). */
+export interface CompteOperation extends CompteBancaire {
+  remplace: CompteBancaire | null
+}
+
+/** A loan to validate, or the change of one (advances and loans D19). */
+export interface PretOperation {
+  /** The loan, whose letter a bank's loan has (bank loan deductions D19). */
+  pret: number
+  nature_libelle: string
+  banque_libelle: string | null
+  cause: 'changement_banque' | 'deces' | null
+  cause_libelle: string | null
+  reference: string
+  courrier: string | null
+  montant: string
+  mensualite: string
+  /** YYYY-MM-DD, its first day. */
+  premier_mois: string
+  nombre_mois: number
+  motif: string
+  reste: string
+  dernier_net: { net: string; mois: string } | null
+  changement: {
+    genre_libelle: string
+    premier_mois: string | null
+    nombre_mois: number | null
+    montant: string | null
+    recu_le: string | null
+    motif: string
+  } | null
+}
+
+/** A final settlement to validate (final settlement D20). */
+export interface DecompteOperation {
+  jours_conge: number
+  solde_conge: number | null
+  motif_conge: string
+  lignes: { rubrique: number; libelle: string; nature: string; montant: string; motif: string }[]
+  sortie: string
+  dernier_net: { net: string; mois: string } | null
+}
+
+/** An emergency's care voucher to validate (care vouchers D20). */
+export interface BonOperation {
+  id: number
+  numero: string
+  beneficiaire: string
+  lien_libelle: string
+  prestataire: string
+  type_soin: string
+  date_soins: string
+  motif: string
+}
+
+/** A provider's invoice to validate (dispute statement D9). */
+export interface FactureOperation {
+  id: number
+  numero: string
+  prestataire: string
+  /** YYYY-MM. */
+  mois: string
+  devise: string
+  lignes: number
+  total_annonce: string
+  a_payer: string
+  conteste: string
+}
+
+/** Somebody to exclude from medical cover (exclusions D3). */
+export interface ExclusionOperation {
+  personne: string
+  date_debut: string
+  date_fin: string | null
+  motif: string
+}
+
+/** An agent enrolled in a training (training sessions D6). */
+export interface InscriptionOperation {
+  session: number
+  formation: string
+  organisme: string
+  lieu: string
+  date_debut: string
+  date_fin: string
+}
+
+/** A year's training plan, in USD (training plan D5). */
+export interface PlanOperation {
+  annee: number
+  numero: number
+  formations: number
+  budget: string
+  /** The budget it would replace. */
+  budget_en_vigueur: string | null
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -17,6 +121,17 @@ export interface Operation {
   mois: string | null
   stagiaire: { id: number; nom: string } | null
   journalier: { id: number; nom: string } | null
+  /** Null for the other kinds, and for who does not open Paie. */
+  compte?: CompteOperation | null
+  pret?: PretOperation | null
+  decompte?: DecompteOperation | null
+  /** Null too for who may not read about care. */
+  bon?: BonOperation | null
+  facture?: FactureOperation | null
+  exclusion?: ExclusionOperation | null
+  inscription?: InscriptionOperation | null
+  /** Null for who does not open Formation. */
+  plan?: PlanOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

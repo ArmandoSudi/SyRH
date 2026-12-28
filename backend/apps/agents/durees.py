@@ -10,7 +10,9 @@ from calendar import monthrange
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from .models import Agent, validee
+from django.db.models import Prefetch
+
+from .models import Agent, Conjoint, Contrat, Enfant, Suspension, validee
 
 
 class Anciennete(NamedTuple):
@@ -61,6 +63,42 @@ def duree(depart: date, fin: date) -> Anciennete:
     mois = _mois_ecoules(depart, fin)
     jours = (fin - ajoute_mois(depart, mois)).days
     return Anciennete(mois // 12, mois % 12, jours)
+
+
+def avec_anciennete(queryset):
+    """The agents with what anciennete_au() reads: contracts, suspensions and their reprise,
+    exit. Two queries more, whatever the number of agents."""
+    return queryset.select_related("sortie__operation").prefetch_related(
+        Prefetch("contrats", queryset=Contrat.objects.select_related("operation")),
+        Prefetch(
+            "suspensions",
+            queryset=Suspension.objects.select_related(
+                "type_suspension", "operation", "reprise__operation"
+            ),
+        ),
+    )
+
+
+def avec_famille(queryset):
+    """The agents with what conjoint_a_charge() and enfants_a_charge() read: wives, children
+    and the end of their status. Two queries more, whatever the number of agents."""
+    return queryset.prefetch_related(
+        *(
+            Prefetch(nom, queryset=modele.objects.select_related("operation", "fin__operation"))
+            for nom, modele in (("conjoints", Conjoint), ("enfants", Enfant))
+        )
+    )
+
+
+def limite_enfant(jour: date) -> int | None:
+    """The age at which a child is no longer a dependant, read on the day; None when the
+    parameter has no value."""
+    from apps.referentiels.models import Cle, Parametre, ParametreManquant
+
+    try:
+        return Parametre.valeur_au(Cle.AGE_LIMITE_ENFANT, jour)
+    except ParametreManquant:
+        return None
 
 
 def _reprise_validee(periode):

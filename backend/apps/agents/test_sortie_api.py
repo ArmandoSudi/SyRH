@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
 from apps.audit.models import EntreeAudit
-from apps.referentiels.models import Cle, Parametre
+from apps.referentiels.models import Cle, MotifSortie, Parametre
 from apps.validations import services
 from apps.validations.models import StatutOperation as S
 from apps.validations.models import TypeOperation
@@ -113,6 +113,24 @@ class ApiTests(Base):
         missing = self.nouvelle(reference_decision="", date_decision=None)
         self.assertEqual(missing.status_code, 400)
         self.assertIn("reference_decision", missing.json())
+
+    def test_a_reason_not_for_agents_is_refused_under_motif(self):
+        fin_stage = MotifSortie.objects.create(code="FIN-STA", nom="Fin de stage",
+                                               type_document=self.drt, agents=False,
+                                               stagiaires=True,
+                                               date_ouverture=D2015)  # fmt: skip
+        refused = self.nouvelle(motif=fin_stage.pk)
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(
+            refused.json()["motif"], ["Le motif « FIN-STA » ne s'applique pas aux agents."]
+        )
+        self.assertFalse(Sortie.objects.exists())
+
+        # Other profiles are refused before the reason is looked at (P3).
+        auditeur = member("u-auditeur-motif", "Auditeur")
+        data = {"motif": fin_stage.pk, "date_sortie": "2025-06-30",
+                "reference_decision": "DEC/SOR/4", "date_decision": "2025-05-15"}  # fmt: skip
+        self.assertEqual(self.api(auditeur).post(self.url(), data, format="json").status_code, 403)
 
     def test_a_death_lists_the_dependants_on_that_day(self):
         agent = self.juriste.agent

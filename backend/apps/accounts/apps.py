@@ -20,6 +20,11 @@ class AccountsConfig(AppConfig):
     verbose_name = "Comptes utilisateurs"
 
     def ready(self):
+        from django.contrib.auth.signals import user_logged_in
+
+        from .middleware import commencer
+
         # After migrate, once Django has created every app's permissions, make
         # sure every profile group exists in every environment.
+        user_logged_in.connect(commencer, dispatch_uid="accounts_commencer_session")
         post_migrate.connect(_sync_groups, dispatch_uid="accounts_sync_groups")

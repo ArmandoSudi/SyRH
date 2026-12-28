@@ -2,7 +2,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from . import circuit
-from .models import EN_COURS, RELEVES, Decision, Operation, RegleApprobation
+from .models import DEPUIS_LEUR_PAGE, EN_COURS, Decision, Operation, RegleApprobation
 from .models import StatutOperation as S
 
 
@@ -44,6 +44,14 @@ class OperationSerializer(serializers.ModelSerializer):
     mois = serializers.SerializerMethodField()
     stagiaire = serializers.SerializerMethodField()
     journalier = serializers.SerializerMethodField()
+    compte = serializers.SerializerMethodField()
+    pret = serializers.SerializerMethodField()
+    decompte = serializers.SerializerMethodField()
+    bon = serializers.SerializerMethodField()
+    facture = serializers.SerializerMethodField()
+    exclusion = serializers.SerializerMethodField()
+    inscription = serializers.SerializerMethodField()
+    plan = serializers.SerializerMethodField()
     auteur = serializers.SerializerMethodField()
     etape = serializers.SerializerMethodField()
     unite = serializers.SerializerMethodField()
@@ -56,7 +64,8 @@ class OperationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Operation
         fields = ["id", "type_operation", "type_libelle", "statut", "statut_libelle", "agent",
-                  "mois", "stagiaire", "journalier", "auteur", "etape", "unite",
+                  "mois", "stagiaire", "journalier", "compte", "pret", "decompte", "bon", "facture",
+                  "exclusion", "inscription", "plan", "auteur", "etape", "unite",
                   "approbation_requise", "motif_approbation", "date_creation",
                   "date_soumission", "jours_attente", "dernier_motif", "problemes",
                   "peut_decider", "peut_soumettre"]  # fmt: skip
@@ -69,7 +78,14 @@ class OperationSerializer(serializers.ModelSerializer):
         return {"id": agent.pk, "matricule": agent.matricule, "nom": nom_agent(agent)}
 
     def get_mois(self, operation) -> str | None:
-        """The month of an absence statement, which has no agent (days of absence for pay D8)."""
+        """The month of a statement or of a pay closing, which have no agent (days of absence for
+        pay D8, pay period D13)."""
+        cloture = getattr(operation, "cloture_paie", None)
+        if cloture is not None:
+            return cloture.periode.mois.strftime("%Y-%m")
+        bascule = getattr(operation, "bascule_paie", None)
+        if bascule is not None:  # the first month SyRH pays (parallel run D19)
+            return bascule.mois.strftime("%Y-%m")
         releve = getattr(operation, "releve_absences", None) or getattr(
             operation, "releve_journaliers", None
         )
@@ -94,6 +110,38 @@ class OperationSerializer(serializers.ModelSerializer):
         if engagement is None:
             return None
         return {"id": engagement.journalier_id, "nom": nom_agent(engagement.journalier)}
+
+    def get_compte(self, operation) -> dict | None:
+        """A bank account and the one it replaces, for who opens Paie (bank transfer D7)."""
+        return self.context.get("comptes", {}).get(operation.pk)
+
+    def get_pret(self, operation) -> dict | None:
+        """A loan, or the change of one, for who opens Paie (advances and loans D19)."""
+        return self.context.get("prets", {}).get(operation.pk)
+
+    def get_decompte(self, operation) -> dict | None:
+        """A final settlement, for who opens Paie (final settlement D20)."""
+        return self.context.get("decomptes", {}).get(operation.pk)
+
+    def get_bon(self, operation) -> dict | None:
+        """An emergency's care voucher, for who may read it (care vouchers D20)."""
+        return self.context.get("bons", {}).get(operation.pk)
+
+    def get_facture(self, operation) -> dict | None:
+        """A provider's invoice, for the same ones (dispute statement D9)."""
+        return self.context.get("factures", {}).get(operation.pk)
+
+    def get_exclusion(self, operation) -> dict | None:
+        """Who is excluded from medical cover, for the same ones (exclusions D3)."""
+        return self.context.get("exclusions", {}).get(operation.pk)
+
+    def get_inscription(self, operation) -> dict | None:
+        """The session an agent is enrolled in (training sessions D6)."""
+        return self.context.get("inscriptions", {}).get(operation.pk)
+
+    def get_plan(self, operation) -> dict | None:
+        """A training plan and its budget, for who opens Formation (training plan D5)."""
+        return self.context.get("plans", {}).get(operation.pk)
 
     def get_auteur(self, operation) -> dict | None:
         if operation.auteur is None:
@@ -140,7 +188,7 @@ class OperationSerializer(serializers.ModelSerializer):
             and operation.auteur_id == request.user.pk
             and operation.statut in (S.BROUILLON, S.REJETEE)
             # A statement is submitted from its page, with fresh figures (D9).
-            and operation.type_operation not in RELEVES
+            and operation.type_operation not in DEPUIS_LEUR_PAGE
         )
 
 

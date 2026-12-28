@@ -19,6 +19,14 @@ import {
   type Operation,
 } from '@/features/validations/api/validations'
 import { objetOperation } from '@/features/validations/components/objet'
+import BonSaisi from '@/features/validations/components/BonSaisi.vue'
+import ExclusionSaisie from '@/features/validations/components/ExclusionSaisie.vue'
+import FactureSaisie from '@/features/validations/components/FactureSaisie.vue'
+import InscriptionSaisie from '@/features/validations/components/InscriptionSaisie.vue'
+import PlanSaisie from '@/features/validations/components/PlanSaisie.vue'
+import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
+import DecompteSaisi from '@/features/validations/components/DecompteSaisi.vue'
+import PretSaisi from '@/features/validations/components/PretSaisi.vue'
 import RejetDialog from '@/features/validations/components/RejetDialog.vue'
 import ValidationDialog from '@/features/validations/components/ValidationDialog.vue'
 import {
@@ -28,6 +36,7 @@ import {
 } from '@/features/validations/components/statuts'
 import { useValidationsStore } from '@/features/validations/stores/validations'
 import { formatDate, nomMois } from '@/shared/utils/dates'
+import { MODULE_PERMISSIONS } from '@/shared/utils/modules'
 
 /**
  * The Validations page (validation workflow D18, D20): what the user must validate,
@@ -69,14 +78,22 @@ async function charger() {
 
 watch(boite, () => void charger(), { immediate: true })
 
-/** The page of a month's statement, for its readers. */
-function pageReleve(operation: Operation): string | null {
-  const [page, droit] =
-    operation.type_operation === 'releve_journaliers'
-      ? ['journaliers-jours', 'journaliers.view_montants']
-      : ['agents-absences-paie', 'agents.view_absences_paie']
-  return auth.can(droit!) ? page! : null
+/** The page of a month's statement or pay closing, with the right to read it. */
+const PAGES_DU_MOIS: Record<string, [page: string, droit: string]> = {
+  releve_absences: ['agents-absences-paie', 'agents.view_absences_paie'],
+  releve_journaliers: ['journaliers-jours', 'journaliers.view_montants'],
+  cloture_paie: ['paie', MODULE_PERMISSIONS.paie],
+  bascule_paie: ['paie', 'paie.view_doublepaie'],
 }
+
+function pageDuMois(operation: Operation): string | null {
+  const [page, droit] = PAGES_DU_MOIS[operation.type_operation] ?? []
+  return page && droit && auth.can(droit) ? page : null
+}
+
+/** The switch is on its own tab of Paie (parallel run D18). */
+const queryDuMois = (operation: Operation) =>
+  operation.type_operation === 'bascule_paie' ? { onglet: 'double' } : { mois: operation.mois }
 
 function ouvrirValidation(operation: Operation) {
   choisie.value = operation
@@ -184,13 +201,21 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
               {{ data.journalier.nom }}
             </RouterLink>
             <RouterLink
-              v-else-if="data.mois && pageReleve(data)"
-              :to="{ name: pageReleve(data)!, query: { mois: data.mois } }"
+              v-else-if="data.mois && pageDuMois(data)"
+              :to="{ name: pageDuMois(data)!, query: queryDuMois(data) }"
               data-test="validation-mois"
             >
               {{ nomMois(data.mois) }}
             </RouterLink>
             <span v-else-if="data.mois" data-test="validation-mois">{{ nomMois(data.mois) }}</span>
+            <CompteSaisi v-if="data.compte" :compte="data.compte" />
+            <PretSaisi v-if="data.pret" :pret="data.pret" />
+            <DecompteSaisi v-if="data.decompte" :decompte="data.decompte" />
+            <BonSaisi v-if="data.bon" :bon="data.bon" />
+            <FactureSaisie v-if="data.facture" :facture="data.facture" />
+            <ExclusionSaisie v-if="data.exclusion" :exclusion="data.exclusion" />
+            <InscriptionSaisie v-if="data.inscription" :inscription="data.inscription" />
+            <PlanSaisie v-if="data.plan" :plan="data.plan" />
             <span
               v-if="data.motif_approbation"
               class="motif-approbation"
@@ -235,7 +260,15 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
       </Column>
       <Column header="Pièces">
         <template #body="{ data }">
-          <span v-if="!data.agent && !data.problemes.length" class="sy-muted">—</span>
+          <!-- A rejected statement or pay closing has no piece to add: it is submitted again from
+               its own page. -->
+          <span
+            v-if="
+              !data.agent && (!data.problemes.length || (data.mois && data.statut === 'rejetee'))
+            "
+            class="sy-muted"
+            >—</span
+          >
           <Tag
             v-else-if="data.problemes.length"
             value="Incomplet"

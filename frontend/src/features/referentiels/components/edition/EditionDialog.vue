@@ -67,9 +67,12 @@ const form = ref<HTMLFormElement | null>(null)
 
 const dates = computed(() => props.edition.dates ?? DATES)
 
+/** A field its condition hides (a pay item's base, D4). */
+const cache = (c: Champ) => c.si !== undefined && !c.si(valeurs)
+
 /** The fields this mode shows, in order. */
 const champs = computed<Champ[]>(() => {
-  const own = props.edition.champs
+  const own = props.edition.champs.filter((c) => !cache(c))
   switch (props.mode) {
     case 'ajouter':
     case 'corriger':
@@ -96,7 +99,7 @@ const titre = computed(
 const sousTitre = computed(() => {
   const row = props.ligne
   if (!row) return ''
-  if (row.code) return `${String(row.code)} — ${String(row.nom ?? '')}`
+  if (row.code) return `${String(row.code)} — ${String(row.nom ?? row.libelle ?? '')}`
   return String(row.libelle ?? row.cle_libelle ?? row.evenement_libelle ?? '')
 })
 
@@ -112,6 +115,7 @@ const explication = computed(
 )
 
 function vide(champ: Champ): unknown {
+  if (champ.defaut !== undefined) return champ.defaut
   if (champ.genre === 'oui-non') return false
   if (champ.genre === 'texte') return ''
   if (champ.genre === 'choix' && champ.requis) return champ.choix?.[0]?.value ?? null
@@ -122,6 +126,7 @@ function vide(champ: Champ): unknown {
 function depuis(champ: Champ, value: unknown): unknown {
   if (champ.genre === 'date') return parseDate(value as string | null)
   if (champ.genre === 'texte') return (value as string | null) ?? ''
+  if (champ.vide !== undefined && value === champ.vide) return null
   return value ?? null
 }
 
@@ -212,7 +217,7 @@ function versServeur(champ: Champ): unknown {
   const value = valeurs[champ.nom]
   if (champ.genre === 'date') return value instanceof Date ? localDate(value) : null
   if (champ.genre === 'texte') return String(value ?? '').trim()
-  return value ?? null
+  return value ?? champ.vide ?? null
 }
 
 function payload(): Valeurs {
@@ -220,6 +225,10 @@ function payload(): Valeurs {
   for (const champ of champs.value) {
     if (props.mode === 'corriger' && champ.fixe) continue
     data[champ.nom] = versServeur(champ)
+  }
+  // A hidden field is sent empty, so that it does not keep a value its row no longer needs.
+  if (props.mode !== 'fermer') {
+    for (const champ of props.edition.champs.filter(cache)) data[champ.nom] = ''
   }
   return data
 }

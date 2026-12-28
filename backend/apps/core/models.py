@@ -69,6 +69,8 @@ class BaseModel(models.Model):
     module: str = ""
     # The scope of its audit entries when narrower than the module (contact details).
     audit_module: str = ""
+    # Fields too large to copy into an audit entry (payroll run D11).
+    HORS_AUDIT: tuple[str, ...] = ()
 
     date_creation = models.DateTimeField("date de création", auto_now_add=True)
     date_modification = models.DateTimeField("date de modification", auto_now=True)
@@ -148,3 +150,44 @@ class BaseModel(models.Model):
                 libelle=libelle,
             )
         return result
+
+
+class Securite(models.TextChoices):
+    """How SyRH talks to the mail server (payslips by email D1)."""
+
+    AUCUNE = "aucune", "Aucune"
+    STARTTLS = "starttls", "STARTTLS"
+    SSL = "ssl", "SSL"
+
+
+class ParametresMessagerie(BaseModel):
+    """The mail account every email of SyRH leaves through (payslips by email D1 to D5).
+
+    One row at most, pk 1. The password is kept encrypted with the keys of the documents
+    (apps.core.messagerie); the audit log shows only that it changed (D4).
+    """
+
+    module = "systeme"
+
+    hote = models.CharField("serveur", max_length=255)
+    port = models.PositiveIntegerField("port", default=587)
+    securite = models.CharField(
+        "sécurité", max_length=10, choices=Securite.choices, default=Securite.STARTTLS
+    )
+    utilisateur = models.CharField("compte", max_length=255, blank=True)
+    mot_de_passe_chiffre = models.TextField("mot de passe", blank=True, editable=False)
+    expediteur_adresse = models.EmailField("adresse de l'expéditeur")
+    expediteur_nom = models.CharField("nom de l'expéditeur", max_length=100, blank=True)
+
+    class Meta:
+        verbose_name = "paramètres de messagerie"
+        verbose_name_plural = "paramètres de messagerie"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(id=1), name="messagerie_une_seule"),
+            models.CheckConstraint(
+                condition=models.Q(port__gte=1, port__lte=65535), name="messagerie_port"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Messagerie : {self.hote}:{self.port}"

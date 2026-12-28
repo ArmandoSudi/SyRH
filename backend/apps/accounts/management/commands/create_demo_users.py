@@ -23,6 +23,15 @@ COMPTES_AGENTS = {
     # Service Administration du personnel (wife): an assistant and the chef de service.
     "demo.personnel": "ARPTC/0007/2015",
     "demo.chef-personnel": "ARPTC/0015/2017",
+    # Service Rémunération (pay period): an accountant of its bureau and the chef de service.
+    "demo.remuneration": "ARPTC/0011/2022",
+    "demo.chef-remuneration": "ARPTC/0017/2016",
+    # Service Social (care vouchers): an assistant and the chef de service (create_demo_bons).
+    "demo.social": "ARPTC/0025/2026",
+    "demo.chef-social": "ARPTC/0026/2026",
+    # Service Formation (training sessions): the same (create_demo_sessions).
+    "demo.formation": "ARPTC/0027/2026",
+    "demo.chef-formation": "ARPTC/0028/2026",
 }
 
 

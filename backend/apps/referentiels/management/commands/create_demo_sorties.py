@@ -9,13 +9,25 @@ from apps.referentiels.models import MotifSortie, TypeDocument, TypeSuspension
 
 OUVERTURE = date(2015, 1, 1)
 
-# code, name, document code, retraite, deces. Section 2.2 of the cahier des charges;
-# the ARPTC's real list is Q2 and Q32.
+AGENTS = {"agents": True}
+STAGIAIRES = {"agents": False, "stagiaires": True}
+CONSULTANTS = {"agents": False, "consultants": True}
+
+# code, name, document code, retraite, deces, who it applies to. Section 2.2 of the cahier
+# des charges and the Rémunération meeting of 2026-12-14 (exit reasons 3.9, D9); the
+# ARPTC's real list, codes and documents are Q2 and Q32.
 MOTIFS = [
-    ("RET-ANC", "Retraite pour ancienneté", "DRT", True, False),
-    ("RET-AGE", "Retraite pour limite d'âge", "DRT", True, False),
-    ("DEM", "Démission", "LDM", False, False),
-    ("DCD", "Décès", "ADC", False, True),
+    ("RET-ANC", "Retraite pour ancienneté", "DRT", True, False, AGENTS),
+    ("RET-AGE", "Retraite pour limite d'âge", "DRT", True, False, AGENTS),
+    ("DEM", "Démission", "LDM", False, False, AGENTS),
+    ("DCD", "Décès", "ADC", False, True, AGENTS),
+    ("LIC", "Licenciement", "DEC", False, False, AGENTS),
+    ("REV", "Révocation", "DEC", False, False, AGENTS),
+    ("INA", "Inaptitude", "DEC", False, False, AGENTS),
+    ("RUP-CDD", "Rupture de contrat CDD", "DEC", False, False, AGENTS),
+    ("RUP-ESS", "Rupture de contrat pendant la période d'essai", "DEC", False, False, AGENTS),
+    ("FIN-STA", "Fin de stage", "DEC", False, False, STAGIAIRES),
+    ("FIN-CON", "Fin de consultance", "DEC", False, False, CONSULTANTS),
 ]
 
 # code, name, kind, document code, counts toward seniority, maximum months, maximum
@@ -45,12 +57,12 @@ class Command(BaseCommand):
         with transaction.atomic():
             documents = {t.code: t for t in TypeDocument.objects.filter(date_ouverture=OUVERTURE)}
 
-            for code, nom, document, retraite, deces in MOTIFS:
+            for code, nom, document, retraite, deces, populations in MOTIFS:
                 motif, new = MotifSortie.objects.get_or_create(
                     code=code,
                     date_ouverture=OUVERTURE,
                     defaults={"nom": nom, "type_document": documents[document],
-                              "retraite": retraite, "deces": deces},
+                              "retraite": retraite, "deces": deces, **populations},
                 )  # fmt: skip
                 created += self.report(motif, new)
 

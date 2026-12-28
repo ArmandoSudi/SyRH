@@ -226,6 +226,7 @@ describe('AgentListView', () => {
       agent: null,
       recoit_alertes: false,
       resume_quotidien: true,
+      inactivite: 30,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-nouveau"]').attributes('href')).toBe('/agents/nouveau')
@@ -246,6 +247,7 @@ describe('AgentListView', () => {
       agent: null,
       recoit_alertes: false,
       resume_quotidien: true,
+      inactivite: 30,
     }
     ;({ wrapper } = await mountAt('/agents'))
     expect(wrapper.find('[data-test="agents-import"]').attributes('href')).toBe('/agents/import')

@@ -41,6 +41,18 @@ class TypeOperation(models.TextChoices):
     JOURNALIER = "journalier", "Engagement d'un journalier"  # day labourers D4
     CHANGEMENT_JOURNALIER = "changement_journalier", "Prolongation ou fin d'engagement"  # D5
     RELEVE_JOURNALIERS = "releve_journaliers", "Relevé des journaliers"  # D11
+    CLOTURE_PAIE = "cloture_paie", "Clôture de la paie"  # pay period D5
+    BASCULE_PAIE = "bascule_paie", "Bascule vers la paie de SyRH"  # parallel run D18
+    COMPTE_BANCAIRE = "compte_bancaire", "Compte bancaire"  # bank transfer D1
+    PRET = "pret", "Prêt ou avance"  # advances and loans D1
+    CHANGEMENT_PRET = "changement_pret", "Changement d'un prêt"  # advances and loans D13
+    DECOMPTE_FINAL = "decompte_final", "Décompte final"  # final settlement D1
+    BON_URGENCE = "bon_urgence", "Bon d'urgence"  # care vouchers D15
+    FACTURE_SOINS = "facture_soins", "Facture de soins"  # dispute statement D3
+    EXCLUSION_SOINS = "exclusion_soins", "Exclusion des soins"  # exclusions D3
+    # training sessions D6
+    INSCRIPTION_FORMATION = "inscription_formation", "Inscription à une formation"
+    PLAN_FORMATION = "plan_formation", "Plan de formation"  # training plan D5
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -71,8 +83,52 @@ JOURNALIERS = (TypeOperation.JOURNALIER, TypeOperation.CHANGEMENT_JOURNALIER)
 # The month's statements, submitted from their page with fresh figures (days of absence for pay
 # D9, day labourers D12).
 RELEVES = (TypeOperation.RELEVE_ABSENCES, TypeOperation.RELEVE_JOURNALIERS)
-# About a month, an intern or a day labourer, not an agent.
-SANS_AGENT = (*RELEVES, *STAGES, *JOURNALIERS)
+# Closing a month of pay (pay period D5).
+CLOTURES_PAIE = (TypeOperation.CLOTURE_PAIE,)
+# A bank account, corrected from « Paie › Comptes bancaires » (bank transfer D4).
+COMPTES_BANCAIRES = (TypeOperation.COMPTE_BANCAIRE,)
+# A loan and its changes, corrected from « Paie › Prêts et avances » (advances and loans D5).
+PRETS = (TypeOperation.PRET, TypeOperation.CHANGEMENT_PRET)
+# A final settlement, corrected from « Paie › Décomptes finals » (final settlement D5).
+DECOMPTES = (TypeOperation.DECOMPTE_FINAL,)
+# The end of the parallel run, submitted from « Paie › Double paie » (parallel run D18).
+BASCULES_PAIE = (TypeOperation.BASCULE_PAIE,)
+# A care voucher issued after an emergency, corrected from « Social › Bons de soins » (care
+# vouchers D15, D16).
+BONS_URGENCE = (TypeOperation.BON_URGENCE,)
+# Operations about care: read by who opens Social, their author and who decides on them (care
+# vouchers D20), and audited under Social (D21).
+FACTURES_SOINS = (TypeOperation.FACTURE_SOINS,)
+EXCLUSIONS_SOINS = (TypeOperation.EXCLUSION_SOINS,)
+RESERVEES_AU_SOCIAL = (*BONS_URGENCE, *FACTURES_SOINS, *EXCLUSIONS_SOINS)
+# An agent enrolled in a session, from « Formation › Sessions » (training sessions D6).
+INSCRIPTIONS_FORMATION = (TypeOperation.INSCRIPTION_FORMATION,)
+# A year's training plan, from « Formation › Plan et budget » (training plan D5).
+PLANS_FORMATION = (TypeOperation.PLAN_FORMATION,)
+# Submitted from their own page, never from « Validations ».
+DEPUIS_LEUR_PAGE = (
+    *RELEVES,
+    *CLOTURES_PAIE,
+    *BASCULES_PAIE,
+    *COMPTES_BANCAIRES,
+    *PRETS,
+    *DECOMPTES,
+    *BONS_URGENCE,
+    *FACTURES_SOINS,
+    *EXCLUSIONS_SOINS,
+    *INSCRIPTIONS_FORMATION,
+    *PLANS_FORMATION,
+)
+# About a month, an intern, a day labourer or a provider's invoice, not an agent.
+SANS_AGENT = (
+    *RELEVES,
+    *CLOTURES_PAIE,
+    *BASCULES_PAIE,
+    *STAGES,
+    *JOURNALIERS,
+    *FACTURES_SOINS,
+    *PLANS_FORMATION,
+)
 
 
 class StatutOperation(models.TextChoices):
@@ -156,6 +212,10 @@ class Operation(BaseModel):
             ),
         ]
 
+    @property
+    def audit_module(self) -> str:
+        return "social" if self.type_operation in RESERVEES_AU_SOCIAL else ""
+
     def __str__(self):
         objet = self.agent.matricule if self.agent_id else f"n° {self.pk or '?'}"
         return f"{self.get_type_operation_display()} — {objet} ({self.get_statut_display()})"
@@ -205,6 +265,11 @@ class Decision(BaseModel):
                 violation_error_message="Un rejet doit être motivé.",
             ),
         ]
+
+    @property
+    def audit_module(self) -> str:
+        """Read with its operation: a rejection's reason may tell about care."""
+        return self.operation.audit_module
 
     def __str__(self):
         return f"{self.get_etape_display()} : {self.get_resultat_display()}"

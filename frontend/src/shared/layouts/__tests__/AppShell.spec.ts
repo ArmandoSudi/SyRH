@@ -30,6 +30,7 @@ async function mountAs(permissions: string[], url = '/', compteur = 0, recoit = 
     agent: null,
     recoit_alertes: recoit,
     resume_quotidien: true,
+    inactivite: 30,
   })
   vi.mocked(alertesApi.fetchCompte).mockResolvedValue({ nouvelles: 4 })
   vi.mocked(validationsApi.fetchCompteur).mockResolvedValue({ a_valider: compteur })
@@ -86,6 +87,7 @@ describe('AppShell', () => {
       '/agents/retraites',
       '/stagiaires',
       '/journaliers',
+      '/listes',
       '/validations',
       '/paie',
       '/referentiels',
@@ -101,7 +103,7 @@ describe('AppShell', () => {
   it('shows the technical pages to the system administrator', async () => {
     const { wrapper } = await mountAs([MODULE_PERMISSIONS.referentiels, MODULE_PERMISSIONS.systeme])
 
-    expect(menu(wrapper)).toEqual(['/', '/referentiels', '/systeme', '/design'])
+    expect(menu(wrapper)).toEqual(['/', '/referentiels', '/messagerie', '/systeme', '/design'])
   })
 
   it('shows the audit log to its readers only', async () => {
@@ -116,6 +118,7 @@ describe('AppShell', () => {
       '/agents/retraites',
       '/stagiaires',
       '/journaliers',
+      '/listes',
       '/validations',
       '/audit',
     ])

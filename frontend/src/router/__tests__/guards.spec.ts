@@ -23,6 +23,7 @@ const marie: authApi.User = {
   agent: null,
   recoit_alertes: false,
   resume_quotidien: true,
+  inactivite: 30,
 }
 
 const page = { template: '<div />' }

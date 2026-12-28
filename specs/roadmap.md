@@ -96,6 +96,10 @@ in SyRH.
 - [x] **3.8 Sanctions and distinctions** — dated types with their pay rule (deduction, period,
   amount), records on a decision under the workflow, sanctions read by Carrière, Direction RH
   and the Auditeur only (`CAR-11`).
+- [x] **3.9 New exit reasons** — licenciement, end of a CDD, end of a contract during probation,
+  end of internship, end of consultancy, next to retirement, death, révocation and inaptitude;
+  each reason says whether it applies to agents, interns or consultants (Rémunération,
+  2026-12-14).
 
 ## Milestone 4 — Alerts
 
@@ -140,71 +144,137 @@ in SyRH.
 
 ## Milestone 6 — Rémunération
 
-- [ ] **6.1 Pay items** — configurable gains, deductions, contributions (`REM-01`, `Q10`).
-- [ ] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
-  `REM-24`, `Q7`, `Q11`).
-- [ ] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
-- [ ] **6.4 Base salary** — days worked × daily rate (`REM-25`).
-- [ ] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
-  `CAR-10`, `Q6`).
-- [ ] **6.6 Housing and transport** — with transport withheld during sickness and maternity
-  (`REM-27`).
-- [ ] **6.7 Family allowances and school bonus** — from validated dependants; the school bonus
-  in September for each child, at most 6 per agent, by grade (`ADM-17`, `REM-32`, `Q34`).
-- [ ] **6.8 Deductions** — CNSS (employee share zero while affiliation is pending, then
-  regularised), IPR on base salary only, union dues (`REM-03`, `Q9`).
-- [ ] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
-  into the period (`REM-02`).
-- [ ] **6.10 Payroll run** — compute every agent for a period; simulation before closing
-  (`REM-09`).
-- [ ] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`).
-- [ ] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
-  unexplained variances block closing (`REM-12` to `REM-17`).
-- [ ] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
-  (`REM-20`, `Q16`).
-- [ ] **6.14 Retroactive adjustments** (`REM-06`).
-- [ ] **6.15 Advances and loans** (`REM-05`).
-- [ ] **6.16 Final settlement** on exit (`REM-08`).
-- [ ] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`).
-- [ ] **6.18 Parallel run** — two months compared with the official payroll before switching
-  over.
+- [x] **6.1 Pay items** — configurable gains, deductions, contributions (`REM-01`, `Q10`).
+  Dated items with French and English labels, a nature, a fixed calculation mode with its base
+  or role, taxable and contributable flags and an order; the ARPTC's sixteen items created by a
+  data migration; « Paie › Rubriques », edited by Rémunération.
+- [x] **6.2 Pay scales** — dated amounts per grade, for every salary component (`REM-23`,
+  `REM-24`, `Q7`, `Q11`). Versions per pay item from an effective date: amounts per grade,
+  rates, IPR brackets, family allowance amounts; the fixed rules by migration; « Paie ›
+  Barèmes », entered by Rémunération; `valeur_au()` for the pay engine.
+- [x] **6.3 Pay period** — open, in progress, closed; closed periods are immutable (`REM-10`).
+  One period per month, in order; closing through the validation circuit (Rémunération, its chef,
+  the Direction RH); « Paie › Périodes »; `verifier_modifiable()` locks a submitted or closed
+  month for the next phases.
+- [x] **6.4 Base salary and prestation** — the prestation is base salary + transport over 26
+  days; each day of unjustified absence deducts (base salary + transport) / 26 (`REM-25`). Days out
+  of service removed and changes of grade split by days; « Paie › Calcul », computed live, stored
+  from 6.10.
+- [x] **6.5 Seniority bonus** — the same as the annual bonus, scale per grade (`REM-26`,
+  `CAR-10`, `Q6`). Paid every month: the grade's amount per year × the completed years on the 1st,
+  by days due, not reduced by absences; « Calcul » shows it with the gross total so far.
+- [x] **6.6 Housing and transport** — transport counts as an expense incurred by the agent; it
+  is withheld during sickness and maternity (`REM-27`). 1/26 per counted day, for sickness until
+  `Q8` is answered; housing per grade, by days due, whole whatever the absences (`Q48`).
+- [x] **6.7 Family allowances and school bonus** — from validated dependants: 20 USD per child
+  and 30 USD for the wife, as parameters; the school bonus once a year, usually in September or
+  October, for each child, at most 6 per agent, a flat amount by grade that HR sets (`ADM-17`,
+  `REM-32`, `Q34`, `Q40`). Dependants counted on the 1st; allowances by days due; the bonus in full,
+  in the month marked in « Périodes » (`Q49`).
+- [x] **6.8 Deductions** — CNSS, 5 % of the base salary for the agent and the employer share on
+  top (employee share zero while affiliation is pending, then regularised); IPR on the base
+  salary only, at the rate of the bracket it falls in, brackets and rates set by HR; union dues,
+  2 % of the base salary (`REM-03`, `Q9`, `Q41`). On the base salary really paid (`Q45`), at the
+  values in force on the 1st; CNSS number entered by Rémunération; « Calcul » shows the net pay.
+  The catch-up is in 6.10 (`Q50`, `Q51`).
+- [x] **6.9 Variable items intake** — pull validated absences, overtime, interims and promotions
+  into the period (`REM-02`). Absences and overtime come from the month's validated statement, which
+  the closing waits for; overtime at base salary / 26 / 8 (`Q52`), interims on the holder's grade
+  (`Q53`), and deductions decided by a sanction (`Q54`); corrections shown, paid from 6.14.
+- [x] **6.21 Typed items and bonuses** — every item added in « Rubriques » is paid or withheld
+  (`REM-01`, `REM-07`, `REM-24`): amounts and quantities typed in « Paie › Éléments du mois », locked and
+  validated with the month; « Taux × base » gains and benefits; items per grade, by days due (`Q57`).
+  The CNSS and the IPR stay on the base salary (`Q56`). Deductions above the pay are told, not cut.
+- [x] **6.10 Payroll run** — compute every agent for a period; simulation before closing
+  (`REM-09`); catch-up of the CNSS not withheld while the affiliation was pending (`Q51`). The
+  submission saves the figures, a payslip per agent with its lines, and the circuit approves them; it
+  is refused while an agent is « À compléter ». The catch-up comes in one go, never below zero.
+- [x] **6.11 Payslip PDF** — bilingual, per the model in section 7.6 (`REM-29` to `REM-31`). One A4 page
+  from the saved figures, for an agent or the whole staff, marked provisional until the month is closed;
+  the ARPTC's logo, and its address in « Paie › En-tête du bulletin » (`Q58`, `Q59`).
+- [x] **6.12 Control report** — month-over-month variance per agent, each linked to its cause;
+  unexplained variances block closing (`REM-12` to `REM-17`). A file changed after the last paid month
+  with no validated event is an anomaly: corrected, or justified in writing. The report is saved with the
+  closing, for those who approve it; PDF and Excel (`Q60`).
+- [x] **6.13 Bank transfer file** — one Excel file per bank: name, account number, amount
+  (`REM-20`, `Q16`). Accounts go through the circuit, and only a validated one is paid (`REM-28`). A closed
+  month has a first transfer order, then additional ones for the agents left out; nobody is paid twice, and a
+  transfer sent back by the bank can be marked (`Q61`).
+- [x] **6.14 Retroactive adjustments** (`REM-06`) — pays the corrections of earlier months held in the
+  monthly statements (6.9), and a promotion entered late. Each closed month is computed again; the difference
+  goes on the next payslip item by item, naming the month, at that month's rates. What the net pay cannot bear
+  waits for the next one (`Q62`).
+- [x] **6.15 Advances and internal loans** (`REM-05`) — « Paie › Prêts et avances »: a loan or an advance granted by
+  ARPTC, validated, then withheld each month within the net pay until it is repaid. It can be suspended, repaid early
+  or stopped (`Q63`).
+- [x] **6.16 Final settlement** on exit (`REM-08`) — « Paie › Décomptes finals »: the leave not taken and the typed
+  indemnities of an agent who left, validated, then paid with the month of the exit or the next one open. Every debt
+  is withheld within the net pay, loans in full. After a death, the pay is left out of the transfer (`Q64`).
+- [x] **6.17 Payroll registers and statutory reports** (`REM-19`, `REM-21`) — « Paie › États et déclarations »: the
+  livre, the journal and the summary of a month, and the figures to declare to the CNSS, the DGI, the INPP and the
+  ONEM, on screen, in PDF and in Excel, from the saved payslips (`Q65`).
+- [x] **6.19 Bank loan deductions** — « Paie › Prêts et avances », « Prêt bancaire »: for an agent who changes the
+  bank that receives their pay, or who dies owing a bank, what remains due on the bank's letter is withheld after the
+  ARPTC's own loans, and « États et déclarations » gives each bank what to pay it (Rémunération, 2026-12-14, `Q42`).
+- [x] **6.20 Payslips by email** — after each payment, every payslip generated and emailed to
+  the agent's address; the sending email account and its password are set in SyRH, the
+  password stored encrypted (Rémunération, 2026-12-14).
+- [x] **6.18 Parallel run** — « Paie › Double paie »: the months the official payroll still pays, imported from Excel,
+  compared item by item with SyRH's, each difference explained, then the switch approved by the Direction RH. Until it,
+  no transfer and no payslip by email (`Q67`).
+- [ ] **6.22 Bonus of a distinction** — recorded in Congolese francs, paid in USD with the salary
+  (`CAR-11`), once the ARPTC answers `Q55`. Until then, typed in USD in « Éléments du mois » (6.21).
 
 ## Milestone 7 — Social
 
-- [ ] **7.1 Hospitals and providers** — reference data (`SOC-M-07`, `Q13`).
-- [ ] **7.2 Tariff grid** — dated versions, entered by hand or imported from Excel (`SOC-M-08`
+- [x] **7.1 Hospitals and providers** — reference data (`SOC-M-07`, `Q13`).
+- [x] **7.2 Tariff grid** — dated versions, entered by hand or imported from Excel (`SOC-M-08`
   to `SOC-M-10`, `Q13`).
-- [ ] **7.3 Care vouchers** — issued only to active agents and validated dependants
-  (`SOC-M-01`, `SOC-M-02`).
-- [ ] **7.4 Voucher printing** — with verification code (`SOC-M-03`).
-- [ ] **7.5 Voucher lifecycle** — issued, used, invoiced, expired, cancelled (`SOC-M-04`).
-- [ ] **7.6 Invoice entry and import** — line by line (`SOC-M-11`).
-- [ ] **7.7 Invoice control** — match lines to vouchers and to the tariff grid; list anomalies
+- [x] **7.3 Care vouchers** — issued only to active agents and validated dependants; emergencies entered
+  after the care and validated (`SOC-M-01`, `SOC-M-02`, `SOC-M-06`, `Q68`).
+- [x] **7.4 Voucher printing** — one A4 page with a verification code and its QR code, checked by Social; duplicates
+  are marked (`SOC-M-03`, `Q69`).
+- [x] **7.5 Voucher lifecycle** — issued, used, expired, cancelled; « invoiced » comes with 7.7; an alert before a
+  voucher expires (`SOC-M-04`, `TRA-04`).
+- [x] **7.6 Invoice entry and import** — line by line, by hand or from SyRH's Excel template, as the provider wrote it
+  (`SOC-M-11`).
+- [x] **7.7 Invoice control** — match lines to vouchers and to the tariff grid; list anomalies
   (`SOC-M-12` to `SOC-M-14`).
-- [ ] **7.8 Dispute statement and amount payable** (`SOC-M-15`, `SOC-M-16`).
-- [ ] **7.9 Medical consumption reports** (`SOC-M-17`).
-- [ ] **7.10 Exclusions and agent share** — no ceiling on medical cover (`SOC-M-05`, `Q12`).
+- [x] **7.8 Dispute statement and amount payable** (`SOC-M-15`, `SOC-M-16`).
+- [x] **7.9 Medical consumption reports** (`SOC-M-17`).
+- [x] **7.10 Exclusions and agent share** — no ceiling on medical cover (`SOC-M-05`, `Q12`).
 
 ## Milestone 8 — Formation
 
-- [ ] **8.1 Training catalogue and providers** (`FOR-03`).
-- [ ] **8.2 Sessions and participants** (`FOR-04`).
-- [ ] **8.3 Results and certificates** — shown in the agent's record (`FOR-05`, `FOR-07`).
-- [ ] **8.4 Absence link** — training is not counted as unjustified absence (`FOR-06`).
-- [ ] **8.5 Training plan and budget** (`FOR-01`, `FOR-02`, `FOR-09`).
-- [ ] **8.6 Training statistics** (`FOR-10`).
+- [x] **8.1 Training catalogue and providers** (`FOR-03`).
+- [x] **8.2 Sessions and participants** (`FOR-04`).
+- [x] **8.3 Results and certificates** — shown in the agent's record (`FOR-05`, `FOR-07`).
+- [x] **8.4 Absence link** — training is not counted as unjustified absence (`FOR-06`).
+- [x] **8.5 Training plan and budget** (`FOR-01`, `FOR-02`, `FOR-09`).
+- [x] **8.6 Training statistics** (`FOR-10`).
 
 ## Milestone 9 — Cross-cutting and go-live
 
-- [ ] **9.1 Document templates** — certificates and decisions generated from editable templates
+- [x] **9.1 Document templates** — certificates and decisions generated from editable templates
   (`TRA-09`, `CAR-20`).
-- [ ] **9.2 List builder and exports** — PDF and Excel (`TRA-06`, `TRA-07`).
-- [ ] **9.3 Dashboard** — headcount, payroll mass, absenteeism, medical spend (`TRA-08`).
-- [ ] **9.4 Hardening** — two-factor authentication, session timeout, account lockout
+- [x] **9.2 List builder and exports** — PDF and Excel (`TRA-06`, `TRA-07`).
+- [x] **9.3 Dashboard** — headcount, payroll mass, absenteeism, medical spend (`TRA-08`).
+- [x] **9.4 Hardening** — two-factor authentication, session timeout, account lockout
   (`NF-01`, `NF-02`).
-- [ ] **9.5 Backups and restore test** (`NF-07`).
-- [ ] **9.6 Production deployment** on ARPTC servers.
-- [ ] **9.7 User training and manuals**.
+- [x] **9.5 Backups and restore test** (`NF-07`).
+- [ ] **9.6 Production deployment** on ARPTC servers. Prepared on 2026-12-28 (`docs/production.md`); the installation waits for
+  the server (`Q84`).
+- [ ] **9.7 User training and manuals**. The manuals and the training plan are ready since 2026-12-28 (`docs/manuels`); the
+  sessions wait for their dates (`Q85`).
+
+## Backlog — after Milestone 9
+
+Kept for the end of the version: ARPTC rarely hires consultants (product owner, 2026-12-14). The
+phase keeps its number, so the specs and open questions that cite it stay right.
+
+- [ ] **5.10 Consultants** — a register apart from the agents', like the interns' and day
+  labourers', each consultancy with its dates; it ends with the « fin de consultance » exit
+  reason (Rémunération, 2026-12-14). The service that keeps it is to confirm (`Q43`).
 
 ## Later
 

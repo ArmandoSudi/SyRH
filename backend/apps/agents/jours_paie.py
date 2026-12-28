@@ -15,6 +15,7 @@ from datetime import date, timedelta
 
 from apps.referentiels.models import Cle, EffetPaie, JourFerie, Parametre
 
+from .formations import hors_formation, periodes, sans_solde
 from .models import VALIDEE, Absence, Affectation
 
 # From the heaviest on pay to the lightest: the order of a tie (D5) and of the columns.
@@ -69,23 +70,41 @@ def ajuster(comptes: dict[str, Compte], comptables: int, base: int) -> None:
         comptes[effet].jours += voulu - total
 
 
+def absences_paie(debut: date, fin: date):
+    """The validated absences that change pay and touch the period, with their actual end in
+    `fin_absence` (D1, D2)."""
+    return (
+        Absence.objects.filter(VALIDEE, type__effet_paie__in=EFFETS, date_debut__lte=fin)
+        .filter(date_annulation__isnull=True)
+        .with_fin_effective()
+        .filter(fin_absence__gte=debut)
+        .select_related("type")
+        .order_by("date_debut", "pk")
+    )
+
+
+def periodes_paie(debut: date, fin: date) -> Iterator[tuple[Absence, date, date]]:
+    """These absences within the period, without the days of training of an unpaid one (training
+    and absences D2)."""
+    rows = list(absences_paie(debut, fin))
+    agents = {row.agent_id for row in rows if sans_solde(row.type)}
+    formations = periodes(debut, fin, agents) if agents else {}
+    for row in rows:
+        du, au = max(row.date_debut, debut), min(row.fin_absence, fin)
+        suivies = formations.get(row.agent_id, []) if sans_solde(row.type) else []
+        for periode in hors_formation(du, au, suivies):
+            yield row, *periode
+
+
 def decompte(premier: date, dernier: date) -> Decompte:
     """The days of every month from `premier` to `dernier`, two first days of a month."""
     fin = fin_du_mois(dernier)
     feries = JourFerie.objects.dates(premier, fin)
-    rows = (
-        Absence.objects.filter(VALIDEE, type__effet_paie__in=EFFETS, date_debut__lte=fin)
-        .filter(date_annulation__isnull=True)
-        .with_fin_effective()
-        .filter(fin_absence__gte=premier)
-        .select_related("type")
-        .order_by("date_debut", "pk")
-    )
+    rows = periodes_paie(premier, fin)
     resultat: Decompte = {mois: {} for mois in mois_entre(premier, dernier)}
-    for row in rows:
-        debut_mois = max(row.date_debut, premier).replace(day=1)
-        for mois in mois_entre(debut_mois, min(row.fin_absence, fin).replace(day=1)):
-            du, au = max(row.date_debut, mois), min(row.fin_absence, fin_du_mois(mois))
+    for row, debut_periode, fin_periode in rows:
+        for mois in mois_entre(debut_periode.replace(day=1), fin_periode.replace(day=1)):
+            du, au = max(debut_periode, mois), min(fin_periode, fin_du_mois(mois))
             compte = (
                 resultat[mois]
                 .setdefault(row.agent_id, {})

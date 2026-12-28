@@ -194,6 +194,124 @@ describe('EditionDialog', () => {
     expect(vi.mocked(editionApi.creer).mock.calls[0]![1]).toMatchObject({ cle: 'enfants_max' })
   })
 
+  it('adds an exit reason for agents by default, the population refusal under « agents »', async () => {
+    vi.mocked(editionApi.creer).mockRejectedValue(
+      new ApiError(400, 'Requête invalide', {
+        agents: ['Cochez au moins une population : agents, stagiaires ou consultants.'],
+      }),
+    )
+    const wrapper = await open('motifs-sortie', 'ajouter')
+    expect(wrapper.text()).toContain('S’applique aux stagiaires')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(vi.mocked(editionApi.creer).mock.calls[0]![1]).toMatchObject({
+      agents: true,
+      stagiaires: false,
+      consultants: false,
+    })
+    expect(wrapper.get('[data-test="erreur-agents"]').text()).toContain(
+      'Cochez au moins une population',
+    )
+  })
+
+  describe('pay items', () => {
+    const AVA = {
+      id: 15,
+      code: 'AVA',
+      libelle: 'Avance sur salaire',
+      libelle_en: 'Salary advance',
+      nature: 'retenue',
+      mode_calcul: 'montant_saisi',
+      role: '',
+      base: '',
+      imposable: false,
+      cotisable: false,
+      ordre: 60,
+      date_ouverture: '2015-01-01',
+      date_fermeture: null,
+    }
+
+    function selectOption(wrapper: Awaited<ReturnType<typeof open>>, champ: string, value: string | null) {
+      wrapper
+        .get(`[data-test="champ-${champ}"]`)
+        .findComponent({ name: 'Select' })
+        .vm.$emit('update:modelValue', value)
+      return flushPromises()
+    }
+
+    it('shows the base for « Taux × base » and the role for « Calculé par SyRH » only', async () => {
+      const wrapper = await open('rubriques-paie', 'ajouter')
+      expect(wrapper.text()).toContain('Ajouter une rubrique de paie')
+      expect(wrapper.find('[data-test="champ-base"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="champ-role"]').exists()).toBe(false)
+
+      await selectOption(wrapper, 'mode_calcul', 'taux_base')
+      expect(wrapper.find('[data-test="champ-base"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="champ-role"]').exists()).toBe(false)
+
+      await selectOption(wrapper, 'mode_calcul', 'calcule')
+      expect(wrapper.find('[data-test="champ-base"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="champ-role"]').exists()).toBe(true)
+    })
+
+    it('sends a hidden base or role empty, to the pay items API', async () => {
+      vi.mocked(editionApi.creer).mockResolvedValue({ id: 20 })
+      const wrapper = await open('rubriques-paie', 'ajouter')
+      await wrapper.get('[data-test="champ-code"]').setValue('PRIME-EX')
+      await wrapper.get('[data-test="champ-libelle"]').setValue('Prime exceptionnelle')
+      await wrapper.get('[data-test="champ-libelle_en"]').setValue('Special bonus')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(vi.mocked(editionApi.creer).mock.calls[0]).toEqual([
+        'rubriques-paie',
+        expect.objectContaining({
+          code: 'PRIME-EX',
+          nature: 'gain',
+          mode_calcul: 'montant_saisi',
+          base: '',
+          role: '',
+          imposable: false,
+          cotisable: false,
+        }),
+      ])
+    })
+
+    it('asks the organisme of a deduction only, and sends none as an empty text', async () => {
+      vi.mocked(editionApi.corriger).mockResolvedValue({ id: 13 })
+      const wrapper = await open('rubriques-paie', 'ajouter')
+      expect(wrapper.find('[data-test="champ-organisme"]').exists()).toBe(false)
+      await selectOption(wrapper, 'nature', 'retenue')
+      expect(wrapper.find('[data-test="champ-organisme"]').exists()).toBe(true)
+
+      for (const organisme of ['', 'cnss']) {
+        const ligne = { ...AVA, nature: 'retenue', organisme }
+        const dialogue = await open('rubriques-paie', 'corriger', ligne)
+        await selectOption(dialogue, 'organisme', null)
+        await dialogue.get('form').trigger('submit')
+        await flushPromises()
+        expect(vi.mocked(editionApi.corriger).mock.lastCall?.[2]).toMatchObject({ organisme: '' })
+      }
+    })
+
+    it('shows the server refusal under the base once the mode needs one', async () => {
+      vi.mocked(editionApi.corriger).mockRejectedValue(
+        new ApiError(400, 'API responded 400', {
+          base: ['Choisissez la base à laquelle s’applique le taux.'],
+        }),
+      )
+      const wrapper = await open('rubriques-paie', 'corriger', AVA)
+      expect(wrapper.get('[data-test="edition-ligne"]').text()).toBe('AVA — Avance sur salaire')
+      await selectOption(wrapper, 'mode_calcul', 'taux_base')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="erreur-base"]').text()).toContain('Choisissez la base')
+      expect(wrapper.find('[data-test="edition-erreur"]').exists()).toBe(false)
+    })
+  })
+
   it('loads the open document types for the tables that need one', async () => {
     await open('motifs-sortie', 'ajouter')
     expect(api.fetchTypesDocument).toHaveBeenCalledWith({ date: localDate(new Date()) })

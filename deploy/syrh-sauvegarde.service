@@ -1,0 +1,13 @@
+# Daily backup (roadmap 9.5). Started by syrh-sauvegarde.timer; installed by
+# deploy/update.sh. See docs/deployment.md.
+[Unit]
+Description=SyRH: daily backup
+After=postgresql.service network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=armando
+Group=armando
+WorkingDirectory=/srv/syrh/backend
+ExecStart=/srv/syrh/backend/.venv/bin/python manage.py sauvegarder

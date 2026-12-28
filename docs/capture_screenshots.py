@@ -3,7 +3,11 @@
 Needs both dev servers running (backend on 8000, frontend on 5173), the demo data
 (create_demo_users, create_demo_organisation, create_demo_classification,
 create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_demo_sorties,
-create_demo_banques, create_demo_parametres, create_demo_agents) and Google Chrome.
+create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
+create_demo_calcul, create_demo_periodes, create_demo_elements,
+create_demo_virements, create_demo_prets, create_demo_decomptes, create_demo_envois,
+create_demo_tarifs, create_demo_bons, create_demo_factures) and Google Chrome;
+pdftoppm (Poppler) for the payslip.
 From the repository root:
 
     uv run --no-project --with playwright python docs/capture_screenshots.py
@@ -16,6 +20,7 @@ The demo password is read from demo-users.md.
 
 import os
 import re
+import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -30,6 +35,16 @@ PASSWORD = re.search(r"`(Demo-[^`]+)`", (REPO / "demo-users.md").read_text()).gr
 
 OUT.mkdir(parents=True, exist_ok=True)
 only = set(sys.argv[1:])
+restent = set(only)
+
+
+def fini(name: str) -> None:
+    """Stops once every screenshot asked for by name is taken."""
+    print("saved", name)
+    if only:
+        restent.discard(name)
+        if not restent:
+            sys.exit()
 
 
 def shot(page: Page, name: str, full_page: bool = False, **kw) -> None:
@@ -37,7 +52,7 @@ def shot(page: Page, name: str, full_page: bool = False, **kw) -> None:
         return
     page.wait_for_timeout(400)
     page.screenshot(path=str(OUT / f"{name}.png"), full_page=full_page, **kw)
-    print("saved", name)
+    fini(name)
 
 
 def tall(page: Page, name: str) -> None:
@@ -53,7 +68,7 @@ def tall(page: Page, name: str) -> None:
     page.wait_for_timeout(300)
     page.screenshot(path=str(OUT / f"{name}.png"))
     page.set_viewport_size(size)
-    print("saved", name)
+    fini(name)
 
 
 def store_set(page: Page, store: str, js_assign: str) -> None:
@@ -102,6 +117,23 @@ with sync_playwright() as p:
     )
     page = ctx.new_page()
 
+    # The second factor and the inactivity (roadmap 9.4). On their own, against a backend started with
+    # SYRH_DOUBLE_AUTHENTIFICATION=True; reset demo.social afterwards.
+    if {"221-activation", "222-inactivite"} & only:
+        page.goto(f"{BASE}/connexion")
+        page.fill("#username", "demo.social")
+        page.fill("#password", PASSWORD)
+        page.get_by_role("button", name="Se connecter").click()
+        page.locator("[data-test=qr]").wait_for()
+        shot(page, "221-activation")
+        page.clock.install()
+        login(page, "demo.formation")
+        page.clock.fast_forward(29 * 60_000 + 5000)
+        page.get_by_text("Êtes-vous toujours là").wait_for()
+        shot(page, "222-inactivite")
+        browser.close()
+        raise SystemExit
+
     # --- Sign in -----------------------------------------------------------
     page.goto(f"{BASE}/connexion")
     page.wait_for_load_state("networkidle")
@@ -126,6 +158,825 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/compte/mot-de-passe")
     page.wait_for_load_state("networkidle")
     shot(page, "05-password")
+
+    # --- Months of pay, read by the Direction RH (pay period, roadmap 6.3) -------------------
+    page.goto(f"{BASE}/paie")
+    page.locator("[data-test=periodes] tbody tr", has_text="Clôturée").first.locator(
+        "[data-test=periode-voir]"
+    ).click()
+    page.locator("[data-test=periode-decision]").first.wait_for()
+    tall(page, "129-paie-periodes")
+
+    # --- The month's calculation (base salary, roadmap 6.4) ----------------------------------
+    page.locator("[data-test=tab-calcul]").click()
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Lukusa")
+    row.wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "131-paie-calcul")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-periode]").first.wait_for()
+    shot(page, "132-paie-calcul-agent")
+    page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    row = page.locator("[data-test=calcul] tbody tr").filter(
+        has=page.locator("[data-test=calcul-maladie]")
+    )
+    row.first.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-periode]").first.wait_for()
+    shot(page, "133-paie-calcul-maladie")
+    page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Kitenge")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
+    shot(page, "136-paie-calcul-cnss")
+    page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    # Overtime, an interim and a deduction by decision (variable items, roadmap 6.9).
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Ilunga Banza")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-interims]").scroll_into_view_if_needed()
+    page.locator("[data-test=calcul-brut]").scroll_into_view_if_needed()
+    shot(page, "138-paie-calcul-variables")
+    page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    # The CNSS of the months before the affiliation, then a closed month (payroll run, roadmap 6.10).
+    row = page.locator("[data-test=calcul] tbody tr", has_text="Tshimanga Kalonji")
+    row.locator("[data-test=calcul-voir]").click()
+    page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
+    shot(page, "143-paie-calcul-rattrapage")
+    page.keyboard.press("Escape")
+    page.locator("[data-test=calcul-dialog]").wait_for(state="detached")
+    page.locator("[data-test=calcul-mois]").click()
+    page.get_by_role("option", name=re.compile("clôturée")).first.click()
+    page.locator("[data-test=calcul-nature]", has_text="Chiffres enregistrés").wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "142-paie-calcul-enregistre")
+
+    # --- Pay items, read by the Direction RH (pay items, roadmap 6.1) ------------
+    page.locator("[data-test=tab-rubriques]").click()
+    page.locator("[data-test=rubriques] tbody tr", has_text="SAL-BASE").wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "126-paie-rubriques")
+
+    # --- Pay scales (pay scales, roadmap 6.2) ----------------------------------------------
+    page.locator("[data-test=tab-baremes]").click()
+    row = page.locator("[data-test=baremes] tbody tr", has_text="SAL-BASE")
+    row.locator("[data-test=bareme-voir]").click()
+    page.locator("[data-test=bareme-valeurs]").wait_for()
+    page.wait_for_load_state("networkidle")
+    tall(page, "127-paie-baremes")
+
+    if not only or "128-bareme-nouvelle-version" in only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-baremes]").click()
+        row = page.locator("[data-test=baremes] tbody tr", has_text="SAL-BASE")
+        row.locator("[data-test=bareme-voir]").click()
+        page.locator("[data-test=bareme-nouvelle]").click()
+        page.locator("[data-test=bareme-grades] input").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "128-bareme-nouvelle-version")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The payslip, as a picture of its PDF, and its header (payslip, roadmap 6.11).
+    if not only or {"144-bulletin", "145-paie-en-tetes", "146-paie-en-tete-nouveau"} & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-mois]").click()
+        page.get_by_role("option", name=re.compile("clôturée")).first.click()
+        row = page.locator("[data-test=calcul] tbody tr", has_text="Lukusa")
+        with page.expect_download() as attendu:
+            row.locator("[data-test=bulletin-agent]").click()
+        if not only or "144-bulletin" in only:
+            subprocess.run(
+                ["pdftoppm", "-r", "110", "-png", "-singlefile", attendu.value.path(),
+                 OUT / "144-bulletin"],
+                check=True,
+            )  # fmt: skip
+            print("saved 144-bulletin")
+        page.locator("[data-test=tab-en-tetes]").click()
+        page.locator("[data-test=en-tete-adresse]").first.wait_for()
+        shot(page, "145-paie-en-tetes")
+        page.locator("[data-test=en-tete-ajouter]").click()
+        page.locator("#en-tete-date input, input#en-tete-date").fill(
+            (date.today().replace(day=1) + timedelta(days=32)).replace(day=1).strftime("%d/%m/%Y")
+        )
+        page.locator("[data-test=en-tete-saisie-adresse]").click()
+        shot(page, "146-paie-en-tete-nouveau")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The items of the month, typed by Rémunération (typed items, roadmap 6.21).
+    elements = {"139-paie-elements", "140-paie-calcul-elements", "141-paie-element-ajouter"}
+    if not only or elements & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-elements]").click()
+        page.locator("[data-test=elements] tbody tr", has_text="Mbala").first.wait_for()
+        page.wait_for_load_state("networkidle")
+        tall(page, "139-paie-elements")
+        page.locator("[data-test=elements-ajouter]").click()
+        page.locator("[data-test=saisie-rubrique]").click()
+        page.get_by_role("option", name=re.compile("Indemnité de mission")).click()
+        for nom in ("Kabeya", "Kalala"):
+            page.locator("#saisie-agents").press_sequentially(nom)
+            page.locator(".p-autocomplete-option", has_text=nom).click()
+        page.locator("#saisie-quantite").press_sequentially("2")
+        page.locator("#saisie-taux").press_sequentially("25")
+        page.locator("#saisie-motif").fill("Mission à Boma, 2 jours")
+        shot(page, "141-paie-element-ajouter")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        row = page.locator("[data-test=calcul] tbody tr", has_text="Mbala")
+        row.locator("[data-test=calcul-voir]").click()
+        page.locator("[data-test=calcul-element-gain]").first.scroll_into_view_if_needed()
+        page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
+        shot(page, "140-paie-calcul-elements")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The adjustments of the closed months (retroactive adjustments, roadmap 6.14).
+    rappels = {"155-paie-rappels", "156-paie-rappels-agent"}
+    if not only or rappels & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-rappels]").wait_for()
+        page.locator("[data-test=calcul-search]").fill("Tshibangu")
+        page.locator("[data-test=calcul-rappels]").scroll_into_view_if_needed()
+        page.evaluate("window.scrollBy(0, 400)")
+        shot(page, "155-paie-rappels")
+        page.locator("[data-test=calcul-voir]").first.click()
+        page.locator("[data-test=calcul-rappel-mois]").first.wait_for()
+        page.locator("[data-test=calcul-rappel-ligne]").last.scroll_into_view_if_needed()
+        shot(page, "156-paie-rappels-agent")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The control report and the justification of its anomaly (control report, roadmap 6.12).
+    controle = {"147-paie-controle", "148-paie-controle-justifier", "150-paie-controle-agent"}
+    if not only or controle & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-controle]").click()
+        row = page.locator("[data-test=controle-ecarts] tbody tr", has_text="Lukusa")
+        row.wait_for()
+        page.wait_for_load_state("networkidle")
+        shot(page, "147-paie-controle")
+        row.locator("button").first.click()
+        page.locator("[data-test=controle-rubriques]").scroll_into_view_if_needed()
+        shot(page, "150-paie-controle-agent")
+        page.evaluate("window.scrollTo(0, 0)")
+        page.locator("[data-test=controle-voir-anomalies]").click()
+        page.locator("[data-test=controle-justifier]").first.click()
+        page.locator("[data-test=justification-motif]").fill(
+            "Engagée en 2018 selon son premier contrat, retrouvé au dossier. "
+            "Date corrigée par Gestion de carrière."
+        )
+        shot(page, "148-paie-controle-justifier")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The bank accounts and the transfers (bank transfer, roadmap 6.13). Nothing is submitted.
+    virements = {"151-paie-comptes", "152-paie-compte-saisir", "153-paie-virements",
+                 "154-paie-virement-retour"}  # fmt: skip
+    if not only or virements & only:
+        logout(page)
+        login(page, "demo.chef-remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-comptes]").click()
+        page.locator("[data-test=comptes] tbody tr", has_text="Bahati").wait_for()
+        shot(page, "151-paie-comptes")
+        page.locator("[data-test=comptes-recherche]").fill("Tshimanga Kalonji")
+        page.locator("[data-test=compte-ouvrir]").first.click()
+        page.locator("[data-test=compte-banque]").click()
+        page.get_by_role("option", name=re.compile("Fleuve")).click()
+        page.locator("[data-test=compte-numero]").fill("05100 0210002 18")
+        shot(page, "152-paie-compte-saisir")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-virements]").click()
+        page.locator("[data-test=virements-totaux]").wait_for()
+        shot(page, "153-paie-virements")
+        # The oldest closed month has an order.
+        page.locator("[data-test=virements-mois]").click()
+        page.get_by_role("option", name=re.compile("clôturée")).last.click()
+        page.locator("[data-test=ordre-ouvrir]").first.click()
+        page.locator("[data-test=ordre-recherche]").fill("Mwamba")
+        page.locator("[data-test=retour-ouvrir]").first.click()
+        page.locator("[data-test=retour-motif]").fill("Numéro inconnu, selon l'avis de la banque.")
+        shot(page, "154-paie-virement-retour")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The loans and the advances (advances and loans, roadmap 6.15). Nothing is submitted.
+    prets = {"157-paie-prets", "158-paie-pret-saisir", "159-paie-pret-changer",
+             "160-paie-calcul-prets"}  # fmt: skip
+    if not only or prets & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-prets]").click()
+        page.locator("[data-test=prets] tbody tr", has_text="Kalala").first.wait_for()
+        shot(page, "157-paie-prets")
+        page.locator("[data-test=prets-ajouter]").click()
+        page.locator("[data-test=pret-agent]").click()
+        page.get_by_role("option", name=re.compile("Lokwa")).click()
+        page.locator("#pret-montant").fill("1000")
+        page.locator("#pret-mois").fill("3")
+        page.locator("[data-test=pret-motif]").fill("Prêt social, décision DEC/DG/2026/210")
+        shot(page, "158-paie-pret-saisir")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=prets-recherche]").fill("Mwamba")
+        page.locator("[data-test=pret-voir]").first.click()
+        page.locator("[data-test=pret-changer]").click()
+        page.locator("[data-test=changement-genre]").click()
+        page.get_by_role("option", name="Remboursement anticipé").click()
+        page.locator("#changement-montant").fill("500")
+        page.locator("[data-test=changement-motif]").fill("Versement à la caisse, reçu 0412")
+        shot(page, "159-paie-pret-changer")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-search]").fill("Kalala")
+        page.locator("[data-test=calcul-voir]").first.click()
+        page.locator("[data-test=calcul-pret]").first.wait_for()
+        page.locator("[data-test=calcul-net]").scroll_into_view_if_needed()
+        shot(page, "160-paie-calcul-prets")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The final settlements (final settlement, roadmap 6.16). Nothing is submitted.
+    decomptes = {"161-paie-decomptes", "162-paie-decompte-saisir", "163-paie-decompte-voir",
+                 "164-paie-calcul-decompte"}  # fmt: skip
+    if not only or decomptes & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-decomptes]").click()
+        page.locator("[data-test=decomptes] tbody tr", has_text="Mavungu").first.wait_for()
+        shot(page, "161-paie-decomptes")
+        page.locator("[data-test=decompte-preparer]").first.click()
+        page.locator("[data-test=decompte-net]").wait_for()
+        page.locator("[data-test=decompte-ajouter]").click()
+        page.locator("[data-test=decompte-rubrique]").click()
+        page.get_by_role("option", name="Indemnité de fin de service").click()
+        page.locator("input[id^=decompte-montant]").fill("1200")
+        page.locator("[data-test=decompte-raison]").fill("Décision DEC/DG/2026/218")
+        page.locator("[data-test=decompte-ligne]", has_text="fin de service").wait_for()
+        tall(page, "162-paie-decompte-saisir")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=decomptes-recherche]").fill("Mavungu")
+        page.locator("[data-test=decompte-voir]").first.click()
+        page.locator("[data-test=decompte-net]").wait_for()
+        shot(page, "163-paie-decompte-voir")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=tab-calcul]").click()
+        page.locator("[data-test=calcul-search]").fill("Mavungu")
+        page.locator("[data-test=calcul-voir]").first.click()
+        page.locator("[data-test=calcul-decompte-final]").wait_for()
+        shot(page, "164-paie-calcul-decompte")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The registers and the returns of a closed month (registers and returns, roadmap 6.17).
+    etats = {"165-paie-etats-journal": "Journal de paie", "166-paie-etats-livre": "Livre de paie",
+             "167-paie-etats-recapitulatif": "Récapitulatif par rubrique et par service",
+             "168-paie-declaration-cnss": "Déclaration CNSS"}  # fmt: skip
+    if not only or set(etats) & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-etats]").click()
+        for nom, document in etats.items():
+            page.locator("[data-test=etats-code]").click()
+            page.get_by_role("option", name=document).click()
+            page.wait_for_load_state("networkidle")
+            page.locator("[data-test=etat-ligne]").first.wait_for()
+            shot(page, nom)
+        logout(page)
+        login(page, "demo.direction")
+
+    # The bank loans (bank loan deductions, roadmap 6.19). Nothing is submitted. 170 needs a month
+    # whose closing is submitted with a bank loan withheld: the demo leaves December open, so it is
+    # skipped until December is closed by hand.
+    bancaires = {"169-paie-pret-bancaire-saisir", "170-paie-etats-banque"}
+    if not only or bancaires & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-prets]").click()
+        page.locator("[data-test=prets-ajouter]").click()
+        page.locator("[data-test=pret-nature]").get_by_text("Prêt bancaire").click()
+        page.locator("[data-test=pret-agent]").click()
+        page.get_by_role("option", name=re.compile("Lokwa")).click()
+        page.locator("[data-test=pret-banque]").click()
+        page.get_by_role("option", name=re.compile("TRC")).click()
+        page.locator("[data-test=pret-reference]").fill("TC/2025/77")
+        page.locator("[data-test=pret-courrier]").set_input_files(
+            {"name": "Courrier TRC.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n"}
+        )
+        page.locator("#pret-montant").fill("900")
+        page.locator("#pret-mois").fill("6")
+        page.locator("[data-test=pret-motif]").fill("Courrier du Trésor Crédit du 02/12/2026")
+        tall(page, "169-paie-pret-bancaire-saisir")
+        page.keyboard.press("Escape")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-etats]").click()
+        page.locator("[data-test=etats-code]").click()
+        page.get_by_role("option", name="Retenues pour prêts bancaires").click()
+        page.wait_for_load_state("networkidle")
+        if page.locator("[data-test=etat-ligne]").count():
+            shot(page, "170-paie-etats-banque")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The mail account and the payslips by email (payslips by email, roadmap 6.20). Nothing is sent:
+    # the confirmation is closed. 172 needs a payslip left to send, as create_demo_envois leaves.
+    courriel = {"171-messagerie", "172-paie-envois", "173-paie-envoi-confirmer"}
+    if not only or courriel & only:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(f"{BASE}/messagerie")
+        page.locator("[data-test=messagerie-source]").wait_for()
+        tall(page, "171-messagerie")
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        envois = page.locator("[data-test=envois]")
+        if envois.count() == 0:
+            page.locator("[data-test=periodes] tbody tr", has_text="Décembre").locator(
+                "[data-test=periode-voir]"
+            ).click()
+        envois.locator("[data-test=envois-totaux]").wait_for()
+        envois.locator("[data-test=envois-detail]").click()
+        page.wait_for_timeout(400)
+        envois.scroll_into_view_if_needed()
+        shot(page, "172-paie-envois")
+        if page.locator("[data-test=envois-envoyer]").count():
+            page.locator("[data-test=envois-envoyer]").click()
+            page.locator("[data-test=envois-dialog]").wait_for()
+            shot(page, "173-paie-envoi-confirmer")
+            page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # Social: the providers (roadmap 7.1), on the data of create_demo_prestataires. Nothing is saved.
+    social = {
+        "179-social-prestataires",
+        "180-social-fiche",
+        "181-social-nouveau",
+        "182-social-tarifs",
+        "183-social-changements",
+        "184-social-import",
+        "185-social-import-erreurs",
+        "186-social-bons",
+        "187-social-bon-nouveau",
+        "188-social-urgence",
+        "189-social-urgence-rejetee",
+        "190-social-bon-imprime",
+        "191-social-bon-verifier",
+        "192-social-bon-papier",
+        "193-social-bon-utilise",
+    }
+    if social & only:
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=prestataire]").first.wait_for()
+        shot(page, "179-social-prestataires")
+        page.locator("[data-test=prestataire]", has_text="Hôpital du Fleuve").click()
+        page.locator("[data-test=fiche]").wait_for()
+        shot(page, "180-social-fiche")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=fiche]").wait_for(state="detached")
+        page.locator("[data-test=prestataires-ajouter]").click()
+        page.locator("[data-test=prestataire-dialog]").wait_for()
+        shot(page, "181-social-nouveau")
+        page.keyboard.press("Escape")
+
+        # The price lists (roadmap 7.2), on the data of create_demo_tarifs. SYRH_TARIFS is a folder
+        # with bon.xlsx and faux.xlsx, written by fichier_tarifs_demo. Nothing is saved.
+        page.locator("[data-test=prestataire-dialog]").wait_for(state="detached")
+        page.locator("[data-test=tab-tarifs]").click()
+        page.locator("[data-test=tarifs-prestataire]").click()
+        page.get_by_role("option", name="Hôpital du Fleuve").click()
+        page.locator("[data-test=acte-corriger]").first.wait_for()
+        shot(page, "182-social-tarifs")
+        page.locator("[data-test=tarifs-vue]").get_by_text("Changements").click()
+        page.locator("[data-test=ecarts]").wait_for()
+        shot(page, "183-social-changements")
+        if dossier := os.environ.get("SYRH_TARIFS"):
+            page.locator("[data-test=tarifs-nouvelle]").click()
+            debut = page.locator("[data-test=nouvelle-date] input")
+            debut.fill(f"01/01/{date.today().year + 1}")
+            debut.press("Tab")
+            for fichier, attendu, nom in (
+                ("bon.xlsx", "ecarts", "184-social-import"),
+                ("faux.xlsx", "nouvelle-erreurs", "185-social-import-erreurs"),
+            ):
+                page.locator("[data-test=nouvelle-fichier]").set_input_files(
+                    Path(dossier) / fichier
+                )
+                page.locator("[data-test=nouvelle-valider]").click()
+                page.locator(f"[data-test=nouvelle-dialog] [data-test={attendu}]").wait_for()
+                shot(page, nom)
+            page.keyboard.press("Escape")
+            page.locator("[data-test=nouvelle-dialog]").wait_for(state="detached")
+
+        # The care vouchers (roadmap 7.3), on the data of create_demo_bons. Nothing is saved.
+        def option(champ: str, nom: str) -> None:
+            page.locator(f"[data-test={champ}]").click()
+            page.get_by_role("option", name=nom).first.click()
+
+        def agent(matricule: str) -> None:
+            page.locator("[data-test=bon-agent] input").fill(matricule)
+            page.get_by_role("option", name=matricule).click()
+            page.locator("[data-test=bon-beneficiaire]").wait_for()
+
+        page.locator("[data-test=tab-bons]").click()
+        page.locator("[data-test=bon]").first.wait_for()
+        shot(page, "186-social-bons")
+        page.locator("[data-test=bons-nouveau]").click()
+        agent("ARPTC/0003/2010")
+        option("bon-beneficiaire", "Esther")
+        option("bon-prestataire", "Centre médical des Baobabs")
+        option("bon-type", "Consultation")
+        page.locator("[data-test=bon-validite]").wait_for()
+        shot(page, "187-social-bon-nouveau")
+        page.locator("[data-test=bon-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=bon-dialog]").wait_for(state="detached")
+        page.locator("[data-test=bons-urgence]").click()
+        soins = page.locator("[data-test=bon-date-soins] input")
+        soins.fill((date.today() - timedelta(days=2)).strftime("%d/%m/%Y"))
+        soins.press("Tab")
+        agent("ARPTC/0001/2008")
+        option("bon-beneficiaire", "Sarah")
+        option("bon-prestataire", "Hôpital du Fleuve")
+        option("bon-type", "Consultation")
+        page.locator("[data-test=bon-motif]").fill("Forte fièvre un dimanche, service fermé")
+        shot(page, "188-social-urgence")
+        page.locator("[data-test=bon-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=bon-dialog]").wait_for(state="detached")
+        page.locator("tr", has_text="Rejetée").locator("[data-test=bon]").click()
+        page.locator("[data-test=bon-fiche]").wait_for()
+        shot(page, "189-social-urgence-rejetee")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=bon-fiche]").wait_for(state="detached")
+        page.locator("tr", has_text="Utilisé").filter(has_not_text="Urgence").locator(
+            "[data-test=bon]"
+        ).first.click()
+        page.locator("[data-test=bon-sort]").wait_for()
+        shot(page, "193-social-bon-utilise")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=bon-fiche]").wait_for(state="detached")
+        # A voucher printed, once more at each run: only the paper gives its code.
+        page.locator("tr", has_text="Esther").locator("[data-test=bon]").first.click()
+        page.locator("[data-test=bon-imprimer]").wait_for()
+        deja = "Réimprimer" in page.locator("[data-test=bon-imprimer]").inner_text()
+        with page.expect_download() as papier:
+            page.locator("[data-test=bon-imprimer]").click()
+            if deja:
+                page.locator("[data-test=bon-duplicata]").click()
+        pdf = papier.value.path()
+        page.locator("[data-test=bon-imprimer]", has_text="Réimprimer").wait_for()
+        shot(page, "190-social-bon-imprime")
+        if not only or "192-social-bon-papier" in only:
+            subprocess.run(["pdftoppm", "-r", "110", "-png", "-singlefile", pdf,
+                            OUT / "192-social-bon-papier"], check=True)  # fmt: skip
+            fini("192-social-bon-papier")
+        texte = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout
+        page.keyboard.press("Escape")
+        page.locator("[data-test=bon-fiche]").wait_for(state="detached")
+        page.locator("[data-test=bons-verifier]").click()
+        code = re.search(r"[2-9A-Z]{4}-[2-9A-Z]{4}", texte).group()
+        page.locator("[data-test=verifier-code]").fill(code)
+        page.locator("[data-test=verifier-envoyer]").click()
+        page.locator("[data-test=verifier-trouve]").wait_for()
+        shot(page, "191-social-bon-verifier")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The invoices (roadmap 7.6 on), on the data of create_demo_factures. Nothing is saved.
+    factures = {"194-social-factures", "195-social-facture", "196-social-facture-ligne",
+                "197-social-controle", "198-social-decision", "199-social-facture-validee"}  # fmt: skip
+    if factures & only:
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=tab-factures]").click()
+        page.locator("[data-test=factures-texte]").fill("HDF")
+        page.wait_for_timeout(800)
+        page.locator("[data-test=facture]").first.wait_for()
+        shot(page, "194-social-factures")
+        page.locator("tr", has_text="-118").locator("[data-test=facture]").click()
+        page.locator("[data-test=ligne-corriger]").first.wait_for()
+        shot(page, "195-social-facture")
+        page.locator("[data-test=ligne-corriger]").nth(3).click()
+        page.locator("[data-test=ligne-calcul]").wait_for()
+        shot(page, "196-social-facture-ligne")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=ligne-dialog]").wait_for(state="detached")
+        page.locator("[data-test=facture-vue]").get_by_text("Contrôle").click()
+        page.locator("[data-test=controle]").wait_for()
+        shot(page, "197-social-controle")
+        page.locator("[data-test=controle-decider]").first.click()
+        page.locator("[data-test=decision-motif]").fill("Prix convenu avec l'hôpital par courrier")
+        shot(page, "198-social-decision")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=decision-dialog]").wait_for(state="detached")
+        page.locator("[data-test=facture-retour]").click()
+        page.locator("tr", has_text="-119").locator("[data-test=facture]").click()
+        page.locator("[data-test=lignes]").wait_for()
+        shot(page, "199-social-facture-validee")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The medical consumption (roadmap 7.9), once an invoice is validated.
+    if "200-social-consommation" in only:
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=tab-consommation]").click()
+        page.locator("[data-test=consommation-ouvrir]").first.wait_for()
+        shot(page, "200-social-consommation")
+
+    # The exclusions and the shares (roadmap 7.10), on the data of create_demo_exclusions. Nothing saved.
+    if {"201-social-exclusions", "202-social-exclusion-nouvelle"} & only:
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=tab-exclusions]").click()
+        page.locator("[data-test=exclusion-statut]").first.wait_for()
+        shot(page, "201-social-exclusions")
+        page.locator("[data-test=exclusions-nouvelle]").click()
+        page.locator("#exclusion-agent").press_sequentially("0001", delay=40)
+        page.locator(".p-autocomplete-option").first.click()
+        page.locator("[data-test=exclusion-qui]:not(.p-disabled)").click()
+        page.locator(".p-select-option").nth(1).click()
+        page.locator("[data-test=exclusion-motif]").fill("Bon prêté à une autre personne")
+        shot(page, "202-social-exclusion-nouvelle")
+        logout(page)
+        login(page, "demo.direction")
+    if "203-paie-quotes-parts" in only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-elements]").click()
+        page.locator("[data-test=elements-quotes]").click()
+        page.locator("[data-test=quotes-rubrique]").click()
+        page.locator(".p-select-option", has_text="Quote-part").click()
+        shot(page, "203-paie-quotes-parts")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The training catalogue (roadmap 8.1), on the data of create_demo_formations. Nothing is saved.
+    if {"204-formation-catalogue", "205-formation-nouvelle", "206-formation-organismes"} & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=tab-catalogue]").click()
+        page.locator("[data-test=formation-corriger]").first.wait_for()
+        shot(page, "204-formation-catalogue")
+        page.locator("[data-test=formations-ajouter]").click()
+        page.locator("#formation-intitule").fill("Gestion de projet")
+        page.locator("#formation-domaine").press_sequentially("vie", delay=40)
+        page.locator(".p-autocomplete-option").first.click()
+        page.locator("#formation-duree").fill("35")
+        page.locator("#formation-competences").fill("Planifier un projet et suivre son budget")
+        shot(page, "205-formation-nouvelle")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=formation-dialog]").wait_for(state="detached")
+        page.locator("[data-test=tab-organismes]").click()
+        page.locator("[data-test=organisme-corriger]").first.wait_for()
+        shot(page, "206-formation-organismes")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The training sessions (roadmap 8.2), on the data of create_demo_sessions. Nothing is saved.
+    if {
+        "207-formation-sessions",
+        "208-formation-session-nouvelle",
+        "209-formation-participants",
+    } & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=session]").first.wait_for()
+        shot(page, "207-formation-sessions")
+        page.locator("[data-test=sessions-ajouter]").click()
+        for liste, choix in (("formation", "Anglais"), ("organisme", "Savoirs")):
+            page.locator(f"[data-test=session-{liste}]").click()
+            page.locator(".p-select-option").filter(has_text=choix).first.click()
+        shot(page, "208-formation-session-nouvelle")
+        page.locator("[data-test=session-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=session-dialog]").wait_for(state="detached")
+        page.locator("[data-test=session]").filter(has_text="Sécurité").first.click()
+        page.locator("[data-test=participant-statut]").first.wait_for()
+        shot(page, "209-formation-participants")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The training results (roadmap 8.3), on the results of create_demo_sessions. Nothing is saved.
+    if {"210-formation-resultats", "211-fiche-formations"} & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=session]").filter(has_text="Excel").first.click()
+        page.locator("[data-test=session-resultats]").click()
+        page.locator("[data-test=resultat-ligne]").first.wait_for()
+        shot(page, "210-formation-resultats")
+        page.locator("[data-test=resultats-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=resultats-dialog]").wait_for(state="detached")
+        page.locator("[data-test=participants] a").first.click()
+        page.locator("[data-test=formation-suivie]").first.wait_for()
+        carte = page.locator("[data-test=fiche-formations]")
+        carte.scroll_into_view_if_needed()
+        shot(page, "211-fiche-formations")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The agents in training (roadmap 8.4), on the session of create_demo_sessions that is running.
+    if {"212-absences-formation"} & only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/absences")
+        page.locator("[data-test=absences-vue] button").nth(1).click()
+        page.locator("[data-test=en-formation]").wait_for()
+        shot(page, "212-absences-formation")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The needs and the plan (roadmap 8.5), on create_demo_sessions. A revision is left in
+    # preparation.
+    if {"213-formation-besoins", "214-formation-plan-preparation", "215-formation-plan"} & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=tab-besoins]").click()
+        page.locator("[data-test=besoin-etat]").first.wait_for()
+        shot(page, "213-formation-besoins")
+        page.locator("[data-test=tab-plan]").click()
+        page.locator("[data-test=plan-chiffres]").wait_for()
+        shot(page, "215-formation-plan")
+        page.locator("[data-test=plan-preparer]").click()
+        page.locator("[data-test=plan-ligne]").first.wait_for()
+        shot(page, "214-formation-plan-preparation")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The training statistics (roadmap 8.6).
+    if {"216-formation-statistiques"} & only:
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=tab-statistiques]").click()
+        page.locator("[data-test=stats-chiffres]").wait_for()
+        shot(page, "216-formation-statistiques")
+
+    # The documents issued and their templates (roadmap 9.1). Nothing is issued.
+    if {"217-editer-document", "218-modeles-documents"} & only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/agents/5")
+        page.locator("[data-test=edition-nouvelle]").click()
+        page.locator("[data-test=editer-modele]").click()
+        page.get_by_role("option", name="Attestation de service").click()
+        page.locator("[data-test=texte-corps]").wait_for()
+        shot(page, "217-editer-document")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-modeles]").click()
+        page.locator("[data-test=modele-corriger]").first.wait_for()
+        shot(page, "218-modeles-documents")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The list builder (roadmap 9.2).
+    if {"219-listes"} & only:
+        page.goto(f"{BASE}/listes")
+        page.locator("[data-test=liste-apercu]").wait_for()
+        shot(page, "219-listes")
+
+    # The backups (roadmap 9.5), against a backend whose SYRH_SAUVEGARDE_DOSSIER has a backup and a test.
+    if {"223-sauvegardes"} & only:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(f"{BASE}/systeme")
+        page.locator("[data-test=sauvegardes] dl").wait_for()
+        shot(page, "223-sauvegardes")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The accounts in Django admin, for the manual of the administrators (roadmap 9.7).
+    if {"224-admin-utilisateurs"} & only:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(BASE + "/admin/accounts/user/")
+        page.locator("input.action-select").first.wait_for()
+        shot(page, "224-admin-utilisateurs")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
+    # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
+    # difference of the closed months explained.
+    double = {
+        "174-paie-double", "175-paie-double-erreurs", "176-paie-double-comparaison",
+        "177-paie-double-expliquer", "178-paie-double-bascule",
+    }  # fmt: skip
+    if double & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie?onglet=double")
+        page.locator("[data-test=double-mois]").wait_for()
+        tall(page, "174-paie-double")
+        if "175-paie-double-erreurs" in only:
+            page.locator("[data-test=double-importer]").last.click()
+            page.set_input_files("[data-test=officiel-fichier]", os.environ["SYRH_OFFICIEL"])
+            page.locator("[data-test=officiel-importer]").click()
+            page.locator("[data-test=officiel-erreurs]").wait_for()
+            shot(page, "175-paie-double-erreurs")
+            page.keyboard.press("Escape")
+        if {"176-paie-double-comparaison", "177-paie-double-expliquer"} & only:
+            page.locator("[data-test=double-comparer]").last.click()
+            page.locator("[data-test=comparaison]").wait_for()
+            page.locator("[data-test=double-titre]").scroll_into_view_if_needed()
+            page.evaluate(
+                "document.querySelector('[data-test=double-titre]').scrollIntoView({block: 'start'})"
+            )
+            shot(page, "176-paie-double-comparaison")
+            page.locator("[data-test=comparaison-poste]").nth(1).click()
+            page.locator("[data-test=comparaison-ecarts] thead input[type=checkbox]").check()
+            page.locator("[data-test=comparaison-expliquer-ensemble]").click()
+            page.locator("[data-test=explication-dialog]").wait_for()
+            shot(page, "177-paie-double-expliquer")
+            page.keyboard.press("Escape")
+        if "178-paie-double-bascule" in only:
+            page.locator("[data-test=double-soumettre]").click()
+            page.locator("[data-test=double-dialog]").wait_for()
+            shot(page, "178-paie-double-bascule")
+            page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # 137 needs the month's statement not validated, 130 needs it validated and every agent
+    # completed (Mulongo has no grade): the demo data only allow the first, so 130 is skipped until
+    # both are done by hand. 149 needs the same, before the anomaly is justified; 130 comes after.
+    cloture = {"130-paie-soumettre-cloture", "137-paie-cloture-releve", "149-paie-cloture-anomalie"}
+    if not only or cloture & only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=periode-detail]").wait_for()
+        page.wait_for_load_state("networkidle")
+        if page.locator("[data-test=periode-lien-releve]").count():
+            shot(page, "137-paie-cloture-releve")
+        else:
+            page.locator("[data-test=periode-soumettre]").click()
+            page.locator("[data-test=chiffres-mois]").last.wait_for()
+            page.locator("[data-test=periode-comparaison]").wait_for(state="detached")
+            anomalie = page.locator("[data-test=periode-a-justifier]").count()
+            shot(page, "149-paie-cloture-anomalie" if anomalie else "130-paie-soumettre-cloture")
+            page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The school bonus is set on the month in progress for its two pictures, then taken off.
+    if not only or {"134-paie-calcul-famille", "135-paie-prime-scolarite"} & set(only):
+        logout(page)
+        login(page, "demo.remuneration")
+        choisir = page.locator("[data-test=periode-choisir-scolarite]")
+        dialogue = page.locator("[data-test=periode-dialog]")
+        page.goto(f"{BASE}/paie")
+        choisir.click()
+        dialogue.wait_for()
+        shot(page, "135-paie-prime-scolarite")
+        page.locator("[data-test=periode-confirmer]").click()
+        dialogue.wait_for(state="detached")
+        page.locator("[data-test=tab-calcul]").click()
+        row = page.locator("[data-test=calcul] tbody tr", has_text="Mbala")
+        row.locator("[data-test=calcul-voir]").click()
+        page.locator("[data-test=calcul-periode]").first.wait_for()
+        shot(page, "134-paie-calcul-famille")
+        page.goto(f"{BASE}/paie")
+        choisir.click()
+        page.locator("[data-test=periode-confirmer]").click()
+        dialogue.wait_for(state="detached")
+        logout(page)
+        login(page, "demo.direction")
 
     page.goto(f"{BASE}/carriere")
     page.wait_for_load_state("networkidle")

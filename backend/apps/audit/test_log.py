@@ -167,4 +167,6 @@ class ServiceTests(TestCase):
         entry = service.record(user, service.Action.MODIFICATION, [], module=COMPTES)
 
         self.assertIsNone(entry)
-        self.assertFalse(EntreeAudit.objects.filter(objet_id=user.pk, module=COMPTES).exists())
+        # By table too: a group's entry may carry the same id.
+        entrees = EntreeAudit.objects.filter(objet_id=user.pk, table__model="user")
+        self.assertFalse(entrees.exists())
