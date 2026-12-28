@@ -109,6 +109,9 @@ const resume = computed(() => {
     ['Total écrit', `${montant(f.total_annonce)} ${f.devise}`],
     ['Somme des lignes', `${montant(f.somme)} ${f.devise}`],
     ...(f.a_payer === null ? [] : [['Montant à payer', `${montant(f.a_payer)} ${f.devise}`]]),
+    ...(f.a_payer !== null && f.quote_part
+      ? [['Quote-part des agents', `${f.quote_part} % des montants admis`]]
+      : []),
     ['Fichier', f.fichier_nom || '—'],
     ['Enregistrée par', f.auteur ?? '—'],
   ]

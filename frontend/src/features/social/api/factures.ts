@@ -37,6 +37,8 @@ export interface Facture extends FactureSaisie {
   modifiable: boolean
   /** Once submitted; before, the control gives it. */
   a_payer: string | null
+  /** The agents' share in percent, kept at the submission; null: none (agent share D8). */
+  quote_part: number | null
   /** Why it was rejected, until it is submitted again. */
   dernier_motif: string | null
   peut_soumettre: boolean

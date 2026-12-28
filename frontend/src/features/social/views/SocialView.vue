@@ -8,6 +8,7 @@ import Tabs from 'primevue/tabs'
 
 import BonsTab from '@/features/social/components/BonsTab.vue'
 import ConsommationTab from '@/features/social/components/ConsommationTab.vue'
+import ExclusionsTab from '@/features/social/components/ExclusionsTab.vue'
 import FacturesTab from '@/features/social/components/FacturesTab.vue'
 import PrestatairesTable from '@/features/social/components/PrestatairesTable.vue'
 import TarifsTab from '@/features/social/components/TarifsTab.vue'
@@ -38,6 +39,7 @@ function voirTarifs(id: number) {
         <Tab value="prestataires" data-test="tab-prestataires">Prestataires</Tab>
         <Tab value="tarifs" data-test="tab-tarifs">Tarifs</Tab>
         <Tab value="bons" data-test="tab-bons">Bons de soins</Tab>
+        <Tab value="exclusions" data-test="tab-exclusions">Exclusions</Tab>
         <Tab value="factures" data-test="tab-factures">Factures</Tab>
         <Tab value="consommation" data-test="tab-consommation">Consommation</Tab>
       </TabList>
@@ -50,6 +52,9 @@ function voirTarifs(id: number) {
         </TabPanel>
         <TabPanel value="bons">
           <BonsTab />
+        </TabPanel>
+        <TabPanel value="exclusions">
+          <ExclusionsTab />
         </TabPanel>
         <TabPanel value="factures">
           <FacturesTab :ouvrir="facture" />

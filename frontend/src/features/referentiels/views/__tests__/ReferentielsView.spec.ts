@@ -1257,6 +1257,7 @@ describe('ReferentielsView', () => {
         ["Plafond mensuel d'heures supplémentaires", 'Non renseigné', '', ''],
         ["Validité d'un bon de soins", 'Non renseigné', '', ''],
         ["Facture de soins : seuil d'approbation", 'Non renseigné', '', ''],
+        ["Soins : quote-part de l'agent", 'Non renseigné', '', ''],
       ])
     })
 

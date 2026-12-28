@@ -60,6 +60,7 @@ const facture = (extra: Partial<Facture> = {}): Facture => ({
   auteur: 'Mbuyi Anne',
   modifiable: true,
   a_payer: null,
+  quote_part: null,
   dernier_motif: null,
   peut_soumettre: true,
   ...extra,
