@@ -34,3 +34,5 @@ The built application, gunicorn without `DEBUG`, HTTPS and the headers of the ng
   of the payslip header and Django admin, no refusal in the console. `update.sh` was run on a copy with the commands of the
   system replaced: a tag is installed, and a backup that fails stops it.
 - Not rehearsed: the systemd units on Ubuntu, and the certificate of the ARPTC.
+- Full suite: 2620 tests, one failure, `test_500_agents_with_history_in_linear_queries`, on its limit of 60 seconds only (88 on a computer
+  busy with the other processes of the suite; 24 alone, where it passes). The same as in 9.2.
