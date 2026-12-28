@@ -141,6 +141,12 @@ if TESTING:
     SYRH_DOCUMENT_KEYS = [Fernet.generate_key().decode()]
     SYRH_DOCUMENT_ROOT = Path(tempfile.mkdtemp(prefix="syrh-documents-"))
 
+# The daily backup (docs/deployment.md): its folder, the file of the passphrase that encrypts the
+# database, and the copy on another site, as rsync writes it (user@host:/path).
+SYRH_SAUVEGARDE_DOSSIER = env("SYRH_SAUVEGARDE_DOSSIER", default="")
+SYRH_SAUVEGARDE_PHRASE = env("SYRH_SAUVEGARDE_PHRASE", default="")
+SYRH_SAUVEGARDE_DISTANTE = env("SYRH_SAUVEGARDE_DISTANTE", default="")
+
 # No request body above 50 Mo, the highest value of the size limit parameter (D12).
 DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024

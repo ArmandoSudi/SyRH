@@ -1,0 +1,13 @@
+# Daily check of the backups (roadmap 9.5). Started by syrh-sauvegarde-controle.timer; installed by
+# deploy/update.sh. See docs/deployment.md.
+[Unit]
+Description=SyRH: daily check of the backups
+After=postgresql.service network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=armando
+Group=armando
+WorkingDirectory=/srv/syrh/backend
+ExecStart=/srv/syrh/backend/.venv/bin/python manage.py verifier_sauvegarde

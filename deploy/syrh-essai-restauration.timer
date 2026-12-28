@@ -1,0 +1,11 @@
+# When syrh-essai-restauration.service runs, Kinshasa time (backups D8). One missed while the server was off runs at
+# the next boot (Persistent).
+[Unit]
+Description=SyRH: quarterly restore test
+
+[Timer]
+OnCalendar=*-01,04,07,10-05 03:00:00 Africa/Kinshasa
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+# When syrh-sauvegarde-controle.service runs, Kinshasa time (backups D8). One missed while the server was off runs at
+# the next boot (Persistent).
+[Unit]
+Description=SyRH: daily check of the backups
+
+[Timer]
+OnCalendar=*-*-* 07:00:00 Africa/Kinshasa
+Persistent=true
+
+[Install]
+WantedBy=timers.target
