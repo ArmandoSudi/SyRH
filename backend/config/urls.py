@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/social/", include("apps.social.urls")),
     path("api/formation/", include("apps.formation.urls")),
     path("api/editions/", include("apps.editions.urls")),
+    path("api/listes/", include("apps.listes.urls")),
     path("api/validations/", include("apps.validations.urls")),
     path("api/alertes/", include("apps.alertes.urls")),
     path("api/", include("apps.core.urls")),
