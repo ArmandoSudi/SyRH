@@ -17,7 +17,10 @@ the work is merged.
   `create_demo_factures`.
 - Invoice control: each line compared with its voucher and the price list of the day of the care, ten anomalies with the
   amount contested, an Excel statement, and the status « Facturé » of a voucher (roadmap 7.7). Run `migrate`.
-<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c -->
+- Circuit of the providers' invoices: Social decides on a contested line, submits, the chef validates and the Direction RH
+  approves above a threshold or when an amount is contested; the amount to pay, and a PDF statement of disputes for the
+  provider (roadmap 7.8). Run `migrate`, and set « Facture de soins : seuil d'approbation » in Référentiels.
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c b8d89dd 1934c72 545882d 4188c20 -->
 
 ## 2026-12-27
 
