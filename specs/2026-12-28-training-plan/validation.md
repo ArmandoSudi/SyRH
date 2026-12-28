@@ -35,3 +35,5 @@ submitted; as the chef, then the Direction RH: approved; the follow-up. At 1280 
 
 - `peut_decider` in the session was limited to the chef's step: the Direction RH would have had no button there (D12).
 - The confirmation of « Validations » named no object for a plan: it now names the year.
+- The import of 500 agents went over its 60 s limit once, with a browser and the frontend tests running beside it (74 s);
+  alone, its whole file takes 24 s and passes.
