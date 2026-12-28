@@ -186,6 +186,12 @@ class InscriptionTests(Base):
         lue = client.get(url).json()
         self.assertEqual((lue["valides"], sum(p["retiree"] for p in lue["participants"])), (1, 1))
         self.assertEqual([len(client.get(f"{URL}?annee={a}").json()) for a in (2025, 2026)], [0, 1])
+        avant, apres = (
+            self.session(date(2026, 1, 5)),
+            self.session(date(2026, 6, 1), date(2026, 6, 2)),
+        )
+        lues = [s["id"] for s in client.get(f"{URL}?annee=2026").json()]
+        self.assertEqual(lues, [apres.pk, session.json()["id"], avant.pk])
         for user, code in ((self.directeur, 403), (member("s", "Social"), 403)):
             self.assertEqual(self.api(user).post(URL, corps, format="json").status_code, code)
             self.assertEqual(self.api(user).post(f"{url}annuler/").status_code, code)

@@ -139,9 +139,14 @@ class SessionViewSet(Services, mixins.ListModelMixin, mixins.RetrieveModelMixin,
     MODULE = "formation"
     permission_classes = [ModelPermission]
     pagination_class = None
-    queryset = Session.objects.select_related("formation", "organisme").annotate(
-        inscrits=Count("inscriptions", filter=_depuis_session(ACTIVES)),
-        valides=Count("inscriptions", filter=_depuis_session(VALIDEES)),
+    # Counting drops the model's order.
+    queryset = (
+        Session.objects.select_related("formation", "organisme")
+        .order_by(*Session._meta.ordering)
+        .annotate(
+            inscrits=Count("inscriptions", filter=_depuis_session(ACTIVES)),
+            valides=Count("inscriptions", filter=_depuis_session(VALIDEES)),
+        )
     )
 
     def get_serializer_class(self):

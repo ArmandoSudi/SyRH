@@ -751,6 +751,30 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The training sessions (roadmap 8.2), on the data of create_demo_sessions. Nothing is saved.
+    if {
+        "207-formation-sessions",
+        "208-formation-session-nouvelle",
+        "209-formation-participants",
+    } & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=session]").first.wait_for()
+        shot(page, "207-formation-sessions")
+        page.locator("[data-test=sessions-ajouter]").click()
+        for liste, choix in (("formation", "Anglais"), ("organisme", "Savoirs")):
+            page.locator(f"[data-test=session-{liste}]").click()
+            page.locator(".p-select-option").filter(has_text=choix).first.click()
+        shot(page, "208-formation-session-nouvelle")
+        page.locator("[data-test=session-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=session-dialog]").wait_for(state="detached")
+        page.locator("[data-test=session]").filter(has_text="Sécurité").first.click()
+        page.locator("[data-test=participant-statut]").first.wait_for()
+        shot(page, "209-formation-participants")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

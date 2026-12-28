@@ -28,6 +28,13 @@ the chef: validate; as Formation: withdraw one, cancel a session. At 1280 and 39
 
 ## 5. Definition of done
 
-- [ ] Parts 1 to 4 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q75` are up to date; **8.2** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 4 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix, `tech-stack.md` and `Q75` are up to date; **8.2** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 6. Findings
+
+- `Q(taux__range=…)` alone let a cost in CDF without its rate through: a `CHECK` accepts what is unknown. The constraint also
+  says the rate is not null.
+- Counting the participants dropped the model's order: the list now asks for it.
+- The migration of the kind of operation is not undone on data that has enrolments, as for the kinds before it.
