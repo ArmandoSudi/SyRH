@@ -200,4 +200,4 @@ class IntegrityTests(Base):
             {"engagement", "promotion", "sortie", "sanction", "cloture_paie", "bascule_paie",
              "exclusion_soins"},
         )  # fmt: skip
-        self.assertEqual(RegleApprobation.objects.count(), 33)
+        self.assertEqual(RegleApprobation.objects.count(), 34)

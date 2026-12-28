@@ -240,6 +240,9 @@ specs/              this constitution
   `bons.charger()`. `quotes_parts.dues()` is the share not yet taken; `apps/paie` shows it without the care behind it.
 - **Formation** (`apps/formation`, roadmap 8.1): the catalogue (`Formation`, `Organisme`), one row for good, taken out with
   `actif`. Later lists offer only the active rows, plus the one already chosen.
+- **Training sessions** (roadmap 8.2): `formation/sessions.py` is the only writer of `Session` and `Inscription`. An enrolment
+  has one operation (`inscription_formation`), so its status is the operation's. `ACTIVES` and `VALIDEES` say which take a
+  place and which count; use them rather than a new filter. `Session.cout_usd` is the cost for the budget.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.

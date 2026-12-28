@@ -7,7 +7,7 @@ find your way around, and use the screens that are available today.
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
 > each agent, and the validation of every entry. The Paie module holds the pay items so far, the Social
-> module the medical care, and the Formation module the training catalogue. The Carrière module appears in the menu but is not built yet. The dashboard shows demonstration figures only.
+> module the medical care, and the Formation module the training sessions. The Carrière module appears in the menu but is not built yet. The dashboard shows demonstration figures only.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -3080,6 +3080,41 @@ from January of this year; change the months, or choose one provider.
 
 The **Formation** module is open to Formation, its Chef de service, the Direction RH and the Auditeur. The first two write in
 it, the others read.
+
+### The sessions (Sessions)
+
+A **session** is a training given once: by one organisation, in one place, on given dates. **Sessions** lists those of a
+year, with how many agents take part. The state follows the dates: **Prévue**, **En cours**, **Terminée**; or **Annulée**.
+
+![The sessions of the year](./screenshots/207-formation-sessions.png)
+
+Click **Nouvelle session**. Choose the training and the organisation in the catalogue: SyRH proposes the place and the
+length, which you may change.
+
+![A new session](./screenshots/208-formation-session-nouvelle.png)
+
+- **Coût total**: for the whole session, travel included. Leave it empty until you know it. In CDF, also give the rate of the
+  day.
+- **Places**: SyRH refuses more agents than this number.
+- A past session can be entered too.
+
+### The participants
+
+Click a session to open it, then **Inscrire des agents**. Choose one or several agents. SyRH refuses the whole list, and says
+who and why, when an agent:
+
+- is not in service on the first or the last day;
+- already follows another session on these days;
+- is already on the list, or no place is left.
+
+![A session and its participants](./screenshots/209-formation-participants.png)
+
+Your Chef de service then validates: from **Validations**, one by one, or from the session with **Valider les inscriptions**,
+all at once. An agent refused stays on the list with the reason, and can be enrolled again.
+
+**Retirer** takes out an agent already validated who will not come. **Corriger** changes the session, and refuses dates that
+an agent enrolled cannot follow. **Annuler la session** is final. Both **Retirer** and **Annuler la session** ask for a
+reason.
 
 ### The catalogue (Catalogue)
 

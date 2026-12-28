@@ -19,6 +19,7 @@ from apps.accounts.permissions import HasModuleAccess
 from apps.accounts.roles import module_permission
 from apps.agents.comptes import pour_validations
 from apps.core.mixins import request_author
+from apps.formation import sessions
 from apps.paie import decomptes, prets
 from apps.referentiels.edition import as_drf_errors
 from apps.social import bons, exclusions, factures
@@ -38,7 +39,8 @@ LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "sta
          "bascule_paie",
          "compte_bancaire__banque", "pret__banque", "changement_pret__pret__banque",
          "decompte_final", "bon_de_soins", "facture_soins",
-               "exclusion_soins")  # fmt: skip
+               "exclusion_soins", "inscription_formation__session__formation",
+               "inscription_formation__session__organisme")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
@@ -134,6 +136,7 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
             # A provider's invoice, for the same ones (dispute statement D9).
             "factures": factures.pour_validations(lisibles),
             "exclusions": exclusions.pour_validations(lisibles),
+            "inscriptions": sessions.pour_validations(operations),
             "postes": {pk: circuit.poste(auteur, jour) for pk, auteur in auteurs.items()},
             "problemes": {
                 op.pk: [p for check in services.verifications for p in check(op)]

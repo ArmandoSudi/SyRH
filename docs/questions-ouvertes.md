@@ -348,6 +348,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   aujourd'hui ? Une liste existe-t-elle ?
   - Concerne : FOR-03, roadmap 8.1.
   - Hypothèse en attendant : le service Formation les saisit ; le SIRH propose les domaines déjà utilisés.
+- [ ] **Q75 — Coût et inscription aux sessions.** Le coût d'une session comprend-il le voyage et les indemnités ? Le chef du
+  service Formation suffit-il pour valider une inscription, ou le supérieur de l'agent doit-il aussi donner son accord ?
+  - Concerne : FOR-04, FOR-09, roadmap 8.2 et 8.5.
+  - Hypothèse en attendant : un seul coût total, voyage compris ; le chef du service Formation valide seul.
 
 ## 5. Technique et organisation
 

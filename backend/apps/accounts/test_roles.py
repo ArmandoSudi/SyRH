@@ -180,11 +180,17 @@ class MePayloadTests(TestCase):
                 "accounts.access_social",
                 "agents.view_naissance_absence",  # maternity and sickness D6
                 "formation.add_formation",
+                "formation.add_inscription",
                 "formation.add_organisme",
+                "formation.add_session",
                 "formation.change_formation",
+                "formation.change_inscription",
                 "formation.change_organisme",
+                "formation.change_session",
                 "formation.view_formation",
+                "formation.view_inscription",
                 "formation.view_organisme",
+                "formation.view_session",
                 "social.add_annulationbon",  # voucher lifecycle D12
                 "social.add_bondesoins",  # care vouchers D19
                 "social.add_convention",  # hospitals and providers D12

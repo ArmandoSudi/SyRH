@@ -89,6 +89,16 @@ export interface ExclusionOperation {
   motif: string
 }
 
+/** An agent enrolled in a training (training sessions D6). */
+export interface InscriptionOperation {
+  session: number
+  formation: string
+  organisme: string
+  lieu: string
+  date_debut: string
+  date_fin: string
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -109,6 +119,7 @@ export interface Operation {
   bon?: BonOperation | null
   facture?: FactureOperation | null
   exclusion?: ExclusionOperation | null
+  inscription?: InscriptionOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

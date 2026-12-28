@@ -1,19 +1,26 @@
-"""The module Formation. See specs/2026-12-28-training-catalogue.
+"""The module Formation. See specs/2026-12-28-training-catalogue and
+2026-12-28-training-sessions.
 
 A training (Formation) and an organisation (Organisme) are each one row for good, corrected in
 place; one no longer used is taken out of the catalogue with `actif`, never deleted (D5).
 """
 
 import re
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 from apps.agents.models import PHONE_HELP, PHONE_PATTERN, phone_ok
 from apps.core.models import NO_DELETE, BaseModel
+from apps.referentiels.models import fr
 from apps.registres.models import NonSupprimable
+from apps.validations.models import StatutOperation
 
 INTITULE_PRIS = "Cette formation est déjà au catalogue."
 FORMATION_RENSEIGNEE = "L'intitulé et le domaine sont obligatoires."
@@ -145,3 +152,197 @@ class Organisme(NonSupprimable, BaseModel):
     def save(self, **kwargs):
         self.normalise()
         super().save(**kwargs)
+
+
+SESSION_ANNULEE = "Cette session est annulée : elle ne change plus."
+FIN_AVANT_DEBUT = "Le dernier jour précède le premier."
+COUT_NEGATIF = "Le coût ne peut pas être négatif."
+TAUX_REQUIS = "Un coût en CDF demande le taux du jour : combien de CDF vaut un dollar."
+PLACES_MIN = "Indiquez au moins une place."
+LIEU_RENSEIGNE = "La ville et le pays sont obligatoires."
+MOTIF_OBLIGATOIRE = "Indiquez le motif."
+
+
+class Devise(models.TextChoices):
+    USD = "USD", "USD"
+    CDF = "CDF", "CDF"
+
+
+class EtatSession(models.TextChoices):
+    """Worked out from the dates, never stored (training sessions D4)."""
+
+    PREVUE = "prevue", "Prévue"
+    EN_COURS = "en_cours", "En cours"
+    TERMINEE = "terminee", "Terminée"
+    ANNULEE = "annulee", "Annulée"
+
+
+class Session(NonSupprimable, BaseModel):
+    """A training given once, by an organisation (training sessions D1 to D5). Written by
+    apps.formation.sessions."""
+
+    module = "formation"
+
+    formation = models.ForeignKey(
+        Formation, verbose_name="formation", on_delete=models.PROTECT, related_name="sessions"
+    )
+    organisme = models.ForeignKey(
+        Organisme, verbose_name="organisme", on_delete=models.PROTECT, related_name="sessions"
+    )
+    a_distance = models.BooleanField("à distance", default=False)
+    ville = models.CharField("ville", max_length=100)
+    pays = models.CharField("pays", max_length=80, default=PAYS)
+    date_debut = models.DateField("premier jour")
+    date_fin = models.DateField("dernier jour")
+    heures = models.PositiveSmallIntegerField("durée (heures)")
+    # The whole session's, travel included; None while it is not known.
+    cout = models.DecimalField("coût", max_digits=12, decimal_places=2, null=True, blank=True)
+    devise = models.CharField("devise", max_length=3, choices=Devise.choices, default=Devise.USD)
+    taux = models.DecimalField(
+        "taux : 1 USD en CDF", max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    places = models.PositiveSmallIntegerField("places", null=True, blank=True)
+    date_annulation = models.DateTimeField(
+        "date de l'annulation", null=True, blank=True, editable=False
+    )
+    motif_annulation = models.CharField(
+        "motif de l'annulation", max_length=255, blank=True, editable=False
+    )
+
+    class Meta:
+        verbose_name = "session de formation"
+        verbose_name_plural = "sessions de formation"
+        ordering = ["-date_debut", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(date_fin__gte=F("date_debut")), name="session_dates_ordonnees",
+                violation_error_message=FIN_AVANT_DEBUT,
+            ),
+            models.CheckConstraint(
+                condition=Q(heures__range=(1, HEURES_MAX)), name="session_heures_bornees",
+                violation_error_message=HEURES_BORNES,
+            ),
+            models.CheckConstraint(
+                condition=Q(cout__isnull=True) | Q(cout__gte=0), name="session_cout_positif",
+                violation_error_message=COUT_NEGATIF,
+            ),
+            models.CheckConstraint(
+                condition=Q(devise="USD", taux__isnull=True)
+                | Q(devise="CDF", taux__isnull=False, taux__range=(100, 100000)),
+                name="session_taux_en_cdf", violation_error_message=TAUX_REQUIS,
+            ),
+            models.CheckConstraint(
+                condition=Q(places__isnull=True) | Q(places__gte=1), name="session_places",
+                violation_error_message=PLACES_MIN,
+            ),
+            models.CheckConstraint(
+                condition=Q(ville__regex=r"\S", pays__regex=r"\S"), name="session_lieu",
+                violation_error_message=LIEU_RENSEIGNE,
+            ),
+            models.CheckConstraint(
+                condition=Q(date_annulation__isnull=True, motif_annulation="")
+                | (Q(date_annulation__isnull=False) & Q(motif_annulation__regex=r"\S")),
+                name="session_annulation_motivee", violation_error_message=MOTIF_OBLIGATOIRE,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        debut = fr(self.date_debut) if self.date_debut else "?"
+        return f"{self.formation if self.formation_id else '?'}, du {debut}"
+
+    @property
+    def annulee(self) -> bool:
+        return self.date_annulation is not None
+
+    @property
+    def a_l_etranger(self) -> bool:
+        return not self.a_distance and self.pays.casefold() != PAYS.casefold()
+
+    @property
+    def cout_usd(self) -> Decimal | None:
+        """The cost in dollars, for the budget (D3)."""
+        if self.cout is None or self.devise == Devise.USD:
+            return self.cout
+        return (self.cout / self.taux).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+    def etat(self, jour: date | None = None) -> EtatSession:
+        jour = jour or timezone.localdate()
+        if self.annulee:
+            return EtatSession.ANNULEE
+        if jour < self.date_debut:
+            return EtatSession.PREVUE
+        return EtatSession.EN_COURS if jour <= self.date_fin else EtatSession.TERMINEE
+
+    def clean(self):
+        super().clean()
+        self.ville, self.pays = net(self.ville), net(self.pays)
+        if self.devise == Devise.USD:
+            self.taux = None
+        if self.date_debut and self.date_fin and self.date_fin < self.date_debut:
+            raise ValidationError({"date_fin": [FIN_AVANT_DEBUT]})
+        if self.devise == Devise.CDF and not (self.taux and 100 <= self.taux <= 100_000):
+            raise ValidationError({"taux": [TAUX_REQUIS]})
+
+    def save(self, **kwargs):
+        if not self._state.adding and type(self)._base_manager.get(pk=self.pk).annulee:
+            raise PermissionError(SESSION_ANNULEE)
+        super().save(**kwargs)
+
+
+class Inscription(NonSupprimable, BaseModel):
+    """An agent enrolled in a session (training sessions D6 to D9), once its operation is
+    validated. Written by apps.formation.sessions."""
+
+    module = "formation"
+
+    session = models.ForeignKey(
+        Session, verbose_name="session", on_delete=models.PROTECT, related_name="inscriptions"
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT,
+        related_name="inscriptions",
+    )  # fmt: skip
+    operation = models.OneToOneField(
+        "validations.Operation", verbose_name="validation", on_delete=models.PROTECT,
+        editable=False, related_name="inscription_formation",
+    )  # fmt: skip
+    date_retrait = models.DateTimeField("date du retrait", null=True, blank=True, editable=False)
+    motif_retrait = models.CharField("motif du retrait", max_length=255, blank=True, editable=False)
+    retire_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="retiré par", on_delete=models.PROTECT, null=True,
+        blank=True, editable=False, related_name="+",
+    )  # fmt: skip
+
+    class Meta:
+        verbose_name = "inscription à une formation"
+        verbose_name_plural = "inscriptions à une formation"
+        ordering = ["session", "agent__nom", "agent__postnom", "pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(date_retrait__isnull=True, motif_retrait="")
+                | (Q(date_retrait__isnull=False) & Q(motif_retrait__regex=r"\S")),
+                name="inscription_retrait_motive", violation_error_message=MOTIF_OBLIGATOIRE,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"{self.agent} — {self.session}"
+
+    @property
+    def active(self) -> bool:
+        """It takes a place: waiting or validated, not withdrawn (D8, D9)."""
+        return self.date_retrait is None and self.operation.statut != StatutOperation.REJETEE
+
+    @property
+    def validee(self) -> bool:
+        return self.date_retrait is None and self.operation.statut == StatutOperation.VALIDEE
+
+
+# The enrolments that take a place, as Inscription.active, and those that count.
+ACTIVES = Q(
+    date_retrait__isnull=True,
+    operation__statut__in=[s for s in StatutOperation.values if s != StatutOperation.REJETEE],
+)
+VALIDEES = Q(date_retrait__isnull=True, operation__statut=StatutOperation.VALIDEE)

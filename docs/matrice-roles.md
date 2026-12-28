@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 8.1, catalogue des formations). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 8.2, sessions de formation). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -115,6 +115,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
 |---|---|---|---|---|---|---|---|---|---|
 | Catalogue des formations et organismes formateurs | — | — | — | — | — | ✏️ | 👁 | 👁 | — |
+| Sessions de formation et participants (inscriptions validées par le chef) | — | — | — | — | — | ✏️ | 👁 | 👁 | — |
 
 ### Validation, alertes, administration
 

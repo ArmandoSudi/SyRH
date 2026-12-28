@@ -22,6 +22,7 @@ import { objetOperation } from '@/features/validations/components/objet'
 import BonSaisi from '@/features/validations/components/BonSaisi.vue'
 import ExclusionSaisie from '@/features/validations/components/ExclusionSaisie.vue'
 import FactureSaisie from '@/features/validations/components/FactureSaisie.vue'
+import InscriptionSaisie from '@/features/validations/components/InscriptionSaisie.vue'
 import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
 import DecompteSaisi from '@/features/validations/components/DecompteSaisi.vue'
 import PretSaisi from '@/features/validations/components/PretSaisi.vue'
@@ -212,6 +213,7 @@ const ETAPES = { validation: 'Validation', approbation: 'Approbation Direction R
             <BonSaisi v-if="data.bon" :bon="data.bon" />
             <FactureSaisie v-if="data.facture" :facture="data.facture" />
             <ExclusionSaisie v-if="data.exclusion" :exclusion="data.exclusion" />
+            <InscriptionSaisie v-if="data.inscription" :inscription="data.inscription" />
             <span
               v-if="data.motif_approbation"
               class="motif-approbation"
