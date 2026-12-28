@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import connection
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
@@ -14,6 +15,7 @@ def health(request):
     return Response(
         {
             "status": "ok",
+            "environnement": settings.SYRH_ENVIRONNEMENT,
             "database": {
                 "vendor": connection.vendor,
                 "name": database,

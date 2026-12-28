@@ -25,6 +25,14 @@ ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
 # local network without HTTPS sets DJANGO_SECURE_COOKIES=False (see docs/deployment.md).
 SECURE_COOKIES = env.bool("DJANGO_SECURE_COOKIES", default=not DEBUG)
 
+# test, formation or production (production D3): the first two say so on every page.
+SYRH_ENVIRONNEMENT = env("SYRH_ENVIRONNEMENT", default="developpement" if DEBUG else "production")
+if not DEBUG:
+    # nginx holds the certificate and always writes this header itself (production D2).
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # nginx also sends HTTP to HTTPS and tells the browsers to remember it.
+    SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
