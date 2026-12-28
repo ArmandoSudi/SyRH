@@ -29,6 +29,7 @@ from .models import (
     QUANTITE_POSITIVE,
     LigneFacture,
     Prestataire,
+    numero_de_bon,
 )
 from .tarifs_fichier import FOND, POUSSIERE, TROP_LONG, lire_colonnes
 
@@ -165,7 +166,10 @@ def lire(contenu: bytes, prestataire: Prestataire) -> list[dict]:
             fautes.append((PATIENT, PATIENT_OBLIGATOIRE))
         if not (ligne["code"] or ligne["libelle"]):
             fautes.append((CODE, ACTE_OBLIGATOIRE))
-        ligne["code"], ligne["numero_bon"] = ligne["code"].upper(), ligne["numero_bon"].upper()
+        ligne["code"], ligne["numero_bon"] = (
+            ligne["code"].upper(),
+            numero_de_bon(ligne["numero_bon"]),
+        )
         try:
             ligne["date_soins"] = _jour(valeurs[JOUR])
         except ValueError as probleme:
