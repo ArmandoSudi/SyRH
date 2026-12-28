@@ -870,6 +870,16 @@ with sync_playwright() as p:
         page.locator("[data-test=liste-apercu]").wait_for()
         shot(page, "219-listes")
 
+    # The backups (roadmap 9.5), against a backend whose SYRH_SAUVEGARDE_DOSSIER has a backup and a test.
+    if {"223-sauvegardes"} & only:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(f"{BASE}/systeme")
+        page.locator("[data-test=sauvegardes] dl").wait_for()
+        shot(page, "223-sauvegardes")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

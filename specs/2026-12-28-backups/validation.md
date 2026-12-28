@@ -26,6 +26,13 @@ SyRH opens a document. « Système » at 1280 and 390 px, both themes, no consol
 
 ## 4. Definition of done
 
-- [ ] Parts 1 to 3 pass, nothing out of scope slipped in.
-- [ ] The documents of group 3 are up to date; **9.5** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 3 pass, nothing out of scope slipped in.
+- [x] The documents of group 3 are up to date; **9.5** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 5. Findings
+
+- The backup was first checked by reading its contents only: on real data, GnuPG failed because its reader had stopped. The tests, on
+  a small database, did not see it. The check now reads the file to its end.
+- On the walkthrough data: 127 tables, the same rows and the same content after a restoration from the copy, in 3 seconds. The time on
+  the real volume is to be read at the first quarterly test.

@@ -18,7 +18,7 @@ Decisions marked **(recommended)** were chosen for the product owner, as asked o
 - **D1 — What**: `pg_dump` of the whole database, then the documents. In that order, every document the database names is in the copy.
 - **D2 — Encrypted**: the database is encrypted by GnuPG with a passphrase before it reaches the disk. The documents are as they
   are stored.
-- **D3 — Read again at once**: a backup counts only once decrypted and its table of contents read.
+- **D3 — Read again at once**: a backup counts only once decrypted and read to its end.
 - **D4 — Kept** **(recommended)**: the last thirty days, and the first of each month for a year. The documents are never
   removed from the copy.
 - **D5 — Elsewhere**: `rsync` over SSH to a machine of the ARPTC on another site. Nothing is removed there. Without that machine the
