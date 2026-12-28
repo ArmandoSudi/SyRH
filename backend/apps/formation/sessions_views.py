@@ -23,6 +23,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import HasModuleAccess
+from apps.accounts.roles import module_permission
 from apps.agents.models import Agent
 from apps.core.mixins import request_author
 from apps.core.serializers import BaseModelSerializer
@@ -144,10 +145,7 @@ class SessionDetailSerializer(SessionSerializer):
     def get_a_valider(self, session) -> int:
         """How many enrolments wait for the reader."""
         user = self.context["request"].user
-        return sum(
-            i.operation.statut == "soumise" and peut_decider(i.operation, user)
-            for i in session.inscriptions.all()
-        )
+        return sum(peut_decider(i.operation, user) for i in session.inscriptions.all())
 
     def get_types_certificat(self, session) -> list[dict]:
         return [{"id": t.pk, "nom": t.nom} for t in resultats.types_certificat()]
@@ -267,10 +265,21 @@ INSCRIPTIONS = Inscription.objects.select_related(
 ).prefetch_related("operation__decisions", "agent__affectations__unite")
 
 
+class SessionPermission(ModelPermission):
+    """Validating is for who may decide, whatever their rights to write: the Direction RH approves
+    from the session (training plan D12)."""
+
+    def has_permission(self, request, view):
+        if view.action == "valider_inscriptions":
+            user = request.user
+            return bool(user.is_authenticated and user.has_perm(module_permission(view.MODULE)))
+        return super().has_permission(request, view)
+
+
 class SessionViewSet(Services, mixins.ListModelMixin, mixins.RetrieveModelMixin,
                      viewsets.GenericViewSet):  # fmt: skip
     MODULE = "formation"
-    permission_classes = [ModelPermission]
+    permission_classes = [SessionPermission]
     pagination_class = None
     # Counting drops the model's order.
     queryset = (

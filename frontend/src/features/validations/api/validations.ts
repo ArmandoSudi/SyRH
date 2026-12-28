@@ -99,6 +99,16 @@ export interface InscriptionOperation {
   date_fin: string
 }
 
+/** A year's training plan, in USD (training plan D5). */
+export interface PlanOperation {
+  annee: number
+  numero: number
+  formations: number
+  budget: string
+  /** The budget it would replace. */
+  budget_en_vigueur: string | null
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -120,6 +130,8 @@ export interface Operation {
   facture?: FactureOperation | null
   exclusion?: ExclusionOperation | null
   inscription?: InscriptionOperation | null
+  /** Null for who does not open Formation. */
+  plan?: PlanOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

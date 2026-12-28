@@ -125,7 +125,7 @@ class RuleTests(Base):
 
     def test_read_by_everyone_with_agents(self):
         rows = self.api(self.attache).get(self.URL).json()
-        self.assertEqual(len(rows), 34)
+        self.assertEqual(len(rows), 35)
         self.assertEqual(
             {r["type_operation"] for r in rows if r["approbation_direction_rh"]},
             {
@@ -136,6 +136,7 @@ class RuleTests(Base):
                 "cloture_paie",
                 "bascule_paie",
                 "exclusion_soins",
+                "plan_formation",
             },
         )
 

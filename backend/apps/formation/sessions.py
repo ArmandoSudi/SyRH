@@ -15,9 +15,9 @@ from apps.agents.service import JoursDeService
 from apps.referentiels.models import fr
 from apps.validations import services
 from apps.validations.models import (
+    EN_COURS,
     INSCRIPTIONS_FORMATION,
     Operation,
-    StatutOperation,
     TypeOperation,
 )
 from apps.validations.serializers import nom_agent
@@ -208,9 +208,10 @@ def inscrire(session: Session, agents: Iterable[Agent], auteur) -> list[Inscript
 
 @transaction.atomic
 def valider(session: Session, user) -> int:
-    """Validates every enrolment waiting for this user; how many (D6)."""
+    """Validates, or approves, every enrolment waiting for this user; how many (D6; training
+    plan D12)."""
     n = 0
-    attente = session.inscriptions.filter(operation__statut=StatutOperation.SOUMISE)
+    attente = session.inscriptions.filter(operation__statut__in=EN_COURS)
     for inscription in attente.select_related("operation__auteur"):
         if services.peut_decider(inscription.operation, user):
             services.valider(inscription.operation, user)

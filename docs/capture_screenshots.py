@@ -805,6 +805,24 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The needs and the plan (roadmap 8.5), on create_demo_sessions. A revision is left in
+    # preparation.
+    if {"213-formation-besoins", "214-formation-plan-preparation", "215-formation-plan"} & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=tab-besoins]").click()
+        page.locator("[data-test=besoin-etat]").first.wait_for()
+        shot(page, "213-formation-besoins")
+        page.locator("[data-test=tab-plan]").click()
+        page.locator("[data-test=plan-chiffres]").wait_for()
+        shot(page, "215-formation-plan")
+        page.locator("[data-test=plan-preparer]").click()
+        page.locator("[data-test=plan-ligne]").first.wait_for()
+        shot(page, "214-formation-plan-preparation")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

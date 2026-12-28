@@ -3151,6 +3151,41 @@ then **Compétences acquises**, the skills of the trainings followed without fai
 
 ![The trainings of an agent](./screenshots/211-fiche-formations.png)
 
+### The needs of the services (Besoins)
+
+**Besoins** lists what the services ask for, for a year. Click **Nouveau besoin** and give the training, the service, how many
+agents and the priority.
+
+![The needs of the year](./screenshots/213-formation-besoins.png)
+
+**Suite** says what becomes of it: **À étudier**, **Au plan en préparation**, **Au plan**, or **Écarté**. **Écarter** asks for
+a reason; the need stays on the list, and **Reprendre** brings it back.
+
+### The yearly plan and its budget (Plan et budget)
+
+1. Choose the year and click **Préparer le plan**. SyRH starts from the needs: one line per training, its agents added up.
+2. Give each line its cost in USD, and its quarter if you know it. Add or take out trainings.
+3. Click **Soumettre**. Your Chef de service validates, then the Direction RH approves, in **Validations**.
+
+![A plan in preparation](./screenshots/214-formation-plan-preparation.png)
+
+- **Reprendre les besoins** adds the trainings asked for since then.
+- A plan sent back shows the reason. Correct it and submit it again.
+- **Réviser le plan** prepares a new version of an approved plan. The approved one stays in force until the new one is
+  approved.
+
+Under it, SyRH compares the approved budget with the sessions of the year:
+
+![The plan and its budget](./screenshots/215-formation-plan.png)
+
+- **Réalisé**: the cost of the sessions that are over. **Engagé**: of those to come or under way.
+- **Reste**: in red when the budget is exceeded. SyRH shows it, and refuses nothing.
+- **Hors plan**: a training given without being in the plan. Its cost counts in the total.
+- **sans coût**: a session whose cost is not entered yet, so the figures are not complete.
+
+**An enrolment outside the plan** needs the Direction RH after your Chef de service: when the training is not in the approved
+plan of the year, or when the year has no approved plan.
+
 ### The catalogue (Catalogue)
 
 **Catalogue** lists the trainings the ARPTC may give its agents, with their field, their usual length and the skills they

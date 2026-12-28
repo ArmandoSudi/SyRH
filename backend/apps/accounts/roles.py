@@ -344,7 +344,7 @@ PRESTATAIRE_EDIT_PERMISSIONS = tuple(
 # Whoever opens Formation reads it (training catalogue D6).
 FORMATION_EDIT_PERMISSIONS = tuple(
     f"formation.{action}_{model}"
-    for model in ("formation", "organisme", "session", "inscription")
+    for model in ("formation", "organisme", "session", "inscription", "besoin", "planformation")
     for action in ("view", "add", "change")
 )
 # Cancelling an emergency undoes what a superior validated (voucher lifecycle D7).
