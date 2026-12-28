@@ -26,6 +26,12 @@ moved, a filter, a sort, both files, saved, shared, reopened by someone else. At
 
 ## 5. Definition of done
 
-- [ ] Parts 1 to 4 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q80` are up to date; **9.2** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 4 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix, `tech-stack.md` and `Q80` are up to date; **9.2** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 6. Findings
+
+- A5 found the age limit of the children read once per agent: `Contexte` now reads it once.
+- `test_500_agents_with_history_in_linear_queries` (2.10) went over its 60 seconds in the full run, on a busy computer; alone it
+  passes. As in 8.5.

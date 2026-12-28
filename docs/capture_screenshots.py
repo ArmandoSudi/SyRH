@@ -847,6 +847,12 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The list builder (roadmap 9.2).
+    if {"219-listes"} & only:
+        page.goto(f"{BASE}/listes")
+        page.locator("[data-test=liste-apercu]").wait_for()
+        shot(page, "219-listes")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

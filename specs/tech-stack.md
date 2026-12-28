@@ -256,6 +256,9 @@ specs/              this constitution
 - **Issued documents** (`apps/editions`, roadmap 9.1): `champs.CHAMPS` is the closed list of the fields a template may hold; a
   new one shows a piece of the record to every editor of templates, so no pay, sanction, care or contact detail.
   `services.py` is the only writer of `DocumentEdite`, whose text is kept.
+- **List builder** (`apps/listes`, roadmap 9.2): `sources.py` declares the columns, `moteur.py` checks a definition against its
+  reader's rights, reads it and writes the files. A new column is one line; it is open to all who open Agents unless it names a
+  permission. `Fiche` reads an agent on a day, without a query per agent.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
