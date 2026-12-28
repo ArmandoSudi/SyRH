@@ -6,13 +6,15 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 
+import BesoinsTab from '@/features/formation/components/BesoinsTab.vue'
 import CatalogueTab from '@/features/formation/components/CatalogueTab.vue'
 import OrganismesTab from '@/features/formation/components/OrganismesTab.vue'
+import PlanTab from '@/features/formation/components/PlanTab.vue'
 import SessionsTab from '@/features/formation/components/SessionsTab.vue'
 
-/** The module Formation: the sessions, the catalogue and the organisations. `session` opens one. */
-defineProps<{ session?: number | null }>()
-const onglet = ref('sessions')
+/** The module Formation. `session` opens one, `ouvrir` a tab, such as « plan ». */
+const props = defineProps<{ session?: number | null; ouvrir?: string | null }>()
+const onglet = ref(props.ouvrir ?? 'sessions')
 </script>
 
 <template>
@@ -26,12 +28,20 @@ const onglet = ref('sessions')
     <Tabs v-model:value="onglet" lazy>
       <TabList>
         <Tab value="sessions" data-test="tab-sessions">Sessions</Tab>
+        <Tab value="plan" data-test="tab-plan">Plan et budget</Tab>
+        <Tab value="besoins" data-test="tab-besoins">Besoins</Tab>
         <Tab value="catalogue" data-test="tab-catalogue">Catalogue</Tab>
         <Tab value="organismes" data-test="tab-organismes">Organismes</Tab>
       </TabList>
       <TabPanels class="panels">
         <TabPanel value="sessions">
           <SessionsTab :ouvrir="session" />
+        </TabPanel>
+        <TabPanel value="plan">
+          <PlanTab />
+        </TabPanel>
+        <TabPanel value="besoins">
+          <BesoinsTab />
         </TabPanel>
         <TabPanel value="catalogue">
           <CatalogueTab />
