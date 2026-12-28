@@ -10,6 +10,7 @@ POST  /api/formation/sessions/<id>/valider/     every enrolment waiting for the 
 POST  /api/formation/sessions/<id>/resultats/   {lignes: [{id, presence, heures_suivies, resultat}]}
 POST  /api/formation/inscriptions/<id>/retirer/ {motif}
 POST  /api/formation/inscriptions/<id>/certificat/ multipart: intitule, fichier, type_document
+GET   /api/formation/en-cours/                  the agents in training, now or soon
 GET   /api/formation/agents/<agent>/            the trainings and skills of the agent's record
 """
 
@@ -87,6 +88,11 @@ class SessionSerializer(BaseModelSerializer):
 RESULTAT = ["presence", "heures_suivies", "resultat", "certificat_intitule", "certificat"]
 
 
+def unite_au_debut(inscription):
+    """Where the agent worked on the first day."""
+    return inscription.agent.affectation_au(inscription.session.date_debut)
+
+
 def certificat_json(inscription, user) -> dict | None:
     document = resultats.certificat(inscription)
     if document is None or not document.type_document.lisible_par(user):
@@ -113,8 +119,7 @@ class InscriptionSerializer(serializers.ModelSerializer):
         return nom_agent(inscription.agent)
 
     def get_unite(self, inscription) -> str | None:
-        """Where the agent worked on the first day."""
-        poste = inscription.agent.affectation_au(inscription.session.date_debut)
+        poste = unite_au_debut(inscription)
         return poste.unite.nom if poste else None
 
     def get_rejet(self, inscription) -> str | None:
@@ -204,6 +209,34 @@ class FormationsAgentView(APIView):
         lues = list(resultats.de_l_agent(get_object_or_404(Agent, pk=agent_pk)))
         lignes = FormationSuivieSerializer(lues, many=True, context={"request": request})
         return Response({"formations": lignes.data, "competences": resultats.acquis(lues)})
+
+
+class EnFormationView(APIView):
+    """GET /api/formation/en-cours/: the trainings not over yet, for the page « Absences »
+    (training and absences D6)."""
+
+    permission_classes = [HasModuleAccess("agents")]
+
+    def get(self, request):
+        lues = sessions.en_formation(timezone.localdate())
+        lues = lues.select_related(
+            "agent", "session__formation", "session__organisme"
+        ).prefetch_related("agent__affectations__unite")
+        return Response([
+            {
+                "id": i.pk,
+                "agent": i.agent_id,
+                "agent_nom": nom_agent(i.agent),
+                "matricule": i.agent.matricule,
+                "unite": poste.unite.nom if (poste := unite_au_debut(i)) else None,
+                "formation": i.session.formation.intitule,
+                "lieu": sessions.lieu(i.session),
+                "date_debut": i.session.date_debut,
+                "date_fin": i.session.date_fin,
+                "en_cours": i.session.etat() == EtatSession.EN_COURS,
+            }
+            for i in lues
+        ])  # fmt: skip
 
 
 class AnneeSerializer(serializers.Serializer):

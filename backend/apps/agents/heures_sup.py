@@ -207,9 +207,11 @@ def verifier_heures(operation: Operation) -> list[str]:
         errors = verifier_autorisation(row, piece)
         if operation.statut in MODIFIABLES:
             row.check_agent(errors)
-    elif operation.type_operation == TypeOperation.ABSENCE and operation.statut in MODIFIABLES:
-        for absence in operation.absences.all():
-            absence.check_heures_sup(errors)
+    elif operation.type_operation == TypeOperation.ABSENCE:
+        for absence in operation.absences.select_related("type"):
+            absence.check_formation(errors)  # training and absences D3
+            if operation.statut in MODIFIABLES:
+                absence.check_heures_sup(errors)
     return [message for messages in errors.values() for message in messages]
 
 

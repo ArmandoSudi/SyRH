@@ -1,6 +1,7 @@
 """The sessions and their participants (specs/2026-12-28-training-sessions). The only writer of
 `Session` and `Inscription`."""
 
+from collections import defaultdict
 from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
@@ -8,7 +9,8 @@ from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from apps.agents.models import Agent
+from apps.agents.formations import Periode, sans_solde
+from apps.agents.models import Absence, Agent
 from apps.agents.service import JoursDeService
 from apps.referentiels.models import fr
 from apps.validations import services
@@ -20,9 +22,19 @@ from apps.validations.models import (
 )
 from apps.validations.serializers import nom_agent
 
-from .models import ACTIVES, MOTIF_OBLIGATOIRE, SESSION_ANNULEE, Inscription, Session, net
+from .models import (
+    ACTIVES,
+    MOTIF_OBLIGATOIRE,
+    SESSION_ANNULEE,
+    VALIDEES,
+    Inscription,
+    Presence,
+    Session,
+    net,
+)
 
 VERROU = 0x53795248_0802  # pg_advisory_xact_lock key: "SyRH" + 8.2
+ABSENT = "{agent} est absent du {debut} au {fin} : {type}."
 AUCUN_AGENT = "Choisissez au moins un agent."
 DEJA = "{agent} est déjà sur la liste."
 AILLEURS = "{agent} suit déjà « {formation} » du {debut} au {fin}."
@@ -47,7 +59,9 @@ def _verrouiller(session: Session) -> Session:
 
 @transaction.atomic
 def enregistrer(auteur, session: Session | None, **champs) -> Session:
-    """A new session, or the correction of one: its new dates must suit its agents (D5)."""
+    """A new session, or the correction of one: new dates must suit its agents (D5; training and
+    absences D8)."""
+    dates = session and (session.date_debut, session.date_fin)
     if session is None:
         session = Session(cree_par=auteur)
     else:
@@ -61,8 +75,9 @@ def enregistrer(auteur, session: Session | None, **champs) -> Session:
     inscrits = [i.agent for i in session.inscriptions.filter(ACTIVES).select_related("agent")]
     if session.places is not None and len(inscrits) > session.places:
         raise ValidationError({"places": [TROP_DE_PARTICIPANTS.format(n=len(inscrits))]})
-    if erreurs := empechements(session, inscrits):
-        raise ValidationError({"date_debut": erreurs})
+    if dates and dates != (session.date_debut, session.date_fin):
+        if erreurs := empechements(session, inscrits):
+            raise ValidationError({"date_debut": erreurs})
     return session
 
 
@@ -95,6 +110,7 @@ def empechements(session: Session, agents: list[Agent]) -> list[str]:
         .exclude(session=session)
         .select_related("session__formation")
     }  # fmt: skip
+    absences = _absences(session, ids)
     erreurs = []
     for agent in agents:
         nom = nom_agent(agent)
@@ -113,7 +129,52 @@ def empechements(session: Session, agents: list[Agent]) -> list[str]:
                 agent=nom, formation=autre.formation.intitule, debut=fr(autre.date_debut),
                 fin=fr(autre.date_fin),
             ))  # fmt: skip
+        elif absence := absences.get(agent.pk):
+            erreurs.append(ABSENT.format(
+                agent=nom, debut=fr(absence.date_debut), fin=fr(absence.fin_absence),
+                type=absence.type.nom,
+            ))  # fmt: skip
     return erreurs
+
+
+def _absences(session: Session, agents: list[int]) -> dict[int, Absence]:
+    """By agent, an absence that keeps them from a session to come: any but an unpaid one, which a
+    training replaces (training and absences D4)."""
+    if session.date_debut <= timezone.localdate():
+        return {}
+    rows = (
+        Absence.objects.filter(agent__in=agents, date_debut__lte=session.date_fin)
+        .comptees()
+        .with_fin_effective()
+        .filter(fin_absence__gte=session.date_debut)
+        .select_related("type")
+        .order_by("-date_debut")
+    )
+    return {row.agent_id: row for row in rows if not sans_solde(row.type)}
+
+
+def jours_de_formation(debut, fin, agents=None) -> dict[int, list[Periode]]:
+    """The validated trainings that touch a period, for apps.agents.formations. An agent marked
+    absent was not in training (training and absences D1)."""
+    resultat = defaultdict(list)
+    for i in en_formation(debut, fin, agents):
+        s = i.session
+        resultat[i.agent_id].append(Periode(s.date_debut, s.date_fin, s.formation.intitule))
+    return resultat
+
+
+def en_formation(debut, fin=None, agents=None):
+    """The enrolments behind these days; without `fin`, from `debut` on."""
+    rows = Inscription.objects.filter(
+        VALIDEES, session__date_annulation__isnull=True, session__date_fin__gte=debut
+    ).exclude(presence=Presence.ABSENT)
+    if fin is not None:
+        rows = rows.filter(session__date_debut__lte=fin)
+    if agents is not None:
+        rows = rows.filter(agent__in=agents)
+    return rows.select_related("session__formation", "session__organisme").order_by(
+        "session__date_debut", "agent__nom", "agent__postnom", "pk"
+    )
 
 
 @transaction.atomic
@@ -198,11 +259,23 @@ def _motif(motif: str) -> str:
 
 
 def verifier_inscription(operation: Operation) -> list[str]:
-    """Before each submission and validation: a cancelled session takes nobody."""
+    """Before each submission and validation: a cancelled session takes nobody, and one to come
+    no agent absent since (training and absences D4)."""
     if operation.type_operation not in INSCRIPTIONS_FORMATION:
         return []
-    inscription = Inscription.objects.filter(operation=operation).select_related("session").first()
-    return [SESSION_ANNULEE] if inscription and inscription.session.annulee else []
+    inscription = (
+        Inscription.objects.filter(operation=operation).select_related("session", "agent").first()
+    )
+    if inscription is None:
+        return []
+    if inscription.session.annulee:
+        return [SESSION_ANNULEE]
+    if absence := _absences(inscription.session, [inscription.agent_id]).get(inscription.agent_id):
+        return [ABSENT.format(
+            agent=nom_agent(inscription.agent), debut=fr(absence.date_debut),
+            fin=fr(absence.fin_absence), type=absence.type.nom,
+        )]  # fmt: skip
+    return []
 
 
 def pour_validations(operations) -> dict[int, dict]:
