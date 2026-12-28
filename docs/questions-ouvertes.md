@@ -364,6 +364,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   dépasse, et faut-il un budget par service ?
   - Concerne : FOR-02, FOR-09, roadmap 8.5.
   - Hypothèse en attendant : le budget est la somme des lignes du plan approuvé ; un dépassement s'affiche, sans rien bloquer.
+- [ ] **Q79 — Attestations et décisions.** Les textes des cinq modèles de départ conviennent-ils, et qui signe chacun d'eux ?
+  Le numéro (`AS/0001/2026`) suit-il la numérotation de la DRH ? Une attestation peut-elle indiquer le salaire ?
+  - Concerne : TRA-09, CAR-20, roadmap 9.1.
+  - Hypothèse en attendant : le DRH signe les attestations, le Directeur général les décisions ; les RH corrigent les textes
+    dans « Référentiels › Modèles de documents » ; aucun modèle n'indique de salaire.
 
 ## 5. Technique et organisation
 

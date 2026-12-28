@@ -223,11 +223,11 @@ Most people only read this screen. The editors of a list (see
 [Who changes the reference data](#who-changes-the-reference-data)) also change it here, on every
 tab (see [Change the reference data](#change-the-reference-data)).
 
-The screen has sixteen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
+The screen has seventeen tabs: **Organisation**, **Sites**, **Classification**, **Fonctions**,
 **Types de contrat**, **Pièces justificatives**, **Sorties et suspensions**, **Sanctions et
 distinctions**, **Absences**, **Jours fériés**, **Heures supplémentaires**, **Types de stage**, **Banques**,
-**Paramètres**, **Circuits de validation** and **Alertes**. On a narrow window, use the arrows at either end of the tab bar to reach the last
-ones.
+**Paramètres**, **Modèles de documents**, **Circuits de validation** and **Alertes**. On a narrow window, use the arrows at
+either end of the tab bar to reach the last ones.
 
 ### Organisation
 
@@ -1586,6 +1586,39 @@ You can still change a day of a month already sent. The difference comes in the 
 
 **Engager**, on their page, works as for [an intern](#hire-an-intern). The contract starts after the last
 day worked; from its first day, no day can be ticked any more. Earlier days can still be corrected.
+
+### Certificates, decisions and letters (Attestations et décisions)
+
+The agent's page has a card **Attestations et décisions**: the documents issued for the agent. Gestion de carrière and
+Administration du personnel issue them; the Direction RH and the Auditeur read them.
+
+1. Click **Éditer un document** and choose the template, for example **Attestation de service**.
+2. SyRH fills the text with the validated record. What the record lacks stands as `[à compléter : …]`: write it, or correct
+   the record first. The document cannot be issued while one is left.
+3. Read the text again, change it if needed, then click **Éditer**. The PDF opens with its number, such as `AS/0001/2026`.
+4. Print it and have it signed.
+
+![A certificate filled from the record](./screenshots/217-editer-document.png)
+
+After an exit, the function, the grade and the contract are those of the last day in service: use **Certificat de fin de
+service**.
+
+An issued document does not change. If it is wrong, click **Annuler**, give the reason, take the signed original back, and
+issue another one. The cancelled one stays in the list; its PDF is marked **ANNULÉ**.
+
+### The templates (Référentiels → Modèles de documents)
+
+![The templates](./screenshots/218-modeles-documents.png)
+
+**Nouveau modèle** adds one; the pencil corrects one; **Retirer** takes it out of the choices without deleting it.
+
+- **Insérer un champ** puts a piece of the record in the text, such as `{{nom_complet}}`. Only the fields of this list exist.
+- `{{e}}` writes « e » for a woman and nothing for a man: `né{{e}}`.
+- Two stars on each side make **bold**; « - » at the start of a line makes a list; an empty line separates two paragraphs.
+- **Essayer (PDF)** shows the result with an invented agent, before saving.
+
+A template corrected does not change the documents already issued. Its code starts their numbers: it no longer changes after the
+first one.
 
 ### Import existing files (Importer les dossiers existants)
 

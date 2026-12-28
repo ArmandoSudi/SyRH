@@ -5,6 +5,7 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 
+import ModelesDocuments from '@/features/editions/components/ModelesDocuments.vue'
 import AbsencesTable from '@/features/referentiels/components/AbsencesTable.vue'
 import BanquesTable from '@/features/referentiels/components/BanquesTable.vue'
 import ClassificationTree from '@/features/referentiels/components/ClassificationTree.vue'
@@ -52,6 +53,7 @@ const store = useReferentielsStore()
         <Tab value="typesStage" data-test="tab-types-stage">Types de stage</Tab>
         <Tab value="banques" data-test="tab-banques">Banques</Tab>
         <Tab value="parametres" data-test="tab-parametres">Paramètres</Tab>
+        <Tab value="modeles" data-test="tab-modeles">Modèles de documents</Tab>
         <Tab value="validations" data-test="tab-validations">Circuits de validation</Tab>
         <Tab value="alertes" data-test="tab-alertes">Alertes</Tab>
       </TabList>
@@ -97,6 +99,9 @@ const store = useReferentielsStore()
         </TabPanel>
         <TabPanel value="parametres">
           <ParametresTable />
+        </TabPanel>
+        <TabPanel value="modeles">
+          <ModelesDocuments />
         </TabPanel>
         <TabPanel value="validations">
           <ReglesApprobation />

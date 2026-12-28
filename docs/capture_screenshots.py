@@ -830,6 +830,23 @@ with sync_playwright() as p:
         page.locator("[data-test=stats-chiffres]").wait_for()
         shot(page, "216-formation-statistiques")
 
+    # The documents issued and their templates (roadmap 9.1). Nothing is issued.
+    if {"217-editer-document", "218-modeles-documents"} & only:
+        logout(page)
+        login(page, "demo.carriere")
+        page.goto(f"{BASE}/agents/5")
+        page.locator("[data-test=edition-nouvelle]").click()
+        page.locator("[data-test=editer-modele]").click()
+        page.get_by_role("option", name="Attestation de service").click()
+        page.locator("[data-test=texte-corps]").wait_for()
+        shot(page, "217-editer-document")
+        page.goto(f"{BASE}/referentiels")
+        page.locator("[data-test=tab-modeles]").click()
+        page.locator("[data-test=modele-corriger]").first.wait_for()
+        shot(page, "218-modeles-documents")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.
