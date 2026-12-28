@@ -251,7 +251,7 @@ in SyRH.
 - [x] **8.3 Results and certificates** — shown in the agent's record (`FOR-05`, `FOR-07`).
 - [x] **8.4 Absence link** — training is not counted as unjustified absence (`FOR-06`).
 - [x] **8.5 Training plan and budget** (`FOR-01`, `FOR-02`, `FOR-09`).
-- [ ] **8.6 Training statistics** (`FOR-10`).
+- [x] **8.6 Training statistics** (`FOR-10`).
 
 ## Milestone 9 — Cross-cutting and go-live
 

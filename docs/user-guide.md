@@ -3186,6 +3186,21 @@ Under it, SyRH compares the approved budget with the sessions of the year:
 **An enrolment outside the plan** needs the Direction RH after your Chef de service: when the training is not in the approved
 plan of the year, or when the year has no approved plan.
 
+### The statistics of a year (Statistiques)
+
+**Statistiques** says who was trained in a year, for how many hours and at what cost, by **Service**, **Sexe**, **Catégorie**
+or **Formation**. It counts the sessions that are over.
+
+![The statistics by service](./screenshots/216-formation-statistiques.png)
+
+- **Agents formés**: those who came, even in part. An agent trained twice counts once.
+- **Part formée**: among the agents in service at the end of the year, or today.
+- **Coût**: the cost of a session is shared equally between the agents enrolled, those who did not come included.
+- **À compléter** says what is missing: attendances or costs not entered. The figures are right once it is gone.
+- The service and the category are those of the agent on the first day of the session.
+
+**Excel** gives the four tables, and one row per agent and session.
+
 ### The catalogue (Catalogue)
 
 **Catalogue** lists the trainings the ARPTC may give its agents, with their field, their usual length and the skills they

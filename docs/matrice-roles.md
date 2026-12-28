@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 8.5, plan de formation). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 8.6, statistiques de formation). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -120,6 +120,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Besoins de formation des services | — | — | — | — | — | ✏️ | 👁 | 👁 | — |
 | Plan annuel de formation (validé par le chef, approuvé par la Direction RH) et suivi du budget | — | — | — | — | — | ✏️ soumet | 👁 approuve | 👁 | — |
 | Inscription hors du plan approuvé | — | — | — | — | — | ✏️ soumet | 👁 approuve | 👁 | — |
+| Statistiques de formation et Excel | — | — | — | — | — | 👁 | 👁 | 👁 | — |
 | Présences, résultats et certificats | — | — | — | — | — | ✏️ | 👁 | 👁 | — |
 | Formations et compétences sur la fiche de l'agent | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | — |
 

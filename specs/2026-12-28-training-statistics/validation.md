@@ -25,6 +25,11 @@ The four readings, another year, the file, at 1280 and 390 px, both themes, no c
 
 ## 4. Definition of done
 
-- [ ] Parts 1 to 3 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix and `tech-stack.md` are up to date; **8.6** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 3 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix and `tech-stack.md` are up to date; **8.6** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 5. Findings
+
+- The tiles and the columns of numbers of « Plan et budget » moved to `shared/forms/listes.css`; the writing of an Excel row
+  moved from the medical consumption to `core/classeurs.py`.

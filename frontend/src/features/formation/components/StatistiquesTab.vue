@@ -129,7 +129,13 @@ async function exporter() {
         <dd>{{ c.valeur }}</dd>
       </div>
     </dl>
-    <Message v-if="reserves.length" severity="warn" :closable="false" data-test="stats-reserves">
+    <Message
+      v-if="reserves.length"
+      severity="warn"
+      :closable="false"
+      class="reserves"
+      data-test="stats-reserves"
+    >
       À compléter : {{ reserves.join(' ; ') }}.
     </Message>
     <DataTable
@@ -174,6 +180,10 @@ async function exporter() {
 
 .groupes {
   flex-wrap: wrap;
+}
+
+.reserves {
+  margin-bottom: var(--sy-space-4);
 }
 
 .note {
