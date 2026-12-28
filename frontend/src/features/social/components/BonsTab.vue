@@ -16,9 +16,11 @@ import { useAuthStore } from '@/features/auth/stores/auth'
 import {
   fetchBon,
   fetchBons,
+  fetchBonsARevoir,
   fetchTypesSoin,
   type Bon,
   type BonDetail,
+  type FiltresBons,
   type TypeSoin,
 } from '@/features/social/api/bons'
 import { fetchPrestataires, type Prestataire } from '@/features/social/api/prestataires'
@@ -51,6 +53,7 @@ const VIDES = {
   prestataire: null as number | null,
   type_soin: null as number | null,
   urgence: null as 'oui' | 'non' | null,
+  statut: null as FiltresBons['statut'],
 }
 const filtres = reactive({ ...VIDES })
 const page = ref(1)
@@ -58,6 +61,13 @@ const filtre = computed(() => Object.values({ ...filtres, q: filtres.q.trim() })
 const GENRES = [
   { value: 'non', label: 'Bons ordinaires' },
   { value: 'oui', label: 'Urgences' },
+]
+const STATUTS = [
+  { value: 'emis', label: 'Émis' },
+  { value: 'utilise', label: 'Utilisés' },
+  { value: 'expire', label: 'Expirés' },
+  { value: 'annule', label: 'Annulés' },
+  { value: 'a_revoir', label: 'À revoir' },
 ]
 
 let latest = 0
@@ -75,12 +85,28 @@ async function charger() {
     })
     if (call !== latest) return
     bons.value = lue.results
+    // Beside the list: its absence hides the notice only.
+    void compterARevoir()
     total.value = lue.count
   } catch (e) {
     if (call === latest) error.value = messagesErreur(e).join(' ')
   } finally {
     if (call === latest) loading.value = false
   }
+}
+
+// The open vouchers whose right has ended since (voucher lifecycle D10).
+const aRevoir = ref(0)
+async function compterARevoir() {
+  try {
+    aRevoir.value = (await fetchBonsARevoir()).length
+  } catch {
+    aRevoir.value = 0
+  }
+}
+function voirARevoir() {
+  Object.assign(filtres, VIDES, { statut: 'a_revoir' })
+  filtrer()
 }
 
 let minuterie: ReturnType<typeof setTimeout> | undefined
@@ -155,6 +181,11 @@ function saisir(enUrgence: boolean, bon: Bon | null = null) {
 const gestionTypes = ref(false)
 const verification = ref(false)
 
+async function change(texte: string) {
+  toast.add({ severity: 'success', summary: texte, life: 4000 })
+  const id = ouvert.value?.id
+  await Promise.all([charger(), id && voir(id)])
+}
 async function fait(texte: string, id: number) {
   toast.add({ severity: 'success', summary: texte, life: 4000 })
   page.value = 1
@@ -271,6 +302,18 @@ async function fait(texte: string, id: number) {
       data-test="bons-genre"
       @update:model-value="filtrer()"
     />
+    <Select
+      v-model="filtres.statut"
+      :options="STATUTS"
+      option-label="label"
+      option-value="value"
+      placeholder="Statut"
+      aria-label="Statut"
+      show-clear
+      class="filtre"
+      data-test="bons-statut"
+      @update:model-value="filtrer()"
+    />
     <Button
       v-if="filtre"
       label="Effacer les filtres"
@@ -282,6 +325,22 @@ async function fait(texte: string, id: number) {
     />
   </div>
 
+  <Message
+    v-if="aRevoir && filtres.statut !== 'a_revoir'"
+    severity="warn"
+    :closable="false"
+    class="a-revoir"
+    data-test="bons-a-revoir"
+  >
+    {{
+      aRevoir > 1
+        ? `Pour ${aRevoir} bons encore ouverts, le droit a pris fin depuis l'émission.`
+        : "Pour un bon encore ouvert, le droit a pris fin depuis l'émission."
+    }}
+    <button type="button" class="lien" data-test="bons-voir-a-revoir" @click="voirARevoir">
+      À revoir
+    </button>
+  </Message>
   <Message v-if="error" severity="error" :closable="false" data-test="bons-erreur">
     Les bons n'ont pas pu être chargés : {{ error }}
   </Message>
@@ -356,8 +415,10 @@ async function fait(texte: string, id: number) {
       v-if="ouvert"
       :bon="ouvert"
       :peut-imprimer="peutImprimer"
+      actions
       @corriger="saisir(true, ouvert)"
       @imprime="voir(ouvert.id)"
+      @change="change"
     />
   </Drawer>
 
@@ -378,6 +439,14 @@ async function fait(texte: string, id: number) {
 <style scoped>
 .compte {
   margin: 0 0 var(--sy-space-2);
+}
+
+.a-revoir {
+  margin-bottom: var(--sy-space-3);
+}
+
+.a-revoir .lien {
+  text-decoration: underline;
 }
 
 .lien {

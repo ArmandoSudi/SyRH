@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import Tag from 'primevue/tag'
 
-import type { Bon } from '@/features/social/api/bons'
+import type { Bon, StatutBon } from '@/features/social/api/bons'
 import { statutOperationSeverity } from '@/features/validations/components/statuts'
 
-// « Émis », or an emergency and its step in the circuit.
+// Where the voucher stands, or an emergency's step in the circuit until it counts.
 defineProps<{ bon: Bon }>()
+
+const COULEURS: Record<StatutBon, string> = {
+  emis: 'success',
+  utilise: 'info',
+  expire: 'secondary',
+  annule: 'danger',
+}
 </script>
 
 <template>
   <span class="statut" data-test="bon-statut">
-    <template v-if="bon.validation">
-      <Tag value="Urgence" severity="warn" />
-      <Tag
-        :value="bon.validation.statut_libelle"
-        :severity="statutOperationSeverity(bon.validation.statut)"
-      />
-    </template>
-    <Tag v-else value="Émis" severity="success" />
+    <Tag v-if="bon.urgence" value="Urgence" severity="warn" />
+    <Tag v-if="bon.statut" :value="bon.statut_libelle" :severity="COULEURS[bon.statut]" />
+    <Tag
+      v-else-if="bon.validation"
+      :value="bon.validation.statut_libelle"
+      :severity="statutOperationSeverity(bon.validation.statut)"
+    />
   </span>
 </template>
 

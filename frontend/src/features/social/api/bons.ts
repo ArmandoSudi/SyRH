@@ -4,6 +4,8 @@ import { fetchFichier, request, type Fichier } from '@/shared/utils/http'
 
 export type Lien = 'agent' | 'conjoint' | 'enfant'
 
+export type StatutBon = 'emis' | 'utilise' | 'expire' | 'annule'
+
 export interface TypeSoin {
   id: number
   nom: string
@@ -42,6 +44,9 @@ export interface Bon {
     peut_corriger: boolean
   } | null
   emetteur: string | null
+  /** Where it stands today; empty for an emergency that does not count (voucher lifecycle D2). */
+  statut: StatutBon | ''
+  statut_libelle: string
 }
 
 export interface Impression {
@@ -56,6 +61,11 @@ export interface BonDetail extends Bon {
   impressions: Impression[]
   /** Its last day has passed. */
   expire: boolean
+  utilisation: { date_soins: string; le: string; par: string | null } | null
+  annulation: { motif: string; le: string; par: string | null } | null
+  /** Why the right has ended since the issue, or empty (voucher lifecycle D10). */
+  a_revoir: string
+  peut_annuler: boolean
 }
 
 export interface FiltresBons {
@@ -66,6 +76,7 @@ export interface FiltresBons {
   prestataire: number | null
   type_soin: number | null
   urgence: 'oui' | 'non' | null
+  statut: StatutBon | 'a_revoir' | null
   page: number
 }
 
@@ -113,6 +124,26 @@ export function fetchBon(id: number): Promise<BonDetail> {
 /** Records a print and gives its PDF: never called just to look (voucher printing D11). */
 export function imprimerBon(id: number): Promise<Fichier> {
   return fetchFichier(`${BONS}${id}/imprimer/`, new FormData())
+}
+
+/** The day it was used, as the provider said (voucher lifecycle D4). */
+export function utiliserBon(id: number, date_soins: string | null): Promise<BonDetail> {
+  return request<BonDetail>(`${BONS}${id}/utilisation/`, { method: 'POST', body: { date_soins } })
+}
+
+/** Withdraws a mark made by mistake (D5). */
+export function retirerUtilisation(id: number): Promise<BonDetail> {
+  return request<BonDetail>(`${BONS}${id}/utilisation/`, { method: 'DELETE' })
+}
+
+/** For good (D6). */
+export function annulerBon(id: number, motif: string): Promise<BonDetail> {
+  return request<BonDetail>(`${BONS}${id}/annulation/`, { method: 'POST', body: { motif } })
+}
+
+/** The open vouchers whose right has ended since their issue (D10). */
+export function fetchBonsARevoir(): Promise<{ id: number; raison: string }[]> {
+  return request(`${BONS}a-revoir/`)
 }
 
 /** The voucher of a code scanned or typed; the server forgives the case, the spaces and the hyphen. */

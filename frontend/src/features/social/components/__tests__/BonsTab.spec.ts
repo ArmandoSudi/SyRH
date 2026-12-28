@@ -27,6 +27,10 @@ vi.mock('@/features/social/api/bons', async (original) => ({
   emettreBon: vi.fn<typeof api.emettreBon>(),
   saisirUrgence: vi.fn<typeof api.saisirUrgence>(),
   corrigerUrgence: vi.fn<typeof api.corrigerUrgence>(),
+  utiliserBon: vi.fn<typeof api.utiliserBon>(),
+  retirerUtilisation: vi.fn<typeof api.retirerUtilisation>(),
+  annulerBon: vi.fn<typeof api.annulerBon>(),
+  fetchBonsARevoir: vi.fn<typeof api.fetchBonsARevoir>(),
   imprimerBon: vi.fn<typeof api.imprimerBon>(),
   verifierCode: vi.fn<typeof api.verifierCode>(),
   fetchTypesSoin: vi.fn<typeof api.fetchTypesSoin>(),
@@ -70,13 +74,22 @@ const bon = (id: number, extra: Partial<Bon> = {}): Bon => ({
   motif: '',
   validation: null,
   emetteur: 'Mbuyi Anne',
+  statut: 'emis',
+  statut_libelle: 'Émis',
   ...extra,
 })
 const impression = (rang: number) => ({ rang, le: '2026-03-10T09:00:00Z', par: 'Mbuyi Anne' })
+const SORT = {
+  expire: false,
+  utilisation: null,
+  annulation: null,
+  a_revoir: '',
+  peut_annuler: true,
+}
 const detail = (id: number, prints = 0, extra: Partial<BonDetail> = {}): BonDetail => ({
   ...bon(id),
   impressions: Array.from({ length: prints }, (_, i) => impression(i + 1)),
-  expire: false,
+  ...SORT,
   ...extra,
 })
 const rejete = bon(2, {
@@ -88,6 +101,8 @@ const rejete = bon(2, {
   date_soins: '2026-03-05',
   date_fin: '2026-03-05',
   motif: 'Malaise',
+  statut: '',
+  statut_libelle: '',
   validation: {
     statut: 'rejetee',
     statut_libelle: 'Rejetée',
@@ -155,6 +170,8 @@ const ECRIRE = [
   'add_typesoin',
   'change_typesoin',
   'add_impressionbon',
+  'add_utilisationbon',
+  'change_utilisationbon',
 ].map((p) => `social.${p}`)
 async function monter(permissions = ECRIRE) {
   useAuthStore().user = {
@@ -198,8 +215,9 @@ describe('BonsTab', () => {
     setActivePinia(createPinia())
     vi.mocked(api.fetchBons).mockResolvedValue({ count: 2, results: [rejete, bon(1)] })
     vi.mocked(api.fetchBon).mockImplementation(async (id) =>
-      id === 2 ? { ...rejete, impressions: [], expire: false } : detail(id),
+      id === 2 ? { ...rejete, impressions: [], ...SORT, peut_annuler: false } : detail(id),
     )
+    vi.mocked(api.fetchBonsARevoir).mockResolvedValue([])
     vi.mocked(api.fetchTypesSoin).mockResolvedValue([
       { id: 1, nom: 'Consultation', propose: true },
       { id: 2, nom: 'Optique', propose: false },
@@ -401,7 +419,7 @@ describe('BonsTab', () => {
   })
 
   it('checks a code and shows the genuine voucher', async () => {
-    vi.mocked(api.verifierCode).mockResolvedValue(detail(1, 2, { expire: true }))
+    vi.mocked(api.verifierCode).mockResolvedValue(detail(1, 2, { statut: 'expire', expire: true }))
     const wrapper = await monter([])
     await wrapper.find(t('bons-verifier')).trigger('click')
     await wrapper.find(t('verifier-code')).setValue('k7qf 2m9x')
@@ -414,6 +432,101 @@ describe('BonsTab', () => {
     // Another code being typed is not the one that was found.
     await wrapper.find(t('verifier-code')).setValue('k')
     expect(wrapper.find(t('verifier-trouve')).exists()).toBe(false)
+  })
+
+  it('says of a genuine voucher that it was used, or cancelled', async () => {
+    const wrapper = await monter([])
+    await wrapper.find(t('bons-verifier')).trigger('click')
+    const verifier = async (lu: Partial<BonDetail>) => {
+      vi.mocked(api.verifierCode).mockResolvedValue(detail(1, 1, lu))
+      await wrapper.find(`${t('verifier-dialog')} form`).trigger('submit')
+      await flushPromises()
+    }
+    await verifier({
+      statut: 'utilise',
+      utilisation: { date_soins: '2026-03-20', le: '2026-03-21T08:00:00Z', par: null },
+    })
+    expect(wrapper.find(t('verifier-utilise')).text()).toContain('20/03/2026')
+    await verifier({
+      statut: 'annule',
+      annulation: { motif: 'Agent parti', le: '2026-03-21T08:00:00Z', par: null },
+    })
+    expect(wrapper.find(t('verifier-annule')).exists()).toBe(true)
+    expect(wrapper.find(t('bon-annule')).text()).toContain('Agent parti')
+    // Compared with a paper only: nothing to do from here.
+    expect(wrapper.find(t('bon-sort')).exists()).toBe(false)
+  })
+
+  it('marks a voucher used, then withdraws the mark', async () => {
+    const refus = 'Indiquez un jour entre le 10/03/2026 et le 10/03/2026.'
+    vi.mocked(api.utiliserBon).mockRejectedValueOnce(
+      new ApiError(400, 'x', { date_soins: [refus] }),
+    )
+    const wrapper = await monter()
+    await wrapper.findAll(t('bon'))[1]!.trigger('click')
+    await flushPromises()
+    await wrapper.find(t('bon-utiliser')).trigger('click')
+    await wrapper.find(t('bon-geste')).trigger('submit')
+    await flushPromises()
+    expect(wrapper.find(t('bon-geste')).text()).toContain(refus)
+    await regler(wrapper, DatePicker, 'bon-jour', new Date(2026, 2, 10))
+    const utilise = detail(1, 0, {
+      statut: 'utilise',
+      statut_libelle: 'Utilisé',
+      utilisation: { date_soins: '2026-03-10', le: '2026-03-10T09:00:00Z', par: null },
+      peut_annuler: false,
+    })
+    vi.mocked(api.utiliserBon).mockResolvedValue(utilise)
+    vi.mocked(api.fetchBon).mockResolvedValue(utilise)
+    await wrapper.find(t('bon-geste')).trigger('submit')
+    await flushPromises()
+    expect(api.utiliserBon).toHaveBeenLastCalledWith(1, '2026-03-10')
+    expect(wrapper.find(t('bon-fiche')).text()).toContain('Utilisé le')
+    expect(wrapper.find(t('bon-annuler')).exists()).toBe(false)
+    vi.mocked(api.retirerUtilisation).mockResolvedValue(detail(1))
+    await wrapper.find(t('bon-retirer')).trigger('click')
+    await wrapper.find(t('bon-geste')).trigger('submit')
+    await flushPromises()
+    expect(api.retirerUtilisation).toHaveBeenCalledWith(1)
+  })
+
+  it('cancels a voucher with its reason, and prints it no more', async () => {
+    const annule = detail(1, 1, {
+      statut: 'annule',
+      statut_libelle: 'Annulé',
+      annulation: { motif: 'Agent parti', le: '2026-03-10T09:00:00Z', par: 'Mbuyi Anne' },
+      peut_annuler: false,
+    })
+    vi.mocked(api.annulerBon).mockResolvedValue(annule)
+    const wrapper = await monter()
+    await wrapper.findAll(t('bon'))[1]!.trigger('click')
+    await flushPromises()
+    await wrapper.find(t('bon-annuler')).trigger('click')
+    await wrapper.find(t('bon-motif')).setValue(' Agent parti ')
+    vi.mocked(api.fetchBon).mockResolvedValue(annule)
+    await wrapper.find(t('bon-geste')).trigger('submit')
+    await flushPromises()
+    expect(api.annulerBon).toHaveBeenCalledWith(1, 'Agent parti')
+    expect(wrapper.find(t('bon-annule')).text()).toContain('Agent parti')
+    expect(wrapper.find(t('bon-imprimer')).exists()).toBe(false)
+    expect(wrapper.find(t('bon-sort')).exists()).toBe(false)
+  })
+
+  it('counts the vouchers to review and opens them', async () => {
+    vi.mocked(api.fetchBonsARevoir).mockResolvedValue([{ id: 1, raison: 'Parti.' }])
+    vi.mocked(api.fetchBon).mockResolvedValue(detail(1, 0, { a_revoir: 'Parti.' }))
+    const wrapper = await monter()
+    await wrapper.find(t('bons-voir-a-revoir')).trigger('click')
+    await vi.waitFor(() =>
+      expect(api.fetchBons).toHaveBeenLastCalledWith(
+        expect.objectContaining({ statut: 'a_revoir', page: 1 }),
+      ),
+    )
+    await flushPromises()
+    expect(wrapper.find(t('bons-a-revoir')).exists()).toBe(false)
+    await wrapper.findAll(t('bon'))[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find(t('bon-a-revoir')).text()).toContain('Parti.')
   })
 
   it('says that no voucher has the code', async () => {

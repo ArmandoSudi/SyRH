@@ -7,18 +7,25 @@ import { imprimerBon, type Bon, type BonDetail } from '@/features/social/api/bon
 import { formatDate } from '@/shared/utils/dates'
 import { telecharger } from '@/shared/utils/http'
 
+import SortBon from './SortBon.vue'
 import StatutBon from './StatutBon.vue'
 import { useEnvoi } from './useEnvoi'
 
 // All that a voucher carries, where an emergency stands (care vouchers D26), and its prints once
-// read (voucher printing D13).
-const props = defineProps<{ bon: Bon | BonDetail; peutImprimer?: boolean }>()
-const emit = defineEmits<{ corriger: []; imprime: [] }>()
+// read (voucher printing D13), with what became of it (voucher lifecycle D14). `actions` is off
+// where the voucher is only compared with a paper.
+const props = defineProps<{ bon: Bon | BonDetail; peutImprimer?: boolean; actions?: boolean }>()
+const emit = defineEmits<{ corriger: []; imprime: []; change: [texte: string] }>()
 
-const impressions = computed(() => ('impressions' in props.bon ? props.bon.impressions : null))
+const lu = computed(() => ('impressions' in props.bon ? props.bon : null))
+const impressions = computed(() => lu.value?.impressions ?? null)
 const statut = computed(() => props.bon.validation?.statut ?? 'validee')
 const imprimable = computed(
-  () => props.peutImprimer && impressions.value !== null && statut.value === 'validee',
+  () =>
+    props.peutImprimer &&
+    impressions.value !== null &&
+    statut.value === 'validee' &&
+    props.bon.statut !== 'annule',
 )
 const nomImpression = (rang: number) => (rang === 1 ? 'Original' : `Duplicata n° ${rang - 1}`)
 
@@ -68,6 +75,7 @@ const lignes = computed(() => {
           ['Valable jusqu’au', formatDate(b.date_fin)],
         ]),
     [b.urgence ? 'Enregistré par' : 'Émis par', b.emetteur],
+    ...(lu.value?.utilisation ? [['Utilisé le', formatDate(lu.value.utilisation.date_soins)]] : []),
   ]
 })
 </script>
@@ -85,6 +93,15 @@ const lignes = computed(() => {
         Rejeté : « {{ bon.validation.dernier_motif }} »
       </template>
       <template v-else>Ce bon ne compte pas tant qu'il n'est pas validé.</template>
+    </Message>
+    <Message v-if="lu?.annulation" severity="error" :closable="false" data-test="bon-annule">
+      Annulé le {{ formatDate(lu.annulation.le.slice(0, 10))
+      }}<template v-if="lu.annulation.par"> par {{ lu.annulation.par }}</template> : «
+      {{ lu.annulation.motif }} »
+    </Message>
+    <Message v-if="lu?.a_revoir" severity="warn" :closable="false" data-test="bon-a-revoir">
+      Le droit a pris fin depuis l'émission. {{ lu.a_revoir }} Annulez le bon s'il ne doit plus
+      servir.
     </Message>
     <dl>
       <div v-for="[libelle, valeur] in lignes" :key="libelle!">
@@ -136,6 +153,7 @@ const lignes = computed(() => {
         @click="demander"
       />
     </div>
+    <SortBon v-if="actions && lu" :bon="lu" @change="$emit('change', $event)" />
     <Button
       v-if="bon.validation?.peut_corriger"
       label="Corriger et soumettre"
