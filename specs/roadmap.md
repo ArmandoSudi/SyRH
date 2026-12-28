@@ -262,7 +262,8 @@ in SyRH.
 - [x] **9.4 Hardening** — two-factor authentication, session timeout, account lockout
   (`NF-01`, `NF-02`).
 - [x] **9.5 Backups and restore test** (`NF-07`).
-- [ ] **9.6 Production deployment** on ARPTC servers.
+- [ ] **9.6 Production deployment** on ARPTC servers. Prepared on 2026-12-28 (`docs/production.md`); the installation waits for
+  the server (`Q84`).
 - [ ] **9.7 User training and manuals**.
 
 ## Backlog — after Milestone 9

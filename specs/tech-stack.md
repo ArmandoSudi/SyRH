@@ -266,6 +266,9 @@ specs/              this constitution
   `SYRH_DOUBLE_AUTHENTIFICATION` (off with `DEBUG`) and `SYRH_INACTIVITE` set it.
 - **Backups** (`core/sauvegarde.py`, roadmap 9.5): `pg_dump`, GnuPG and rsync, run by systemd timers; their state is a file beside
   the backups, not in the database they save. `docs/restauration.md` is the way back.
+- **Production** (roadmap 9.6, prepared): nginx with HTTPS and a content policy (`deploy/nginx-syrh-production.conf`), so no inline
+  script in the page; `SYRH_ENVIRONNEMENT` labels test and training; `manage.py verifier_production` says what is missing;
+  the steps are in `docs/production.md`.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
@@ -679,5 +682,4 @@ Decide these when the roadmap reaches them, then record the choice above.
 
 | Topic | Needed for |
 | --- | --- |
-| Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |
