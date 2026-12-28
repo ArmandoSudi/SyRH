@@ -144,7 +144,8 @@ def sauvegarder() -> dict:
             ["pg_dump", "--format=custom", "--no-owner", "--no-privileges"],
             _gpg("--symmetric", "--cipher-algo", "AES256", "--output", str(partiel)),
         )
-        _enchainer(_dechiffrer(partiel), ["pg_restore", "--list"])  # D3
+        # D3: read to the end. `--list` stops after the contents, which breaks the pipe.
+        _enchainer(_dechiffrer(partiel), ["pg_restore", "--file", os.devnull])
         documents = Path(settings.SYRH_DOCUMENT_ROOT)
         if documents.exists():
             _copier(documents, str(dossier / "documents"))
