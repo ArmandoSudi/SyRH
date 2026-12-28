@@ -20,7 +20,7 @@ from apps.agents.models import (
     Coordonnees,
     Enfant,
 )  # fmt: skip
-from apps.referentiels.models import Categorie, Echelon, Grade, TypeAbsence
+from apps.referentiels.models import Categorie, Cle, Echelon, Grade, Parametre, TypeAbsence
 from apps.referentiels.test_access import member
 from apps.validations.models import StatutOperation, TypeOperation
 from apps.validations.testing import D2015, Hierarchie
@@ -44,6 +44,9 @@ class ListeTests(Hierarchie):
                                      date_ouverture=D2015)  # fmt: skip
         cls.echelons = [Echelon.objects.create(grade=grade, numero=n, date_ouverture=D2015)
                         for n in (1, 2)]  # fmt: skip
+        for cle, valeur in ((Cle.AGE_RETRAITE, 65), (Cle.DUREE_CARRIERE, 30),
+                            (Cle.AGE_LIMITE_ENFANT, 25)):  # fmt: skip
+            Parametre.objects.create(cle=cle, valeur=valeur, date_ouverture=D2015)
         cls.jean, cls.vide = cls.agent("Élonga"), cls.agent("Bope")
         a = cls.jean
         Contrat.objects.create(agent=a, type_contrat=cls.cdi, date_debut=date(2016, 2, 1))
@@ -88,13 +91,14 @@ class ListeTests(Hierarchie):
         (ligne,) = self.lire(
             "agents",
             "agent service fonction grade echelon type_contrat date_engagement anciennete "
-            "statut marie enfants telephone age",
+            "statut marie enfants telephone age retraite",
             [("matricule", "contient", self.jean.matricule)],
         )
         self.assertEqual(ligne, [
             "Élonga", "Unité SCAR", "Fonction ATB",
             "Attaché", 2, self.cdi.nom, date(2016, 2, 1), 10, "En activité", "Oui", 1,
             "+243810000001", 41,
+            date(2046, 1, 31),
         ])  # fmt: skip
         (ligne,) = self.lire("agents", "agent service grade age statut enfants",
                              [("agent", "contient", "bope")])  # fmt: skip
@@ -190,6 +194,7 @@ class ListeTests(Hierarchie):
                 self.lire(cle, " ".join(c.cle for c in SOURCES[cle].colonnes))
             return len(lues)
 
+        requetes("agents")  # the reader's permissions, read once
         avant = {cle: requetes(cle) for cle in SOURCES}
         for n in range(4):
             agent = self.agent(f"Nouveau{n}")
