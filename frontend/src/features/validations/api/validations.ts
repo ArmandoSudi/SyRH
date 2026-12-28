@@ -67,6 +67,20 @@ export interface BonOperation {
   motif: string
 }
 
+/** A provider's invoice to validate (dispute statement D9). */
+export interface FactureOperation {
+  id: number
+  numero: string
+  prestataire: string
+  /** YYYY-MM. */
+  mois: string
+  devise: string
+  lignes: number
+  total_annonce: string
+  a_payer: string
+  conteste: string
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -85,6 +99,7 @@ export interface Operation {
   decompte?: DecompteOperation | null
   /** Null too for who may not read about care. */
   bon?: BonOperation | null
+  facture?: FactureOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null

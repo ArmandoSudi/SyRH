@@ -8,25 +8,31 @@ import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import SelectButton from 'primevue/selectbutton'
-import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { montant } from '@/features/paie/api/calcul'
 import {
+  fetchControle,
   fetchFacture,
   fetchLignes,
+  fetchReleve,
   retirerLigne,
+  soumettreFacture,
+  type Controle,
   type Facture,
   type Ligne,
 } from '@/features/social/api/factures'
 import type { Prestataire } from '@/features/social/api/prestataires'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, nomMois } from '@/shared/utils/dates'
+import { telecharger } from '@/shared/utils/http'
 
 import AnnulerFactureDialog from './AnnulerFactureDialog.vue'
 import ConfirmerDialog from './ConfirmerDialog.vue'
 import ControleFacture from './ControleFacture.vue'
+import DecisionDialog from './DecisionDialog.vue'
+import EtatFactureTag from './EtatFactureTag.vue'
 import FactureDialog from './FactureDialog.vue'
 import ImporterLignesDialog from './ImporterLignesDialog.vue'
 import LigneDialog from './LigneDialog.vue'
@@ -88,7 +94,7 @@ function tourner(choisie: number) {
 }
 
 const peutEcrire = computed(
-  () => auth.can('social.change_facturesoins') && facture.value?.etat === 'saisie',
+  () => auth.can('social.change_facturesoins') && facture.value?.modifiable === true,
 )
 const ecart = computed(() =>
   facture.value ? Number(facture.value.total_annonce) - Number(facture.value.somme) : 0,
@@ -102,11 +108,43 @@ const resume = computed(() => {
     ['Date', formatDate(f.date_facture)],
     ['Total écrit', `${montant(f.total_annonce)} ${f.devise}`],
     ['Somme des lignes', `${montant(f.somme)} ${f.devise}`],
+    ...(f.a_payer === null ? [] : [['Montant à payer', `${montant(f.a_payer)} ${f.devise}`]]),
     ['Fichier', f.fichier_nom || '—'],
     ['Enregistrée par', f.auteur ?? '—'],
   ]
 })
 
+const conteste = computed(() =>
+  facture.value?.a_payer ? Number(facture.value.total_annonce) - Number(facture.value.a_payer) : 0,
+)
+
+/** A gesture without a form: its refusal is a notice. */
+const occupe = ref(false)
+async function agir(faire: () => Promise<unknown>) {
+  occupe.value = true
+  try {
+    await faire()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: messagesErreur(e).join(' '), life: 8000 })
+  } finally {
+    occupe.value = false
+  }
+}
+/** What is about to be submitted, read again just before. */
+const aSoumettre = ref<Controle | null>(null)
+const soumission = ref(false)
+function preparer() {
+  void agir(async () => {
+    aSoumettre.value = await fetchControle(props.id, { anomalie: null, page: 1 })
+    soumission.value = true
+  })
+}
+
+const decision = ref(false)
+function decider(ligne: Ligne) {
+  choisie.value = ligne
+  decision.value = true
+}
 const formulaire = ref(false)
 const importation = ref(false)
 const annulation = ref(false)
@@ -146,11 +184,18 @@ async function fait(texte: string) {
   <template v-else-if="facture">
     <div class="titre">
       <h3>Facture {{ facture.numero }}</h3>
-      <Tag
-        :value="facture.etat_libelle"
-        :severity="facture.etat === 'annulee' ? 'danger' : 'warn'"
-        data-test="facture-etat"
-      />
+      <EtatFactureTag :facture="facture" />
+      <div v-if="conteste > 0 && facture.etat === 'validee'" class="gestes">
+        <Button
+          label="Relevé des contestations"
+          icon="pi pi-file-pdf"
+          severity="secondary"
+          outlined
+          :loading="occupe"
+          data-test="facture-releve"
+          @click="agir(async () => telecharger(await fetchReleve(facture!.id)))"
+        />
+      </div>
       <div v-if="peutEcrire" class="gestes">
         <Button
           label="Corriger"
@@ -175,10 +220,27 @@ async function fait(texte: string) {
           data-test="facture-annuler"
           @click="annulation = true"
         />
+        <Button
+          v-if="facture.peut_soumettre && facture.nombre"
+          label="Soumettre"
+          icon="pi pi-send"
+          :loading="occupe"
+          data-test="facture-soumettre"
+          @click="preparer"
+        />
       </div>
     </div>
     <Message v-if="facture.motif_annulation" severity="error" :closable="false">
       Annulée : « {{ facture.motif_annulation }} »
+    </Message>
+    <Message
+      v-if="facture.etat === 'rejetee' && facture.dernier_motif"
+      severity="error"
+      :closable="false"
+      data-test="facture-rejet"
+    >
+      Rejetée : « {{ facture.dernier_motif }} »
+      {{ facture.peut_soumettre ? 'Corrigez-la, puis soumettez-la à nouveau.' : '' }}
     </Message>
     <dl data-test="facture-resume">
       <div v-for="[libelle, valeur] in resume" :key="libelle">
@@ -211,6 +273,7 @@ async function fait(texte: string) {
       :version="version"
       :peut-ecrire="peutEcrire"
       @corriger="saisir"
+      @decider="decider"
     />
     <template v-else>
       <div class="toolbar" role="search" aria-label="Chercher une ligne">
@@ -280,6 +343,16 @@ async function fait(texte: string) {
           <template #header><span class="sr">Actions</span></template>
           <template #body="{ data }">
             <Button
+              icon="pi pi-check-square"
+              severity="secondary"
+              text
+              rounded
+              :aria-label="`Décider du montant admis de la ligne ${data.rang}`"
+              title="Décider du montant admis"
+              data-test="ligne-decider"
+              @click="decider(data)"
+            />
+            <Button
               icon="pi pi-pencil"
               severity="secondary"
               text
@@ -312,6 +385,24 @@ async function fait(texte: string) {
       <ImporterLignesDialog v-model:visible="importation" :facture="facture" @fait="fait" />
       <AnnulerFactureDialog v-model:visible="annulation" :facture="facture" @fait="fait" />
       <LigneDialog v-model:visible="saisieLigne" :facture="facture" :ligne="choisie" @fait="fait" />
+      <DecisionDialog v-model:visible="decision" :facture="facture" :ligne="choisie" @fait="fait" />
+      <ConfirmerDialog
+        v-model:visible="soumission"
+        titre="Soumettre cette facture ?"
+        action="Soumettre"
+        :faire="() => soumettreFacture(facture!.id)"
+        @fait="fait('Facture soumise.')"
+      >
+        <template v-if="aSoumettre">
+          <strong data-test="soumission-montant">
+            {{ montant(aSoumettre.totaux.a_payer) }} {{ facture.devise }} à payer</strong
+          >, {{ montant(aSoumettre.totaux.conteste) }} {{ facture.devise }} contestés. Votre
+          supérieur la validera ; elle ne changera plus, sauf s'il la rejette.
+          <span v-if="aSoumettre.approbation" class="bloc" data-test="soumission-approbation">
+            La Direction RH l'approuvera ensuite. {{ aSoumettre.approbation }}
+          </span>
+        </template>
+      </ConfirmerDialog>
       <ConfirmerDialog
         v-model:visible="confirmation"
         titre="Retirer cette ligne ?"

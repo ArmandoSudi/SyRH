@@ -251,6 +251,7 @@ export type CleParametre =
   | 'nuit_fin'
   | 'plafond_heures_sup'
   | 'validite_bon'
+  | 'seuil_facture'
 
 /** A dated value of one general parameter (general parameters D17). */
 export interface Parametre extends Periode {

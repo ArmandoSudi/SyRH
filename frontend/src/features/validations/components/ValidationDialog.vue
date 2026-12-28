@@ -6,6 +6,7 @@ import Message from 'primevue/message'
 
 import { valider, type Operation } from '@/features/validations/api/validations'
 import BonSaisi from '@/features/validations/components/BonSaisi.vue'
+import FactureSaisie from '@/features/validations/components/FactureSaisie.vue'
 import CompteSaisi from '@/features/validations/components/CompteSaisi.vue'
 import { objetOperation } from '@/features/validations/components/objet'
 import DecompteSaisi from '@/features/validations/components/DecompteSaisi.vue'
@@ -64,6 +65,7 @@ async function confirmer() {
       <PretSaisi v-if="operation.pret" :pret="operation.pret" />
       <DecompteSaisi v-if="operation.decompte" :decompte="operation.decompte" />
       <BonSaisi v-if="operation.bon" :bon="operation.bon" />
+      <FactureSaisie v-if="operation.facture" :facture="operation.facture" />
       <p v-if="approbation" class="sy-muted">
         Vous approuvez pour la Direction RH : la saisie entre en vigueur.
       </p>

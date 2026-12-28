@@ -23,7 +23,7 @@ import { useEnvoi } from './useEnvoi'
 // The lines that agree neither with their voucher nor with the price list (invoice control D10).
 /** `version` changes each time the invoice is read again: its control is too. */
 const props = defineProps<{ facture: Facture; version: number; peutEcrire: boolean }>()
-defineEmits<{ corriger: [ligne: Ligne] }>()
+defineEmits<{ corriger: [ligne: Ligne]; decider: [ligne: Ligne] }>()
 
 const TAILLE = 50
 const controle = ref<Controle | null>(null)
@@ -79,8 +79,8 @@ const totaux = computed(() => {
   if (!t) return []
   return [
     ['Total écrit', props.facture.total_annonce],
-    ['Montant admis', t.admis],
     ['Montant contesté', t.conteste],
+    ['Montant à payer', t.a_payer],
   ] as const
 })
 const ecart = computed(() => Number(controle.value?.totaux.ecart_total ?? 0))
@@ -99,8 +99,10 @@ const ecart = computed(() => Number(controle.value?.totaux.ecart_total ?? 0))
     </dl>
     <Message v-if="ecart" severity="warn" :closable="false" data-test="controle-ecart">
       Le total écrit {{ ecart > 0 ? 'dépasse' : 'est inférieur à' }} la somme des lignes de
-      {{ montant(Math.abs(ecart).toFixed(2)) }} {{ facture.devise
-      }}{{ ecart > 0 ? ' : cet excédent est contesté aussi' : '' }}.
+      {{ montant(Math.abs(ecart).toFixed(2)) }} {{ facture.devise }} :
+      {{
+        ecart > 0 ? 'cet excédent est contesté aussi' : "l'ARPTC ne paie jamais plus que ce total"
+      }}.
     </Message>
     <Message
       v-if="controle.totaux.lignes && !controle.totaux.en_anomalie"
@@ -111,7 +113,7 @@ const ecart = computed(() => Number(controle.value?.totaux.ecart_total ?? 0))
       Toutes les lignes s'accordent avec les bons et la grille tarifaire.
     </Message>
 
-    <template v-if="controle.totaux.en_anomalie">
+    <template v-if="controle.anomalies.length">
       <div class="toolbar">
         <Select
           v-model="anomalie"
@@ -169,6 +171,10 @@ const ecart = computed(() => Number(controle.value?.totaux.ecart_total ?? 0))
               <li v-for="(a, i) in data.anomalies" :key="i" data-test="controle-raison">
                 <strong>{{ a.libelle }}.</strong> {{ a.message }}
               </li>
+              <li v-if="data.admis !== null" data-test="controle-decision">
+                <strong>Décision du Social.</strong> {{ montant(data.admis) }}
+                {{ facture.devise }} admis : « {{ data.motif_admis }} »
+              </li>
             </ul>
           </template>
         </Column>
@@ -181,6 +187,16 @@ const ecart = computed(() => Number(controle.value?.totaux.ecart_total ?? 0))
         <Column v-if="peutEcrire" class="fixe">
           <template #header><span class="sr">Actions</span></template>
           <template #body="{ data }">
+            <Button
+              icon="pi pi-check-square"
+              severity="secondary"
+              text
+              rounded
+              :aria-label="`Décider du montant admis pour ${data.patient}`"
+              title="Décider du montant admis"
+              data-test="controle-decider"
+              @click="$emit('decider', data)"
+            />
             <Button
               icon="pi pi-pencil"
               severity="secondary"
