@@ -3,6 +3,17 @@
 All notable changes to SyRH, newest first. Each section is written from the git history before
 the work is merged.
 
+## 2026-12-28
+
+- Voucher lifecycle (roadmap 7.5): every care voucher shows where it stands today, « Émis », « Utilisé », « Expiré » or
+  « Annulé », in the list, its filter, its card and the check of a code.
+- Social marks a voucher used with the day of the care, withdraws a wrong mark, and cancels a voucher for good with a
+  reason. A cancelled one no longer prints. Only the chef cancels a validated emergency.
+- When a right ends after the issue (exit, suspension, end of a dependant or of an agreement), SyRH lists the open
+  vouchers concerned and Social decides. An alert warns Social 3 days before an unused voucher expires.
+- Run `migrate` (`referentiels.0048`, `social.0008`).
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 -->
+
 ## 2026-12-27
 
 - Care vouchers (roadmap 7.3): « Social › Bons de soins » issues a voucher at once to an agent « En activité », their

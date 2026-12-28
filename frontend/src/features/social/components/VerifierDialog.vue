@@ -98,11 +98,37 @@ const nombre = computed(() => {
         {{ [general, ...(errors.code ?? [])].filter(Boolean).join(' ') }}
       </Message>
       <template v-if="bon">
-        <Message severity="success" :closable="false" data-test="verifier-trouve">
+        <Message
+          :severity="bon.statut === 'emis' ? 'success' : 'info'"
+          :closable="false"
+          data-test="verifier-trouve"
+        >
           Ce code est celui du bon <strong>{{ bon.numero }}</strong
           >. Comparez ce qui suit avec le papier : tout doit être identique. {{ nombre }}
         </Message>
-        <Message v-if="bon.expire" severity="warn" :closable="false" data-test="verifier-expire">
+        <Message
+          v-if="bon.statut === 'annule'"
+          severity="error"
+          :closable="false"
+          data-test="verifier-annule"
+        >
+          Ce bon est annulé : il ne vaut plus rien.
+        </Message>
+        <Message
+          v-else-if="bon.statut === 'utilise'"
+          severity="warn"
+          :closable="false"
+          data-test="verifier-utilise"
+        >
+          Ce bon a déjà servi, pour des soins du
+          {{ formatDate(bon.utilisation?.date_soins ?? bon.date_soins) }}.
+        </Message>
+        <Message
+          v-else-if="bon.expire"
+          severity="warn"
+          :closable="false"
+          data-test="verifier-expire"
+        >
           Ce bon n'est plus valable : son dernier jour était le {{ formatDate(bon.date_fin) }}.
         </Message>
         <BonPanel :bon="bon" />

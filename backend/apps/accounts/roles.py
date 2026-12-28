@@ -321,7 +321,17 @@ PRESTATAIRE_EDIT_PERMISSIONS = tuple(
     f"social.{action}_{model}"
     for model in ("prestataire", "convention", "grilletarifaire", "tarif", "bondesoins", "typesoin")
     for action in ("view", "add", "change")
-) + ("social.view_impressionbon", "social.add_impressionbon")  # voucher printing D19
+) + (
+    "social.view_impressionbon",  # voucher printing D19
+    "social.add_impressionbon",
+    "social.view_utilisationbon",  # voucher lifecycle D12
+    "social.add_utilisationbon",
+    "social.change_utilisationbon",
+    "social.view_annulationbon",
+    "social.add_annulationbon",
+)
+# Cancelling an emergency undoes what a superior validated (voucher lifecycle D7).
+ANNULER_URGENCE_PERMISSIONS = ("social.annuler_urgence",)
 
 # The month's days of absence for pay (maternity and sickness D13, days of absence for pay D21):
 # read, and submitted by Administration du personnel and its chef.
@@ -487,7 +497,9 @@ EXTRA_PERMISSIONS: dict[str, tuple[str, ...]] = {
 SCREEN_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Auditeur": SANCTION_READ_PERMISSIONS,
     "Social": NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS,
-    "Chef de service — Social": NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS,
+    "Chef de service — Social": (
+        NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS + ANNULER_URGENCE_PERMISSIONS
+    ),
 }
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,

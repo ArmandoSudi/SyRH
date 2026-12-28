@@ -302,13 +302,14 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
 - [ ] **Q68 — Bons de soins.** Combien de jours un bon est-il valable ? Quels types de soin l'ARPTC utilise-t-elle ?
   Une urgence doit-elle être signalée dans un délai, et avec quelle pièce ? Est-elle couverte chez un prestataire sans
   convention ? Le bon papier actuel a-t-il une numérotation à poursuivre ? Un bon déjà émis reste-t-il honoré quand
-  l'agent est suspendu ou quitte l'ARPTC avant de l'utiliser ?
+  l'agent est suspendu ou quitte l'ARPTC avant de l'utiliser ? L'annulation d'un bon doit-elle être validée ?
   - Concerne : SOC-M-01, SOC-M-02, SOC-M-04, SOC-M-06, roadmap 7.3 et 7.5.
   - Hypothèse en attendant : 30 jours, à changer dans les paramètres ; huit types de soin, que le service Social
     modifie ; une urgence sans délai ni pièce, avec un motif, validée par le supérieur de l'auteur, et seulement chez un
     prestataire sous convention le jour des soins ; une numérotation propre au SIRH (BS/26/00001), qui repart à 1 chaque
-    année. Le bon s'arrête à la fin d'un droit déjà connue le jour de son émission ; ce qui change ensuite sera réglé
-    en 7.5.
+    année. Le bon s'arrête à la fin d'un droit déjà connue le jour de son émission. Si le droit prend fin ensuite, le
+    SIRH signale le bon et le service Social décide de l'annuler ou non. L'annulation d'un bon ne demande pas de
+    validation ; celle d'une urgence validée revient au chef de service.
 - [ ] **Q69 — Bon de soins imprimé.** Le bon papier actuel a-t-il des mentions que celui du SIRH n'a pas ? Qui le signe
   à l'ARPTC, et faut-il un cachet ? Quel numéro de téléphone ou quelle adresse donner au prestataire pour faire
   vérifier un code ? Un hôpital devrait-il pouvoir le vérifier lui-même, sans appeler ? Combien d'exemplaires remet-on ?

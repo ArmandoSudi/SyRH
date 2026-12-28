@@ -8,6 +8,7 @@ class SocialConfig(AppConfig):
     def ready(self):
         from apps.validations import services
 
+        from . import alertes  # noqa: F401 - registers the calculator
         from .bons import verifier_bon
 
         if verifier_bon not in services.verifications:

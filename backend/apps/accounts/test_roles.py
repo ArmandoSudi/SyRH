@@ -179,6 +179,7 @@ class MePayloadTests(TestCase):
                 "accounts.access_referentiels",
                 "accounts.access_social",
                 "agents.view_naissance_absence",  # maternity and sickness D6
+                "social.add_annulationbon",  # voucher lifecycle D12
                 "social.add_bondesoins",  # care vouchers D19
                 "social.add_convention",  # hospitals and providers D12
                 "social.add_grilletarifaire",  # tariff grid D18
@@ -186,12 +187,15 @@ class MePayloadTests(TestCase):
                 "social.add_prestataire",
                 "social.add_tarif",
                 "social.add_typesoin",
+                "social.add_utilisationbon",
                 "social.change_bondesoins",
                 "social.change_convention",
                 "social.change_grilletarifaire",
                 "social.change_prestataire",
                 "social.change_tarif",
                 "social.change_typesoin",
+                "social.change_utilisationbon",
+                "social.view_annulationbon",
                 "social.view_bondesoins",
                 "social.view_convention",
                 "social.view_grilletarifaire",
@@ -199,6 +203,7 @@ class MePayloadTests(TestCase):
                 "social.view_prestataire",
                 "social.view_tarif",
                 "social.view_typesoin",
+                "social.view_utilisationbon",
             ],
         )
 

@@ -221,6 +221,10 @@ specs/              this constitution
   genuine: drawn at random, on the paper only, **in no answer of the API and in no audit entry** (`HORS_AUDIT`).
   `verifier_code()` finds the voucher of a code. The tests draw the page with `pypdfium2` and read its QR code with
   `zxing-cpp`, both development dependencies.
+- **Voucher lifecycle** (roadmap 7.5): **`BonDeSoins.objects.avec_statut(jour)` is the only reading of where a voucher
+  stands**, computed from its dates and from `UtilisationBon` and `AnnulationBon`, never stored. `utiliser()`,
+  `retirer_utilisation()` and `annuler()` are the only writers. `a_revoir()` asks `refus()` again for the open
+  vouchers: a right that ended since cancels nothing by itself. The alert `BON_EXPIRE` carries the number only.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or

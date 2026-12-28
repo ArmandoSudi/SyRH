@@ -368,12 +368,17 @@ class Agent(BaseModel):
         return cache[jour]
 
     def _suspension_au(self, jour: date) -> "Suspension | None":
-        row = (
-            Suspension.objects.filter(VALIDEE, agent_id=self.pk, date_debut__lte=jour)
-            .select_related("type_suspension", "reprise__operation")
-            .order_by("-date_debut")
-            .first()
-        )
+        prefetched = self._prefetched("suspensions")
+        if prefetched is not None:
+            passees = [s for s in prefetched if s.date_debut <= jour and validee(s)]
+            row = max(passees, key=lambda s: s.date_debut, default=None)
+        else:
+            row = (
+                Suspension.objects.filter(VALIDEE, agent_id=self.pk, date_debut__lte=jour)
+                .select_related("type_suspension", "reprise__operation")
+                .order_by("-date_debut")
+                .first()
+            )
         if row is None:
             return None
         reprise = getattr(row, "reprise", None) if hasattr(row, "reprise") else None

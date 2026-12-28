@@ -1,9 +1,9 @@
 """Demo care vouchers (care vouchers D27): for agents, a wife and children at several providers,
 the last ones today, then three emergencies: validated, rejected and waiting. Posts two agents at
-the Service Social for demo.social and its chef, hired this month: an
-emergency needs a superior. Prints some of them, one twice (voucher printing D22). Needs
-create_demo_agents. Refuses to run when DEBUG is off; does nothing once vouchers exist, so running
-it twice changes nothing."""
+the Service Social for demo.social and its chef, hired this month: an emergency needs a superior.
+Prints some of them, one twice (voucher printing D22), marks one used and cancels another (voucher
+lifecycle D15). Needs create_demo_agents. Refuses to run when DEBUG is off; does nothing once
+vouchers exist, so running it twice changes nothing."""
 
 from datetime import date, timedelta
 
@@ -50,6 +50,8 @@ URGENCES = [
 ]  # fmt: skip
 # prints made by demo.social, on vouchers of BONS by their order in it
 IMPRESSIONS = {0: 1, 1: 2, 2: 1, 4: 1}
+# the voucher used, some days after its issue, and the one cancelled
+UTILISE, ANNULE = (1, 2), (3, "Analyses finalement faites sans bon, payées par l'agent")
 MOTIF_REJET = "Le motif ne dit pas pourquoi ces soins ne pouvaient pas attendre."
 
 
@@ -77,10 +79,7 @@ class Command(BaseCommand):
                 auteur, chef = get_user_model().objects.filter(username__in=USERS).order_by(
                     "-username"
                 )  # fmt: skip
-                crees = sum(
-                    self.emettre(auteur, IMPRESSIONS.get(i, 0), *ligne)
-                    for i, ligne in enumerate(BONS)
-                )
+                crees = sum(self.emettre(auteur, i, *ligne) for i, ligne in enumerate(BONS))
                 crees += sum(self.urgence(auteur, chef, *ligne) for ligne in URGENCES)
         self.stdout.write(self.style.SUCCESS(f"Bons de soins de démonstration : {crees} créés."))
 
@@ -128,13 +127,17 @@ class Command(BaseCommand):
         return {"agent": agent, "dependant": dependant, "prestataire": prestataire,
                 "type_soin": TypeSoin.objects.get(nom=soin)}  # fmt: skip
 
-    def emettre(self, auteur, impressions, jours, *ligne) -> int:
+    def emettre(self, auteur, i, jours, *ligne) -> int:
         jour = timezone.localdate() + timedelta(days=jours)
         qui = self.qui(jour, *ligne)
         if qui:
             bon = bons.emettre(auteur=auteur, jour=jour, **qui)
-            for _ in range(impressions):
+            for _ in range(IMPRESSIONS.get(i, 0)):
                 bons.imprimer(bon, auteur)
+            if i == UTILISE[0]:
+                bons.utiliser(bon, jour + timedelta(days=UTILISE[1]), auteur)
+            if i == ANNULE[0]:
+                bons.annuler(bon, ANNULE[1], auteur)
         return int(bool(qui))
 
     def urgence(self, auteur, chef, jours, *ligne) -> int:
