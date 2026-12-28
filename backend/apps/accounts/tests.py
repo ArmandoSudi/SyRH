@@ -90,6 +90,7 @@ class LoginTests(AuthTestCase):
                 "agent": None,
                 "recoit_alertes": False,
                 "resume_quotidien": True,
+                "inactivite": 30,
             },
         )
 

@@ -54,6 +54,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "apps.accounts.middleware.terminer_les_sessions_inactives",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -92,13 +93,20 @@ AUTH_USER_MODEL = "accounts.User"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = SECURE_COOKIES
+# Signed out after so many minutes without activity, and after twelve hours whatever is done
+# (hardening D8).
+SYRH_INACTIVITE = env.int("SYRH_INACTIVITE", default=30)
+SESSION_COOKIE_AGE = 12 * 60 * 60
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = SECURE_COOKIES
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -119,6 +127,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # encrypts, all of them decrypt (key rotation); system check core.E002 refuses to
 # start without a valid one. A test run gets a throwaway key and directory.
 TESTING = sys.argv[1:2] == ["test"]
+# The code of a phone for the sensitive profiles (hardening D2, D11).
+SYRH_DOUBLE_AUTHENTIFICATION = env.bool(
+    "SYRH_DOUBLE_AUTHENTIFICATION", default=not DEBUG and not TESTING
+)
 SYRH_DOCUMENT_KEYS = env.list("SYRH_DOCUMENT_KEYS", default=[])
 # The address users open SyRH at: links in the emails (notifications D12).
 SYRH_URL = env("SYRH_URL", default="http://localhost:5173")
