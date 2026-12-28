@@ -1,5 +1,5 @@
 """The module Social. See specs/2026-12-23-hospitals-providers, 2026-12-23-tariff-grid and
-2026-12-23-care-vouchers, and 2026-12-27-voucher-printing.
+2026-12-23-care-vouchers, 2026-12-27-voucher-printing and 2026-12-28-voucher-lifecycle.
 
 A provider (Prestataire) is one row for good, corrected in place: price lists, vouchers and
 invoices will all point to it (D5). Its agreements (Convention) are dated records (D7), and so are
@@ -15,7 +15,7 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, Q, Value
+from django.db.models import Case, Exists, F, OuterRef, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils import timezone
 
@@ -488,11 +488,39 @@ class Lien(models.TextChoices):
     ENFANT = "enfant", "Enfant"
 
 
+class StatutBon(models.TextChoices):
+    """Computed on a day, never stored (voucher lifecycle D1)."""
+
+    EMIS = "emis", "Émis"
+    UTILISE = "utilise", "Utilisé"
+    EXPIRE = "expire", "Expiré"
+    ANNULE = "annule", "Annulé"
+
+
 class BonQuerySet(BaseQuerySet):
     def emis(self) -> "BonQuerySet":
         """The vouchers that count: the ordinary ones and the validated emergencies (D18). What
         is printed, invoiced or reported reads these, never the others."""
         return self.filter(Q(urgence=False) | Q(operation__statut=StatutOperation.VALIDEE))
+
+    def avec_statut(self, jour: date) -> "BonQuerySet":
+        """Adds `statut`, the only reading of where a voucher stands on a day, "" for an emergency
+        that does not count (voucher lifecycle D1, D2)."""
+        S = StatutBon
+        utilise = UtilisationBon.objects.filter(bon=OuterRef("pk"), retiree=False)
+        annule = AnnulationBon.objects.filter(bon=OuterRef("pk"))
+        return self.annotate(
+            statut=Case(
+                When(Exists(annule), then=Value(S.ANNULE.value)),
+                When(Q(urgence=True, operation__statut=StatutOperation.VALIDEE),
+                     then=Value(S.UTILISE.value)),
+                When(urgence=True, then=Value("")),
+                When(Exists(utilise), then=Value(S.UTILISE.value)),
+                When(date_fin__lt=jour, then=Value(S.EXPIRE.value)),
+                default=Value(S.EMIS.value),
+                output_field=models.CharField(),
+            )
+        )  # fmt: skip
 
 
 class BonDeSoins(NonSupprimable, BaseModel):
@@ -650,4 +678,84 @@ class ImpressionBon(NonSupprimable, BaseModel):
     def save(self, **kwargs):
         if not self._state.adding:
             raise PermissionError(IMPRESSION_FIGEE)
+        super().save(**kwargs)
+
+
+UTILISATION_FIGEE = (
+    "Le jour d'utilisation ne se modifie pas : retirez-le, puis indiquez le bon jour."
+)
+ANNULATION_FIGEE = "Une annulation est définitive."
+DEJA_UTILISE = "Ce bon est déjà marqué utilisé."
+DEJA_ANNULE = "Ce bon est déjà annulé."
+MOTIF_ANNULATION = "Indiquez le motif de l'annulation."
+
+
+class UtilisationBon(NonSupprimable, BaseModel):
+    """The day a voucher was used, as Social learnt it (voucher lifecycle D4). A wrong one is
+    withdrawn, once, and stays (D5). Written by apps.social.bons only."""
+
+    module = "social"
+
+    bon = models.ForeignKey(
+        BonDeSoins, verbose_name="bon", on_delete=models.PROTECT, related_name="utilisations"
+    )
+    date_soins = models.DateField("jour des soins")
+    retiree = models.BooleanField("retirée", default=False)
+
+    class Meta:
+        verbose_name = "utilisation d'un bon"
+        verbose_name_plural = "utilisations des bons"
+        ordering = ["bon", "pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bon"], condition=Q(retiree=False), name="utilisation_unique",
+                violation_error_message=DEJA_UTILISE,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"{self.bon.numero}, utilisé le {self.date_soins:%d/%m/%Y}"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            avant = type(self)._base_manager.get(pk=self.pk)
+            memes = (avant.bon_id, avant.date_soins) == (self.bon_id, self.date_soins)
+            if avant.retiree or not memes:
+                raise PermissionError(UTILISATION_FIGEE)
+        super().save(**kwargs)
+
+
+class AnnulationBon(NonSupprimable, BaseModel):
+    """The end of a voucher issued by mistake or no longer wanted, for good (voucher lifecycle D6).
+    Written by apps.social.bons only."""
+
+    module = "social"
+
+    bon = models.OneToOneField(
+        BonDeSoins, verbose_name="bon", on_delete=models.PROTECT, related_name="annulation",
+        error_messages={"unique": DEJA_ANNULE},
+    )  # fmt: skip
+    motif = models.CharField("motif", max_length=255)
+
+    class Meta:
+        verbose_name = "annulation d'un bon"
+        verbose_name_plural = "annulations des bons"
+        ordering = ["pk"]
+        default_permissions = ("view", "add")
+        permissions = [("annuler_urgence", "Peut annuler un bon d'urgence validé")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(motif__regex=r"\S"),
+                name="annulation_motivee",
+                violation_error_message=MOTIF_ANNULATION,
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.bon.numero}, annulé"
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise PermissionError(ANNULATION_FIGEE)
         super().save(**kwargs)

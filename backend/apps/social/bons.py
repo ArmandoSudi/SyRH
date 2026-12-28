@@ -9,12 +9,14 @@
 - BonDeSoins.objects.emis() reads the vouchers that count (D18).
 - imprimer() records a print and gives its PDF; verifier() finds the voucher of a code read on a
   paper (specs/2026-12-27-voucher-printing, whose decisions are named P1 to P24 here).
+- utiliser(), retirer_utilisation() and annuler() write what becomes of it; a_revoir() lists the
+  vouchers whose right has ended since (specs/2026-12-28-voucher-lifecycle, named C1 to C15 here).
 """
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
@@ -30,12 +32,18 @@ from apps.validations.serializers import nom_agent, nom_utilisateur
 from . import bon_pdf
 from .models import (
     ALPHABET_CODE,
+    DEJA_ANNULE,
+    DEJA_UTILISE,
+    MOTIF_ANNULATION,
     PAS_SON_DEPENDANT,
+    AnnulationBon,
     BonDeSoins,
     ImpressionBon,
     Lien,
     Prestataire,
+    StatutBon,
     TypeSoin,
+    UtilisationBon,
     tirer_code,
 )  # fmt: skip
 
@@ -55,6 +63,13 @@ CODE_FORME = (
 )
 CODE_INCONNU = "Aucun bon ne porte ce code."
 CODE_SANS_VALEUR = "Le bon d'urgence qui porte ce code n'est pas validé : il ne vaut rien."
+ANNULE = "Ce bon est annulé : il ne s'imprime plus."
+JOUR_UTILISATION = "Indiquez un jour entre le {debut} et le {fin}."
+URGENCE_UTILISEE = "Un bon d'urgence porte déjà le jour des soins."
+PAS_UTILISE = "Ce bon n'est pas marqué utilisé."
+ANNULER_UTILISE = "Ce bon est utilisé. Si c'est une erreur, retirez d'abord l'utilisation."
+ANNULER_ATTENTE = "Ce bon d'urgence n'est pas validé : il ne compte pas, rien n'est à annuler."
+ANNULER_URGENCE = "Seul le chef de service peut annuler un bon d'urgence validé."
 
 Dependant = Conjoint | Enfant
 
@@ -387,6 +402,8 @@ def imprimer(bon: BonDeSoins, auteur) -> tuple[ImpressionBon, bytes]:
     if not BonDeSoins.objects.emis().filter(pk=bon.pk).exists():
         rejete = bon.operation.statut == StatutOperation.REJETEE
         raise ValidationError(REJETE if rejete else EN_ATTENTE)
+    if AnnulationBon.objects.filter(bon=bon).exists():  # C8
+        raise ValidationError(ANNULE)
     dernier = bon.impressions.aggregate(rang=Max("rang"))["rang"] or 0
     impression = ImpressionBon(bon=bon, rang=dernier + 1, cree_par=auteur, modifie_par=auteur)
     impression.save()
@@ -423,3 +440,89 @@ def verifier_code(saisie: str) -> BonDeSoins:
     if not BonDeSoins.objects.emis().filter(pk=bon.pk).exists():
         raise ValidationError({"code": [CODE_SANS_VALEUR]})
     return bon
+
+
+# What becomes of it.
+
+
+def _verrouiller(bon: BonDeSoins) -> tuple[BonDeSoins, str]:
+    """The voucher, locked, and its status today."""
+    BonDeSoins.objects.select_for_update().get(pk=bon.pk)
+    bon = BonDeSoins.objects.avec_statut(timezone.localdate()).get(pk=bon.pk)
+    return bon, bon.statut
+
+
+@transaction.atomic
+def utiliser(bon: BonDeSoins, date_soins: date | None, auteur) -> UtilisationBon:
+    """The day the voucher was used, also when it is learnt after its last day (C4)."""
+    bon, statut = _verrouiller(bon)
+    if bon.urgence:
+        raise ValidationError(URGENCE_UTILISEE)
+    if statut == StatutBon.ANNULE:
+        raise ValidationError(DEJA_ANNULE)
+    if statut == StatutBon.UTILISE:
+        raise ValidationError(DEJA_UTILISE)
+    fin = min(bon.date_fin, timezone.localdate())
+    if date_soins is None or not bon.date_emission <= date_soins <= fin:
+        message = JOUR_UTILISATION.format(debut=fr(bon.date_emission), fin=fr(fin))
+        raise ValidationError({"date_soins": [message]})
+    utilisation = UtilisationBon(
+        bon=bon, date_soins=date_soins, cree_par=auteur, modifie_par=auteur
+    )
+    utilisation.save()
+    return utilisation
+
+
+@transaction.atomic
+def retirer_utilisation(bon: BonDeSoins, auteur) -> None:
+    """A mark made by mistake (C5)."""
+    bon, _ = _verrouiller(bon)
+    utilisation = bon.utilisations.filter(retiree=False).first()
+    if utilisation is None:
+        raise ValidationError(PAS_UTILISE)
+    utilisation.retiree, utilisation.modifie_par = True, auteur
+    utilisation.save()
+
+
+@transaction.atomic
+def annuler(bon: BonDeSoins, motif: str, auteur) -> AnnulationBon:
+    """For good. An emergency's undoes a validation: the chef's own right (C6, C7)."""
+    bon, statut = _verrouiller(bon)
+    if statut == "":
+        raise ValidationError(ANNULER_ATTENTE)
+    if statut == StatutBon.ANNULE:
+        raise ValidationError(DEJA_ANNULE)
+    if bon.urgence and not auteur.has_perm("social.annuler_urgence"):
+        raise PermissionDenied(ANNULER_URGENCE)
+    if statut == StatutBon.UTILISE and not bon.urgence:
+        raise ValidationError(ANNULER_UTILISE)
+    motif = " ".join((motif or "").split())
+    if not motif:
+        raise ValidationError({"motif": [MOTIF_ANNULATION]})
+    annulation = AnnulationBon(bon=bon, motif=motif, cree_par=auteur, modifie_par=auteur)
+    annulation.full_clean()
+    annulation.save()
+    return annulation
+
+
+def a_revoir(jour: date | None = None, bon: BonDeSoins | None = None) -> dict[int, str]:
+    """The vouchers still « Émis » whose beneficiary or provider is no longer covered, with the
+    reason: Social decides, SyRH cancels nothing by itself (C10). `bon` looks at that one only."""
+    jour = jour or timezone.localdate()
+    regardes = BonDeSoins.objects.filter(pk=bon.pk) if bon else BonDeSoins.objects.all()
+    ouverts = list(
+        regardes.avec_statut(jour)
+        .filter(statut=StatutBon.EMIS)
+        .select_related("conjoint", "enfant", "prestataire")
+        .prefetch_related("prestataire__conventions")
+    )
+    agents = avec_famille(avec_anciennete(Agent.objects.all())).in_bulk(
+        {b.agent_id for b in ouverts}
+    )
+    trouves = {}
+    for bon in ouverts:
+        agent = agents[bon.agent_id]
+        raisons = refus(agent, dependant_de(agent, bon.dependant), bon.prestataire, jour)
+        if raisons:
+            trouves[bon.pk] = " ".join(r for liste in raisons.values() for r in liste)
+    return trouves

@@ -19,6 +19,7 @@ dev = [
     "pypdf>=7.4.0",
     "pypdfium2>=5.16.1",
     "ruff>=0.17.5",
+    "tblib>=3.2.2",
     "zxing-cpp>=3.2.2",
 ]
 
