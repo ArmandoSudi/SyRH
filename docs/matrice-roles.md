@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 7.10, exclusions et quotes-parts des soins). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 8.1, catalogue des formations). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -110,6 +110,12 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Consommation médicale (par agent, bénéficiaire, prestataire, mois) et Excel | — | — | — | — | 👁 | — | 👁 | — | — |
 | Exclusions de la prise en charge (validées par le supérieur de l'auteur) | — | — | — | — | ✏️ soumet, met fin | — | 👁 approuve | — | — |
 
+### Formation
+
+| Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
+|---|---|---|---|---|---|---|---|---|---|
+| Catalogue des formations et organismes formateurs | — | — | — | — | — | ✏️ | 👁 | 👁 | — |
+
 ### Validation, alertes, administration
 
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
@@ -141,8 +147,6 @@ Autres points :
 - **Validation** : qui valide une saisie ne dépend pas du profil mais de la hiérarchie. Ce sont
   les supérieurs de l'auteur, d'après l'affectation de l'agent lié à son compte. Un compte sans
   agent lié ne peut pas faire valider ses saisies.
-- **Formation** : ce module s'ouvre, mais il n'a encore aucun écran propre. Son profil consulte pour
-  l'instant les dossiers agents et les référentiels.
 - **Données sensibles** : les salaires et comptes bancaires sont lus par Rémunération et la DRH.
   Les coordonnées sont lues par la DRH seule. L'Auditeur ne lit ni la paie ni les données de
   santé.

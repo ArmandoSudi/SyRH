@@ -246,7 +246,7 @@ in SyRH.
 
 ## Milestone 8 — Formation
 
-- [ ] **8.1 Training catalogue and providers** (`FOR-03`).
+- [x] **8.1 Training catalogue and providers** (`FOR-03`).
 - [ ] **8.2 Sessions and participants** (`FOR-04`).
 - [ ] **8.3 Results and certificates** — shown in the agent's record (`FOR-05`, `FOR-07`).
 - [ ] **8.4 Absence link** — training is not counted as unjustified absence (`FOR-06`).

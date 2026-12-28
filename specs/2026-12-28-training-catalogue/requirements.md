@@ -29,11 +29,10 @@ them); an import from a file (a few dozen rows).
   the first spelling, so that « informatique » joins « Informatique » and the statistics (8.6) add up.
 - **D3 — An organisation** has a name, a type (interne, public, privé, international), a town, a country and a contact. The
   ARPTC itself is one, of type « Interne ».
-- **D4 — No doubles**: a title is unique, and so is an organisation's name in a town, ignoring capitals and accents of
-  spacing.
+- **D4 — No doubles**: a title is unique, and so is an organisation's name in a town, ignoring capitals and spaces.
 - **D5 — Corrected in place, never deleted.** One no longer used is **taken out of the catalogue**: it leaves the choices
   of the next phases, stays where it was used, and can come back.
-- **D6 — Rights**: Formation and its chef write; whoever opens Formation reads, so the Direction RH too. No validation: a list
+- **D6 — Rights**: Formation and its chef write; whoever opens Formation reads, so the Direction RH and the Auditeur too. No validation: a list
   is not a decision about an agent.
 
 ## Open points

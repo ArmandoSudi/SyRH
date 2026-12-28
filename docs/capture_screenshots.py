@@ -728,6 +728,29 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The training catalogue (roadmap 8.1), on the data of create_demo_formations. Nothing is saved.
+    if {"204-formation-catalogue", "205-formation-nouvelle", "206-formation-organismes"} & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=tab-catalogue]").click()
+        page.locator("[data-test=formation-corriger]").first.wait_for()
+        shot(page, "204-formation-catalogue")
+        page.locator("[data-test=formations-ajouter]").click()
+        page.locator("#formation-intitule").fill("Gestion de projet")
+        page.locator("#formation-domaine").press_sequentially("vie", delay=40)
+        page.locator(".p-autocomplete-option").first.click()
+        page.locator("#formation-duree").fill("35")
+        page.locator("#formation-competences").fill("Planifier un projet et suivre son budget")
+        shot(page, "205-formation-nouvelle")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=formation-dialog]").wait_for(state="detached")
+        page.locator("[data-test=tab-organismes]").click()
+        page.locator("[data-test=organisme-corriger]").first.wait_for()
+        shot(page, "206-formation-organismes")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.
