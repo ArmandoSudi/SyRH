@@ -28,6 +28,6 @@ and 390 px, both themes, no console error. No migration in this phase.
 
 ## 4. Definition of done
 
-- [ ] Parts 1 to 3 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix and `tech-stack.md` are up to date; **7.9** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 3 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix and `tech-stack.md` are up to date; **7.9** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.

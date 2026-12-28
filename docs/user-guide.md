@@ -3027,6 +3027,21 @@ may put a corrected line on its next invoice: the voucher of a line refused whol
 
 > The Direction RH reads the invoices and their control, and approves them. Nobody else sees them: they name patients.
 
+### What the care cost (Consommation)
+
+**Consommation** adds up what the validated invoices admit, by agent, by beneficiary, by provider or by month. It starts
+from January of this year; change the months, or choose one provider.
+
+![The consumption by agent](./screenshots/200-social-consommation.png)
+
+- An agent's row counts the whole family. Click the name to see each beneficiary, then **Tous les agents** to go back.
+- An act counts in the month of its **invoice**, not of the care. An invoice not yet validated counts nowhere.
+- Dollars and francs are never added together.
+- **Sans bon rattaché** gathers the lines Social admitted without a valid voucher of that patient.
+- **Réductions des factures** appears when a provider wrote a total below its own lines: ARPTC pays the total written.
+
+**Excel** gives the table on screen, and every act behind it.
+
 ## 12. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,

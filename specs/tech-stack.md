@@ -234,6 +234,8 @@ specs/              this constitution
 - **Circuit of an invoice** (roadmap 7.8): `factures.soumettre()` keeps on each line the amount admitted (`retenu`) and
   the reasons (`constats`), and `controler()` reads those while the invoice is submitted or validated. **Only a validated
   invoice's `retenu` is an expense**; `LigneQuerySet.facturees()` says which lines take their voucher.
+- **Medical expense** (roadmap 7.9): `consommation.consommation(demande)` is its only reading, from the validated invoices,
+  by the month of the invoice. USD and CDF stay apart.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or

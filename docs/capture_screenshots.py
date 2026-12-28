@@ -692,6 +692,13 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The medical consumption (roadmap 7.9), once an invoice is validated.
+    if "200-social-consommation" in only:
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=tab-consommation]").click()
+        page.locator("[data-test=consommation-ouvrir]").first.wait_for()
+        shot(page, "200-social-consommation")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

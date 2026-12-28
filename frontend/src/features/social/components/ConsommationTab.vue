@@ -130,6 +130,7 @@ const reduit = computed(() => Object.entries(lue.value?.reductions ?? {}).filter
       option-value="value"
       :allow-empty="false"
       aria-label="Regrouper"
+      class="groupes"
       data-test="consommation-groupe"
       @update:model-value="relire"
     />
@@ -274,6 +275,11 @@ const reduit = computed(() => Object.entries(lue.value?.reductions ?? {}).filter
 <style scoped src="./listes.css"></style>
 <style scoped src="./facture.css"></style>
 <style scoped>
+.groupes {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 .champ {
   display: flex;
   align-items: center;
