@@ -1,5 +1,7 @@
 # Test server
 
+For the production, see [`production.md`](production.md).
+
 The test server lets stakeholders try SyRH before each milestone ships. It pulls the code from
 GitHub by hand for now; a CI/CD pipeline will later run the same update script.
 
@@ -49,6 +51,7 @@ These steps were done by hand the first time; they don't need repeating for an u
    DJANGO_DEBUG=False
    DJANGO_ALLOWED_HOSTS=192.168.1.67,localhost
    DJANGO_SECURE_COOKIES=False
+   SYRH_ENVIRONNEMENT=test
    SYRH_DOUBLE_AUTHENTIFICATION=False
    DATABASE_URL=postgres://syrh:<generated>@localhost:5432/syrh
    SYRH_DOCUMENT_KEYS=<generated Fernet key>

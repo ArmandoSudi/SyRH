@@ -185,6 +185,7 @@ async function submit() {
 
 <style scoped>
 .page {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 100vh;

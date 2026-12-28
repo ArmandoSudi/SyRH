@@ -390,6 +390,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : NF-07, NF-04, roadmap 9.5 et 9.6.
   - Hypothèse en attendant : trente jours et douze mois de sauvegardes sur le serveur ; SyRH signale chaque matin l'absence
     de copie hors site.
+- [ ] **Q84 — Serveur de production.** Quel serveur de l'ARPTC reçoit SyRH, sous quel nom sur le réseau et avec quel
+  certificat ? Qui l'installe et qui le surveille ? Où va l'environnement de formation ? **À régler avant la mise en
+  service.**
+  - Concerne : TEC-03, NF-03, NF-04, NF-06, NF-09, NF-11, roadmap 9.6.
+  - Hypothèse en attendant : un serveur Ubuntu comme celui de test ; les étapes sont écrites dans `docs/production.md`.
 
 ## 5. Technique et organisation
 
