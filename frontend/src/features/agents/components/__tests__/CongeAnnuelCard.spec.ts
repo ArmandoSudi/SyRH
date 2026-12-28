@@ -44,7 +44,7 @@ function signIn(...permissions: string[]) {
   useAuthStore().user = {
     id: 1, username: 'perso', first_name: '', last_name: '', email: '',
     groups: [], permissions: ['accounts.access_agents', ...permissions], agent: null,
-    recoit_alertes: false, resume_quotidien: true,
+    recoit_alertes: false, resume_quotidien: true, inactivite: 30,
   } // prettier-ignore
 }
 

@@ -138,6 +138,7 @@ async function monter(...permissions: string[]) {
     agent: null,
     recoit_alertes: false,
     resume_quotidien: true,
+    inactivite: 30,
   }
   vi.mocked(api.fetchDecomptes).mockResolvedValue({
     prochain_mois: '2026-12',

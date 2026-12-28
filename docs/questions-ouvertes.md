@@ -379,6 +379,12 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : TRA-08, roadmap 9.3.
   - Hypothèse en attendant : chacun voit les chiffres des modules qu'il ouvre ; la Direction RH les voit tous ; la masse
     salariale est ce coût, pour les mois clôturés.
+- [ ] **Q82 — Double authentification.** Les utilisateurs de la paie, du social et de l'administration ont-ils tous un
+  téléphone au travail pour y lire un code ? La déconnexion après 30 minutes sans activité et le verrouillage de 15 minutes
+  après 5 échecs conviennent-ils ?
+  - Concerne : NF-01, NF-02, roadmap 9.4.
+  - Hypothèse en attendant : oui ; le code vient d'une application du téléphone, sans SMS ni réseau, et l'administrateur du
+    système réinitialise un téléphone perdu.
 
 ## 5. Technique et organisation
 

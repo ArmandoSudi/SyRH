@@ -30,6 +30,7 @@ async function mountAs(permissions: string[], url = '/', compteur = 0, recoit = 
     agent: null,
     recoit_alertes: recoit,
     resume_quotidien: true,
+    inactivite: 30,
   })
   vi.mocked(alertesApi.fetchCompte).mockResolvedValue({ nouvelles: 4 })
   vi.mocked(validationsApi.fetchCompteur).mockResolvedValue({ a_valider: compteur })

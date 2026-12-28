@@ -261,6 +261,9 @@ specs/              this constitution
   permission. `Fiche` reads an agent on a day, without a query per agent.
 - **Dashboard** (`apps/pilotage`, roadmap 9.3): stores nothing, one endpoint and one right per block; each figure comes from the
   module that owns it. `shared/ui/BarresListe` and `ColonnesMois` draw them, in one hue.
+- **Sign-in security** (`accounts/securite.py`, `accounts/middleware.py`, roadmap 9.4): TOTP with the standard library, the secret
+  encrypted with the document keys; the lock counts an attempt before checking it; Django admin has no sign-in of its own.
+  `SYRH_DOUBLE_AUTHENTIFICATION` (off with `DEBUG`) and `SYRH_INACTIVITE` set it.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
@@ -674,8 +677,5 @@ Decide these when the roadmap reaches them, then record the choice above.
 
 | Topic | Needed for |
 | --- | --- |
-| PDF generation for certificates from editable templates | Document phase (9.1); payslips use ReportLab |
-| Excel export (bank transfer file, reports) | Pay and report phases; `openpyxl` is already in place |
 | Production deployment (web server, process manager, backups) | First deployment |
 | Time-clock integration (direct interface or file import) | Attendance phase; see `Q14` |
-| Two-factor authentication for sensitive roles | `NF-01` |

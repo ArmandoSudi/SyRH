@@ -22,6 +22,7 @@ const marie: authApi.User = {
   agent: null,
   recoit_alertes: false,
   resume_quotidien: true,
+  inactivite: 30,
 }
 
 async function mountLogin(url = '/connexion') {
@@ -126,5 +127,48 @@ describe('LoginView', () => {
     const { wrapper } = await mountLogin()
 
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('sets up the phone, then asks for its code', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({
+      etape: 'activation',
+      secret: 'JBSWY3DP',
+      qr: { cote: 25, trace: 'M0 0h1v1h-1z' },
+    })
+    vi.mocked(authApi.loginCode)
+      .mockRejectedValueOnce(new ApiError(400, 'Code incorrect', {}, {}))
+      .mockResolvedValueOnce(marie)
+    const { wrapper, router } = await mountLogin('/connexion?redirect=/agents')
+    await fillAndSubmit(wrapper)
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/connexion')
+    expect(wrapper.get('[data-test=secret]').text()).toBe('JBSWY3DP')
+    expect(wrapper.find('[data-test=qr]').exists()).toBe(true)
+    await wrapper.get('#code').setValue('123 456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test=error]').text()).toBe('Code incorrect')
+    await wrapper.get('#code').setValue('654321')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(authApi.loginCode).toHaveBeenLastCalledWith('654321')
+    expect(router.currentRoute.value.path).toBe('/agents')
+  })
+
+  it('goes back to the password when the step has ended', async () => {
+    vi.mocked(authApi.login).mockResolvedValue({ etape: 'code' })
+    vi.mocked(authApi.loginCode).mockRejectedValue(
+      new ApiError(400, 'Le délai est dépassé.', {}, { etape: 'identifiants' }),
+    )
+    const { wrapper } = await mountLogin('/connexion?inactif')
+    expect(wrapper.find('[data-test=inactif]').exists()).toBe(true)
+    await fillAndSubmit(wrapper)
+    await flushPromises()
+    expect(wrapper.find('[data-test=inactif]').exists()).toBe(false)
+    await wrapper.get('#code').setValue('654321')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[data-test=error]').text()).toBe('Le délai est dépassé.')
+    expect(wrapper.find('#password').exists()).toBe(true)
   })
 })

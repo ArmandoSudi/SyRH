@@ -49,6 +49,7 @@ These steps were done by hand the first time; they don't need repeating for an u
    DJANGO_DEBUG=False
    DJANGO_ALLOWED_HOSTS=192.168.1.67,localhost
    DJANGO_SECURE_COOKIES=False
+   SYRH_DOUBLE_AUTHENTIFICATION=False
    DATABASE_URL=postgres://syrh:<generated>@localhost:5432/syrh
    SYRH_DOCUMENT_KEYS=<generated Fernet key>
    SYRH_DOCUMENT_ROOT=/var/lib/syrh/documents
@@ -57,6 +58,9 @@ These steps were done by hand the first time; they don't need repeating for an u
    `DJANGO_SECURE_COOKIES=False` because the server has no HTTPS yet: without it the browser
    would never send the session cookie back, and sign-in would fail. Remove it once the server
    has a certificate.
+   `SYRH_DOUBLE_AUTHENTIFICATION=False` because the stakeholders share the demo accounts, and a code belongs to one
+   phone (roadmap 9.4). **Add it before the first update that includes 9.4**, or the sensitive demo accounts ask for a
+   phone. In production, leave it out.
    **Scanned documents** (roadmap 2.6, done before the first update that includes it): SyRH
    refuses to start without `SYRH_DOCUMENT_KEYS` (system check `core.E002`), so add it before
    running `update.sh`. Generate the key and create the directory once:
@@ -93,6 +97,21 @@ These steps were done by hand the first time; they don't need repeating for an u
    The demo accounts' password is `DEMO` in `~/syrh-secrets.env` on the server. It is the same
    as in the developer's local `demo-users.md`, so that list works on the test server too, with
    <http://192.168.1.67:8080> in place of `localhost:5173`.
+
+## Sign-in
+
+| Setting | What |
+| --- | --- |
+| `SYRH_DOUBLE_AUTHENTIFICATION` | The code of a phone for Paie, Social, Système and Django admin. On unless `DEBUG`. |
+| `SYRH_INACTIVITE` | Minutes without activity before signing out: 30. |
+
+The clock of the server must be right, or no code is: `timedatectl` says « System clock synchronized: yes ».
+
+The administrator resets the phone of the others in Django admin. For their own:
+
+```bash
+cd /srv/syrh/backend && uv run --no-sync python manage.py reinitialiser_double_authentification <identifiant>
+```
 
 ## Daily alerts
 

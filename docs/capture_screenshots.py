@@ -117,6 +117,23 @@ with sync_playwright() as p:
     )
     page = ctx.new_page()
 
+    # The second factor and the inactivity (roadmap 9.4). On their own, against a backend started with
+    # SYRH_DOUBLE_AUTHENTIFICATION=True; reset demo.social afterwards.
+    if {"221-activation", "222-inactivite"} & only:
+        page.goto(f"{BASE}/connexion")
+        page.fill("#username", "demo.social")
+        page.fill("#password", PASSWORD)
+        page.get_by_role("button", name="Se connecter").click()
+        page.locator("[data-test=qr]").wait_for()
+        shot(page, "221-activation")
+        page.clock.install()
+        login(page, "demo.formation")
+        page.clock.fast_forward(29 * 60_000 + 5000)
+        page.get_by_text("Êtes-vous toujours là").wait_for()
+        shot(page, "222-inactivite")
+        browser.close()
+        raise SystemExit
+
     # --- Sign in -----------------------------------------------------------
     page.goto(f"{BASE}/connexion")
     page.wait_for_load_state("networkidle")

@@ -56,9 +56,21 @@ export const useAuthStore = defineStore('auth', () => {
     return initialising
   }
 
-  async function login(username: string, password: string) {
-    user.value = await authApi.login(username, password)
+  function ouvrir(connecte: authApi.User) {
+    user.value = connecte
     initialising = Promise.resolve()
+  }
+
+  /** The step that is left, or null once signed in. */
+  async function login(username: string, password: string): Promise<authApi.Etape | null> {
+    const reponse = await authApi.login(username, password)
+    if ('etape' in reponse) return reponse
+    ouvrir(reponse)
+    return null
+  }
+
+  async function loginCode(code: string) {
+    ouvrir(await authApi.loginCode(code))
   }
 
   async function logout() {
@@ -86,6 +98,7 @@ export const useAuthStore = defineStore('auth', () => {
     roleLabel,
     init,
     login,
+    loginCode,
     logout,
     updatePreferences,
     clear,

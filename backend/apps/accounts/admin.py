@@ -1,13 +1,35 @@
+from urllib.parse import urlencode
+
 from django.contrib import admin
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.audit import service
 from apps.audit.models import COMPTES
 
+from . import securite
 from .models import User
+
+
+def connexion(request, extra_context=None):
+    """Django admin has no sign-in of its own (hardening D7): the page of SyRH opens the session,
+    with its lock and its second factor."""
+    suite = request.GET.get("next", "")
+    if not (suite.startswith("/admin/") and url_has_allowed_host_and_scheme(suite, None)):
+        suite = "/admin/"
+    if admin.site.has_permission(request):
+        return redirect(suite)
+    if request.user.is_authenticated:
+        raise PermissionDenied
+    return redirect(f"/connexion?{urlencode({'redirect': suite})}")
+
+
+admin.site.login = connexion
 
 
 class AccountAuditMixin:
@@ -49,12 +71,31 @@ class AccountAuditMixin:
 class AuditedUserAdmin(AccountAuditMixin, UserAdmin):
     audit_m2m = ("groups", "user_permissions")
     autocomplete_fields = ["agent"]
-    list_display = [*UserAdmin.list_display, "agent"]
+    list_display = [*UserAdmin.list_display, "agent", "double_depuis"]
+    readonly_fields = ["double_depuis"]
+    actions = ["reinitialiser_double", "deverrouiller"]
     list_select_related = ["agent"]
     fieldsets = [
         *UserAdmin.fieldsets,
         ("Circuit de validation", {"fields": ["agent"]}),
+        ("Double authentification", {"fields": ["double_depuis"]}),
     ]
+
+    @admin.action(description="Réinitialiser la double authentification", permissions=["change"])
+    def reinitialiser_double(self, request, queryset):
+        users = list(queryset.exclude(double_depuis=None))
+        for user in users:
+            securite.reinitialiser(user, request.user)
+        self.message_user(
+            request,
+            f"Double authentification réinitialisée pour {len(users)} compte(s) : elle sera "
+            "configurée à la prochaine connexion.",
+        )
+
+    @admin.action(description="Déverrouiller la connexion", permissions=["change"])
+    def deverrouiller(self, request, queryset):
+        nombre = sum(securite.reussir(user.username) for user in queryset)
+        self.message_user(request, f"{nombre} compte(s) déverrouillé(s).")
 
     def user_change_password(self, request, id, form_url=""):
         # Django's password form saves outside save_model: log it here, masked.
