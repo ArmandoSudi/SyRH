@@ -27,6 +27,11 @@ both themes, no console error. No migration in this phase.
 
 ## 4. Definition of done
 
-- [ ] Parts 1 to 3 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q77` are up to date; **8.4** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 3 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix, `tech-stack.md` and `Q77` are up to date; **8.4** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 5. Findings
+
+- Correcting the cost of a session checked its agents again, and failed once one of them had left. Only new dates do now (D8).
+- The payroll control reads the absences directly from the files for the current month: it now leaves the training out too.

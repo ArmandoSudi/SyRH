@@ -794,6 +794,17 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The agents in training (roadmap 8.4), on the session of create_demo_sessions that is running.
+    if {"212-absences-formation"} & only:
+        logout(page)
+        login(page, "demo.personnel")
+        page.goto(f"{BASE}/agents/absences")
+        page.locator("[data-test=absences-vue] button").nth(1).click()
+        page.locator("[data-test=en-formation]").wait_for()
+        shot(page, "212-absences-formation")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

@@ -1295,6 +1295,7 @@ How the days are counted:
   suspended. The current month stops today;
 - each type of absence has its column, paid or not. **Présents** is what remains. A mission is in its
   own column, not in **Présents**;
+- **En formation** counts the days of a validated training: neither present nor absent, so not in the rate;
 - **Absentéisme**: the days of the types marked *, divided by the days expected. The types are chosen
   in [Référentiels → Absences](#absences);
 - an agent transferred during the month has their days split between the two services.
@@ -1317,6 +1318,15 @@ absence's first day, sub-units included), period (**Du**, **Au**: the absences t
 their summary at the **Absences** card, where absences are recorded.
 
 ![The Absences page](./screenshots/97-absences.png)
+
+When agents are in training, or soon will be, **En formation** appears above the list and shows them. The Formation service
+enters these days (see [Training](#12-training-formation)): you have nothing to enter.
+
+![The agents in training](./screenshots/212-absences-formation.png)
+
+- An unpaid absence or a congé annuel on a day of training is refused, with the name of the training.
+- An unpaid absence entered before the training was known no longer counts on these days, neither here nor for pay. If the
+  month was already sent to pay, the next one carries the correction.
 
 ### Record a promotion or an échelon advancement (Nouveau classement)
 
@@ -3111,6 +3121,8 @@ who and why, when an agent:
 
 Your Chef de service then validates: from **Validations**, one by one, or from the session with **Valider les inscriptions**,
 all at once. An agent refused stays on the list with the reason, and can be enrolled again.
+
+An agent who has a leave, a mission or another absence on the days of a session to come is refused too.
 
 **Retirer** takes out an agent already validated who will not come. **Corriger** changes the session, and refuses dates that
 an agent enrolled cannot follow. **Annuler la session** is final. Both **Retirer** and **Annuler la session** ask for a
