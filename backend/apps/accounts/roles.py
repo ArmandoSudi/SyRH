@@ -340,6 +340,13 @@ PRESTATAIRE_EDIT_PERMISSIONS = tuple(
     "social.view_annulationbon",
     "social.add_annulationbon",
 )
+# The catalogue of the trainings and the organisations, never deleted: Formation and its chef.
+# Whoever opens Formation reads it (training catalogue D6).
+FORMATION_EDIT_PERMISSIONS = tuple(
+    f"formation.{action}_{model}"
+    for model in ("formation", "organisme")
+    for action in ("view", "add", "change")
+)
 # Cancelling an emergency undoes what a superior validated (voucher lifecycle D7).
 ANNULER_URGENCE_PERMISSIONS = ("social.annuler_urgence",)
 
@@ -510,6 +517,8 @@ SCREEN_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "Chef de service — Social": (
         NAISSANCE_READ_PERMISSIONS + PRESTATAIRE_EDIT_PERMISSIONS + ANNULER_URGENCE_PERMISSIONS
     ),
+    "Formation": FORMATION_EDIT_PERMISSIONS,
+    "Chef de service — Formation": FORMATION_EDIT_PERMISSIONS,
 }
 
 # Group name -> permissions taken away on purpose. sync_groups() otherwise only adds,
