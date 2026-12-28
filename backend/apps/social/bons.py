@@ -68,6 +68,9 @@ JOUR_UTILISATION = "Indiquez un jour entre le {debut} et le {fin}."
 URGENCE_UTILISEE = "Un bon d'urgence porte déjà le jour des soins."
 PAS_UTILISE = "Ce bon n'est pas marqué utilisé."
 ANNULER_UTILISE = "Ce bon est utilisé. Si c'est une erreur, retirez d'abord l'utilisation."
+DEJA_FACTURE = (
+    "Un prestataire a facturé ce bon. Si c'est une erreur, corrigez d'abord la ligne de la facture."
+)
 ANNULER_ATTENTE = "Ce bon d'urgence n'est pas validé : il ne compte pas, rien n'est à annuler."
 ANNULER_URGENCE = "Seul le chef de service peut annuler un bon d'urgence validé."
 
@@ -462,6 +465,8 @@ def utiliser(bon: BonDeSoins, date_soins: date | None, auteur) -> UtilisationBon
         raise ValidationError(DEJA_ANNULE)
     if statut == StatutBon.UTILISE:
         raise ValidationError(DEJA_UTILISE)
+    if statut == StatutBon.FACTURE:
+        raise ValidationError(DEJA_FACTURE)
     fin = min(bon.date_fin, timezone.localdate())
     if date_soins is None or not bon.date_emission <= date_soins <= fin:
         message = JOUR_UTILISATION.format(debut=fr(bon.date_emission), fin=fr(fin))
@@ -492,6 +497,8 @@ def annuler(bon: BonDeSoins, motif: str, auteur) -> AnnulationBon:
         raise ValidationError(ANNULER_ATTENTE)
     if statut == StatutBon.ANNULE:
         raise ValidationError(DEJA_ANNULE)
+    if statut == StatutBon.FACTURE:
+        raise ValidationError(DEJA_FACTURE)
     if bon.urgence and not auteur.has_perm("social.annuler_urgence"):
         raise PermissionDenied(ANNULER_URGENCE)
     if statut == StatutBon.UTILISE and not bon.urgence:

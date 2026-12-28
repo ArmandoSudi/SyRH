@@ -65,6 +65,7 @@ const GENRES = [
 const STATUTS = [
   { value: 'emis', label: 'Émis' },
   { value: 'utilise', label: 'Utilisés' },
+  { value: 'facture', label: 'Facturés' },
   { value: 'expire', label: 'Expirés' },
   { value: 'annule', label: 'Annulés' },
   { value: 'a_revoir', label: 'À revoir' },

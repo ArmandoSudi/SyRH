@@ -8,6 +8,8 @@ POST  /api/social/factures/<id>/annuler/   motif
 POST  /api/social/factures/<id>/importer/  fichier: its lines, replacing those there
 GET   /api/social/factures/<id>/lignes/    by page: q
 GET   /api/social/factures/<id>/excel/     the template, filled with its lines
+GET   /api/social/factures/<id>/controle/  its anomalies by page: anomalie (invoice control D10)
+GET   /api/social/factures/<id>/ecarts/    all of them, in Excel
 GET   /api/social/factures/modele/?prestataire=
 POST  /api/social/lignes-facture/          facture and a line
 PATCH /api/social/lignes-facture/<id>/, POST /api/social/lignes-facture/<id>/retirer/
@@ -29,7 +31,7 @@ from apps.core.mixins import request_author
 from apps.referentiels.edition import ModelPermission
 from apps.validations.serializers import nom_utilisateur
 
-from . import factures, factures_fichier
+from . import controle, factures, factures_fichier
 from .models import Devise, EtatFacture, FactureSoins, LigneFacture, Prestataire
 from .tarifs_views import PrestataireParam, Services, classeur
 
@@ -225,6 +227,47 @@ class FactureViewSet(
         pagination = LignesPagination()
         page = pagination.paginate_queryset(lignes, request, view=self)
         return pagination.get_paginated_response(LigneSerializer(page, many=True).data)
+
+    @action(detail=True, methods=["get"])
+    def controle(self, request, pk=None):
+        """The totals, the anomalies and a page of the lines that have one (invoice control)."""
+        fait = controle.controler(self.get_object())
+        choisie = request.query_params.get("anomalie")
+        lignes = [
+            c
+            for c in fait.en_anomalie
+            if not choisie or choisie in (code.value for code, _ in c.anomalies)
+        ]
+        pagination = LignesPagination()
+        page = pagination.paginate_queryset(lignes, request, view=self)
+        reponse = pagination.get_paginated_response([
+            {
+                **LigneSerializer(c.ligne).data,
+                "bon": c.bon and c.bon.pk,
+                "admis": f"{c.admis:.2f}",
+                "conteste": f"{c.conteste:.2f}",
+                "anomalies": [
+                    {"code": code.value, "libelle": code.label, "message": texte}
+                    for code, texte in c.anomalies
+                ],
+            }
+            for c in page
+        ])  # fmt: skip
+        montants = ("somme", "admis", "conteste", "ecart_total")
+        reponse.data |= {
+            "totaux": {nom: f"{getattr(fait, nom):.2f}" for nom in montants}
+            | {"lignes": len(fait.lignes), "en_anomalie": len(fait.en_anomalie)},
+            "anomalies": fait.compte(),
+        }
+        return reponse
+
+    @action(detail=True, methods=["get"])
+    def ecarts(self, request, pk=None):
+        facture = self.get_object()
+        return classeur(
+            nom_de_fichier(facture.prestataire, f"{facture.numero}-ecarts"),
+            controle.classeur_des_ecarts(controle.controler(facture)),
+        )
 
     @action(detail=True, methods=["get"])
     def excel(self, request, pk=None):

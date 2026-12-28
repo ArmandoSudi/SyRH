@@ -2930,6 +2930,7 @@ the paper only: no page of SyRH shows it. SyRH also warns when the voucher was c
 | --- | --- |
 | **Émis** | It can be used |
 | **Utilisé** | The care was given. A validated emergency always is |
+| **Facturé** | Its provider sent an invoice that carries it. Correct the invoice first if that is a mistake |
 | **Expiré** | Its last day has passed and nobody said it was used |
 | **Annulé** | It is worth nothing any more |
 
@@ -2981,7 +2982,27 @@ differ: first check that no line is missing.
 **Correct a typing mistake** with **Corriger**, the pencil or the bin of a line. **Annuler la facture** asks for a reason
 and is final: the invoice stays readable, and its number can be used again.
 
-> The Direction RH reads the invoices. Nobody else does: they name patients.
+**Control the invoice.** **Contrôle** compares each line with its voucher and with the price list of the day of the care. It
+shows the amount invoiced, admitted and contested, then the lines that do not agree, each with every reason:
+
+| Anomaly | Meaning | Contested |
+| --- | --- | --- |
+| **Sans bon** | No voucher number, or no valid voucher with it | The whole line |
+| **Bon déjà facturé** | On an earlier invoice, or the same act twice the same day | The whole line |
+| **Bon annulé**, **Hors validité** | The voucher was not valid for that care | The whole line |
+| **Autre patient**, **Autre prestataire** | The voucher names somebody else | The whole line |
+| **Acte hors grille**, **Autre devise** | The price list has no such act, or in the other currency | The whole line |
+| **Prix trop élevé** | Above the price list | What is above |
+| **Erreur de calcul** | Not quantity × unit price | What is above |
+
+![The control of an invoice](./screenshots/197-social-controle.png)
+
+Choose an anomaly to read its lines alone. The pencil corrects a line you typed wrong; the control follows at once.
+**État des écarts** gives all of it in Excel. A total written above the sum of the lines is contested too.
+
+> Several lines on one voucher are normal, for a stay in hospital for example.
+
+> The Direction RH reads the invoices and their control. Nobody else does: they name patients.
 
 ## 12. The audit log (Journal d'audit)
 

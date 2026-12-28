@@ -1,8 +1,8 @@
 """Writing and reading the price lists (tariff grid, specs/2026-12-23-tariff-grid).
 
-grille_au() and prix_au() are the only two that say what an act costs on a day: the invoice control
-reads them (D17). The versions are written here only, under a lock on their provider, so that two
-versions in use never share a date.
+grille_au() and prix_au() say what an act costs on a day; LecteurDePrix, for a whole invoice.
+Nothing else reads a price (D17). The versions are written here only, under a lock on their
+provider, so that two versions in use never share a date.
 """
 
 import hashlib
@@ -50,6 +50,30 @@ def prix_au(prestataire, code: str, jour: date) -> Tarif | None:
     if grille is None:
         return None
     return grille.tarifs.filter(code=" ".join(code.split()).upper(), retire=False).first()
+
+
+class LecteurDePrix:
+    """prix_au() for many acts of one provider, read at once (invoice control D12)."""
+
+    def __init__(self, prestataire, codes: Iterable[str]):
+        self.versions = list(
+            GrilleTarifaire.objects.filter(
+                prestataire=prestataire, etat=EtatGrille.EN_USAGE
+            ).order_by("-date_effet")
+        )
+        self.tarifs = {
+            (t.grille_id, t.code): t
+            for t in Tarif.objects.filter(
+                grille__in=self.versions, code__in=set(codes), retire=False
+            )
+        }
+
+    def grille(self, jour: date) -> GrilleTarifaire | None:
+        return next((g for g in self.versions if g.date_effet <= jour), None)
+
+    def prix(self, code: str, jour: date) -> Tarif | None:
+        grille = self.grille(jour)
+        return self.tarifs.get((grille.pk, code)) if grille else None
 
 
 def version_avant(prestataire, jour: date) -> GrilleTarifaire | None:

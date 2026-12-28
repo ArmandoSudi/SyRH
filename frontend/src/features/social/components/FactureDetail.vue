@@ -7,6 +7,7 @@ import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
+import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
 
@@ -25,6 +26,7 @@ import { formatDate, nomMois } from '@/shared/utils/dates'
 
 import AnnulerFactureDialog from './AnnulerFactureDialog.vue'
 import ConfirmerDialog from './ConfirmerDialog.vue'
+import ControleFacture from './ControleFacture.vue'
 import FactureDialog from './FactureDialog.vue'
 import ImporterLignesDialog from './ImporterLignesDialog.vue'
 import LigneDialog from './LigneDialog.vue'
@@ -43,6 +45,13 @@ const q = ref('')
 const page = ref(1)
 const loading = ref(true)
 const error = ref<string | null>(null)
+const VUES = [
+  { value: 'lignes', label: 'Lignes' },
+  { value: 'controle', label: 'Contrôle' },
+]
+const vue = ref('lignes')
+/** How many times the invoice was read: its control follows. */
+const version = ref(0)
 
 let latest = 0
 async function charger() {
@@ -56,6 +65,7 @@ async function charger() {
     ])
     if (call !== latest) return
     facture.value = lue
+    version.value++
     lignes.value = page1.results
     total.value = page1.count
   } catch (e) {
@@ -177,7 +187,7 @@ async function fait(texte: string) {
       </div>
     </dl>
     <Message
-      v-if="facture.nombre && ecart"
+      v-if="vue === 'lignes' && facture.nombre && ecart"
       severity="warn"
       :closable="false"
       data-test="facture-ecart"
@@ -186,93 +196,111 @@ async function fait(texte: string) {
       {{ facture.devise }}.
     </Message>
 
-    <div class="toolbar" role="search" aria-label="Chercher une ligne">
-      <IconField class="search">
-        <InputIcon class="pi pi-search" />
-        <InputText
-          v-model="q"
-          placeholder="Bon, patient ou acte"
-          aria-label="Rechercher une ligne"
-          data-test="lignes-texte"
-          @update:model-value="chercher"
+    <SelectButton
+      v-model="vue"
+      :options="VUES"
+      option-label="label"
+      option-value="value"
+      :allow-empty="false"
+      aria-label="Afficher"
+      data-test="facture-vue"
+    />
+    <ControleFacture
+      v-if="vue === 'controle'"
+      :facture="facture"
+      :version="version"
+      :peut-ecrire="peutEcrire"
+      @corriger="saisir"
+    />
+    <template v-else>
+      <div class="toolbar" role="search" aria-label="Chercher une ligne">
+        <IconField class="search">
+          <InputIcon class="pi pi-search" />
+          <InputText
+            v-model="q"
+            placeholder="Bon, patient ou acte"
+            aria-label="Rechercher une ligne"
+            data-test="lignes-texte"
+            @update:model-value="chercher"
+          />
+        </IconField>
+        <Button
+          v-if="peutEcrire"
+          label="Ajouter une ligne"
+          icon="pi pi-plus"
+          class="ajouter"
+          data-test="lignes-ajouter"
+          @click="saisir(null)"
         />
-      </IconField>
-      <Button
-        v-if="peutEcrire"
-        label="Ajouter une ligne"
-        icon="pi pi-plus"
-        class="ajouter"
-        data-test="lignes-ajouter"
-        @click="saisir(null)"
-      />
-    </div>
-    <p class="sy-muted compte" data-test="lignes-compte">
-      {{ total }} ligne{{ total > 1 ? 's' : '' }}
-    </p>
-    <DataTable
-      :value="lignes"
-      :loading="loading"
-      data-key="id"
-      lazy
-      size="small"
-      :paginator="total > TAILLE"
-      :rows="TAILLE"
-      :total-records="total"
-      :first="(page - 1) * TAILLE"
-      class="liste"
-      data-test="lignes"
-      @page="tourner($event.page + 1)"
-    >
-      <template #empty>
-        <p v-if="!loading" class="sy-muted vide" data-test="lignes-vide">
-          {{ q.trim() ? 'Aucune ligne ne correspond.' : 'Aucune ligne pour le moment.' }}
-        </p>
-      </template>
-      <Column header="Bon" class="fixe">
-        <template #body="{ data }">{{ data.numero_bon || '—' }}</template>
-      </Column>
-      <Column field="patient" header="Patient" />
-      <Column header="Soins" class="fixe">
-        <template #body="{ data }">{{ formatDate(data.date_soins) }}</template>
-      </Column>
-      <Column header="Acte">
-        <template #body="{ data }">
-          {{ [data.code, data.libelle].filter(Boolean).join(' — ') }}
+      </div>
+      <p class="sy-muted compte" data-test="lignes-compte">
+        {{ total }} ligne{{ total > 1 ? 's' : '' }}
+      </p>
+      <DataTable
+        :value="lignes"
+        :loading="loading"
+        data-key="id"
+        lazy
+        size="small"
+        :paginator="total > TAILLE"
+        :rows="TAILLE"
+        :total-records="total"
+        :first="(page - 1) * TAILLE"
+        class="liste"
+        data-test="lignes"
+        @page="tourner($event.page + 1)"
+      >
+        <template #empty>
+          <p v-if="!loading" class="sy-muted vide" data-test="lignes-vide">
+            {{ q.trim() ? 'Aucune ligne ne correspond.' : 'Aucune ligne pour le moment.' }}
+          </p>
         </template>
-      </Column>
-      <Column header="Quantité" class="nombre">
-        <template #body="{ data }">{{ Number(data.quantite).toLocaleString('fr-FR') }}</template>
-      </Column>
-      <Column header="Prix unitaire" class="nombre">
-        <template #body="{ data }">{{ montant(data.prix_unitaire) }}</template>
-      </Column>
-      <Column header="Montant" class="nombre">
-        <template #body="{ data }">{{ montant(data.montant) }}</template>
-      </Column>
-      <Column v-if="peutEcrire" class="fixe">
-        <template #header><span class="sr">Actions</span></template>
-        <template #body="{ data }">
-          <Button
-            icon="pi pi-pencil"
-            severity="secondary"
-            text
-            rounded
-            :aria-label="`Corriger la ligne ${data.rang}`"
-            data-test="ligne-corriger"
-            @click="saisir(data)"
-          />
-          <Button
-            icon="pi pi-trash"
-            severity="secondary"
-            text
-            rounded
-            :aria-label="`Retirer la ligne ${data.rang}`"
-            data-test="ligne-retirer"
-            @click="demander(data)"
-          />
-        </template>
-      </Column>
-    </DataTable>
+        <Column header="Bon" class="fixe">
+          <template #body="{ data }">{{ data.numero_bon || '—' }}</template>
+        </Column>
+        <Column field="patient" header="Patient" />
+        <Column header="Soins" class="fixe">
+          <template #body="{ data }">{{ formatDate(data.date_soins) }}</template>
+        </Column>
+        <Column header="Acte">
+          <template #body="{ data }">
+            {{ [data.code, data.libelle].filter(Boolean).join(' — ') }}
+          </template>
+        </Column>
+        <Column header="Quantité" class="nombre">
+          <template #body="{ data }">{{ Number(data.quantite).toLocaleString('fr-FR') }}</template>
+        </Column>
+        <Column header="Prix unitaire" class="nombre">
+          <template #body="{ data }">{{ montant(data.prix_unitaire) }}</template>
+        </Column>
+        <Column header="Montant" class="nombre">
+          <template #body="{ data }">{{ montant(data.montant) }}</template>
+        </Column>
+        <Column v-if="peutEcrire" class="fixe">
+          <template #header><span class="sr">Actions</span></template>
+          <template #body="{ data }">
+            <Button
+              icon="pi pi-pencil"
+              severity="secondary"
+              text
+              rounded
+              :aria-label="`Corriger la ligne ${data.rang}`"
+              data-test="ligne-corriger"
+              @click="saisir(data)"
+            />
+            <Button
+              icon="pi pi-trash"
+              severity="secondary"
+              text
+              rounded
+              :aria-label="`Retirer la ligne ${data.rang}`"
+              data-test="ligne-retirer"
+              @click="demander(data)"
+            />
+          </template>
+        </Column>
+      </DataTable>
+    </template>
 
     <template v-if="peutEcrire">
       <FactureDialog

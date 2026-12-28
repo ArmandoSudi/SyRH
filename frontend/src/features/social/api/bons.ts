@@ -4,7 +4,7 @@ import { fetchFichier, request, type Fichier } from '@/shared/utils/http'
 
 export type Lien = 'agent' | 'conjoint' | 'enfant'
 
-export type StatutBon = 'emis' | 'utilise' | 'expire' | 'annule'
+export type StatutBon = 'emis' | 'utilise' | 'facture' | 'expire' | 'annule'
 
 export interface TypeSoin {
   id: number

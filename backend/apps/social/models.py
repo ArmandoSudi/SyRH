@@ -437,6 +437,14 @@ CODE_BON = rf"^[{ALPHABET_CODE}]{{8}}$"
 IMPRESSION_FIGEE = "Une impression ne se modifie pas."
 
 
+def numero_de_bon(saisie: str) -> str:
+    """A voucher's number as SyRH writes it: « bs-26-12 » is BS/26/00012 (invoice control D2).
+    Anything else is kept, in capitals."""
+    lu = " ".join((saisie or "").split()).upper()
+    trouve = re.fullmatch(r"BS[ /.-]*([0-9]{2})[ /.-]+0*([0-9]+)", lu)
+    return f"BS/{trouve[1]}/{int(trouve[2]):05d}" if trouve else lu
+
+
 def tirer_code() -> str:
     return "".join(secrets.choice(ALPHABET_CODE) for _ in range(8))
 
@@ -495,6 +503,7 @@ class StatutBon(models.TextChoices):
 
     EMIS = "emis", "Émis"
     UTILISE = "utilise", "Utilisé"
+    FACTURE = "facture", "Facturé"  # invoice control D9
     EXPIRE = "expire", "Expiré"
     ANNULE = "annule", "Annulé"
 
@@ -511,9 +520,14 @@ class BonQuerySet(BaseQuerySet):
         S = StatutBon
         utilise = UtilisationBon.objects.filter(bon=OuterRef("pk"), retiree=False)
         annule = AnnulationBon.objects.filter(bon=OuterRef("pk"))
+        compte = Q(urgence=False) | Q(operation__statut=StatutOperation.VALIDEE)
+        facture = LigneFacture.objects.en_compte().filter(
+            numero_bon=OuterRef("numero"), facture__prestataire=OuterRef("prestataire")
+        )
         return self.annotate(
             statut=Case(
                 When(Exists(annule), then=Value(S.ANNULE.value)),
+                When(compte & Exists(facture), then=Value(S.FACTURE.value)),
                 When(Q(urgence=True, operation__statut=StatutOperation.VALIDEE),
                      then=Value(S.UTILISE.value)),
                 When(urgence=True, then=Value("")),
@@ -870,6 +884,12 @@ class FactureSoins(NonSupprimable, BaseModel):
         super().save(**kwargs)
 
 
+class LigneQuerySet(BaseQuerySet):
+    def en_compte(self) -> "LigneQuerySet":
+        """The lines of the invoices not cancelled, without those withdrawn."""
+        return self.filter(retiree=False).exclude(facture__etat=EtatFacture.ANNULEE)
+
+
 class LigneFacture(NonSupprimable, BaseModel):
     """A line as the provider wrote it, right or wrong (invoice entry D3, D4). Withdrawn, it stays
     in the database and counts no more."""
@@ -880,7 +900,7 @@ class LigneFacture(NonSupprimable, BaseModel):
         FactureSoins, verbose_name="facture", on_delete=models.PROTECT, related_name="lignes"
     )
     rang = models.PositiveIntegerField("rang", editable=False)
-    numero_bon = models.CharField("numéro du bon", max_length=30, blank=True)
+    numero_bon = models.CharField("numéro du bon", max_length=30, blank=True, db_index=True)
     patient = models.CharField(
         "patient", max_length=310, error_messages={"blank": PATIENT_OBLIGATOIRE}
     )
@@ -891,6 +911,8 @@ class LigneFacture(NonSupprimable, BaseModel):
     prix_unitaire = models.DecimalField("prix unitaire", max_digits=12, decimal_places=2)
     montant = models.DecimalField("montant", max_digits=14, decimal_places=2)
     retiree = models.BooleanField("retirée", default=False, editable=False)
+
+    objects = LigneQuerySet.as_manager()
 
     class Meta:
         verbose_name = "ligne de facture"
@@ -923,7 +945,7 @@ class LigneFacture(NonSupprimable, BaseModel):
     def normalise(self) -> None:
         for champ in ("numero_bon", "patient", "code", "libelle"):
             setattr(self, champ, " ".join((getattr(self, champ) or "").split()))
-        self.code, self.numero_bon = self.code.upper(), self.numero_bon.upper()
+        self.code, self.numero_bon = self.code.upper(), numero_de_bon(self.numero_bon)
 
     def clean(self):
         super().clean()

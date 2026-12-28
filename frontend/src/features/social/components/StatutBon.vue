@@ -10,6 +10,7 @@ defineProps<{ bon: Bon }>()
 const COULEURS: Record<StatutBon, string> = {
   emis: 'success',
   utilise: 'info',
+  facture: 'contrast',
   expire: 'secondary',
   annule: 'danger',
 }

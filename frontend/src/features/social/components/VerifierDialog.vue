@@ -124,6 +124,14 @@ const nombre = computed(() => {
           {{ formatDate(bon.utilisation?.date_soins ?? bon.date_soins) }}.
         </Message>
         <Message
+          v-else-if="bon.statut === 'facture'"
+          severity="warn"
+          :closable="false"
+          data-test="verifier-facture"
+        >
+          Un prestataire a déjà facturé ce bon.
+        </Message>
+        <Message
           v-else-if="bon.expire"
           severity="warn"
           :closable="false"

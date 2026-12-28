@@ -658,7 +658,8 @@ with sync_playwright() as p:
         login(page, "demo.direction")
 
     # The invoices (roadmap 7.6 on), on the data of create_demo_factures. Nothing is saved.
-    factures = {"194-social-factures", "195-social-facture", "196-social-facture-ligne"}
+    factures = {"194-social-factures", "195-social-facture", "196-social-facture-ligne",
+                "197-social-controle"}  # fmt: skip
     if factures & only:
         logout(page)
         login(page, "demo.social")
@@ -675,6 +676,10 @@ with sync_playwright() as p:
         page.locator("[data-test=ligne-calcul]").wait_for()
         shot(page, "196-social-facture-ligne")
         page.keyboard.press("Escape")
+        page.locator("[data-test=ligne-dialog]").wait_for(state="detached")
+        page.locator("[data-test=facture-vue]").get_by_text("Contrôle").click()
+        page.locator("[data-test=controle]").wait_for()
+        shot(page, "197-social-controle")
         logout(page)
         login(page, "demo.direction")
 

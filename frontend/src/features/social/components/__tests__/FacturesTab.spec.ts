@@ -20,6 +20,7 @@ vi.mock('@/features/social/api/factures', async (original) => ({
   fetchFactures: vi.fn<typeof api.fetchFactures>(),
   fetchFacture: vi.fn<typeof api.fetchFacture>(),
   fetchLignes: vi.fn<typeof api.fetchLignes>(),
+  fetchControle: vi.fn<typeof api.fetchControle>(),
   creerFacture: vi.fn<typeof api.creerFacture>(),
   corrigerFacture: vi.fn<typeof api.corrigerFacture>(),
   annulerFacture: vi.fn<typeof api.annulerFacture>(),
@@ -62,6 +63,29 @@ const LIGNE: Ligne = {
   quantite: '2.00',
   prix_unitaire: '20.00',
   montant: '45.00',
+}
+const CONTROLE: api.Controle = {
+  count: 1,
+  results: [
+    {
+      ...LIGNE,
+      bon: null,
+      admis: '0.00',
+      conteste: '45.00',
+      anomalies: [
+        { code: 'sans_bon', libelle: 'Sans bon', message: 'La ligne ne donne pas de numéro.' },
+      ],
+    },
+  ],
+  totaux: {
+    somme: '45.00',
+    admis: '0.00',
+    conteste: '50.00',
+    ecart_total: '5.00',
+    lignes: 1,
+    en_anomalie: 1,
+  },
+  anomalies: [{ code: 'sans_bon', libelle: 'Sans bon', nombre: 1 }],
 }
 const HDF = { id: 1, code: 'HDF', nom: 'Hôpital du Fleuve' } as Prestataire
 const LECTURE = ['social.view_prestataire']
@@ -122,6 +146,7 @@ beforeEach(() => {
   vi.mocked(api.fetchFactures).mockResolvedValue({ count: 1, results: [facture()] })
   vi.mocked(api.fetchFacture).mockResolvedValue(facture())
   vi.mocked(api.fetchLignes).mockResolvedValue({ count: 1, results: [LIGNE] })
+  vi.mocked(api.fetchControle).mockResolvedValue(CONTROLE)
   vi.mocked(prestatairesApi.fetchPrestataires).mockResolvedValue([HDF])
 })
 afterEach(() => {
@@ -245,6 +270,49 @@ describe('the invoices of the providers', () => {
     await clic('facture-importer')
     expect(corps('importer-remplace')).not.toBeNull()
     expect(corps<HTMLButtonElement>('importer-valider')!.disabled).toBe(true)
+  })
+
+  describe('the control', () => {
+    const controler = async (permissions = ECRITURE) => {
+      const w = await ouvrir(permissions)
+      ;(corps('facture-vue')!.querySelectorAll('button')[1] as HTMLElement).click()
+      await flushPromises()
+      return w
+    }
+
+    it('gives the reasons and the totals, and reads one anomaly', async () => {
+      const w = await controler()
+      expect(corps('controle-raison')!.textContent).toContain('Sans bon.')
+      expect(corps('controle-totaux')!.textContent).toContain('50,00')
+      expect(corps('controle-ecart')!.textContent).toContain('dépasse')
+      dans(w, Select, 'controle-anomalie').vm.$emit('update:modelValue', 'sans_bon')
+      await flushPromises()
+      expect(api.fetchControle).toHaveBeenLastCalledWith(5, { anomalie: 'sans_bon', page: 1 })
+    })
+
+    it('is read again once a line is corrected', async () => {
+      const w = await controler()
+      dans(w, Select, 'controle-anomalie').vm.$emit('update:modelValue', 'sans_bon')
+      await flushPromises()
+      vi.mocked(api.fetchControle).mockResolvedValue({
+        ...CONTROLE,
+        count: 0,
+        results: [],
+        totaux: { ...CONTROLE.totaux, ecart_total: '0.00', en_anomalie: 0 },
+        anomalies: [],
+      })
+      await clic('controle-corriger')
+      vi.mocked(api.corrigerLigne).mockResolvedValue(LIGNE)
+      await envoyer('ligne-dialog')
+      expect(corps('controle-accord')).not.toBeNull()
+      expect(api.fetchControle).toHaveBeenLastCalledWith(5, { anomalie: null, page: 1 })
+    })
+
+    it('only reads for the Direction RH', async () => {
+      await controler(LECTURE)
+      expect(corps('controle-raison')).not.toBeNull()
+      expect(corps('controle-corriger')).toBeNull()
+    })
   })
 
   it('cancels with a reason', async () => {
