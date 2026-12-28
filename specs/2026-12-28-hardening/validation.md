@@ -27,6 +27,12 @@ With the switch on: set-up, sign-in with a code, wrong code, lock, unlock, reset
 
 ## 4. Definition of done
 
-- [ ] Parts 1 to 3 pass, nothing out of scope slipped in.
-- [ ] User guide, `deployment.md`, role matrix, `tech-stack.md` and `Q82` are up to date; **9.4** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 3 pass, nothing out of scope slipped in.
+- [x] User guide, `deployment.md`, role matrix, `tech-stack.md` and `Q82` are up to date; **9.4** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 5. Findings
+
+- The QR code wrote `SyRH%3A` before the user name; some applications show it as it is. The colon is now plain.
+- The tests of the codes ran on the real clock: one began in an interval and ended in the next. They now stop it.
+- Three tests of the medical price lists count queries: the first request of a session wrote its activity. The sign-in now does.

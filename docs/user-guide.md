@@ -42,10 +42,30 @@ in **bold**.
 
 ![The Connexion page, with the Identifiant and Mot de passe fields](./screenshots/01-login.png)
 
+**The code of your phone.** If you open the pay, the medical care or the administration of the system, SyRH also asks for a code
+of six digits. The first time:
+
+1. Install an authentication application on your phone, such as Google Authenticator or Microsoft Authenticator. It
+   needs no network afterwards.
+2. After your password, scan the code on the screen with it.
+3. Type the six digits it shows, then click **Vérifier**.
+
+![The first sign-in: scan the code, then type the six digits](./screenshots/221-activation.png)
+
+The next times, only the six digits are asked. A code changes every thirty seconds and serves once. New phone, or a phone lost?
+The system administrator resets it, and you scan a new code.
+
 If the user name or password is wrong, a red message says so and the password field is cleared.
 Type it again.
 
 ![Sign-in refused: "Identifiant ou mot de passe incorrect."](./screenshots/02-login-error.png)
+
+After five failures in a row, the account is locked for fifteen minutes. The system administrator can unlock it sooner.
+
+**Signed out after a pause.** After thirty minutes without touching the page, SyRH signs you out. It warns you one minute
+before: click **Rester connecté** to go on. What was not saved is lost. In any case a sign-in lasts twelve hours at most.
+
+![The warning before the sign-out](./screenshots/222-inactivite.png)
 
 **Tips**
 
@@ -3329,6 +3349,17 @@ Passwords are always masked (••••••): the log only records that one 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
 ## 14. System status and mail (Système, Messagerie)
+
+### Accounts: a lost phone, a locked account
+
+For the system administrator, in Django admin (**/admin/**, which opens after signing in to SyRH), under **Utilisateurs**: tick the
+account, choose the action, then click **Exécuter**.
+
+- **Réinitialiser la double authentification**: at the next sign-in, the user scans a new code. Check first that it is really them
+  asking.
+- **Déverrouiller la connexion**: ends the fifteen minutes.
+
+Both, and each lock, are in the audit log.
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says

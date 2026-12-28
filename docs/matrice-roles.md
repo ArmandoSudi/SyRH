@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 9.3, tableau de bord). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 9.4, sécurisation). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -47,6 +47,8 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Attestations, décisions et courriers édités pour un agent | ✏️ | ✏️ | ✏️ | — | — | — | 👁 | 👁 | — |
 | Modèles de documents (Référentiels) | ✏️ | ✏️ | ✏️ | 👁 | 👁 | 👁 | 👁 | 👁 | ✏️ |
 | Listes : composer, enregistrer, partager, PDF et Excel (coordonnées : pour ceux qui les lisent) | ✏️ | ✏️ | ✏️ | ✏️ | ✏️ | ✏️ | ✏️ | ✏️ | — |
+| Double authentification à la connexion (et tout compte qui ouvre l'administration Django) | — | — | — | ✔ | ✔ | — | ✔ | — | ✔ |
+| Réinitialiser un téléphone perdu, déverrouiller un compte | — | — | — | — | — | — | — | — | ✏️ |
 | Tableau de bord : effectif, répartitions, départs prévus | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | 👁 | — |
 | Tableau de bord : absentéisme | — | 👁 | 👁 | — | — | — | 👁 | 👁 | — |
 | Tableau de bord : masse salariale | — | — | — | 👁 | — | — | 👁 | — | — |
