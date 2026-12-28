@@ -27,6 +27,12 @@ certificate, its replacement; as Gestion de carrière: the record. At 1280 and 3
 
 ## 5. Definition of done
 
-- [ ] Parts 1 to 4 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q76` are up to date; **8.3** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 4 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix, `tech-stack.md` and `Q76` are up to date; **8.3** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 6. Findings
+
+- Overtime already stored the same file once per agent: the code moved to `agents/documents.py` and serves both.
+- The card reads `/api/formation/agents/<id>/`, so that the module Agents does not depend on Formation.
+- A certificate retired from the agent's documents no longer counts: this is how a wrong one is removed.

@@ -59,8 +59,8 @@ async function enregistrer() {
     modal
     header="Présences et résultats"
     :draggable="false"
-    :style="{ width: '46rem' }"
-    :breakpoints="{ '800px': '94vw' }"
+    :style="{ width: '52rem' }"
+    :breakpoints="{ '900px': '94vw' }"
     data-test="resultats-dialog"
   >
     <form class="form" novalidate @submit.prevent="enregistrer">

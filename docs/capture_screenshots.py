@@ -775,6 +775,25 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The training results (roadmap 8.3), on the results of create_demo_sessions. Nothing is saved.
+    if {"210-formation-resultats", "211-fiche-formations"} & only:
+        logout(page)
+        login(page, "demo.formation")
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=session]").filter(has_text="Excel").first.click()
+        page.locator("[data-test=session-resultats]").click()
+        page.locator("[data-test=resultat-ligne]").first.wait_for()
+        shot(page, "210-formation-resultats")
+        page.locator("[data-test=resultats-dialog]").get_by_role("button", name="Annuler").click()
+        page.locator("[data-test=resultats-dialog]").wait_for(state="detached")
+        page.locator("[data-test=participants] a").first.click()
+        page.locator("[data-test=formation-suivie]").first.wait_for()
+        carte = page.locator("[data-test=fiche-formations]")
+        carte.scroll_into_view_if_needed()
+        shot(page, "211-fiche-formations")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

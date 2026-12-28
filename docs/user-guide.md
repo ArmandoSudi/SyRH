@@ -3116,6 +3116,29 @@ all at once. An agent refused stays on the list with the reason, and can be enro
 an agent enrolled cannot follow. **Annuler la session** is final. Both **Retirer** and **Annuler la session** ask for a
 reason.
 
+### The results and the certificates
+
+Once a session is over, the list says how many results are missing. Open the session and click **Saisir les résultats**.
+SyRH proposes **Présent** and **Réussite** for everyone: change only what differs, then save the whole list at once.
+
+![The attendance and the results](./screenshots/210-formation-resultats.png)
+
+- **Présent en partie** asks for the hours the agent followed.
+- **Absent** has no result.
+- **Sans évaluation** is for a training without a test.
+
+**Certificat**, beside an agent, adds the certificate or diploma: its title and the scanned file (PDF, JPEG or PNG). The file
+joins the documents of the agent's record. A new file replaces the old one, which is kept as retired.
+
+Once results are entered, the session can no longer be cancelled, nor an agent withdrawn: mark the agent absent instead.
+
+### The trainings in the agent's record
+
+The page of an agent has a card **Formations**: the trainings to come and those followed, with their result and certificate,
+then **Compétences acquises**, the skills of the trainings followed without failing. Everyone who opens the record reads it.
+
+![The trainings of an agent](./screenshots/211-fiche-formations.png)
+
 ### The catalogue (Catalogue)
 
 **Catalogue** lists the trainings the ARPTC may give its agents, with their field, their usual length and the skills they
