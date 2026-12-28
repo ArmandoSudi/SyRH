@@ -15,7 +15,9 @@ the work is merged.
 - Social › Factures: the providers' invoices, typed line by line or imported from SyRH's Excel template, kept as the
   provider wrote them, with the total written beside the sum of the lines (roadmap 7.6). Run `migrate`; demo:
   `create_demo_factures`.
-<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 -->
+- Invoice control: each line compared with its voucher and the price list of the day of the care, ten anomalies with the
+  amount contested, an Excel statement, and the status « Facturé » of a voucher (roadmap 7.7). Run `migrate`.
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c -->
 
 ## 2026-12-27
 
