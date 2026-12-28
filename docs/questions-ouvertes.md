@@ -395,6 +395,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   service.**
   - Concerne : TEC-03, NF-03, NF-04, NF-06, NF-09, NF-11, roadmap 9.6.
   - Hypothèse en attendant : un serveur Ubuntu comme celui de test ; les étapes sont écrites dans `docs/production.md`.
+- [ ] **Q85 — Formation des utilisateurs.** Combien de personnes par service, et qui est le référent de chacun ? Quelles
+  dates, quelle salle, et qui anime les neuf séances ? **À régler avant la mise en service.**
+  - Concerne : section 12.5 du cahier des charges, roadmap 9.7.
+  - Hypothèse en attendant : les manuels par profil et le plan de formation, avec ses exercices, sont prêts dans
+    `docs/manuels` ; les séances ont lieu dans les deux semaines avant l'ouverture, sur le serveur de formation (Q84).
 
 ## 5. Technique et organisation
 
