@@ -137,6 +137,49 @@ uv run --no-sync python manage.py calculer_alertes --jour 2026-12-03
 The worker keeps the result of every task in the `django_tasks_db_dbtaskresult` table; prune
 the old ones from time to time with `manage.py prune_db_task_results`.
 
+## Backups
+
+Every night at 01:30, `sauvegarder` writes the database, encrypted, and the new documents into a folder, then copies them to
+another site (roadmap 9.5). At 07:00, `verifier_sauvegarde` writes to the Administrateur système if something is missing. Every
+quarter, `essayer_restauration` restores the last backup in a database of its own and removes it. « Système » shows all three.
+To restore for good: [`restauration.md`](restauration.md).
+
+**Set up once**, on the server:
+
+```bash
+sudo apt install gnupg rsync
+sudo install -d -o armando -g armando -m 700 /var/backups/syrh
+sudo install -d -o armando -g armando -m 700 /etc/syrh
+(umask 077; openssl rand -base64 48 > /etc/syrh/sauvegarde.phrase)
+sudo -u postgres psql -c 'ALTER ROLE syrh CREATEDB'   # for the restore test
+```
+
+Then in `backend/.env`, and `deploy/update.sh` starts the timers:
+
+```ini
+SYRH_SAUVEGARDE_DOSSIER=/var/backups/syrh
+SYRH_SAUVEGARDE_PHRASE=/etc/syrh/sauvegarde.phrase
+SYRH_SAUVEGARDE_DISTANTE=syrh@<other site>:/srv/sauvegardes/syrh
+```
+
+- **The folder** should be on another disk than the database.
+- **The passphrase**: copy it, with `SYRH_DOCUMENT_KEYS`, to a safe place off the server. **Without both, no backup can be read.** They
+  must not be kept with the copy.
+- **The other site** (`Q83`): an account of its own, opened by an SSH key without a passphrase:
+  `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519`, then `ssh-copy-id`. Connect once by hand to accept its host key. SyRH removes nothing there:
+  clear the old dumps from that machine.
+
+Thirty days are kept, then the first backup of each month for a year.
+
+```bash
+systemctl list-timers 'syrh-*'
+sudo systemctl start syrh-sauvegarde            # a backup now
+sudo journalctl -u syrh-sauvegarde -n 20
+sudo systemctl start syrh-essai-restauration    # a test now
+```
+
+To test the copy of the other site, bring it back in a folder and give it: `manage.py essayer_restauration --depuis <folder>`.
+
 ## Going live with the pay
 
 The first months of pay run beside the official payroll (roadmap 6.18). Nothing is set on the server: the switch
@@ -207,5 +250,6 @@ uv run --no-sync python manage.py envoyer_resume --execution 12
 | « Dernier calcul » is not today | `systemctl list-timers syrh-alertes.timer`, then `sudo systemctl status syrh-worker` and `sudo journalctl -u syrh-worker -n 50` |
 | No daily email | The user's address, active account and « Mes préférences »; any new alert that morning? « Messagerie » or `EMAIL_URL` set? « Envoyer l'essai » in « Messagerie »; The errors on the run in Django admin; `manage.py sendtestemail`; then `manage.py envoyer_resume` |
 | Payslips not sent | The worker running (`systemctl status syrh-worker`)? « Bulletins par courriel » in the month's detail gives each agent's outcome and the server's answer; « Envoyer l'essai » in « Messagerie »; then « Renvoyer ce qui reste ». A sending stuck for two hours is closed as interrupted by the next one |
+| « Sauvegardes » shows a warning | It says what; `sudo journalctl -u syrh-sauvegarde`. « Host key verification failed »: connect once by hand to the other site. « permission denied to create database »: `ALTER ROLE syrh CREATEDB` |
 | Email sent but the link is wrong | `SYRH_URL` in `.env` |
 | « Dernier calcul … échoué » | The error on the « Alertes » page (as administrator) or `sudo journalctl -u syrh-worker`; fix, then `manage.py calculer_alertes` |

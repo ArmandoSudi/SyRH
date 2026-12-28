@@ -264,6 +264,8 @@ specs/              this constitution
 - **Sign-in security** (`accounts/securite.py`, `accounts/middleware.py`, roadmap 9.4): TOTP with the standard library, the secret
   encrypted with the document keys; the lock counts an attempt before checking it; Django admin has no sign-in of its own.
   `SYRH_DOUBLE_AUTHENTIFICATION` (off with `DEBUG`) and `SYRH_INACTIVITE` set it.
+- **Backups** (`core/sauvegarde.py`, roadmap 9.5): `pg_dump`, GnuPG and rsync, run by systemd timers; their state is a file beside
+  the backups, not in the database they save. `docs/restauration.md` is the way back.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.

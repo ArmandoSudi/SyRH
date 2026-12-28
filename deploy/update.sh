@@ -32,13 +32,21 @@ main() {
   npm run build-only
 
   echo "== Services"
-  for unit in syrh.service syrh-worker.service syrh-alertes.service syrh-alertes.timer; do
+  local sauvegardes=(syrh-sauvegarde syrh-sauvegarde-controle syrh-essai-restauration)
+  for unit in syrh.service syrh-worker.service syrh-alertes.service syrh-alertes.timer \
+    "${sauvegardes[@]/%/.service}" "${sauvegardes[@]/%/.timer}"; do
     sudo install -m 644 "$APP/deploy/$unit" "/etc/systemd/system/$unit"
   done
   sudo install -m 644 "$APP/deploy/nginx-syrh.conf" /etc/nginx/sites-available/syrh
   sudo ln -sf /etc/nginx/sites-available/syrh /etc/nginx/sites-enabled/syrh
   sudo systemctl daemon-reload
   sudo systemctl enable --now syrh syrh-worker syrh-alertes.timer nginx
+  # The backups, once their folder is set (docs/deployment.md).
+  if grep -q '^SYRH_SAUVEGARDE_DOSSIER=.' "$APP/backend/.env"; then
+    sudo systemctl enable --now "${sauvegardes[@]/%/.timer}"
+  else
+    echo "No backup: SYRH_SAUVEGARDE_DOSSIER is not set (docs/deployment.md)."
+  fi
   sudo systemctl restart syrh syrh-worker
   sudo nginx -t
   sudo systemctl reload nginx

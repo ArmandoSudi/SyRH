@@ -1,0 +1,13 @@
+# Quarterly restore test (roadmap 9.5). Started by syrh-essai-restauration.timer; installed by
+# deploy/update.sh. See docs/deployment.md.
+[Unit]
+Description=SyRH: quarterly restore test
+After=postgresql.service network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=armando
+Group=armando
+WorkingDirectory=/srv/syrh/backend
+ExecStart=/srv/syrh/backend/.venv/bin/python manage.py essayer_restauration

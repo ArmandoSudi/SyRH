@@ -3350,6 +3350,14 @@ Close the panel with the cross at its top right, or press Échap (Escape).
 
 ## 14. System status and mail (Système, Messagerie)
 
+### Backups (Sauvegardes)
+
+**Système** also shows the last backup of SyRH, whether its copy reached the other site, and the last restore test. A yellow message
+says what is missing; the same message comes by email each morning until it is fixed. The person who runs the server has the
+steps in `docs/deployment.md`.
+
+![The backups on the Système page](./screenshots/223-sauvegardes.png)
+
 ### Accounts: a lost phone, a locked account
 
 For the system administrator, in Django admin (**/admin/**, which opens after signing in to SyRH), under **Utilisateurs**: tick the

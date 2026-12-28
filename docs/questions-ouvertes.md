@@ -385,6 +385,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : NF-01, NF-02, roadmap 9.4.
   - Hypothèse en attendant : oui ; le code vient d'une application du téléphone, sans SMS ni réseau, et l'administrateur du
     système réinitialise un téléphone perdu.
+- [ ] **Q83 — Copie des sauvegardes.** Quelle machine, sur quel autre site de l'ARPTC, reçoit la copie chaque nuit ? Qui garde, hors
+  du serveur, la phrase de chiffrement des sauvegardes et la clé des documents ? **À régler avant la mise en service.**
+  - Concerne : NF-07, NF-04, roadmap 9.5 et 9.6.
+  - Hypothèse en attendant : trente jours et douze mois de sauvegardes sur le serveur ; SyRH signale chaque matin l'absence
+    de copie hors site.
 
 ## 5. Technique et organisation
 
