@@ -16,15 +16,26 @@ export interface User {
   recoit_alertes: boolean
   /** The daily email digest of new alerts (notifications D10), on by default. */
   resume_quotidien: boolean
+  /** The minutes without a gesture before the page signs out (hardening D8). */
+  inactivite: number
 }
+
+/** What a sensitive account owes after its password (hardening D3): the code of its phone, or
+ * first the set-up of the phone. */
+export type Etape =
+  { etape: 'code' } | { etape: 'activation'; secret: string; qr: { cote: number; trace: string } }
 
 /** What a user changes for themself on « Mes préférences ». */
 export interface Preferences {
   resume_quotidien: boolean
 }
 
-export function login(username: string, password: string): Promise<User> {
-  return request<User>('/api/auth/login/', { method: 'POST', body: { username, password } })
+export function login(username: string, password: string): Promise<User | Etape> {
+  return request('/api/auth/login/', { method: 'POST', body: { username, password } })
+}
+
+export function loginCode(code: string): Promise<User> {
+  return request<User>('/api/auth/login/code/', { method: 'POST', body: { code } })
 }
 
 export function logout(): Promise<void> {

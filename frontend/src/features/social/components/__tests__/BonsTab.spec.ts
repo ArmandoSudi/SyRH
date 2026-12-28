@@ -185,6 +185,7 @@ async function monter(permissions = ECRIRE) {
     agent: null,
     recoit_alertes: false,
     resume_quotidien: true,
+    inactivite: 30,
   }
   const wrapper = mount(BonsTab, {
     global: { plugins: [PrimeVue, ToastService], stubs: { teleport: true } },

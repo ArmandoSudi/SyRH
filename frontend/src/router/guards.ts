@@ -27,6 +27,13 @@ export function safeRedirect(value: unknown): string {
   return value
 }
 
+/** Django admin signs in here too, and is not a screen of this application (hardening D7). */
+export function versAdmin(chemin: string): boolean {
+  if (!/^\/admin(\/|$)/.test(chemin)) return false
+  window.location.assign(chemin)
+  return true
+}
+
 /** Routes are protected by default; a route opts out with `meta.public`. */
 export function installAuthGuards(router: Router) {
   router.beforeEach(async (to) => {
@@ -38,7 +45,9 @@ export function installAuthGuards(router: Router) {
     }
 
     if (to.meta.public) {
-      return auth.isAuthenticated && to.path === LOGIN_PATH ? safeRedirect(to.query.redirect) : true
+      if (!auth.isAuthenticated || to.path !== LOGIN_PATH) return true
+      const suite = safeRedirect(to.query.redirect)
+      return versAdmin(suite) ? false : suite
     }
     if (!auth.isAuthenticated) {
       const query = to.fullPath === '/' ? {} : { redirect: to.fullPath }

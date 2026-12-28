@@ -65,6 +65,7 @@ function signIn(...permissions: string[]) {
     agent: { id: 9, matricule: 'AR/0009/20', nom: 'Chef' },
     recoit_alertes: false,
     resume_quotidien: true,
+    inactivite: 30,
   }
 }
 

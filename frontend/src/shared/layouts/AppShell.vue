@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import InputText from 'primevue/inputtext'
 
 import ThemeToggle from '@/shared/ui/ThemeToggle.vue'
+import InactiviteGarde from '@/features/auth/components/InactiviteGarde.vue'
 import UserMenu from '@/features/auth/components/UserMenu.vue'
 import AlertesCloche from '@/features/alertes/components/AlertesCloche.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -206,6 +207,7 @@ function rechercher() {
         <ThemeToggle />
         <AlertesCloche v-if="auth.can(RECOIT_ALERTES)" />
         <UserMenu />
+        <InactiviteGarde />
       </header>
 
       <!-- Without the module's permission the URL stays as typed; only the page changes. -->
