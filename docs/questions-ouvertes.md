@@ -369,6 +369,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : TRA-09, CAR-20, roadmap 9.1.
   - Hypothèse en attendant : le DRH signe les attestations, le Directeur général les décisions ; les RH corrigent les textes
     dans « Référentiels › Modèles de documents » ; aucun modèle n'indique de salaire.
+- [ ] **Q80 — Rapports standard.** Quels rapports chaque service envoie-t-il aujourd'hui, à qui, à quel rythme et sous quelle
+  forme ? Pouvez-vous nous en donner un exemplaire de chacun ?
+  - Concerne : TRA-06, TRA-07, roadmap 9.2.
+  - Hypothèse en attendant : les sept listes fournies avec le SIRH et les états de chaque module suffisent ; chacun compose
+    et partage les siennes.
 
 ## 5. Technique et organisation
 

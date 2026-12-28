@@ -1620,6 +1620,26 @@ issue another one. The cancelled one stays in the list; its PDF is marked **ANNU
 A template corrected does not change the documents already issued. Its code starts their numbers: it no longer changes after the
 first one.
 
+### Lists and reports (Listes)
+
+**Listes**, in the menu, makes any list of the staff. Everyone who opens the agents can use it.
+
+![A list, its filters and its first rows](./screenshots/219-listes.png)
+
+1. Choose a **Liste** to start from: those of SyRH (staff, fixed-term contracts, exits, children, career events, absences,
+   trainings), yours, or the ones shared with you. Or choose **Ce que la liste montre** to start from nothing.
+2. Set the day, or the period.
+3. Choose the **Colonnes**. The arrows beside each one move it.
+4. Add **Filtres**: they all apply together. Add **Tris**, three at most.
+5. The first 100 rows show below. **Excel** gives them all; **PDF** too, with twelve columns at most.
+
+**Enregistrer** keeps the columns, filters and sorts under a name, not the dates nor the rows. Tick the box to share it. Only its
+author can change it (**Remplacer**) or take it out (**Retirer**).
+
+Only validated data is listed. The service of an absence or a training is the agent's on its first day. The phone numbers
+and addresses are offered only to those who may read them. Pay and medical care have their own reports, in **Paie** and
+**Social**.
+
 ### Import existing files (Importer les dossiers existants)
 
 For the **Direction RH**, once, when SyRH goes live: the agents already at the ARPTC are loaded

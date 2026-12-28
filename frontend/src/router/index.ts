@@ -8,6 +8,7 @@ import * as dashboard from '@/features/dashboard/routes'
 import * as design from '@/features/design/routes'
 import * as formation from '@/features/formation/routes'
 import * as journaliers from '@/features/journaliers/routes'
+import * as listes from '@/features/listes/routes'
 import * as paie from '@/features/paie/routes'
 import * as referentiels from '@/features/referentiels/routes'
 import * as social from '@/features/social/routes'
@@ -45,6 +46,7 @@ const router = createRouter({
         ...journaliers.routes,
         ...validations.routes,
         ...alertes.routes,
+        ...listes.routes,
         ...paie.routes,
         ...social.routes,
         ...formation.routes,
