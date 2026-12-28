@@ -251,6 +251,8 @@ specs/              this constitution
   `jours_paie.periodes_paie`, which leaves out the training, not with `absences_paie`.
 - **Training plan** (roadmap 8.5): `formation/plans.py` writes the versions of a year's plan; `plans.en_vigueur(annee)` is the
   one to read. `approbation_inscription` sends an enrolment outside it to the Direction RH.
+- **Training statistics** (roadmap 8.6): `formation/statistiques.py` stores nothing. `Situations` gives an agent's service and
+  category on a day; `core/classeurs.ecrire_ligne` writes a row of an Excel file, each value in the format of its type.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.

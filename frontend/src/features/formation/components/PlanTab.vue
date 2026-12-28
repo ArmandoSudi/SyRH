@@ -175,31 +175,6 @@ const depasse = (valeur: string) => Number(valeur) < 0
   font-size: 1.05rem;
 }
 
-.chiffres {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--sy-space-3);
-  margin: 0 0 var(--sy-space-4);
-}
-
-.chiffres > div {
-  padding: var(--sy-space-3);
-  border: 1px solid var(--sy-border);
-  border-radius: var(--sy-radius-md);
-}
-
-.chiffres dt {
-  color: var(--sy-muted);
-  font-size: 0.85rem;
-}
-
-.chiffres dd {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .depasse {
   color: var(--sy-danger);
 }
@@ -216,15 +191,5 @@ const depasse = (valeur: string) => Number(valeur) < 0
 .note {
   margin: var(--sy-space-3) 0 0;
   font-size: 0.85rem;
-}
-
-.liste :deep(.nombre) {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.liste :deep(.nombre .p-datatable-column-header-content) {
-  justify-content: flex-end;
 }
 </style>

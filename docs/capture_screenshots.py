@@ -823,6 +823,13 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The training statistics (roadmap 8.6).
+    if {"216-formation-statistiques"} & only:
+        page.goto(f"{BASE}/formation")
+        page.locator("[data-test=tab-statistiques]").click()
+        page.locator("[data-test=stats-chiffres]").wait_for()
+        shot(page, "216-formation-statistiques")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

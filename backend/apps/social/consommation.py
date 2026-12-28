@@ -11,7 +11,7 @@ from django.db import models
 from django.db.models import Count, F, Q, Sum
 from openpyxl import Workbook
 
-from apps.core.classeurs import ecrire_entete, ecrire_texte
+from apps.core.classeurs import ecrire_entete, ecrire_ligne
 from apps.validations.models import StatutOperation
 
 from .controle import Anomalie
@@ -192,24 +192,12 @@ def classeur(lue: Consommation) -> bytes:
     lignes_.append(("Total", f"{demande.du:%m/%Y} à {demande.au:%m/%Y}", None, None,
                     lue.totaux["USD"], lue.totaux["CDF"]))  # fmt: skip
     for rang, valeurs in enumerate(lignes_, start=2):
-        _ecrire(ws, rang, valeurs)
+        ecrire_ligne(ws, rang, valeurs)
     ws.freeze_panes = "B2"
     _actes(wb.create_sheet("Actes"), demande)
     sortie = BytesIO()
     wb.save(sortie)
     return sortie.getvalue()
-
-
-def _ecrire(ws, rang: int, valeurs: Iterable) -> None:
-    for colonne, valeur in enumerate(valeurs, start=1):
-        if isinstance(valeur, str):
-            ecrire_texte(ws, rang, colonne, valeur)
-        elif valeur is not None:
-            cellule = ws.cell(row=rang, column=colonne, value=valeur)
-            if isinstance(valeur, Decimal):
-                cellule.number_format = "#,##0.00"
-            elif isinstance(valeur, date):
-                cellule.number_format = "dd/mm/yyyy"
 
 
 def _actes(ws, demande: Demande) -> None:
@@ -234,7 +222,7 @@ def _actes(ws, demande: Demande) -> None:
         qui = (bon.agent_matricule, bon.agent_nom, bon.beneficiaire_nom) if bon else (
             "", SANS_BON, ligne.patient)  # fmt: skip
         facture = ligne.facture
-        _ecrire(ws, rang, (
+        ecrire_ligne(ws, rang, (
             f"{facture.mois:%m/%Y}", facture.prestataire.nom, facture.numero, ligne.numero_bon,
             *qui, ligne.date_soins, " — ".join(filter(None, (ligne.code, ligne.libelle))),
             ligne.retenu, facture.devise,

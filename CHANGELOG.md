@@ -34,7 +34,8 @@ the work is merged.
 - « Formation › Besoins » and « Plan et budget »: what the services ask for, a yearly plan approved by the Direction RH and
   revised by versions, and its budget against the sessions; an enrolment outside the plan needs the Direction RH
   (roadmap 8.5). Run `migrate`.
-<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c b8d89dd 1934c72 545882d 4188c20 02f369a 189807c 074f0b4 ebe49e1 b2aa8db 71b2b10 f209635 d190896 343b4ba c990f05 94a9445 dcfa8b2 88628cc a356d00 b19d12c 8ecbadd 0f77313 c33e8e6 ea7b8a9 7e5fed5 c905115 0c7fb24 8edb0bc 9e1ee8a f989b9a 48b100a c6ee295 e32dd38 a8a6824 -->
+- « Formation › Statistiques »: agents trained, hours and cost by service, sex, category and training, with an Excel file (roadmap 8.6).
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c b8d89dd 1934c72 545882d 4188c20 02f369a 189807c 074f0b4 ebe49e1 b2aa8db 71b2b10 f209635 d190896 343b4ba c990f05 94a9445 dcfa8b2 88628cc a356d00 b19d12c 8ecbadd 0f77313 c33e8e6 ea7b8a9 7e5fed5 c905115 0c7fb24 8edb0bc 9e1ee8a f989b9a 48b100a c6ee295 e32dd38 a8a6824 e8dc92b ce31182 dd37ebb 6b55ab8 -->
 
 ## 2026-12-27
 
