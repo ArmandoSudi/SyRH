@@ -183,6 +183,10 @@ def soumettre(facture: FactureSoins, auteur) -> FactureSoins:
         [c.ligne for c in fait.lignes], ["retenu", "constats"], batch_size=1000
     )
     facture.a_payer = fait.a_payer
+    try:  # agent share D8
+        facture.quote_part = Parametre.valeur_au(Cle.QUOTE_PART_SOINS, facture.mois)
+    except ParametreManquant:
+        facture.quote_part = None
     if facture.operation is None:
         facture.operation = Operation.objects.create(
             type_operation=TypeOperation.FACTURE_SOINS, auteur=auteur, cree_par=auteur,

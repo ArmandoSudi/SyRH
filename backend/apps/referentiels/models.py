@@ -1879,6 +1879,7 @@ class Cle(models.TextChoices):
     PLAFOND_HEURES_SUP = "plafond_heures_sup", "Plafond mensuel d'heures supplémentaires"
     VALIDITE_BON = "validite_bon", "Validité d'un bon de soins"
     SEUIL_FACTURE = "seuil_facture", "Facture de soins : seuil d'approbation"
+    QUOTE_PART_SOINS = "quote_part_soins", "Soins : quote-part de l'agent"
 
 
 class Definition(NamedTuple):
@@ -1906,6 +1907,7 @@ DEFINITIONS: dict[str, Definition] = {
     Cle.VALIDITE_BON: Definition("jours", 1, 90),  # care vouchers D12
     # Dispute statement D5; no value, the Direction RH approves every invoice.
     Cle.SEUIL_FACTURE: Definition("USD", 50, 30000),
+    Cle.QUOTE_PART_SOINS: Definition("%", 1, 100),  # agent share D7; no value, no share
 }
 
 

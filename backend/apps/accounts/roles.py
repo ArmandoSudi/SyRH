@@ -328,6 +328,7 @@ PRESTATAIRE_EDIT_PERMISSIONS = tuple(
         "typesoin",
         "facturesoins",  # invoice entry D10
         "lignefacture",
+        "exclusion",  # exclusions D3
     )
     for action in ("view", "add", "change")
 ) + (

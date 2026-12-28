@@ -33,6 +33,7 @@ from .pret_views import (
     UnChangementView,
     UnPretView,
 )
+from .quotes_parts_views import QuotesPartsView
 from .saisie_views import SaisiePaieViewSet
 from .views import BaremeViewSet, PeriodePaieViewSet, RubriquePaieViewSet
 from .virement_views import (
@@ -110,5 +111,6 @@ urlpatterns = [
         name="paie-ordre-fichier",
     ),
     path("virements/retours/<int:pk>/", RetourView.as_view(), name="paie-retour"),
+    path("quotes-parts/", QuotesPartsView.as_view(), name="paie-quotes-parts"),
     *router.urls,
 ]
