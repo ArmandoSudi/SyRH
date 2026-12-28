@@ -18,7 +18,7 @@ import {
   type GrilleDetail,
 } from '@/features/social/api/tarifs'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // An act typed or corrected by hand (tariff grid D6 to D10). The currency is never guessed (D8).
 const props = defineProps<{ grille: GrilleDetail; acte: Acte | null }>()
@@ -177,4 +177,4 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

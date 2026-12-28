@@ -14,7 +14,7 @@ import {
 } from '@/features/social/api/bons'
 import { messagesErreur } from '@/features/validations/components/statuts'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // The care types: added, renamed, closed or offered again, never deleted (care vouchers D11).
 const visible = defineModel<boolean>('visible', { required: true })
@@ -152,7 +152,7 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 ul {
   margin: 0;

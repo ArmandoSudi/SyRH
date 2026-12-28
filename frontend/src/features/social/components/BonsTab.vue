@@ -436,7 +436,7 @@ async function fait(texte: string, id: number) {
   <TypesSoinDialog v-if="peutGererTypes" v-model:visible="gestionTypes" @change="chargerListes" />
 </template>
 
-<style scoped src="./listes.css"></style>
+<style scoped src="@/shared/forms/listes.css"></style>
 <style scoped>
 .compte {
   margin: 0 0 var(--sy-space-2);

@@ -13,7 +13,7 @@ import {
 import { localDate, parseDate } from '@/shared/utils/dates'
 
 import ChampsConvention, { type FormConvention } from './ChampsConvention.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // Another agreement of a provider, or the correction of one: a typing error, or an earlier end
 // (hospitals and providers D7, D9, D10).
@@ -85,4 +85,4 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

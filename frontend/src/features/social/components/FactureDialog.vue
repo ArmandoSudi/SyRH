@@ -21,7 +21,7 @@ import { telecharger } from '@/shared/utils/http'
 
 import ChoixFichier from './ChoixFichier.vue'
 import ErreursFichier from './ErreursFichier.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 import { useFichier } from './useFichier'
 
 // The header of an invoice, new or corrected; a new one may bring its lines in a file (invoice entry
@@ -235,7 +235,7 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .modele {
   align-self: flex-start;

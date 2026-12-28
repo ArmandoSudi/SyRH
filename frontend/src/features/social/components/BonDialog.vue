@@ -26,7 +26,7 @@ import type { Prestataire } from '@/features/social/api/prestataires'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 /**
  * A voucher issued today (care vouchers D24), an emergency's after the care (D25), or the correction
@@ -348,7 +348,7 @@ const action = computed(() => (props.urgence ? 'Soumettre' : 'Émettre le bon'))
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .champ :deep(.p-select) {
   width: 100%;

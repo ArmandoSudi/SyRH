@@ -9,7 +9,7 @@ import { telecharger } from '@/shared/utils/http'
 
 import SortBon from './SortBon.vue'
 import StatutBon from './StatutBon.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // All that a voucher carries, where an emergency stands (care vouchers D26), and its prints once
 // read (voucher printing D13), with what became of it (voucher lifecycle D14). `actions` is off

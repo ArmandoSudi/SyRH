@@ -204,7 +204,7 @@ const RETIRE = 'Acte retiré.'
   </ConfirmerDialog>
 </template>
 
-<style scoped src="./listes.css"></style>
+<style scoped src="@/shared/forms/listes.css"></style>
 <style scoped>
 .liste :deep(.code),
 .liste :deep(.prix),

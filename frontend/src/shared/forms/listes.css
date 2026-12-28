@@ -1,4 +1,4 @@
-/* The lists of Social, imported scoped by each component. */
+/* A list with its filters, imported scoped by each component. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;

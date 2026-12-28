@@ -1,4 +1,4 @@
-/* The forms of Social, imported scoped by each dialog. */
+/* The forms of a dialog, imported scoped by each. */
 .form {
   display: flex;
   flex-direction: column;

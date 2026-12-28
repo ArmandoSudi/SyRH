@@ -18,7 +18,7 @@ import { messagesErreur } from '@/features/validations/components/statuts'
 import { formatDate } from '@/shared/utils/dates'
 import { telecharger } from '@/shared/utils/http'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // The lines that agree neither with their voucher nor with the price list (invoice control D10).
 /** `version` changes each time the invoice is read again: its control is too. */
@@ -213,7 +213,7 @@ const ecart = computed(() => Number(controle.value?.totaux.ecart_total ?? 0))
   </template>
 </template>
 
-<style scoped src="./listes.css"></style>
+<style scoped src="@/shared/forms/listes.css"></style>
 <style scoped src="./facture.css"></style>
 <style scoped>
 .grand {

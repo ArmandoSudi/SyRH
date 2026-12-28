@@ -8,7 +8,7 @@ import Message from 'primevue/message'
 import { finirExclusion, type Exclusion } from '@/features/social/api/exclusions'
 import { localDate, parseDate } from '@/shared/utils/dates'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 /** The last day of a validated exclusion, or an earlier one (exclusions D4). */
 const props = defineProps<{ exclusion: Exclusion | null }>()
@@ -71,4 +71,4 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

@@ -9,7 +9,7 @@ import { verifierCode, type BonDetail } from '@/features/social/api/bons'
 import { formatDate } from '@/shared/utils/dates'
 
 import BonPanel from './BonPanel.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 /**
  * « Vérifier un bon » (voucher printing D14 to D18): a scanner types the code and presses Enter, as a
@@ -145,7 +145,7 @@ const nombre = computed(() => {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .saisie {
   display: flex;

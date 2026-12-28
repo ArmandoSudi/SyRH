@@ -75,4 +75,4 @@ defineProps<{ errors: FieldErrors; prefixe?: string }>()
   </p>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

@@ -22,7 +22,7 @@ import { telecharger, type Fichier } from '@/shared/utils/http'
 import ChoixFichier from './ChoixFichier.vue'
 import EcartsGrille from './EcartsGrille.vue'
 import ErreursFichier from './ErreursFichier.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 import { useFichier } from './useFichier'
 
 // A new version (tariff grid D22): from a file, whose changes are shown before anything is saved
@@ -236,7 +236,7 @@ const libelle = computed(() => {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .date {
   max-width: 20rem;

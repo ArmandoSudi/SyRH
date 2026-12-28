@@ -17,7 +17,7 @@ import {
 import { localDate } from '@/shared/utils/dates'
 
 import ChampsConvention, { type FormConvention } from './ChampsConvention.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // A new provider with its first agreement, saved together (hospitals and providers D19), or the
 // correction of one (D5).
@@ -154,7 +154,7 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .case {
   display: flex;

@@ -9,7 +9,7 @@ import Message from 'primevue/message'
 import { montant } from '@/features/paie/api/calcul'
 import { deciderLigne, type Facture, type Ligne } from '@/features/social/api/factures'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // What Social admits of a line, whatever the control says (dispute statement D1).
 const props = defineProps<{ facture: Facture; ligne: Ligne | null }>()
@@ -109,4 +109,4 @@ async function enregistrer(valeur: string | null, texte: string) {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
