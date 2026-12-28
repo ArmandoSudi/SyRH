@@ -521,7 +521,7 @@ class BonQuerySet(BaseQuerySet):
         utilise = UtilisationBon.objects.filter(bon=OuterRef("pk"), retiree=False)
         annule = AnnulationBon.objects.filter(bon=OuterRef("pk"))
         compte = Q(urgence=False) | Q(operation__statut=StatutOperation.VALIDEE)
-        facture = LigneFacture.objects.en_compte().filter(
+        facture = LigneFacture.objects.facturees().filter(
             numero_bon=OuterRef("numero"), facture__prestataire=OuterRef("prestataire")
         )
         return self.annotate(
@@ -793,6 +793,12 @@ MONTANT_POSITIF = "Un montant ne peut pas être négatif."
 LIGNE_FIGEE = "Cette ligne est retirée ou sa facture n'est plus en saisie."
 
 
+# A submitted invoice no longer changes, until it is rejected (dispute statement D6).
+FIGEES = (StatutOperation.SOUMISE, StatutOperation.A_APPROUVER, StatutOperation.VALIDEE)
+DECISION_INCOMPLETE = "Donnez le motif de votre décision."
+DECISION_BORNES = "Le montant admis va de zéro au montant de la ligne."
+
+
 class EtatFacture(models.TextChoices):
     SAISIE = "saisie", "En saisie"
     ANNULEE = "annulee", "Annulée"
@@ -817,6 +823,15 @@ class FactureSoins(NonSupprimable, BaseModel):
         "état", max_length=10, choices=EtatFacture.choices, default=EtatFacture.SAISIE
     )
     motif_annulation = models.CharField("motif de l'annulation", max_length=255, blank=True)
+    # Its circuit, from the first submission on (dispute statement D3).
+    operation = models.OneToOneField(
+        "validations.Operation", verbose_name="validation", on_delete=models.PROTECT, null=True,
+        blank=True, editable=False, related_name="facture_soins",
+    )  # fmt: skip
+    a_payer = models.DecimalField(
+        "montant à payer", max_digits=14, decimal_places=2, null=True, blank=True, editable=False,
+        help_text="Celui de la dernière soumission.",
+    )  # fmt: skip
     # For the audit log, which does not list the lines of an import (D9).
     fichier_nom = models.CharField("fichier importé", max_length=255, blank=True)
     nombre_importe = models.PositiveIntegerField("lignes importées", default=0)
@@ -858,8 +873,20 @@ class FactureSoins(NonSupprimable, BaseModel):
         return f"Facture {self.numero} — {self.prestataire}, {self.mois:%m/%Y}"
 
     @property
+    def figee(self) -> bool:
+        """Submitted: its amounts are those kept on its lines (dispute statement D4)."""
+        return self.operation is not None and self.operation.statut in FIGEES
+
+    @property
     def en_saisie(self) -> bool:
-        return self.etat == EtatFacture.SAISIE
+        return self.etat == EtatFacture.SAISIE and not self.figee
+
+    @property
+    def situation(self) -> tuple[str, str]:
+        """Where it stands, for the screens: « En saisie », « Annulée », or its circuit's status."""
+        if self.etat == EtatFacture.ANNULEE or self.operation is None:
+            return self.etat, self.get_etat_display()
+        return self.operation.statut, self.operation.get_statut_display()
 
     def normalise(self) -> None:
         for champ in ("numero", "motif_annulation"):
@@ -889,6 +916,11 @@ class LigneQuerySet(BaseQuerySet):
         """The lines of the invoices not cancelled, without those withdrawn."""
         return self.filter(retiree=False).exclude(facture__etat=EtatFacture.ANNULEE)
 
+    def facturees(self) -> "LigneQuerySet":
+        """Those that take their voucher: not a line a submitted invoice refuses to pay, which the
+        provider may invoice again (dispute statement D7)."""
+        return self.en_compte().exclude(facture__operation__statut__in=FIGEES, retenu=0)
+
 
 class LigneFacture(NonSupprimable, BaseModel):
     """A line as the provider wrote it, right or wrong (invoice entry D3, D4). Withdrawn, it stays
@@ -912,6 +944,17 @@ class LigneFacture(NonSupprimable, BaseModel):
     montant = models.DecimalField("montant", max_digits=14, decimal_places=2)
     retiree = models.BooleanField("retirée", default=False, editable=False)
 
+    # Social's own decision, in place of the control's (dispute statement D1).
+    admis = models.DecimalField(
+        "montant admis par décision", max_digits=14, decimal_places=2, null=True, blank=True
+    )
+    motif_admis = models.CharField("motif de la décision", max_length=255, blank=True)
+    # What the last submission kept: the amount admitted, and [anomaly, reason] (D4).
+    retenu = models.DecimalField(
+        "montant retenu", max_digits=14, decimal_places=2, null=True, blank=True, editable=False
+    )
+    constats = models.JSONField("anomalies constatées", default=list, blank=True, editable=False)
+
     objects = LigneQuerySet.as_manager()
 
     class Meta:
@@ -934,6 +977,15 @@ class LigneFacture(NonSupprimable, BaseModel):
                 violation_error_message=QUANTITE_POSITIVE,
             ),
             models.CheckConstraint(
+                condition=Q(admis__isnull=True, motif_admis="")
+                | Q(admis__isnull=False, motif_admis__regex=r"\S"),
+                name="ligne_decision_motivee", violation_error_message=DECISION_INCOMPLETE,
+            ),
+            models.CheckConstraint(
+                condition=Q(admis__isnull=True) | Q(admis__gte=0, admis__lte=models.F("montant")),
+                name="ligne_admis_borne", violation_error_message=DECISION_BORNES,
+            ),
+            models.CheckConstraint(
                 condition=Q(prix_unitaire__gte=0, montant__gte=0), name="ligne_montants_positifs",
                 violation_error_message=MONTANT_POSITIF,
             ),
@@ -943,7 +995,7 @@ class LigneFacture(NonSupprimable, BaseModel):
         return f"Ligne {self.rang}, {self.patient} ({self.facture})"
 
     def normalise(self) -> None:
-        for champ in ("numero_bon", "patient", "code", "libelle"):
+        for champ in ("numero_bon", "patient", "code", "libelle", "motif_admis"):
             setattr(self, champ, " ".join((getattr(self, champ) or "").split()))
         self.code, self.numero_bon = self.code.upper(), numero_de_bon(self.numero_bon)
 

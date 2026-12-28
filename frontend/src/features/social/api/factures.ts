@@ -1,9 +1,11 @@
 import type { Devise } from '@/features/social/api/tarifs'
+import type { StatutOperation } from '@/features/validations/api/validations'
 import { fetchFichier, request, upload, type Fichier } from '@/shared/utils/http'
 
 // The providers' invoices (specs/2026-12-28-invoice-entry). Amounts are decimal strings.
 
-export type EtatFacture = 'saisie' | 'annulee'
+/** « En saisie », « Annulée », or the status of its circuit once submitted. */
+export type EtatFacture = 'saisie' | 'annulee' | StatutOperation
 
 export interface FactureSaisie {
   prestataire: number | null
@@ -31,6 +33,13 @@ export interface Facture extends FactureSaisie {
   nombre: number
   somme: string
   auteur: string | null
+  /** Being entered, or rejected: nothing else may change. */
+  modifiable: boolean
+  /** Once submitted; before, the control gives it. */
+  a_payer: string | null
+  /** Why it was rejected, until it is submitted again. */
+  dernier_motif: string | null
+  peut_soumettre: boolean
 }
 
 /** A line as the provider wrote it, right or wrong (D4). */
@@ -52,6 +61,9 @@ export interface Ligne extends LigneSaisie {
   quantite: string
   prix_unitaire: string
   montant: string
+  /** Social's own decision, in place of the control's (dispute statement D1). */
+  admis: string | null
+  motif_admis: string
 }
 
 export interface Anomalie {
@@ -63,7 +75,8 @@ export interface Anomalie {
 /** A line that does not agree, with what the control admits and contests (invoice control D6). */
 export interface LigneControlee extends Ligne {
   bon: number | null
-  admis: string
+  /** What counts: the decision, or what the control admits. */
+  retenu: string
   conteste: string
   anomalies: Anomalie[]
 }
@@ -74,7 +87,7 @@ export interface Controle {
   results: LigneControlee[]
   totaux: {
     somme: string
-    admis: string
+    a_payer: string
     conteste: string
     /** Of the total written, above the sum of the lines or below. */
     ecart_total: string
@@ -82,6 +95,8 @@ export interface Controle {
     en_anomalie: number
   }
   anomalies: { code: string; libelle: string; nombre: number }[]
+  /** Why the Direction RH would approve it too, or "". */
+  approbation: string
 }
 
 export interface FiltresFactures {
@@ -144,6 +159,20 @@ export function fetchControle(
   filtres: { anomalie: string | null; page: number },
 ): Promise<Controle> {
   return request<Controle>(`${FACTURES}${id}/controle/?${query(filtres)}`)
+}
+
+export function soumettreFacture(id: number): Promise<Facture> {
+  return request<Facture>(`${FACTURES}${id}/soumettre/`, { method: 'POST' })
+}
+
+/** The statement of disputes for the provider, once validated (dispute statement D8). */
+export function fetchReleve(id: number): Promise<Fichier> {
+  return fetchFichier(`${FACTURES}${id}/releve/`)
+}
+
+/** The amount Social admits, with its reason; null goes back to the control. */
+export function deciderLigne(id: number, admis: string | null, motif: string): Promise<Ligne> {
+  return request<Ligne>(`${LIGNES}${id}/decision/`, { method: 'PATCH', body: { admis, motif } })
 }
 
 /** The statement of differences, in Excel (invoice control D10). */

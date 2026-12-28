@@ -13,7 +13,7 @@ import type { Facture, Ligne } from '@/features/social/api/factures'
 import * as prestatairesApi from '@/features/social/api/prestataires'
 import type { Prestataire } from '@/features/social/api/prestataires'
 import FacturesTab from '@/features/social/components/FacturesTab.vue'
-import { ApiError } from '@/shared/utils/http'
+import { ApiError, telecharger } from '@/shared/utils/http'
 
 vi.mock('@/features/social/api/factures', async (original) => ({
   ...(await original<typeof api>()),
@@ -27,11 +27,19 @@ vi.mock('@/features/social/api/factures', async (original) => ({
   importerLignes: vi.fn<typeof api.importerLignes>(),
   ajouterLigne: vi.fn<typeof api.ajouterLigne>(),
   corrigerLigne: vi.fn<typeof api.corrigerLigne>(),
+  soumettreFacture: vi.fn<typeof api.soumettreFacture>(),
+  deciderLigne: vi.fn<typeof api.deciderLigne>(),
+  fetchReleve: vi.fn<typeof api.fetchReleve>(),
   retirerLigne: vi.fn<typeof api.retirerLigne>(),
 }))
 vi.mock('@/features/social/api/prestataires', async (original) => ({
   ...(await original<typeof prestatairesApi>()),
   fetchPrestataires: vi.fn<typeof prestatairesApi.fetchPrestataires>(),
+}))
+
+vi.mock('@/shared/utils/http', async (original) => ({
+  ...(await original<typeof import('@/shared/utils/http')>()),
+  telecharger: vi.fn<typeof telecharger>(),
 }))
 
 const facture = (extra: Partial<Facture> = {}): Facture => ({
@@ -50,6 +58,10 @@ const facture = (extra: Partial<Facture> = {}): Facture => ({
   nombre: 1,
   somme: '45.00',
   auteur: 'Mbuyi Anne',
+  modifiable: true,
+  a_payer: null,
+  dernier_motif: null,
+  peut_soumettre: true,
   ...extra,
 })
 const LIGNE: Ligne = {
@@ -63,6 +75,8 @@ const LIGNE: Ligne = {
   quantite: '2.00',
   prix_unitaire: '20.00',
   montant: '45.00',
+  admis: null,
+  motif_admis: '',
 }
 const CONTROLE: api.Controle = {
   count: 1,
@@ -70,7 +84,7 @@ const CONTROLE: api.Controle = {
     {
       ...LIGNE,
       bon: null,
-      admis: '0.00',
+      retenu: '0.00',
       conteste: '45.00',
       anomalies: [
         { code: 'sans_bon', libelle: 'Sans bon', message: 'La ligne ne donne pas de numéro.' },
@@ -79,13 +93,14 @@ const CONTROLE: api.Controle = {
   ],
   totaux: {
     somme: '45.00',
-    admis: '0.00',
+    a_payer: '0.00',
     conteste: '50.00',
     ecart_total: '5.00',
     lignes: 1,
     en_anomalie: 1,
   },
   anomalies: [{ code: 'sans_bon', libelle: 'Sans bon', nombre: 1 }],
+  approbation: 'Montant contesté : 50,00 USD.',
 }
 const HDF = { id: 1, code: 'HDF', nom: 'Hôpital du Fleuve' } as Prestataire
 const LECTURE = ['social.view_prestataire']
@@ -168,6 +183,17 @@ describe('the invoices of the providers', () => {
     )
   })
 
+  it('opens the invoice it is given', async () => {
+    setActivePinia(createPinia())
+    useAuthStore().user = { permissions: ECRITURE } as never
+    monte = mount(FacturesTab, {
+      props: { ouvrir: 7 },
+      global: { plugins: [PrimeVue, ToastService] },
+    })
+    await flushPromises()
+    expect(api.fetchFacture).toHaveBeenCalledWith(7)
+  })
+
   it('says why the list is missing', async () => {
     vi.mocked(api.fetchFactures).mockRejectedValue(new ApiError(500, 'HTTP 500'))
     await monter()
@@ -187,7 +213,12 @@ describe('the invoices of the providers', () => {
       expect(corps(nom)).toBeNull()
     monte!.unmount()
     vi.mocked(api.fetchFacture).mockResolvedValue(
-      facture({ etat: 'annulee', etat_libelle: 'Annulée', motif_annulation: 'Doublon' }),
+      facture({
+        etat: 'annulee',
+        modifiable: false,
+        etat_libelle: 'Annulée',
+        motif_annulation: 'Doublon',
+      }),
     )
     const w = await ouvrir()
     expect(corps('lignes-ajouter')).toBeNull()
@@ -312,6 +343,60 @@ describe('the invoices of the providers', () => {
       await controler(LECTURE)
       expect(corps('controle-raison')).not.toBeNull()
       expect(corps('controle-corriger')).toBeNull()
+    })
+  })
+
+  describe('the circuit', () => {
+    it('records a decision with its reason', async () => {
+      await ouvrir()
+      await clic('ligne-decider')
+      expect(corps('decision-retirer')).toBeNull()
+      await ecrire('decision-motif', 'Séjour prolongé')
+      vi.mocked(api.deciderLigne).mockResolvedValue(LIGNE)
+      await envoyer('decision-dialog')
+      expect(api.deciderLigne).toHaveBeenCalledWith(9, '45.00', 'Séjour prolongé')
+    })
+
+    it('goes back to the control', async () => {
+      const decidee = { ...LIGNE, admis: '15.00', motif_admis: 'Prix convenu' }
+      vi.mocked(api.fetchLignes).mockResolvedValue({ count: 1, results: [decidee] })
+      await ouvrir()
+      await clic('ligne-decider')
+      await clic('decision-retirer')
+      expect(api.deciderLigne).toHaveBeenCalledWith(9, null, '')
+    })
+
+    it('shows the amounts before the submission', async () => {
+      await ouvrir()
+      await clic('facture-soumettre')
+      expect(corps('soumission-montant')!.textContent).toContain('0,00 USD à payer')
+      expect(corps('soumission-approbation')!.textContent).toContain('contesté')
+      expect(api.soumettreFacture).not.toHaveBeenCalled()
+      await clic('confirmer')
+      expect(api.soumettreFacture).toHaveBeenCalledWith(5)
+    })
+
+    it('says why it was rejected', async () => {
+      vi.mocked(api.fetchFacture).mockResolvedValue(
+        facture({ etat: 'rejetee', dernier_motif: 'Vérifiez la ligne 2', peut_soumettre: false }),
+      )
+      await ouvrir()
+      expect(corps('facture-rejet')!.textContent).toContain('Vérifiez la ligne 2')
+      expect(corps('facture-soumettre')).toBeNull()
+    })
+
+    it('gives the statement once validated and contested', async () => {
+      const validee = { etat: 'validee', modifiable: false, peut_soumettre: false } as const
+      vi.mocked(api.fetchFacture).mockResolvedValue(facture({ ...validee, a_payer: '50.00' }))
+      await ouvrir()
+      expect(corps('facture-releve')).toBeNull()
+      monte!.unmount()
+      vi.mocked(api.fetchFacture).mockResolvedValue(facture({ ...validee, a_payer: '40.00' }))
+      vi.mocked(api.fetchReleve).mockResolvedValue({ nom: 'r.pdf', contenu: new Blob() } as never)
+      await ouvrir()
+      expect(corps('ligne-corriger')).toBeNull()
+      await clic('facture-releve')
+      expect(telecharger).toHaveBeenCalled()
     })
   })
 

@@ -9,7 +9,6 @@ import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
-import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
 
 import { useAuthStore } from '@/features/auth/stores/auth'
@@ -19,6 +18,7 @@ import { fetchPrestataires, type Prestataire } from '@/features/social/api/prest
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { localDate, nomMois } from '@/shared/utils/dates'
 
+import EtatFactureTag from './EtatFactureTag.vue'
 import FactureDetail from './FactureDetail.vue'
 import FactureDialog from './FactureDialog.vue'
 
@@ -26,6 +26,7 @@ import FactureDialog from './FactureDialog.vue'
  * « Social › Factures » (invoice entry D11): the providers' invoices, newest month first. One of them
  * opens in the place of the list.
  */
+const props = defineProps<{ ouvrir?: number | null }>()
 const auth = useAuthStore()
 const toast = useToast()
 
@@ -45,6 +46,10 @@ const page = ref(1)
 const filtre = computed(() => Object.values({ ...filtres, q: filtres.q.trim() }).some(Boolean))
 const ETATS = [
   { value: 'saisie', label: 'En saisie' },
+  { value: 'soumise', label: 'Soumises' },
+  { value: 'a_approuver', label: 'À approuver' },
+  { value: 'validee', label: 'Validées' },
+  { value: 'rejetee', label: 'Rejetées' },
   { value: 'annulee', label: 'Annulées' },
 ]
 
@@ -95,7 +100,7 @@ onMounted(async () => {
   }
 })
 
-const ouverte = ref<number | null>(null)
+const ouverte = ref<number | null>(props.ouvrir ?? null)
 function fermer() {
   ouverte.value = null
   void charger()
@@ -221,9 +226,14 @@ function creee(texte: string, facture: Facture) {
       <Column header="Total écrit" class="nombre">
         <template #body="{ data }">{{ montant(data.total_annonce) }} {{ data.devise }}</template>
       </Column>
+      <Column header="À payer" class="nombre">
+        <template #body="{ data }">
+          {{ data.a_payer === null ? '—' : `${montant(data.a_payer)} ${data.devise}` }}
+        </template>
+      </Column>
       <Column header="État">
         <template #body="{ data }">
-          <Tag :value="data.etat_libelle" :severity="data.etat === 'annulee' ? 'danger' : 'warn'" />
+          <EtatFactureTag :facture="data" />
         </template>
       </Column>
     </DataTable>

@@ -2033,7 +2033,7 @@ class DemoParametresTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_creates_valid_rows_once(self):
-        self.assertIn("6 créés", self.run_command())
+        self.assertIn("7 créés", self.run_command())
         for obj in Parametre.objects.all():
             obj.full_clean()  # every rule holds
 

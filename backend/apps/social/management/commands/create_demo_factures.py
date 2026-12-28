@@ -1,6 +1,7 @@
-"""A demo invoice (invoice entry D12): the demo hospital's, with lines the control will find right
-and others wrong. Needs create_demo_agents. Refuses to run when DEBUG is off; does nothing once
-invoices exist, so running it twice changes nothing."""
+"""Two demo invoices of the demo hospital: one with lines the control finds right and others wrong
+(invoice entry D12), and one without dispute, already validated (dispute statement D11). Needs
+create_demo_agents. Refuses to run when DEBUG is off; does nothing once each exists, so running it
+twice changes nothing."""
 
 from datetime import timedelta
 from decimal import Decimal
@@ -14,6 +15,8 @@ from django.utils import timezone
 
 from apps.social import factures
 from apps.social.models import BonDeSoins, FactureSoins, Prestataire
+from apps.validations import services
+from apps.validations.models import StatutOperation
 
 CONSULTATION = ("C001", "Consultation de médecine générale", "25.00")
 CHAMBRE = ("H001", "Journée d'hospitalisation, chambre commune", "45.00")
@@ -33,6 +36,9 @@ LIGNES = [
     (("CMB", None), {"patient": "Mbala Pierre"}, CONSULTATION, 1, "25.00"),
 ]  # fmt: skip
 
+# The acts of the second one, and how many.
+URGENCE = [(CONSULTATION, 1), (CHAMBRE, 3)]
+
 
 class Command(BaseCommand):
     help = (
@@ -50,9 +56,11 @@ class Command(BaseCommand):
         call_command("create_demo_bons", stdout=self.stdout)
         call_command("create_demo_tarifs", stdout=self.stdout)
         creees = 0
-        if not FactureSoins.objects.exists():
-            with transaction.atomic():
-                creees = self.facturer(get_user_model().objects.get(username="demo.social"))
+        auteur = get_user_model().objects.get(username="demo.social")
+        with transaction.atomic():
+            for fin, facturer in (("-118", self.facturer), ("-119", self.facturer_urgence)):
+                if not FactureSoins.objects.filter(numero__endswith=fin).exists():
+                    creees += facturer(auteur)
         self.stdout.write(self.style.SUCCESS(f"Factures de démonstration : {creees} créées."))
 
     @staticmethod
@@ -87,4 +95,29 @@ class Command(BaseCommand):
         )  # fmt: skip
         for ligne in lignes:
             factures.ajouter_ligne(facture, auteur, **ligne)
+        return 1
+
+    def facturer_urgence(self, auteur) -> int:
+        """The validated emergency, invoiced as the price list says, submitted and validated."""
+        bon = BonDeSoins.objects.filter(
+            prestataire__code="HDF", operation__statut=StatutOperation.VALIDEE
+        ).first()
+        if bon is None:
+            return 0
+        hier = timezone.localdate() - timedelta(days=1)
+        jour = bon.date_soins
+        facture = factures.creer(
+            auteur, prestataire=bon.prestataire, numero=f"HDF-{jour:%Y-%m}-119",
+            mois=jour.replace(day=1), date_facture=hier, devise="USD",
+            total_annonce=sum(Decimal(prix) * n for (_, _, prix), n in URGENCE),
+        )  # fmt: skip
+        for (code, libelle, prix), quantite in URGENCE:
+            factures.ajouter_ligne(
+                facture, auteur, numero_bon=bon.numero, patient=bon.beneficiaire_nom,
+                date_soins=jour, code=code, libelle=libelle, quantite=Decimal(quantite),
+                prix_unitaire=Decimal(prix), montant=Decimal(prix) * quantite,
+            )  # fmt: skip
+        facture = factures.soumettre(facture, auteur)
+        chef = get_user_model().objects.get(username="demo.chef-social")
+        services.valider(facture.operation, chef)
         return 1

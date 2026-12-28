@@ -659,7 +659,7 @@ with sync_playwright() as p:
 
     # The invoices (roadmap 7.6 on), on the data of create_demo_factures. Nothing is saved.
     factures = {"194-social-factures", "195-social-facture", "196-social-facture-ligne",
-                "197-social-controle"}  # fmt: skip
+                "197-social-controle", "198-social-decision", "199-social-facture-validee"}  # fmt: skip
     if factures & only:
         logout(page)
         login(page, "demo.social")
@@ -669,7 +669,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(800)
         page.locator("[data-test=facture]").first.wait_for()
         shot(page, "194-social-factures")
-        page.locator("[data-test=facture]").first.click()
+        page.locator("tr", has_text="-118").locator("[data-test=facture]").click()
         page.locator("[data-test=ligne-corriger]").first.wait_for()
         shot(page, "195-social-facture")
         page.locator("[data-test=ligne-corriger]").nth(3).click()
@@ -680,6 +680,15 @@ with sync_playwright() as p:
         page.locator("[data-test=facture-vue]").get_by_text("Contrôle").click()
         page.locator("[data-test=controle]").wait_for()
         shot(page, "197-social-controle")
+        page.locator("[data-test=controle-decider]").first.click()
+        page.locator("[data-test=decision-motif]").fill("Prix convenu avec l'hôpital par courrier")
+        shot(page, "198-social-decision")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=decision-dialog]").wait_for(state="detached")
+        page.locator("[data-test=facture-retour]").click()
+        page.locator("tr", has_text="-119").locator("[data-test=facture]").click()
+        page.locator("[data-test=lignes]").wait_for()
+        shot(page, "199-social-facture-validee")
         logout(page)
         login(page, "demo.direction")
 

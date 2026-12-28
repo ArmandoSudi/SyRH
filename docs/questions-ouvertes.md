@@ -327,6 +327,12 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : SOC-M-12 à SOC-M-14, roadmap 7.7.
   - Hypothèse en attendant : les soins donnés après le dernier jour du bon sont signalés, et le service Social tranche ;
     aucune tolérance sur les prix.
+- [ ] **Q72 — Paiement des factures de soins.** À partir de quel montant la Direction RH approuve-t-elle une facture ? Le
+  SIRH doit-il noter le jour où elle est payée ? Qui signe le relevé des contestations envoyé au prestataire ?
+  - Concerne : SOC-M-15, SOC-M-16, Q21, roadmap 7.8.
+  - Hypothèse en attendant : le paramètre « Facture de soins : seuil d'approbation » (USD) est vide, et la Direction RH
+    approuve toutes les factures ; une facture contestée ou en CDF est toujours approuvée ; le paiement reste hors du
+    SIRH ; le chef de service Social signe le relevé.
 
 ## 5. Technique et organisation
 

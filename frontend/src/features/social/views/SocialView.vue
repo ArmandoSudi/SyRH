@@ -13,7 +13,9 @@ import TarifsTab from '@/features/social/components/TarifsTab.vue'
 
 // The module Social: the providers, their price lists, the care vouchers and the invoices (hospitals
 // and providers D16).
-const onglet = ref('prestataires')
+/** The invoice to open, from « Validations » (dispute statement D9). */
+const props = defineProps<{ facture?: number | null }>()
+const onglet = ref(props.facture ? 'factures' : 'prestataires')
 const prestataire = ref<number | null>(null)
 function voirTarifs(id: number) {
   prestataire.value = id
@@ -48,7 +50,7 @@ function voirTarifs(id: number) {
           <BonsTab />
         </TabPanel>
         <TabPanel value="factures">
-          <FacturesTab />
+          <FacturesTab :ouvrir="facture" />
         </TabPanel>
       </TabPanels>
     </Tabs>

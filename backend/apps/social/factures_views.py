@@ -12,6 +12,9 @@ GET   /api/social/factures/<id>/controle/  its anomalies by page: anomalie (invo
 GET   /api/social/factures/<id>/ecarts/    all of them, in Excel
 GET   /api/social/factures/modele/?prestataire=
 POST  /api/social/lignes-facture/          facture and a line
+POST  /api/social/factures/<id>/soumettre/ to the superior (dispute statement D3)
+GET   /api/social/factures/<id>/releve/    the statement for the provider, in PDF (D8)
+PATCH /api/social/lignes-facture/<id>/decision/  admis (or null) and motif (D1)
 PATCH /api/social/lignes-facture/<id>/, POST /api/social/lignes-facture/<id>/retirer/
 
 Whoever opens Social reads; writing needs the model's own permission.
@@ -28,11 +31,13 @@ from rest_framework.response import Response
 
 from apps.core.classeurs import FichierErrone
 from apps.core.mixins import request_author
+from apps.core.pdf import reponse_pdf
 from apps.referentiels.edition import ModelPermission
+from apps.validations.models import StatutOperation
 from apps.validations.serializers import nom_utilisateur
 
-from . import controle, factures, factures_fichier
-from .models import Devise, EtatFacture, FactureSoins, LigneFacture, Prestataire
+from . import controle, factures, factures_fichier, releve_pdf
+from .models import FIGEES, Devise, EtatFacture, FactureSoins, LigneFacture, Prestataire
 from .tarifs_views import PrestataireParam, Services, classeur
 
 MOIS_INVALIDE = "Indiquez le mois, comme 2026-12."
@@ -112,6 +117,14 @@ class LigneSaisie(serializers.Serializer):
     )
 
 
+class DecisionSerializer(serializers.Serializer):
+    admis = serializers.DecimalField(
+        max_digits=14, decimal_places=2, allow_null=True,
+        error_messages={"required": "Indiquez le montant admis."},
+    )  # fmt: skip
+    motif = serializers.CharField(max_length=255, allow_blank=True, default="")
+
+
 class NouvelleLigne(LigneSaisie):
     facture = serializers.PrimaryKeyRelatedField(queryset=FactureSoins.objects.all())
 
@@ -119,7 +132,13 @@ class NouvelleLigne(LigneSaisie):
 class FactureSerializer(serializers.ModelSerializer):
     prestataire_nom = serializers.CharField(source="prestataire.nom")
     mois = MoisField()
-    etat_libelle = serializers.CharField(source="get_etat_display")
+    # Where it stands: saisie, annulee, or the status of its circuit (dispute statement D3).
+    etat = serializers.SerializerMethodField()
+    etat_libelle = serializers.SerializerMethodField()
+    modifiable = serializers.BooleanField(source="en_saisie")
+    a_payer = serializers.SerializerMethodField()
+    dernier_motif = serializers.SerializerMethodField()
+    peut_soumettre = serializers.SerializerMethodField()
     nombre = serializers.IntegerField()
     somme = serializers.DecimalField(max_digits=16, decimal_places=2)
     auteur = serializers.SerializerMethodField()
@@ -128,7 +147,34 @@ class FactureSerializer(serializers.ModelSerializer):
         model = FactureSoins
         fields = ["id", "prestataire", "prestataire_nom", "numero", "mois", "date_facture",
                   "devise", "total_annonce", "etat", "etat_libelle", "motif_annulation",
-                  "fichier_nom", "nombre", "somme", "auteur", "date_creation"]  # fmt: skip
+                  "fichier_nom", "nombre", "somme", "auteur", "date_creation", "modifiable",
+                  "a_payer", "dernier_motif", "peut_soumettre"]  # fmt: skip
+
+    def get_etat(self, facture) -> str:
+        return facture.situation[0]
+
+    def get_etat_libelle(self, facture) -> str:
+        return facture.situation[1]
+
+    def get_a_payer(self, facture) -> str | None:
+        """Once submitted; before, the control gives it."""
+        return f"{facture.a_payer:.2f}" if facture.figee else None
+
+    def get_dernier_motif(self, facture) -> str | None:
+        operation = facture.operation
+        if operation is None or operation.statut != StatutOperation.REJETEE:
+            return None
+        rejets = [d.motif for d in operation.decisions.all() if d.resultat == "rejetee"]
+        return rejets[-1] if rejets else None
+
+    def get_peut_soumettre(self, facture) -> bool:
+        """Only its author submits again a rejected one."""
+        user = self.context["request"].user
+        return (
+            facture.en_saisie
+            and user.has_perm("social.change_facturesoins")
+            and (facture.operation is None or facture.operation.auteur_id == user.pk)
+        )
 
     def get_auteur(self, facture) -> str | None:
         return nom_utilisateur(facture.cree_par)
@@ -137,14 +183,16 @@ class FactureSerializer(serializers.ModelSerializer):
 class LigneSerializer(serializers.ModelSerializer):
     class Meta:
         model = LigneFacture
-        fields = ["id", "rang", *factures.LIGNE]
+        fields = ["id", "rang", *factures.LIGNE, "admis", "motif_admis"]
 
 
 class FiltresSerializer(serializers.Serializer):
     q = serializers.CharField(required=False, allow_blank=True, max_length=100)
     prestataire = serializers.IntegerField(required=False)
     mois = MoisField(required=False)
-    etat = serializers.ChoiceField(choices=EtatFacture.choices, required=False)
+    etat = serializers.ChoiceField(
+        choices=[*EtatFacture.values, *FIGEES, StatutOperation.REJETEE], required=False
+    )
 
 
 class FacturesPagination(PageNumberPagination):
@@ -162,9 +210,13 @@ class FactureViewSet(
     permission_classes = [ModelPermission]
     pagination_class = FacturesPagination
     serializer_class = FactureSerializer
-    queryset = factures.avec_totaux(
-        FactureSoins.objects.select_related("prestataire", "cree_par__agent")
-    ).order_by("-mois", "-pk")  # the count drops the model's own order
+    queryset = (
+        factures.avec_totaux(
+            FactureSoins.objects.select_related("prestataire", "cree_par__agent", "operation")
+        )
+        .prefetch_related("operation__decisions")
+        .order_by("-mois", "-pk")
+    )  # the count drops the model's own order
 
     def filter_queryset(self, queryset):
         if self.action != "list":
@@ -172,6 +224,13 @@ class FactureViewSet(
         filtres = self.valider(FiltresSerializer, self.request.query_params)
         if q := filtres.pop("q", "").strip():
             queryset = queryset.filter(numero__icontains=q)
+        etat = filtres.pop("etat", None)
+        if etat == EtatFacture.ANNULEE:
+            queryset = queryset.filter(etat=etat)
+        elif etat:
+            operation = {"operation": None} if etat == EtatFacture.SAISIE else {
+                "operation__statut": etat}  # fmt: skip
+            queryset = queryset.filter(etat=EtatFacture.SAISIE, **operation)
         return queryset.filter(**filtres)
 
     def json(self, facture) -> dict:
@@ -235,8 +294,10 @@ class FactureViewSet(
         choisie = request.query_params.get("anomalie")
         lignes = [
             c
-            for c in fait.en_anomalie
-            if not choisie or choisie in (code.value for code, _ in c.anomalies)
+            for c in fait.a_montrer
+            if not choisie
+            or choisie in (code.value for code, _ in c.anomalies)
+            or (choisie == controle.DECIDEE and c.ligne.admis is not None)
         ]
         pagination = LignesPagination()
         page = pagination.paginate_queryset(lignes, request, view=self)
@@ -244,7 +305,7 @@ class FactureViewSet(
             {
                 **LigneSerializer(c.ligne).data,
                 "bon": c.bon and c.bon.pk,
-                "admis": f"{c.admis:.2f}",
+                "retenu": f"{c.admis:.2f}",
                 "conteste": f"{c.conteste:.2f}",
                 "anomalies": [
                     {"code": code.value, "libelle": code.label, "message": texte}
@@ -253,13 +314,27 @@ class FactureViewSet(
             }
             for c in page
         ])  # fmt: skip
-        montants = ("somme", "admis", "conteste", "ecart_total")
+        montants = ("somme", "a_payer", "conteste", "ecart_total")
         reponse.data |= {
             "totaux": {nom: f"{getattr(fait, nom):.2f}" for nom in montants}
             | {"lignes": len(fait.lignes), "en_anomalie": len(fait.en_anomalie)},
             "anomalies": fait.compte(),
+            # What the Direction RH will be told, before the submission.
+            "approbation": factures.raison_approbation(fait.facture, fait.a_payer),
         }
         return reponse
+
+    @action(detail=True, methods=["post"])
+    def soumettre(self, request, pk=None):
+        facture = self.faire(factures.soumettre, self.get_object(), request_author(request))
+        return Response(self.json(facture))
+
+    @action(detail=True, methods=["get"])
+    def releve(self, request, pk=None):
+        facture = self.get_object()
+        contenu = self.faire(releve_pdf.releve, facture)
+        nom = nom_de_fichier(facture.prestataire, f"{facture.numero}-contestations")
+        return reponse_pdf(nom.replace(".xlsx", ".pdf"), contenu)
 
     @action(detail=True, methods=["get"])
     def ecarts(self, request, pk=None):
@@ -305,6 +380,15 @@ class LigneFactureViewSet(Services, viewsets.GenericViewSet):
         ligne = self.faire(
             factures.corriger_ligne, self.get_object(), request_author(request),
             **serializer.validated_data,
+        )  # fmt: skip
+        return Response(LigneSerializer(ligne).data)
+
+    @action(detail=True, methods=["patch"])
+    def decision(self, request, pk=None):
+        data = self.valider(DecisionSerializer, request.data)
+        ligne = self.faire(
+            factures.decider_ligne, self.get_object(), data["admis"], data["motif"],
+            request_author(request),
         )  # fmt: skip
         return Response(LigneSerializer(ligne).data)
 

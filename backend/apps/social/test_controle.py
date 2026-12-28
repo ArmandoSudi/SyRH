@@ -203,7 +203,7 @@ class ApiTests(Base):
             lue["totaux"],
             {
                 "somme": "70.00",
-                "admis": "40.00",
+                "a_payer": "40.00",
                 "conteste": "35.00",
                 "ecart_total": "5.00",
                 "lignes": 3,

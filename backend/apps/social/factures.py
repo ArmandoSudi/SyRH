@@ -4,22 +4,31 @@ under a lock on the invoice, and only while it is being entered (D7)."""
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.db.models import Count, DecimalField, Max, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from . import factures_fichier
+from apps.referentiels.models import Cle, Parametre, ParametreManquant
+from apps.validations import services
+from apps.validations.models import FACTURES_SOINS, Operation, TypeOperation
+
+from . import controle, factures_fichier
 from .models import (
     ANNULATION_MOTIF,
+    DECISION_BORNES,
+    DECISION_INCOMPLETE,
     FACTURE_FIGEE,
     FACTURE_PRESTATAIRE,
     LIGNE_FIGEE,
+    Devise,
     EtatFacture,
     FactureSoins,
     LigneFacture,
 )
 
+VERROU = 0x53795248_0708  # pg_advisory_xact_lock key: "SyRH" + 7.8
+AUCUNE_LIGNE = "Cette facture n'a aucune ligne : elle ne peut pas être soumise."
 ENTETE = ("prestataire", "numero", "mois", "date_facture", "devise", "total_annonce")
 LIGNE = ("numero_bon", "patient", "date_soins", "code", "libelle", "quantite", "prix_unitaire",
          "montant")  # fmt: skip
@@ -128,6 +137,21 @@ def corriger_ligne(ligne: LigneFacture, auteur, **valeurs) -> LigneFacture:
     ligne = _ligne_a_changer(ligne)
     for champ, valeur in valeurs.items():
         setattr(ligne, champ, valeur)
+    ligne.admis, ligne.motif_admis = None, ""  # decided on another line (dispute statement D1)
+    return _enregistrer(ligne, auteur)
+
+
+@transaction.atomic
+def decider_ligne(ligne: LigneFacture, admis: Decimal | None, motif: str, auteur) -> LigneFacture:
+    """The amount Social admits, whatever the control says; None goes back to the control
+    (dispute statement D1)."""
+    ligne = _ligne_a_changer(ligne)
+    motif = (motif or "").strip() if admis is not None else ""
+    if admis is not None and not 0 <= admis <= ligne.montant:
+        raise ValidationError({"admis": [DECISION_BORNES]})
+    if admis is not None and not motif:
+        raise ValidationError({"motif": [DECISION_INCOMPLETE]})
+    ligne.admis, ligne.motif_admis = admis, motif
     return _enregistrer(ligne, auteur)
 
 
@@ -136,3 +160,81 @@ def retirer_ligne(ligne: LigneFacture, auteur) -> None:
     ligne = _ligne_a_changer(ligne)
     ligne.retiree, ligne.modifie_par = True, auteur
     ligne.save()
+
+
+# The circuit (dispute statement D3 to D7).
+
+
+@transaction.atomic
+def soumettre(facture: FactureSoins, auteur) -> FactureSoins:
+    """Controls the invoice, keeps what was found, and sends it to the author's superior. One
+    submission at a time: two invoices never take the same voucher together."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VERROU])
+    facture = _a_changer(facture.pk)
+    fait = controle.controler(facture)
+    if not fait.lignes:
+        raise ValidationError(AUCUNE_LIGNE)
+    for c in fait.lignes:
+        c.ligne.retenu = c.admis
+        c.ligne.constats = [[code.value, texte] for code, texte in c.anomalies]
+    # Kept by the submission, whose own entry the audit log has: past the guard, as an import.
+    models.QuerySet(LigneFacture).bulk_update(
+        [c.ligne for c in fait.lignes], ["retenu", "constats"], batch_size=1000
+    )
+    facture.a_payer = fait.a_payer
+    if facture.operation is None:
+        facture.operation = Operation.objects.create(
+            type_operation=TypeOperation.FACTURE_SOINS, auteur=auteur, cree_par=auteur,
+            modifie_par=auteur,
+        )  # fmt: skip
+    _enregistrer(facture, auteur)
+    services.soumettre(facture.operation, auteur)
+    return FactureSoins.objects.get(pk=facture.pk)
+
+
+def approbation_facture(operation: Operation) -> str:
+    """Why the Direction RH must approve an invoice, or "" (D5)."""
+    if operation.type_operation not in FACTURES_SOINS:
+        return ""
+    return raison_approbation(operation.facture_soins, operation.facture_soins.a_payer)
+
+
+def raison_approbation(facture: FactureSoins, a_payer: Decimal) -> str:
+    conteste = facture.total_annonce - a_payer
+    raisons = []
+    if conteste > 0:
+        raisons.append(f"Montant contesté : {controle.nombre(conteste)} {facture.devise}.")
+    if facture.devise != Devise.USD:
+        raisons.append("Facture en CDF, alors que le seuil d'approbation est en USD.")
+    else:
+        try:
+            seuil = Parametre.valeur_au(Cle.SEUIL_FACTURE, timezone.localdate())
+        except ParametreManquant:
+            raisons.append("Le seuil d'approbation des factures n'est pas fixé.")
+        else:
+            if a_payer > seuil:
+                raisons.append(f"Montant à payer au-dessus du seuil de {seuil} USD.")
+    return " ".join(raisons)
+
+
+def pour_validations(operations) -> dict[int, dict]:
+    """By operation, the invoice « Validations » shows to who may read it (D9)."""
+    ids = [op.pk for op in operations if op.type_operation in FACTURES_SOINS]
+    if not ids:
+        return {}
+    lues = avec_totaux(FactureSoins.objects.filter(operation__in=ids)).select_related("prestataire")
+    return {
+        f.operation_id: {
+            "id": f.pk,
+            "numero": f.numero,
+            "prestataire": f.prestataire.nom,
+            "mois": f"{f.mois:%Y-%m}",
+            "devise": f.devise,
+            "lignes": f.nombre,
+            "total_annonce": f"{f.total_annonce:.2f}",
+            "a_payer": f"{f.a_payer:.2f}",
+            "conteste": f"{f.total_annonce - f.a_payer:.2f}",
+        }
+        for f in lues
+    }

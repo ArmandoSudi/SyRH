@@ -20,6 +20,7 @@ export const PARAMETRES: { cle: CleParametre; libelle: string }[] = [
   { cle: 'nuit_fin', libelle: 'Fin de la nuit, pour les heures supplémentaires' },
   { cle: 'plafond_heures_sup', libelle: "Plafond mensuel d'heures supplémentaires" },
   { cle: 'validite_bon', libelle: "Validité d'un bon de soins" },
+  { cle: 'seuil_facture', libelle: "Facture de soins : seuil d'approbation" },
 ]
 
 /** One row of the tab: a key and its value at the date, or none. */
