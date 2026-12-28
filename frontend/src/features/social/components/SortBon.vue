@@ -14,7 +14,7 @@ import {
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { formatDate, localDate, parseDate } from '@/shared/utils/dates'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 /**
  * What Social does with an issued voucher (voucher lifecycle D4 to D7): mark it used, withdraw the
@@ -165,7 +165,7 @@ async function confirmer() {
   </div>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .sort {
   width: 100%;

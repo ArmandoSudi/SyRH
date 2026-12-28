@@ -6,6 +6,7 @@ import * as audit from '@/features/audit/routes'
 import * as auth from '@/features/auth/routes'
 import * as dashboard from '@/features/dashboard/routes'
 import * as design from '@/features/design/routes'
+import * as formation from '@/features/formation/routes'
 import * as journaliers from '@/features/journaliers/routes'
 import * as paie from '@/features/paie/routes'
 import * as referentiels from '@/features/referentiels/routes'
@@ -23,12 +24,7 @@ import { installAuthGuards } from './guards'
 // Stand-ins for modules the roadmap has not reached yet. Each one moves to its
 // feature's routes.ts when that feature is built.
 const placeholder = () => import('./PlaceholderView.vue')
-const upcoming: RouteRecordRaw[] = (
-  [
-    ['carriere', 'Carrière'],
-    ['formation', 'Formation'],
-  ] as const
-).map(([path, title]) => ({
+const upcoming: RouteRecordRaw[] = ([['carriere', 'Carrière']] as const).map(([path, title]) => ({
   path,
   name: path,
   component: placeholder,
@@ -51,6 +47,7 @@ const router = createRouter({
         ...alertes.routes,
         ...paie.routes,
         ...social.routes,
+        ...formation.routes,
         ...upcoming,
         ...referentiels.routes,
         ...audit.routes,

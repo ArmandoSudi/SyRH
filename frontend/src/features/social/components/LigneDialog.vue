@@ -15,7 +15,7 @@ import {
 } from '@/features/social/api/factures'
 import { localDate, parseDate } from '@/shared/utils/dates'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // A line typed as the provider wrote it, its mistakes included (invoice entry D4).
 const props = defineProps<{ facture: Facture; ligne: Ligne | null }>()
@@ -232,4 +232,4 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

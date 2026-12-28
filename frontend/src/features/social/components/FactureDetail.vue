@@ -421,5 +421,5 @@ async function fait(texte: string) {
   </template>
 </template>
 
-<style scoped src="./listes.css"></style>
+<style scoped src="@/shared/forms/listes.css"></style>
 <style scoped src="./facture.css"></style>

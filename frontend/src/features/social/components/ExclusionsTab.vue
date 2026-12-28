@@ -191,7 +191,7 @@ const periode = (e: Exclusion) =>
   </template>
 </template>
 
-<style scoped src="./listes.css"></style>
+<style scoped src="@/shared/forms/listes.css"></style>
 <style scoped>
 .bascule {
   display: flex;

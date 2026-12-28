@@ -14,7 +14,7 @@ import { telecharger } from '@/shared/utils/http'
 
 import ChoixFichier from './ChoixFichier.vue'
 import ErreursFichier from './ErreursFichier.vue'
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 import { useFichier } from './useFichier'
 
 // The lines of an invoice from a file, in place of those already there (invoice entry D6).
@@ -110,7 +110,7 @@ async function importer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>
 <style scoped>
 .modele {
   align-self: flex-start;

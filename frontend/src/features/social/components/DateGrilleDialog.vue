@@ -8,7 +8,7 @@ import Message from 'primevue/message'
 import { changerDate, type Grille } from '@/features/social/api/tarifs'
 import { localDate, parseDate } from '@/shared/utils/dates'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // The start of a version, corrected (tariff grid D3).
 const props = defineProps<{ grille: Grille }>()
@@ -72,4 +72,4 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

@@ -342,6 +342,13 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : l'agent, une épouse, un enfant ou toute la famille, pour tous les soins, avec un motif libre et
     sans durée maximale ; saisie par le service Social, validée par son chef, approuvée par la Direction RH.
 
+### Formation
+
+- [ ] **Q74 — Catalogue des formations.** Quelles formations, quels domaines et quels organismes l'ARPTC utilise-t-elle
+  aujourd'hui ? Une liste existe-t-elle ?
+  - Concerne : FOR-03, roadmap 8.1.
+  - Hypothèse en attendant : le service Formation les saisit ; le SIRH propose les domaines déjà utilisés.
+
 ## 5. Technique et organisation
 
 - [x] **Q14 — Logiciels existants à interfacer.** Y a-t-il un logiciel de paie et un logiciel

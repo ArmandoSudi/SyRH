@@ -7,7 +7,7 @@ import Message from 'primevue/message'
 
 import { annulerFacture, type Facture } from '@/features/social/api/factures'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 // An invoice received by mistake, or twice (invoice entry D7).
 const props = defineProps<{ facture: Facture }>()
@@ -76,4 +76,4 @@ async function annuler() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

@@ -247,7 +247,7 @@ function creee(texte: string, facture: Facture) {
   </template>
 </template>
 
-<style scoped src="./listes.css"></style>
+<style scoped src="@/shared/forms/listes.css"></style>
 <style scoped src="./facture.css"></style>
 <style scoped>
 .toolbar {

@@ -15,7 +15,7 @@ import { saisirExclusion } from '@/features/social/api/exclusions'
 import { messagesErreur } from '@/features/validations/components/statuts'
 import { localDate } from '@/shared/utils/dates'
 
-import { useEnvoi } from './useEnvoi'
+import { useEnvoi } from '@/shared/forms/useEnvoi'
 
 /** Somebody to exclude from medical cover, or a whole family (exclusions D1, D2). */
 const visible = defineModel<boolean>('visible', { required: true })
@@ -204,4 +204,4 @@ async function enregistrer() {
   </Dialog>
 </template>
 
-<style scoped src="./form.css"></style>
+<style scoped src="@/shared/forms/form.css"></style>

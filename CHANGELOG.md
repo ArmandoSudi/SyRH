@@ -24,7 +24,8 @@ the work is merged.
   acts behind it (roadmap 7.9).
 - Exclusions from medical cover, by person or family, dated and approved by the Direction RH; the agents' share of the
   care, taken into the month's pay. Milestone 7 is complete (roadmap 7.10).
-<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c b8d89dd 1934c72 545882d 4188c20 02f369a 189807c 074f0b4 ebe49e1 b2aa8db 71b2b10 f209635 d190896 -->
+- Module Formation: the catalogue of the trainings and the organisations that give them (roadmap 8.1).
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 b663ff0 c99a8b9 78b1f7c b8d89dd 1934c72 545882d 4188c20 02f369a 189807c 074f0b4 ebe49e1 b2aa8db 71b2b10 f209635 d190896 343b4ba c990f05 94a9445 dcfa8b2 -->
 
 ## 2026-12-27
 

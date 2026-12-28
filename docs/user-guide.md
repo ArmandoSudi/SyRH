@@ -7,7 +7,7 @@ find your way around, and use the screens that are available today.
 > profiles, the audit log and the reference data (organisation, sites, classification, job
 > functions, contract types, supporting documents), the agent list and the scanned documents of
 > each agent, and the validation of every entry. The Paie module holds the pay items so far, the Social
-> module the hospitals and providers. The Carrière and Formation modules appear in the menu but are not built yet. The dashboard shows demonstration figures only.
+> module the medical care, and the Formation module the training catalogue. The Carrière module appears in the menu but is not built yet. The dashboard shows demonstration figures only.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -25,10 +25,11 @@ in **bold**.
 9. [Alerts (Alertes)](#9-alerts-alertes)
 10. [Pay (Paie)](#10-pay-paie)
 11. [Social](#11-social)
-12. [The audit log (Journal d'audit)](#12-the-audit-log-journal-daudit)
-13. [System status and mail (Système, Messagerie)](#13-system-status-and-mail-système-messagerie)
-14. [Using SyRH on a smaller screen](#14-using-syrh-on-a-smaller-screen)
-15. [Common questions](#15-common-questions)
+12. [Training (Formation)](#12-training-formation)
+13. [The audit log (Journal d'audit)](#13-the-audit-log-journal-daudit)
+14. [System status and mail (Système, Messagerie)](#14-system-status-and-mail-système-messagerie)
+15. [Using SyRH on a smaller screen](#15-using-syrh-on-a-smaller-screen)
+16. [Common questions](#16-common-questions)
 
 ---
 
@@ -123,7 +124,7 @@ and Direction RH only.
 
 ### Modules that are not built yet
 
-Carrière and Formation open a page that says
+Carrière opens a page that says
 **Ce module n'est pas encore développé** (this module is not built yet). **Paie** opens the
 [pay items](#10-pay-paie), **Social** the [providers](#11-social), **Agents** the [agent list](#6-agents), **Pièces des agents** the
 agents' documents and **Présences** the [monthly attendance report](#the-monthly-attendance-report-présences).
@@ -635,7 +636,7 @@ Gestion de carrière.
 A reorganisation, a reform, a rename or a merger is recorded by closing the old row on a date and
 opening the new one, never by deleting it, so the history stays readable. The administration site
 (`/admin/`) still offers the same lists to the administrator, as a fallback. Every change is recorded in the
-[audit log](#12-the-audit-log-journal-daudit).
+[audit log](#13-the-audit-log-journal-daudit).
 
 ## 6. Agents
 
@@ -2821,7 +2822,7 @@ is yours to choose, and is never given to another provider. Enter the agreement 
 ![A new provider with its agreement](./screenshots/181-social-nouveau.png)
 
 **Correct a provider.** **Corriger**, on its card. When a hospital changes its name or address, correct it here rather
-than adding another one, so that everything about it stays together. The [audit log](#12-the-audit-log-journal-daudit)
+than adding another one, so that everything about it stays together. The [audit log](#13-the-audit-log-journal-daudit)
 keeps the old values.
 
 **Renew an agreement.** **Ajouter**, beside **Conventions**, and give the new dates. The last day is included: an
@@ -2874,7 +2875,7 @@ marked **Remplacée**: you can still read it, but it no longer counts.
 > A version counts from its date as soon as it is saved, even while you are still correcting it. No approval is asked.
 
 **Correct a mistake.** **Corriger la date** moves the start of a version. **Annuler la version** sets it aside for good,
-and the version before goes on. The [audit log](#12-the-audit-log-journal-daudit) keeps every change.
+and the version before goes on. The [audit log](#13-the-audit-log-journal-daudit) keeps every change.
 
 ### Care vouchers (Bons de soins)
 
@@ -3075,7 +3076,37 @@ from January of this year; change the months, or choose one provider.
 
 **Excel** gives the table on screen, and every act behind it.
 
-## 12. The audit log (Journal d'audit)
+## 12. Training (Formation)
+
+The **Formation** module is open to Formation, its Chef de service, the Direction RH and the Auditeur. The first two write in
+it, the others read.
+
+### The catalogue (Catalogue)
+
+**Catalogue** lists the trainings the ARPTC may give its agents, with their field, their usual length and the skills they
+give. The search looks in all of these.
+
+![The training catalogue](./screenshots/204-formation-catalogue.png)
+
+Click **Ajouter une formation**. Only the title and the field (**Domaine**) are required.
+
+![A new training](./screenshots/205-formation-nouvelle.png)
+
+- **Domaine**: SyRH proposes the fields already used. Pick one of them when it fits, so that the trainings of a field stay
+  together.
+- **Compétences acquises**: what an agent can do after the training.
+
+The pencil corrects a training. **Retirer** takes it out of the catalogue: it stays in the list, marked **Retirée**, and
+**Remettre** puts it back. Nothing is deleted.
+
+### The organisations (Organismes)
+
+**Organismes** lists who gives the trainings: schools, firms, international bodies, and the ARPTC itself for a training given
+by its own people. It works like the catalogue. Two organisations cannot have the same name in the same town.
+
+![The organisations](./screenshots/206-formation-organismes.png)
+
+## 13. The audit log (Journal d'audit)
 
 The **Journal d'audit** records every change made in SyRH: who made it, when, on which record,
 and the values before and after. Nobody can change or delete an entry.
@@ -3114,7 +3145,7 @@ Passwords are always masked (••••••): the log only records that one 
 
 Close the panel with the cross at its top right, or press Échap (Escape).
 
-## 13. System status and mail (Système, Messagerie)
+## 14. System status and mail (Système, Messagerie)
 
 For the **Administrateur système** only. **Système** shows whether the application is running:
 the state of the API and the database version. If SyRH cannot reach its server, the page says
@@ -3148,9 +3179,9 @@ connection that fails. Then **Enregistrer**: the next email uses the new setting
 **En service** says where the settings come from. Until they are saved here, SyRH uses those its
 server was installed with, if any; otherwise the emails are only written to the server's log.
 **Revenir aux réglages du serveur** forgets the settings saved here. Every change is in the
-[audit log](#12-the-audit-log-journal-daudit), without the password.
+[audit log](#13-the-audit-log-journal-daudit), without the password.
 
-## 14. Using SyRH on a smaller screen
+## 15. Using SyRH on a smaller screen
 
 On a narrow window or a tablet, the side menu shrinks to icons. Hover over an icon to see the
 module's name. The agent search field is hidden, and the buttons of the Référentiels screen move
@@ -3158,7 +3189,7 @@ to their own line.
 
 ![Référentiels on a narrow screen: the side menu shows icons only](./screenshots/21-narrow-screen.png)
 
-## 15. Common questions
+## 16. Common questions
 
 **I forgot my password.**
 Ask the system administrator to set a new one, then change it from your account menu
