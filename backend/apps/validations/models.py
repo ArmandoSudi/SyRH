@@ -48,6 +48,7 @@ class TypeOperation(models.TextChoices):
     CHANGEMENT_PRET = "changement_pret", "Changement d'un prêt"  # advances and loans D13
     DECOMPTE_FINAL = "decompte_final", "Décompte final"  # final settlement D1
     BON_URGENCE = "bon_urgence", "Bon d'urgence"  # care vouchers D15
+    FACTURE_SOINS = "facture_soins", "Facture de soins"  # dispute statement D3
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -93,7 +94,8 @@ BASCULES_PAIE = (TypeOperation.BASCULE_PAIE,)
 BONS_URGENCE = (TypeOperation.BON_URGENCE,)
 # Operations about care: read by who opens Social, their author and who decides on them (care
 # vouchers D20), and audited under Social (D21).
-RESERVEES_AU_SOCIAL = BONS_URGENCE
+FACTURES_SOINS = (TypeOperation.FACTURE_SOINS,)
+RESERVEES_AU_SOCIAL = (*BONS_URGENCE, *FACTURES_SOINS)
 # Submitted from their own page, never from « Validations ».
 DEPUIS_LEUR_PAGE = (
     *RELEVES,
@@ -103,9 +105,17 @@ DEPUIS_LEUR_PAGE = (
     *PRETS,
     *DECOMPTES,
     *BONS_URGENCE,
+    *FACTURES_SOINS,
 )
-# About a month, an intern or a day labourer, not an agent.
-SANS_AGENT = (*RELEVES, *CLOTURES_PAIE, *BASCULES_PAIE, *STAGES, *JOURNALIERS)
+# About a month, an intern, a day labourer or a provider's invoice, not an agent.
+SANS_AGENT = (
+    *RELEVES,
+    *CLOTURES_PAIE,
+    *BASCULES_PAIE,
+    *STAGES,
+    *JOURNALIERS,
+    *FACTURES_SOINS,
+)
 
 
 class StatutOperation(models.TextChoices):

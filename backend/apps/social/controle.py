@@ -1,6 +1,7 @@
 """The control of a provider's invoice (specs/2026-12-28-invoice-control): each line against the
 voucher it names and the price list of the day of the care. Computed from the records as they
-stand, never stored (D1), and it writes nothing."""
+stand (D1), until the invoice is submitted: then read from what its submission kept
+(specs/2026-12-28-dispute-statement D4). It writes nothing."""
 
 import unicodedata
 from collections import Counter
@@ -14,7 +15,7 @@ from openpyxl import Workbook
 from apps.core.classeurs import ecrire_entete, ecrire_texte
 from apps.referentiels.models import fr
 
-from .models import AnnulationBon, BonDeSoins, FactureSoins, LigneFacture
+from .models import FIGEES, AnnulationBon, BonDeSoins, FactureSoins, LigneFacture
 from .tarifs import LecteurDePrix
 from .tarifs_fichier import FOND
 
@@ -33,6 +34,8 @@ class Anomalie(models.TextChoices):
     PRIX = "prix", "Prix trop élevé"
     CALCUL = "calcul", "Erreur de calcul"
 
+
+DECIDEE = "decidee"  # not an anomaly: the lines Social decided on
 
 # These two contest the excess only, the others the whole line (D3).
 PARTIELLES = {Anomalie.PRIX, Anomalie.CALCUL}
@@ -62,7 +65,7 @@ class Controle:
 
     @property
     def ecart_total(self) -> Decimal:
-        """What the total announced has above the sum of the lines, or below (D7)."""
+        """What the total written has above the sum of the lines, or below (D7)."""
         return self.facture.total_annonce - self.somme
 
     @property
@@ -70,21 +73,35 @@ class Controle:
         return sum((c.admis for c in self.lignes), ZERO)
 
     @property
+    def a_payer(self) -> Decimal:
+        """Never more than the total the provider wrote (dispute statement D2)."""
+        return min(self.admis, self.facture.total_annonce)
+
+    @property
     def conteste(self) -> Decimal:
-        lignes = sum((c.conteste for c in self.lignes), ZERO)
-        return lignes + max(self.ecart_total, ZERO)
+        return self.facture.total_annonce - self.a_payer
 
     @property
     def en_anomalie(self) -> list[LigneControlee]:
         return [c for c in self.lignes if c.anomalies]
 
+    @property
+    def a_montrer(self) -> list[LigneControlee]:
+        """The lines with an anomaly, or on which Social decided."""
+        return [c for c in self.lignes if c.anomalies or c.ligne.admis is not None]
+
     def compte(self) -> list[dict]:
         """The number of lines by anomaly, in their order."""
         nombres = Counter(code for c in self.lignes for code, _ in c.anomalies)
+        decidees = sum(c.ligne.admis is not None for c in self.lignes)
+        decision = {"code": DECIDEE, "libelle": "Décidées par le Social", "nombre": decidees}
         return [
-            {"code": a.value, "libelle": a.label, "nombre": nombres[a]}
-            for a in Anomalie
-            if nombres[a]
+            *([decision] if decidees else []),
+            *(
+                {"code": a.value, "libelle": a.label, "nombre": nombres[a]}
+                for a in Anomalie
+                if nombres[a]
+            ),
         ]
 
 
@@ -101,10 +118,12 @@ def meme_personne(ecrit: str, nom: str) -> bool:
 
 
 def _deja_factures(facture: FactureSoins, numeros: set[str]) -> dict[str, str]:
-    """The vouchers on an invoice recorded before this one, with its number."""
+    """The vouchers on an invoice recorded before this one, or submitted, with its number."""
     lues = (
-        LigneFacture.objects.en_compte()
-        .filter(numero_bon__in=numeros, facture__lt=facture.pk)
+        LigneFacture.objects.facturees()
+        .filter(numero_bon__in=numeros)
+        .filter(models.Q(facture__lt=facture.pk) | models.Q(facture__operation__statut__in=FIGEES))
+        .exclude(facture=facture.pk)
         .order_by("-facture")
         .values_list("numero_bon", "facture__numero", "facture__prestataire__nom")
     )
@@ -115,6 +134,12 @@ def controler(facture: FactureSoins) -> Controle:
     lignes = list(facture.lignes.filter(retiree=False).order_by("rang"))
     numeros = {ligne.numero_bon for ligne in lignes} - {""}
     bons = {b.numero: b for b in BonDeSoins.objects.emis().filter(numero__in=numeros)}
+    if facture.figee:
+        return Controle(facture, [
+            LigneControlee(ligne, bons.get(ligne.numero_bon), ligne.retenu,
+                           [(Anomalie(code), texte) for code, texte in ligne.constats])
+            for ligne in lignes
+        ])  # fmt: skip
     annules = set(
         AnnulationBon.objects.filter(bon__numero__in=numeros).values_list("bon_id", flat=True)
     )
@@ -145,7 +170,7 @@ def controler(facture: FactureSoins) -> Controle:
             vues.setdefault(cle, len(controlees) + 1)
         trouvees += _face_a_la_grille(ligne, facture, prix)
         controlee = LigneControlee(ligne, bon, anomalies=trouvees)
-        controlee.admis = _admis(ligne, prix, trouvees)
+        controlee.admis = ligne.admis if ligne.admis is not None else _admis(ligne, prix, trouvees)
         controlees.append(controlee)
     return Controle(facture, controlees)
 
@@ -202,8 +227,9 @@ def _admis(ligne: LigneFacture, prix: LecteurDePrix, trouvees) -> Decimal:
 # The statement of differences, in Excel (D10).
 
 TITRES = ("Ligne", "Numéro du bon", "Patient", "Date des soins", "Acte", "Quantité",
-          "Prix unitaire", "Montant", "Montant admis", "Montant contesté", "Anomalies")  # fmt: skip
-LARGEURS = dict(zip(TITRES, (8, 16, 34, 15, 44, 10, 14, 14, 14, 16, 80), strict=True))
+          "Prix unitaire", "Montant", "Montant admis", "Montant contesté", "Anomalies",
+          "Décision du Social")  # fmt: skip
+LARGEURS = dict(zip(TITRES, (8, 16, 34, 15, 44, 10, 14, 14, 14, 16, 80, 50), strict=True))
 
 
 def classeur_des_ecarts(controle: Controle) -> bytes:
@@ -215,7 +241,7 @@ def classeur_des_ecarts(controle: Controle) -> bytes:
                        for t in TITRES], lambda titre: LARGEURS[titre.split(" (")[0]])  # fmt: skip
     rang = 1
     for position, c in enumerate(controle.lignes, start=1):
-        if not c.anomalies:
+        if not c.anomalies and c.ligne.admis is None:
             continue
         rang += 1
         ligne = c.ligne
@@ -223,7 +249,7 @@ def classeur_des_ecarts(controle: Controle) -> bytes:
         raisons = " ".join(f"{code.label} : {texte}" for code, texte in c.anomalies)
         valeurs = (position, ligne.numero_bon, ligne.patient, ligne.date_soins, acte,
                    ligne.quantite, ligne.prix_unitaire, ligne.montant, c.admis, c.conteste,
-                   raisons)  # fmt: skip
+                   raisons, ligne.motif_admis)  # fmt: skip
         for colonne, valeur in enumerate(valeurs, start=1):
             if isinstance(valeur, str):
                 ecrire_texte(ws, rang, colonne, valeur)
@@ -243,7 +269,7 @@ def classeur_des_ecarts(controle: Controle) -> bytes:
         ("Devise", facture.devise),
         ("Total écrit sur la facture", facture.total_annonce),
         ("Somme des lignes", controle.somme),
-        ("Montant admis", controle.admis),
+        ("Montant à payer", controle.a_payer),
         ("Montant contesté", controle.conteste),
         ("Lignes", len(controle.lignes)),
         ("Lignes en anomalie", len(controle.en_anomalie)),
