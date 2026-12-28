@@ -228,6 +228,9 @@ specs/              this constitution
 - **Provider invoices** (roadmap 7.6): **`apps/social/factures.py` is the only writer**, under a lock on the invoice.
   Lines keep what the provider wrote, errors included, and are withdrawn (`retiree`), never deleted. An import writes one
   audit entry, the invoice's: it bypasses `BaseQuerySet.update()` on purpose, in `importer()` only.
+- **Invoice control** (roadmap 7.7): **`controle.controler(facture)` is the only reading of what an invoice gets wrong**,
+  computed at each call in a fixed number of queries, never stored. `LecteurDePrix` reads the prices of a whole invoice
+  as `prix_au()` does for one act. A voucher is « Facturé » as long as a line in use of its provider carries its number.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or

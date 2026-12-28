@@ -238,7 +238,7 @@ in SyRH.
   voucher expires (`SOC-M-04`, `TRA-04`).
 - [x] **7.6 Invoice entry and import** — line by line, by hand or from SyRH's Excel template, as the provider wrote it
   (`SOC-M-11`).
-- [ ] **7.7 Invoice control** — match lines to vouchers and to the tariff grid; list anomalies
+- [x] **7.7 Invoice control** — match lines to vouchers and to the tariff grid; list anomalies
   (`SOC-M-12` to `SOC-M-14`).
 - [ ] **7.8 Dispute statement and amount payable** (`SOC-M-15`, `SOC-M-16`).
 - [ ] **7.9 Medical consumption reports** (`SOC-M-17`).

@@ -322,6 +322,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : SOC-M-11, Q13, roadmap 7.6.
   - Hypothèse en attendant : le modèle Excel du SIRH (bon, patient, date des soins, code et libellé de l'acte, quantité,
     prix unitaire, montant), où la facture est recopiée ; une seule devise par facture ; pas de pièce jointe.
+- [ ] **Q71 — Contrôle des factures.** Une hospitalisation qui se prolonge après le dernier jour du bon demande-t-elle un
+  nouveau bon ? Un prix peut-il dépasser un peu celui de la grille ?
+  - Concerne : SOC-M-12 à SOC-M-14, roadmap 7.7.
+  - Hypothèse en attendant : les soins donnés après le dernier jour du bon sont signalés, et le service Social tranche ;
+    aucune tolérance sur les prix.
 
 ## 5. Technique et organisation
 

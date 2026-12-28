@@ -70,3 +70,9 @@ a care vouchers' use per agent (7.9).
 | --- | --- |
 | Does a stay that goes on after the voucher's last day need another voucher? | Yes: reported, and Social decides in 7.8 |
 | May a price differ slightly from the price list? | No tolerance |
+
+## Findings
+
+- **F1 — A line is corrected from the control too**, with the same dialog, and leaves it at once.
+- **F2 — The number of a voucher is read in one form when a line is saved** (`numero_de_bon`), so that the search uses an
+  index: the invoice shows `BS/26/00012` where the paper says `BS-26-12`.
