@@ -50,6 +50,8 @@ class TypeOperation(models.TextChoices):
     BON_URGENCE = "bon_urgence", "Bon d'urgence"  # care vouchers D15
     FACTURE_SOINS = "facture_soins", "Facture de soins"  # dispute statement D3
     EXCLUSION_SOINS = "exclusion_soins", "Exclusion des soins"  # exclusions D3
+    # training sessions D6
+    INSCRIPTION_FORMATION = "inscription_formation", "Inscription à une formation"
     MARIAGE = "mariage", "Mariage"  # wife D5
     NAISSANCE = "naissance", "Naissance"  # children D6
     FIN_DEPENDANCE = "fin_dependance", "Fin de qualité de dépendant"  # end of status D6
@@ -98,6 +100,8 @@ BONS_URGENCE = (TypeOperation.BON_URGENCE,)
 FACTURES_SOINS = (TypeOperation.FACTURE_SOINS,)
 EXCLUSIONS_SOINS = (TypeOperation.EXCLUSION_SOINS,)
 RESERVEES_AU_SOCIAL = (*BONS_URGENCE, *FACTURES_SOINS, *EXCLUSIONS_SOINS)
+# An agent enrolled in a session, from « Formation › Sessions » (training sessions D6).
+INSCRIPTIONS_FORMATION = (TypeOperation.INSCRIPTION_FORMATION,)
 # Submitted from their own page, never from « Validations ».
 DEPUIS_LEUR_PAGE = (
     *RELEVES,
@@ -109,6 +113,7 @@ DEPUIS_LEUR_PAGE = (
     *BONS_URGENCE,
     *FACTURES_SOINS,
     *EXCLUSIONS_SOINS,
+    *INSCRIPTIONS_FORMATION,
 )
 # About a month, an intern, a day labourer or a provider's invoice, not an agent.
 SANS_AGENT = (

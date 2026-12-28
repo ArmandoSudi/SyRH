@@ -29,6 +29,9 @@ COMPTES_AGENTS = {
     # Service Social (care vouchers): an assistant and the chef de service (create_demo_bons).
     "demo.social": "ARPTC/0025/2026",
     "demo.chef-social": "ARPTC/0026/2026",
+    # Service Formation (training sessions): the same (create_demo_sessions).
+    "demo.formation": "ARPTC/0027/2026",
+    "demo.chef-formation": "ARPTC/0028/2026",
 }
 
 

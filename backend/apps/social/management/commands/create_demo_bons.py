@@ -55,6 +55,34 @@ UTILISE, ANNULE = (1, 2), (3, "Analyses finalement faites sans bon, payées par 
 MOTIF_REJET = "Le motif ne dit pas pourquoi ces soins ne pouvaient pas attendre."
 
 
+def poster(service, unite: str, dire) -> None:
+    """A service's two agents, hired this month so that no earlier pay changes."""
+    debut = timezone.localdate().replace(day=1)
+    for compte, (nom, postnom, prenom), sexe, naissance, fonction, grade in service:
+        matricule = COMPTES_AGENTS[compte]
+        if Agent.objects.filter(matricule=matricule).exists():
+            continue
+        agent = Agent.objects.create(
+            matricule=matricule, nom=nom, postnom=postnom, prenom=prenom, sexe=sexe,
+            date_naissance=naissance, lieu_naissance="Kinshasa",
+        )  # fmt: skip
+        Contrat.objects.create(
+            agent=agent, date_debut=debut,
+            type_contrat=TypeContrat.objects.ouvertes(debut).get(code="CDI"),
+        )  # fmt: skip
+        Affectation.objects.create(
+            agent=agent, date_effet=debut,
+            unite=UniteOrganisationnelle.objects.ouvertes(debut).get(code=unite),
+            fonction=Fonction.objects.ouvertes(debut).get(code=fonction),
+        )  # fmt: skip
+        Classement.objects.create(
+            agent=agent, date_effet=debut,
+            echelon=Echelon.objects.ouvertes(debut).get(grade__code=grade, numero=1),
+        )  # fmt: skip
+        dire(f"créé  {agent}")
+    lier_comptes_demo()
+
+
 class Command(BaseCommand):
     help = (
         "Charge des bons de soins fictifs, pour la démonstration. Demande create_demo_users et "
@@ -75,7 +103,7 @@ class Command(BaseCommand):
         crees = 0
         if not BonDeSoins.objects.exists():
             with transaction.atomic():
-                self.poster()
+                poster(SERVICE, "DRH-SOC", self.stdout.write)
                 auteur, chef = get_user_model().objects.filter(username__in=USERS).order_by(
                     "-username"
                 )  # fmt: skip
@@ -86,33 +114,6 @@ class Command(BaseCommand):
     @staticmethod
     def agent(numero: str) -> Agent | None:
         return Agent.objects.filter(matricule__contains=f"/{numero}/").first()
-
-    def poster(self) -> None:
-        """The Service Social's two agents, hired this month so that no earlier pay changes."""
-        debut = timezone.localdate().replace(day=1)
-        for compte, (nom, postnom, prenom), sexe, naissance, fonction, grade in SERVICE:
-            matricule = COMPTES_AGENTS[compte]
-            if Agent.objects.filter(matricule=matricule).exists():
-                continue
-            agent = Agent.objects.create(
-                matricule=matricule, nom=nom, postnom=postnom, prenom=prenom, sexe=sexe,
-                date_naissance=naissance, lieu_naissance="Kinshasa",
-            )  # fmt: skip
-            Contrat.objects.create(
-                agent=agent, date_debut=debut,
-                type_contrat=TypeContrat.objects.ouvertes(debut).get(code="CDI"),
-            )  # fmt: skip
-            Affectation.objects.create(
-                agent=agent, date_effet=debut,
-                unite=UniteOrganisationnelle.objects.ouvertes(debut).get(code="DRH-SOC"),
-                fonction=Fonction.objects.ouvertes(debut).get(code=fonction),
-            )  # fmt: skip
-            Classement.objects.create(
-                agent=agent, date_effet=debut,
-                echelon=Echelon.objects.ouvertes(debut).get(grade__code=grade, numero=1),
-            )  # fmt: skip
-            self.stdout.write(f"créé  {agent}")
-        lier_comptes_demo()
 
     def qui(self, jour, numero, prenom, code, soin) -> dict | None:
         """Who, where and for what, or None when the day's records refuse it."""

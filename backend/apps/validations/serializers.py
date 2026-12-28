@@ -50,6 +50,7 @@ class OperationSerializer(serializers.ModelSerializer):
     bon = serializers.SerializerMethodField()
     facture = serializers.SerializerMethodField()
     exclusion = serializers.SerializerMethodField()
+    inscription = serializers.SerializerMethodField()
     auteur = serializers.SerializerMethodField()
     etape = serializers.SerializerMethodField()
     unite = serializers.SerializerMethodField()
@@ -63,7 +64,7 @@ class OperationSerializer(serializers.ModelSerializer):
         model = Operation
         fields = ["id", "type_operation", "type_libelle", "statut", "statut_libelle", "agent",
                   "mois", "stagiaire", "journalier", "compte", "pret", "decompte", "bon", "facture",
-                  "exclusion", "auteur", "etape", "unite",
+                  "exclusion", "inscription", "auteur", "etape", "unite",
                   "approbation_requise", "motif_approbation", "date_creation",
                   "date_soumission", "jours_attente", "dernier_motif", "problemes",
                   "peut_decider", "peut_soumettre"]  # fmt: skip
@@ -132,6 +133,10 @@ class OperationSerializer(serializers.ModelSerializer):
     def get_exclusion(self, operation) -> dict | None:
         """Who is excluded from medical cover, for the same ones (exclusions D3)."""
         return self.context.get("exclusions", {}).get(operation.pk)
+
+    def get_inscription(self, operation) -> dict | None:
+        """The session an agent is enrolled in (training sessions D6)."""
+        return self.context.get("inscriptions", {}).get(operation.pk)
 
     def get_auteur(self, operation) -> dict | None:
         if operation.auteur is None:
