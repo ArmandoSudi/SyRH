@@ -374,6 +374,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Concerne : TRA-06, TRA-07, roadmap 9.2.
   - Hypothèse en attendant : les sept listes fournies avec le SIRH et les états de chaque module suffisent ; chacun compose
     et partage les siennes.
+- [ ] **Q81 — Tableau de bord.** La Direction générale consulte-t-elle le tableau de bord avec son propre profil ? La masse
+  salariale suivie est-elle bien le coût pour l'ARPTC : bruts, avantages légaux et cotisations patronales ?
+  - Concerne : TRA-08, roadmap 9.3.
+  - Hypothèse en attendant : chacun voit les chiffres des modules qu'il ouvre ; la Direction RH les voit tous ; la masse
+    salariale est ce coût, pour les mois clôturés.
 
 ## 5. Technique et organisation
 

@@ -259,6 +259,8 @@ specs/              this constitution
 - **List builder** (`apps/listes`, roadmap 9.2): `sources.py` declares the columns, `moteur.py` checks a definition against its
   reader's rights, reads it and writes the files. A new column is one line; it is open to all who open Agents unless it names a
   permission. `Fiche` reads an agent on a day, without a query per agent.
+- **Dashboard** (`apps/pilotage`, roadmap 9.3): stores nothing, one endpoint and one right per block; each figure comes from the
+  module that owns it. `shared/ui/BarresListe` and `ColonnesMois` draw them, in one hue.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
