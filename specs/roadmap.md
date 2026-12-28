@@ -264,7 +264,8 @@ in SyRH.
 - [x] **9.5 Backups and restore test** (`NF-07`).
 - [ ] **9.6 Production deployment** on ARPTC servers. Prepared on 2026-12-28 (`docs/production.md`); the installation waits for
   the server (`Q84`).
-- [ ] **9.7 User training and manuals**.
+- [ ] **9.7 User training and manuals**. The manuals and the training plan are ready since 2026-12-28 (`docs/manuels`); the
+  sessions wait for their dates (`Q85`).
 
 ## Backlog — after Milestone 9
 

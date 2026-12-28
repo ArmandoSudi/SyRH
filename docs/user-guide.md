@@ -3,11 +3,12 @@
 SyRH is the human resources management system of the ARPTC. This guide explains how to sign in,
 find your way around, and use the screens that are available today.
 
-> **Where the application stands (November 2026).** The foundations are in place: sign-in,
-> profiles, the audit log and the reference data (organisation, sites, classification, job
-> functions, contract types, supporting documents), the agent list and the scanned documents of
-> each agent, and the validation of every entry. The Paie module holds the pay items so far, the Social
-> module the medical care, and the Formation module the training sessions. The Carrière module appears in the menu but is not built yet.
+> **Where the application stands (December 2026).** Every module of the first version is there: agents and their careers, attendance,
+> pay, medical care, training, the lists and the dashboard. Only the **Carrière** page of the menu is not built: careers are kept in the
+> agent's record.
+
+This guide is the full reference, screen by screen. For the users, there is a short manual per profile, in French, in
+[`docs/manuels`](./manuels/), with the plan of their training.
 
 The application's screens are in French. This guide quotes their labels as they appear on screen,
 in **bold**.
@@ -217,7 +218,7 @@ SyRH signs you out everywhere else, for example on another computer.
 
 The new password must:
 
-- be at least 8 characters long;
+- be at least 12 characters long;
 - not be made of digits only;
 - not be a common password;
 - not look too much like your user name or your name.
@@ -3366,6 +3367,8 @@ account, choose the action, then click **Exécuter**.
 - **Réinitialiser la double authentification**: at the next sign-in, the user scans a new code. Check first that it is really them
   asking.
 - **Déverrouiller la connexion**: ends the fifteen minutes.
+
+![The accounts, in Django admin](./screenshots/224-admin-utilisateurs.png)
 
 Both, and each lock, are in the audit log.
 

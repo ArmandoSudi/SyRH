@@ -3,15 +3,18 @@
 The page is self-contained: the screenshots are embedded, so the one file can be emailed or
 copied anywhere. From the repository root:
 
-    uv run --no-project --with markdown python docs/build_user_guide.py
+    uv run --no-project --with markdown --with pillow python docs/build_user_guide.py
 """
 
-import base64
 import re
+import sys
 from pathlib import Path
 
 import markdown
 from markdown.extensions.toc import slugify_unicode
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from images import webp  # noqa: E402 -- beside this file
 
 DOCS = Path(__file__).resolve().parent
 SOURCE = DOCS / "user-guide.md"
@@ -81,9 +84,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 2.5rem 0; }
 def embed(match: re.Match) -> str:
     """Turn an image paragraph into a figure with a caption and the PNG inline."""
     alt, src = match.group(1), match.group(2)
-    data = base64.b64encode((DOCS / src).read_bytes()).decode()
     return (
-        f'<figure><img src="data:image/png;base64,{data}" alt="{alt}" loading="lazy">'
+        f'<figure><img src="{webp(DOCS / src)}" alt="{alt}" loading="lazy">'
         f"<figcaption>{alt}</figcaption></figure>"
     )
 

@@ -269,6 +269,8 @@ specs/              this constitution
 - **Production** (roadmap 9.6, prepared): nginx with HTTPS and a content policy (`deploy/nginx-syrh-production.conf`), so no inline
   script in the page; `SYRH_ENVIRONNEMENT` labels test and training; `manage.py verifier_production` says what is missing;
   the steps are in `docs/production.md`.
+- **Manuals**: one per profile, in French, in `docs/manuels` (Markdown, and the PDF to hand out, by `docs/build_manuels.py`). A label in
+  bold is the text of the screen: change both together. `docs/user-guide.md` is the full reference, in English.
 - **Forms and lists of the frontend**: `shared/forms` holds `useEnvoi` and the scoped `form.css` and `listes.css`.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.

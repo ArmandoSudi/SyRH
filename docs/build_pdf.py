@@ -111,7 +111,9 @@ def to_html(path: Path) -> str:
     # The file nests its sub-bullets by two spaces, as GitHub reads them; Python-Markdown
     # wants four.
     source = re.sub(r"^  ( *)- ", r"    \1\1- ", path.read_text(), flags=re.MULTILINE)
-    body = markdown.markdown(source, extensions=["tables", "sane_lists"], output_format="html")
+    body = markdown.markdown(
+        source, extensions=["tables", "sane_lists", "fenced_code"], output_format="html"
+    )
     # Task-list checkboxes, which Python-Markdown leaves as text.
     body = re.sub(
         r"<li>(\s*<p>)?\[( |x|X)\]\s*",
