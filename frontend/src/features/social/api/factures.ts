@@ -54,6 +54,36 @@ export interface Ligne extends LigneSaisie {
   montant: string
 }
 
+export interface Anomalie {
+  code: string
+  libelle: string
+  message: string
+}
+
+/** A line that does not agree, with what the control admits and contests (invoice control D6). */
+export interface LigneControlee extends Ligne {
+  bon: number | null
+  admis: string
+  conteste: string
+  anomalies: Anomalie[]
+}
+
+/** Computed at each reading, never stored (invoice control D1). */
+export interface Controle {
+  count: number
+  results: LigneControlee[]
+  totaux: {
+    somme: string
+    admis: string
+    conteste: string
+    /** Of the total written, above the sum of the lines or below. */
+    ecart_total: string
+    lignes: number
+    en_anomalie: number
+  }
+  anomalies: { code: string; libelle: string; nombre: number }[]
+}
+
 export interface FiltresFactures {
   q: string
   prestataire: number | null
@@ -107,6 +137,18 @@ export function fetchLignes(
   filtres: { q: string; page: number },
 ): Promise<{ count: number; results: Ligne[] }> {
   return request(`${FACTURES}${id}/lignes/?${query(filtres)}`)
+}
+
+export function fetchControle(
+  id: number,
+  filtres: { anomalie: string | null; page: number },
+): Promise<Controle> {
+  return request<Controle>(`${FACTURES}${id}/controle/?${query(filtres)}`)
+}
+
+/** The statement of differences, in Excel (invoice control D10). */
+export function fetchEcartsFacture(id: number): Promise<Fichier> {
+  return fetchFichier(`${FACTURES}${id}/ecarts/`)
 }
 
 export function fetchLignesExcel(id: number): Promise<Fichier> {

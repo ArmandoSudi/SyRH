@@ -1,8 +1,8 @@
 """Writing and reading the price lists (tariff grid, specs/2026-12-23-tariff-grid).
 
-grille_au() and prix_au() say what an act costs on a day; LecteurDePrix does so for a whole invoice.
-Nothing else reads a price (D17). The versions are written here only, under a lock on their provider, so that two
-versions in use never share a date.
+grille_au() and prix_au() say what an act costs on a day; LecteurDePrix, for a whole invoice.
+Nothing else reads a price (D17). The versions are written here only, under a lock on their
+provider, so that two versions in use never share a date.
 """
 
 import hashlib
