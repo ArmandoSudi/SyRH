@@ -828,6 +828,10 @@ class FactureSoins(NonSupprimable, BaseModel):
         "validations.Operation", verbose_name="validation", on_delete=models.PROTECT, null=True,
         blank=True, editable=False, related_name="facture_soins",
     )  # fmt: skip
+    # The rate of its month, kept at the submission; None: no share (agent share D8).
+    quote_part = models.PositiveSmallIntegerField(
+        "quote-part de l'agent (%)", null=True, blank=True, editable=False
+    )
     a_payer = models.DecimalField(
         "montant à payer", max_digits=14, decimal_places=2, null=True, blank=True, editable=False,
         help_text="Celui de la dernière soumission.",
@@ -1017,3 +1021,120 @@ class LigneFacture(NonSupprimable, BaseModel):
     def save(self, **kwargs):
         self.normalise()
         super().save(**kwargs)
+
+
+EXCLUSION_FIGEE = "Une exclusion ne change pas : seule sa fin s'avance, une fois validée."
+EXCLUSION_DATES = "Le dernier jour précède le premier."
+EXCLUSION_FAMILLE = "Choisissez toute la famille ou une seule personne."
+
+
+class Exclusion(NonSupprimable, BaseModel):
+    """Somebody without medical cover for a time (exclusions D1 to D6, specs/2026-12-28-exclusions-
+    agent-share). Written by apps.social.exclusions only; it counts once validated."""
+
+    module = "social"
+
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT, related_name="exclusions"
+    )
+    # The agent and all the dependants; otherwise the wife or the child given, or the agent alone.
+    famille = models.BooleanField("toute la famille", default=False)
+    conjoint = models.ForeignKey(
+        "agents.Conjoint", verbose_name="épouse", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="exclusions",
+    )  # fmt: skip
+    enfant = models.ForeignKey(
+        "agents.Enfant", verbose_name="enfant", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="exclusions",
+    )  # fmt: skip
+    date_debut = models.DateField("premier jour")
+    date_fin = models.DateField("dernier jour", null=True, blank=True)
+    motif = models.CharField("motif", max_length=255)
+    operation = models.OneToOneField(
+        "validations.Operation", verbose_name="validation", on_delete=models.PROTECT,
+        editable=False, related_name="exclusion_soins",
+    )  # fmt: skip
+
+    class Meta:
+        verbose_name = "exclusion des soins"
+        verbose_name_plural = "exclusions des soins"
+        ordering = ["-date_debut", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(conjoint__isnull=True, enfant__isnull=True)
+                | Q(famille=False, enfant__isnull=True)
+                | Q(famille=False, conjoint__isnull=True),
+                name="exclusion_une_portee", violation_error_message=EXCLUSION_FAMILLE,
+            ),
+            models.CheckConstraint(
+                condition=Q(date_fin__isnull=True) | Q(date_fin__gte=models.F("date_debut")),
+                name="exclusion_dates_ordonnees", violation_error_message=EXCLUSION_DATES,
+            ),
+            models.CheckConstraint(condition=Q(motif__regex=r"\S"), name="exclusion_motif"),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"{self.qui}, du {fr(self.date_debut)}"
+
+    @property
+    def dependant(self):
+        return self.conjoint or self.enfant
+
+    @property
+    def qui(self) -> str:
+        if self.famille:
+            return f"{self.agent} et sa famille"
+        return str(self.dependant or self.agent)
+
+    def clean(self):
+        super().clean()
+        if self.dependant is not None and self.dependant.agent_id != self.agent_id:
+            raise ValidationError({"beneficiaire": [PAS_SON_DEPENDANT]})
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            avant = type(self)._base_manager.select_related("operation").get(pk=self.pk)
+            champs = ("agent_id", "famille", "conjoint_id", "enfant_id", "date_debut", "motif",
+                      "operation_id")  # fmt: skip
+            avance = self.date_fin == avant.date_fin or (
+                self.date_fin is not None
+                and (avant.date_fin is None or self.date_fin < avant.date_fin)
+                and avant.operation.statut == StatutOperation.VALIDEE
+            )
+            if not avance or any(getattr(self, c) != getattr(avant, c) for c in champs):
+                raise PermissionError(EXCLUSION_FIGEE)
+        super().save(**kwargs)
+
+
+class QuotePart(NonSupprimable, BaseModel):
+    """What an agent owes on a validated invoice, taken into a month's pay (agent share D9, D11).
+    Written by apps.social.quotes_parts only. Its entry removed, it waits to be taken again."""
+
+    module = "paie"  # an amount, and nothing of the care
+
+    facture = models.ForeignKey(
+        FactureSoins, verbose_name="facture", on_delete=models.PROTECT, related_name="quotes_parts"
+    )
+    agent = models.ForeignKey(
+        "agents.Agent", verbose_name="agent", on_delete=models.PROTECT,
+        related_name="quotes_parts",
+    )  # fmt: skip
+    montant = models.DecimalField("montant", max_digits=14, decimal_places=2)
+    saisie = models.ForeignKey(
+        "paie.SaisiePaie", verbose_name="saisie de paie", on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="quotes_parts",
+    )  # fmt: skip
+
+    class Meta:
+        verbose_name = "quote-part des soins"
+        verbose_name_plural = "quotes-parts des soins"
+        ordering = ["facture", "agent"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["facture", "agent"], name="quotepart_unique"),
+            models.CheckConstraint(condition=Q(montant__gt=0), name="quotepart_positive"),
+        ]
+
+    def __str__(self):
+        return f"{self.agent}, {self.montant} {self.facture.devise}"

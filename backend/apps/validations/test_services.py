@@ -197,6 +197,7 @@ class IntegrityTests(Base):
         self.assertEqual(
             set(RegleApprobation.objects.filter(approbation_direction_rh=True)
                 .values_list("type_operation", flat=True)),
-            {"engagement", "promotion", "sortie", "sanction", "cloture_paie", "bascule_paie"},
+            {"engagement", "promotion", "sortie", "sanction", "cloture_paie", "bascule_paie",
+             "exclusion_soins"},
         )  # fmt: skip
-        self.assertEqual(RegleApprobation.objects.count(), 32)
+        self.assertEqual(RegleApprobation.objects.count(), 33)

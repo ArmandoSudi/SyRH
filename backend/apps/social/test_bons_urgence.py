@@ -23,6 +23,7 @@ from .models import (
     BON_FIGE,
     AnnulationBon,
     BonDeSoins,
+    Exclusion,
     FactureSoins,
     ImpressionBon,
     TypeSoin,
@@ -332,6 +333,10 @@ class DemoTests(TestCase):  # A19
             # Without dispute, whatever the day it runs (dispute statement D11).
             self.assertEqual(validee.operation.statut, S.VALIDEE)
             self.assertEqual(validee.a_payer, validee.total_annonce)
+            self.assertEqual(validee.quote_part, 20)  # agent share D8
+        for _ in range(2):  # exclusions D3
+            self.lancer("create_demo_exclusions")
+            self.assertEqual(Exclusion.objects.count(), 2)
         self.assertEqual(
             Counter(
                 Operation.objects.filter(type_operation="bon_urgence").values_list(

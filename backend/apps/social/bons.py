@@ -29,7 +29,7 @@ from apps.validations import services
 from apps.validations.models import BONS_URGENCE, Operation, StatutOperation, TypeOperation
 from apps.validations.serializers import nom_agent, nom_utilisateur
 
-from . import bon_pdf
+from . import bon_pdf, exclusions
 from .models import (
     ALPHABET_CODE,
     DEJA_ANNULE,
@@ -79,7 +79,9 @@ Dependant = Conjoint | Enfant
 
 def charger(agent_id: int) -> Agent:
     """The agent with all that the rules read."""
-    return avec_famille(avec_anciennete(Agent.objects.all())).get(pk=agent_id)
+    return exclusions.avec_exclusions(avec_famille(avec_anciennete(Agent.objects.all()))).get(
+        pk=agent_id
+    )
 
 
 # Who may receive a voucher. The messages read as well for a day to come: they also say why a
@@ -129,9 +131,9 @@ def refus_dependant(agent: Agent, dependant: Dependant, jour: date) -> str:
 
 def refus_beneficiaire(agent: Agent, dependant: Dependant | None, jour: date) -> str:
     raison = refus_agent(agent, jour)
-    if raison or dependant is None:
-        return raison
-    return refus_dependant(agent, dependant, jour)
+    if not raison and dependant is not None:
+        raison = refus_dependant(agent, dependant, jour)
+    return raison or exclusions.refus(agent, dependant, jour)
 
 
 def refus_prestataire(prestataire: Prestataire, jour: date) -> str:
@@ -172,12 +174,13 @@ class Couverture:
 def couverture(agent: Agent, jour: date) -> Couverture:
     """The agent, then their wives and children, each with the reason of a refusal (D10, D24)."""
     raison = refus_agent(agent, jour)
-    personnes = [Personne(Lien.AGENT, agent.pk, nom_agent(agent), agent.date_naissance, raison)]
+    personnes = [Personne(Lien.AGENT, agent.pk, nom_agent(agent), agent.date_naissance,
+                          refus_beneficiaire(agent, None, jour))]  # fmt: skip
     for lien, relation in ((Lien.CONJOINT, "conjoints"), (Lien.ENFANT, "enfants")):
         dependants = sorted(getattr(agent, relation).all(), key=lambda d: (d.date_naissance, d.pk))
         personnes += [
             Personne(lien, d.pk, nom_agent(d), d.date_naissance,
-                     raison or refus_dependant(agent, d, jour))
+                     refus_beneficiaire(agent, d, jour))
             for d in dependants
         ]  # fmt: skip
     return Couverture(raison, personnes)
@@ -212,6 +215,7 @@ def fin_de_validite(
         fins.append(sortie.date_sortie)
     ruptures = {f + UN_JOUR for f in fins if f is not None}
     ruptures |= {s.date_debut for s in agent.validees("suspensions")}
+    ruptures |= {e.date_debut for e in exclusions.de(agent, dependant)}
     if dependant is not None:
         terme = fin_de(dependant)
         if terme is not None and validee(terme):
@@ -523,7 +527,7 @@ def a_revoir(jour: date | None = None, bon: BonDeSoins | None = None) -> dict[in
         .select_related("conjoint", "enfant", "prestataire")
         .prefetch_related("prestataire__conventions")
     )
-    agents = avec_famille(avec_anciennete(Agent.objects.all())).in_bulk(
+    agents = exclusions.avec_exclusions(avec_famille(avec_anciennete(Agent.objects.all()))).in_bulk(
         {b.agent_id for b in ouverts}
     )
     trouves = {}

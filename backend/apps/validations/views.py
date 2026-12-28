@@ -21,7 +21,7 @@ from apps.agents.comptes import pour_validations
 from apps.core.mixins import request_author
 from apps.paie import decomptes, prets
 from apps.referentiels.edition import as_drf_errors
-from apps.social import bons, factures
+from apps.social import bons, exclusions, factures
 
 from . import circuit, services
 from .models import EN_COURS, RESERVEES_AU_SOCIAL, Decision, Operation, RegleApprobation
@@ -37,7 +37,8 @@ LIEES = ("agent", "auteur__agent", "releve_absences", "releve_journaliers", "sta
          "changement_engagement__engagement__journalier", "cloture_paie__periode",
          "bascule_paie",
          "compte_bancaire__banque", "pret__banque", "changement_pret__pret__banque",
-         "decompte_final", "bon_de_soins", "facture_soins")  # fmt: skip
+         "decompte_final", "bon_de_soins", "facture_soins",
+               "exclusion_soins")  # fmt: skip
 BOITES = ("a_valider", "mes_saisies", "suivi")
 BOITE_INCONNUE = "Boîte inconnue : {valeur}. Valeurs possibles : a_valider, mes_saisies, suivi."
 SUIVI_REFUSE = "Le suivi des validations est réservé à la Direction RH."
@@ -132,6 +133,7 @@ class OperationViewSet(viewsets.ReadOnlyModelViewSet):
             "bons": bons.pour_validations(lisibles),
             # A provider's invoice, for the same ones (dispute statement D9).
             "factures": factures.pour_validations(lisibles),
+            "exclusions": exclusions.pour_validations(lisibles),
             "postes": {pk: circuit.poste(auteur, jour) for pk, auteur in auteurs.items()},
             "problemes": {
                 op.pk: [p for check in services.verifications for p in check(op)]

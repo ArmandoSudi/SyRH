@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 7.9, consommation médicale). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 7.10, exclusions et quotes-parts des soins). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -76,6 +76,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Fonctionnalité | GC | AP | Chef AP | Rém. | Soc. | Form. | DRH | Aud. | Admin |
 |---|---|---|---|---|---|---|---|---|---|
 | Éléments du mois (primes, avances et autres saisies) | — | — | — | ✏️ | — | — | 👁 | — | — |
+| Quotes-parts des soins : nom et montant, sans le détail des soins | — | — | — | ✏️ reprend | — | — | — | — | — |
 | Prêts et avances, prêts bancaires compris (saisie, courrier de la banque, suspension, remboursement, arrêt) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
 | Décomptes finals (préparation, annulation) | — | — | — | ✏️ soumet | — | — | 👁 | — | — |
 | États et déclarations de la paie (registres, CNSS, DGI, INPP, ONEM, retenues pour chaque banque ; PDF, Excel) | — | — | — | 👁 | — | — | 👁 | — | — |
@@ -107,6 +108,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Décision sur une ligne, soumission d'une facture (validée par le supérieur de l'auteur) | — | — | — | — | ✏️ soumet | — | 👁 approuve | — | — |
 | Relevé des contestations (PDF), une fois la facture validée | — | — | — | — | 👁 | — | 👁 | — | — |
 | Consommation médicale (par agent, bénéficiaire, prestataire, mois) et Excel | — | — | — | — | 👁 | — | 👁 | — | — |
+| Exclusions de la prise en charge (validées par le supérieur de l'auteur) | — | — | — | — | ✏️ soumet, met fin | — | 👁 approuve | — | — |
 
 ### Validation, alertes, administration
 

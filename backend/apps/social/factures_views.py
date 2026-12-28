@@ -148,7 +148,7 @@ class FactureSerializer(serializers.ModelSerializer):
         fields = ["id", "prestataire", "prestataire_nom", "numero", "mois", "date_facture",
                   "devise", "total_annonce", "etat", "etat_libelle", "motif_annulation",
                   "fichier_nom", "nombre", "somme", "auteur", "date_creation", "modifiable",
-                  "a_payer", "dernier_motif", "peut_soumettre"]  # fmt: skip
+                  "a_payer", "quote_part", "dernier_motif", "peut_soumettre"]  # fmt: skip
 
     def get_etat(self, facture) -> str:
         return facture.situation[0]

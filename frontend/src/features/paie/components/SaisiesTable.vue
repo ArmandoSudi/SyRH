@@ -21,6 +21,7 @@ import {
   type ElementsMois,
   type SaisiePaie,
 } from '@/features/paie/api/saisies'
+import QuotesPartsDialog from './QuotesPartsDialog.vue'
 import SaisieDialog from '@/features/paie/components/SaisieDialog.vue'
 import { normalise } from '@/features/referentiels/components/tree'
 import { messagesErreur } from '@/features/validations/components/statuts'
@@ -113,6 +114,12 @@ function enregistre(nombre: number) {
   void load()
 }
 
+const quotes = ref(false)
+function reprises(summary: string) {
+  toast.add({ severity: 'success', summary, life: 8000 })
+  void load()
+}
+
 const aRetirer = ref<SaisiePaie | null>(null)
 const refus = ref<string | null>(null)
 const sending = ref(false)
@@ -180,14 +187,22 @@ async function retirer() {
           data-test="elements-search"
         />
       </IconField>
-      <Button
-        v-if="modifiable"
-        label="Ajouter"
-        icon="pi pi-plus"
-        class="ajouter"
-        data-test="elements-ajouter"
-        @click="ouvrir(null)"
-      />
+      <span v-if="modifiable" class="ajouter gestes">
+        <Button
+          label="Quotes-parts des soins"
+          icon="pi pi-heart"
+          severity="secondary"
+          outlined
+          data-test="elements-quotes"
+          @click="quotes = true"
+        />
+        <Button
+          label="Ajouter"
+          icon="pi pi-plus"
+          data-test="elements-ajouter"
+          @click="ouvrir(null)"
+        />
+      </span>
     </div>
 
     <p class="sy-muted note">
@@ -306,6 +321,13 @@ async function retirer() {
     :rubriques="elements.rubriques"
     :saisie="corrigee"
     @enregistre="enregistre"
+  />
+
+  <QuotesPartsDialog
+    v-if="elements"
+    v-model:visible="quotes"
+    :mois="elements.mois"
+    @fait="reprises"
   />
 
   <Dialog
@@ -428,5 +450,11 @@ async function retirer() {
     flex: 1 1 100%;
     min-width: 0;
   }
+}
+
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-2);
 }
 </style>

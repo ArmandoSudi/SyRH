@@ -242,7 +242,7 @@ in SyRH.
   (`SOC-M-12` to `SOC-M-14`).
 - [x] **7.8 Dispute statement and amount payable** (`SOC-M-15`, `SOC-M-16`).
 - [x] **7.9 Medical consumption reports** (`SOC-M-17`).
-- [ ] **7.10 Exclusions and agent share** — no ceiling on medical cover (`SOC-M-05`, `Q12`).
+- [x] **7.10 Exclusions and agent share** — no ceiling on medical cover (`SOC-M-05`, `Q12`).
 
 ## Milestone 8 — Formation
 

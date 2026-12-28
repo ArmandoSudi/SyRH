@@ -81,6 +81,14 @@ export interface FactureOperation {
   conteste: string
 }
 
+/** Somebody to exclude from medical cover (exclusions D3). */
+export interface ExclusionOperation {
+  personne: string
+  date_debut: string
+  date_fin: string | null
+  motif: string
+}
+
 /** One operation on the Validations page (D18, D20). */
 export interface Operation {
   id: number
@@ -100,6 +108,7 @@ export interface Operation {
   /** Null too for who may not read about care. */
   bon?: BonOperation | null
   facture?: FactureOperation | null
+  exclusion?: ExclusionOperation | null
   auteur: { id: number; nom: string } | null
   /** Where it waits: the superior's validation or the directeur's approval. */
   etape: 'validation' | 'approbation' | null
