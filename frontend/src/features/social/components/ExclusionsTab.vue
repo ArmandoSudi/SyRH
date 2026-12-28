@@ -173,6 +173,7 @@ const periode = (e: Exclusion) =>
           size="small"
           severity="secondary"
           outlined
+          class="finir"
           :aria-label="`Mettre fin à l'exclusion : ${data.personne}`"
           data-test="exclusion-finir"
           @click="finir(data)"
@@ -209,7 +210,13 @@ const periode = (e: Exclusion) =>
 }
 
 .motif {
-  overflow-wrap: anywhere;
+  display: block;
+  min-width: 12rem;
+  overflow-wrap: break-word;
+}
+
+.finir {
+  white-space: nowrap;
 }
 
 .erreur {

@@ -187,23 +187,22 @@ async function retirer() {
           data-test="elements-search"
         />
       </IconField>
-      <Button
-        v-if="modifiable"
-        label="Quotes-parts des soins"
-        icon="pi pi-heart"
-        severity="secondary"
-        outlined
-        class="ajouter"
-        data-test="elements-quotes"
-        @click="quotes = true"
-      />
-      <Button
-        v-if="modifiable"
-        label="Ajouter"
-        icon="pi pi-plus"
-        data-test="elements-ajouter"
-        @click="ouvrir(null)"
-      />
+      <span v-if="modifiable" class="ajouter gestes">
+        <Button
+          label="Quotes-parts des soins"
+          icon="pi pi-heart"
+          severity="secondary"
+          outlined
+          data-test="elements-quotes"
+          @click="quotes = true"
+        />
+        <Button
+          label="Ajouter"
+          icon="pi pi-plus"
+          data-test="elements-ajouter"
+          @click="ouvrir(null)"
+        />
+      </span>
     </div>
 
     <p class="sy-muted note">
@@ -451,5 +450,11 @@ async function retirer() {
     flex: 1 1 100%;
     min-width: 0;
   }
+}
+
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sy-space-2);
 }
 </style>

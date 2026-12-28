@@ -699,6 +699,35 @@ with sync_playwright() as p:
         page.locator("[data-test=consommation-ouvrir]").first.wait_for()
         shot(page, "200-social-consommation")
 
+    # The exclusions and the shares (roadmap 7.10), on the data of create_demo_exclusions. Nothing saved.
+    if {"201-social-exclusions", "202-social-exclusion-nouvelle"} & only:
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=tab-exclusions]").click()
+        page.locator("[data-test=exclusion-statut]").first.wait_for()
+        shot(page, "201-social-exclusions")
+        page.locator("[data-test=exclusions-nouvelle]").click()
+        page.locator("#exclusion-agent").press_sequentially("0001", delay=40)
+        page.locator(".p-autocomplete-option").first.click()
+        page.locator("[data-test=exclusion-qui]:not(.p-disabled)").click()
+        page.locator(".p-select-option").nth(1).click()
+        page.locator("[data-test=exclusion-motif]").fill("Bon prêté à une autre personne")
+        shot(page, "202-social-exclusion-nouvelle")
+        logout(page)
+        login(page, "demo.direction")
+    if "203-paie-quotes-parts" in only:
+        logout(page)
+        login(page, "demo.remuneration")
+        page.goto(f"{BASE}/paie")
+        page.locator("[data-test=tab-elements]").click()
+        page.locator("[data-test=elements-quotes]").click()
+        page.locator("[data-test=quotes-rubrique]").click()
+        page.locator(".p-select-option", has_text="Quote-part").click()
+        shot(page, "203-paie-quotes-parts")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.

@@ -1803,8 +1803,8 @@ The directeur sees the entries to approve in the same tab, with **Approuver**.
 
 In **Référentiels → Circuits de validation**, the Direction RH chooses, for each type of entry,
 whether the directeur must approve it after the superior. Everyone can read it. A change applies
-to the entries submitted afterwards. At first, the hiring, the promotion, the sanction, the exit
-the closing of the pay and the switch to SyRH's pay need it.
+to the entries submitted afterwards. At first, the hiring, the promotion, the sanction, the exit,
+the exclusion from medical cover, the closing of the pay and the switch to SyRH's pay need it.
 
 ![The approval rule of each type of entry](./screenshots/43-circuits-validation.png)
 
@@ -2491,6 +2491,21 @@ before submitting or validating.
 If an agent has no day in service left in the month, for example after an exit entered late, **Calcul**
 names them with the entry, which is not paid.
 
+#### The agents' share of the care (Quotes-parts des soins)
+
+When the ARPTC leaves part of the medical care to the agent, that part is withheld from the pay. The rate is the parameter
+**Soins : quote-part de l'agent**, in **Référentiels**. With no value, there is no share, and nothing to do here.
+
+![The shares to take](./screenshots/203-paie-quotes-parts.png)
+
+1. Click **Quotes-parts des soins**. SyRH lists the agents and what they owe, on the invoices Social has had validated.
+2. Choose the **Retenue**: a deduction whose amount is typed. Create one in **Rubriques** the first time.
+3. If some shares are in francs, type the rate of the day. It is written in the reason of each entry.
+4. Click **Reprendre dans la paie**. Each agent receives one entry, which you can correct like the others.
+
+An agent without a day of service in the month, or who already has an entry of that deduction, stays in the list for later.
+If you remove an entry, its share comes back to the list. You see names and amounts only: the care itself is confidential.
+
 ### Loans and advances (Prêts et avances)
 
 The **Prêts et avances** tab holds what the ARPTC lent to its agents: **loans** paid back over several months, and
@@ -2777,7 +2792,7 @@ one, dated after that month. The Direction RH reads the list without these butto
 
 The **Social** module is open to Social, its Chef de service and the Direction RH. For now it holds the **providers**,
 the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with, their **price lists**, the **care
-vouchers** and the **invoices** the providers send.
+vouchers**, the **exclusions** and the **invoices** the providers send.
 
 ### Hospitals and providers (Prestataires)
 
@@ -2951,6 +2966,24 @@ Social and its Chef de service also receive an [alert](#9-alerts-alertes), **Bon
 last day of a voucher nobody has used.
 
 > The Direction RH checks codes and sees the prints and the statuses, but neither prints, marks nor cancels.
+
+### People without medical cover (Exclusions)
+
+**Exclusions** lists who has lost their medical cover, and for how long.
+
+![The exclusions](./screenshots/201-social-exclusions.png)
+
+To exclude somebody, click **Nouvelle exclusion**: choose the agent, then who is excluded: the agent alone, a wife, a child,
+or **L'agent et toute sa famille**. Give the first day, a last day if there is one, and the reason.
+
+![A new exclusion](./screenshots/202-social-exclusion-nouvelle.png)
+
+- The Chef de service — Social validates it, then the Direction RH approves it. **Until then, nothing changes.**
+- From its first day, no voucher can be issued for that person, even after an emergency. The vouchers already issued move to
+  **À revoir**: cancel them, or let the care go ahead.
+- An approved exclusion cannot be rewritten. **Mettre fin** gives it a last day, or an earlier one, at once and without a new
+  validation. The person is covered again the next day.
+- A rejected exclusion stays in the list with its reason. Enter another one if needed.
 
 ### Invoices of the providers (Factures)
 

@@ -282,7 +282,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   charge de l'agent ?
   - Concerne : SOC-M-05, SOC-M-18.
   - **Réponse (26 novembre 2026) :** il n'y a pas de plafond de prise en charge médicale.
-  - Reste à préciser : une quote-part reste-t-elle à charge de l'agent ?
+  - Reste à préciser : une quote-part reste-t-elle à charge de l'agent ? À quel taux, et le même pour tous les soins et
+    tous les grades ? Est-elle retenue en une fois ?
+  - Hypothèse en attendant : aucune. Le paramètre « Soins : quote-part de l'agent » (%) est vide ; dès qu'il a une valeur,
+    ce taux du montant admis est retenu sur la paie, en une fois.
 - [ ] **Q13 — Hôpitaux et prestataires conventionnés.** Combien sont-ils, et dans quel format
   transmettent-ils la facture et la grille tarifaire ?
   - Concerne : SOC-M-07, SOC-M-09, SOC-M-11.
@@ -333,6 +336,11 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   - Hypothèse en attendant : le paramètre « Facture de soins : seuil d'approbation » (USD) est vide, et la Direction RH
     approuve toutes les factures ; une facture contestée ou en CDF est toujours approuvée ; le paiement reste hors du
     SIRH ; le chef de service Social signe le relevé.
+- [ ] **Q73 — Exclusions de la prise en charge.** Qui peut être exclu, pour quels motifs, et qui le décide ? L'exclusion
+  porte-t-elle sur tous les soins, ou parfois sur un type de soin ou un prestataire ? A-t-elle une durée maximale ?
+  - Concerne : SOC-M-05, roadmap 7.10.
+  - Hypothèse en attendant : l'agent, une épouse, un enfant ou toute la famille, pour tous les soins, avec un motif libre et
+    sans durée maximale ; saisie par le service Social, validée par son chef, approuvée par la Direction RH.
 
 ## 5. Technique et organisation
 
@@ -536,6 +544,7 @@ facture importante) et supervise les **opérations** (congés, absences, bons, i
 | **Bons de soins** | Social | Aucune : le bon est émis aussitôt, le SIRH refusant toute personne non couverte | Non | Dépenses médicales, anomalies de facture |
 | **Bons d'urgence** | Social, après les soins, avec le motif | Chef de service Social | Non, sauf si la règle est activée | Urgences rejetées ou en attente |
 | **Facture hospitalière** | Social, rapprochée des bons et de la grille tarifaire | Chef de service Social | **Oui**, si le montant à payer dépasse un seuil ou est contesté | Dépenses médicales mensuelles |
+| **Exclusion des soins** | Social, avec le motif | Chef de service Social | **Oui** : retire un droit | Exclusions en cours |
 | **Plan de formation** | Formation | Chef de service Formation | **Oui**, une fois par an : c'est un budget | Budget consommé, sessions réalisées |
 | **Inscription à une formation** | Formation | Chef de service Formation | Non, si elle figure au plan approuvé | — |
 | **Sortie (démission, retraite, décès)** | Gestion de carrière | Chef de service | **Oui** : met fin au contrat et déclenche le décompte final | Départs à la retraite prévus (CAR-14) |

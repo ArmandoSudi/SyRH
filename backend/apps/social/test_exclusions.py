@@ -238,9 +238,8 @@ class QuotePartTests(ExclusionBase):
         autre = self.emettre(self.engager("Ngoy"))
         self.valider(self.soumise({"numero_bon": autre.numero, "patient": autre.beneficiaire_nom},
                                   numero="Z"))  # fmt: skip
-        saisies.enregistrer(self.periode, self.retenue, [self.agent],
-        motif = saisie.motif.replace("\u202f", " ").replace("\xa0", " ")
-        self.assertIn("1 USD = 2 800,00 CDF", motif)
+        data = {"montant": 1, "motif": "Autre retenue"}
+        saisies.enregistrer(self.periode, self.retenue, [self.agent], data, self.remuneration)
         faite = self.reprendre()
         self.assertEqual([s.agent for s in faite.saisies], [autre.agent])
         self.assertEqual(faite.deja, [self.agent])

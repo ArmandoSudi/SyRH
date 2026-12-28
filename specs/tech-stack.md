@@ -236,6 +236,8 @@ specs/              this constitution
   invoice's `retenu` is an expense**; `LigneQuerySet.facturees()` says which lines take their voucher.
 - **Medical expense** (roadmap 7.9): `consommation.consommation(demande)` is its only reading, from the validated invoices,
   by the month of the invoice. USD and CDF stay apart.
+- **Exclusions and agent share** (roadmap 7.10): `bons.refus_beneficiaire()` asks `exclusions.refus()`, so load agents with
+  `bons.charger()`. `quotes_parts.dues()` is the share not yet taken; `apps/paie` shows it without the care behind it.
 - **Reading an Excel file filled by a user**: `apps/core/classeurs.py` holds the limits, the header, the cells and the
   errors by row and column. The price lists and the parallel run use it; a new import should too.
 - **Custom user model** `accounts.User`, referenced through `settings.AUTH_USER_MODEL` or
