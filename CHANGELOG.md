@@ -12,7 +12,10 @@ the work is merged.
 - When a right ends after the issue (exit, suspension, end of a dependant or of an agreement), SyRH lists the open
   vouchers concerned and Social decides. An alert warns Social 3 days before an unused voucher expires.
 - Run `migrate` (`referentiels.0048`, `social.0008`).
-<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 -->
+- Social › Factures: the providers' invoices, typed line by line or imported from SyRH's Excel template, kept as the
+  provider wrote them, with the total written beside the sum of the lines (roadmap 7.6). Run `migrate`; demo:
+  `create_demo_factures`.
+<!-- commits: b78915f fb1ef05 9ebad9b 414bf08 dc3f597 a6c8da7 e5183cc a1c4e00 -->
 
 ## 2026-12-27
 
