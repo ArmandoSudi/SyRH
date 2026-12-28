@@ -1,6 +1,6 @@
 # Matrice des rôles et des fonctionnalités — SyRH
 
-État au 28/12/2026 (après la phase 7.5, suivi des bons de soins). Source : `backend/apps/accounts/roles.py`,
+État au 28/12/2026 (après la phase 7.6, saisie des factures de soins). Source : `backend/apps/accounts/roles.py`,
 qui crée les profils et leurs droits à chaque `migrate`, et les contrôles d'accès des vues de l'API.
 
 **Légende** : ✏️ saisit / modifie · 👁 consulte · — aucun accès
@@ -102,6 +102,7 @@ personnel · **Chef AP** son chef de service · **Rém.** Rémunération (et son
 | Bon utilisé (et retrait), annulation d'un bon | — | — | — | — | ✏️ | — | 👁 | — | — |
 | Annulation d'un bon d'urgence validé | — | — | — | — | ✏️ chef | — | 👁 | — | — |
 | Vérification du code d'un bon | — | — | — | — | 👁 | — | 👁 | — | — |
+| Factures des prestataires (saisie, import, annulation) | — | — | — | — | ✏️ | — | 👁 | — | — |
 
 ### Validation, alertes, administration
 

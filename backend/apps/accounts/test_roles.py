@@ -182,15 +182,19 @@ class MePayloadTests(TestCase):
                 "social.add_annulationbon",  # voucher lifecycle D12
                 "social.add_bondesoins",  # care vouchers D19
                 "social.add_convention",  # hospitals and providers D12
+                "social.add_facturesoins",
                 "social.add_grilletarifaire",  # tariff grid D18
                 "social.add_impressionbon",  # voucher printing D19
+                "social.add_lignefacture",
                 "social.add_prestataire",
                 "social.add_tarif",
                 "social.add_typesoin",
                 "social.add_utilisationbon",
                 "social.change_bondesoins",
                 "social.change_convention",
+                "social.change_facturesoins",
                 "social.change_grilletarifaire",
+                "social.change_lignefacture",
                 "social.change_prestataire",
                 "social.change_tarif",
                 "social.change_typesoin",
@@ -198,8 +202,10 @@ class MePayloadTests(TestCase):
                 "social.view_annulationbon",
                 "social.view_bondesoins",
                 "social.view_convention",
+                "social.view_facturesoins",
                 "social.view_grilletarifaire",
                 "social.view_impressionbon",
+                "social.view_lignefacture",
                 "social.view_prestataire",
                 "social.view_tarif",
                 "social.view_typesoin",

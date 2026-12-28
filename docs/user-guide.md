@@ -2776,8 +2776,8 @@ one, dated after that month. The Direction RH reads the list without these butto
 ## 11. Social
 
 The **Social** module is open to Social, its Chef de service and the Direction RH. For now it holds the **providers**,
-the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with, their **price lists** and the **care
-vouchers**. The check of the invoices will be added beside them.
+the hospitals, pharmacies, laboratories and opticians the ARPTC has an agreement with, their **price lists**, the **care
+vouchers** and the **invoices** the providers send.
 
 ### Hospitals and providers (Prestataires)
 
@@ -2950,6 +2950,38 @@ Social and its Chef de service also receive an [alert](#9-alerts-alertes), **Bon
 last day of a voucher nobody has used.
 
 > The Direction RH checks codes and sees the prints and the statuses, but neither prints, marks nor cancels.
+
+### Invoices of the providers (Factures)
+
+**Factures** holds the invoice each provider sends for a month, line by line, exactly as it was received. The newest month
+comes first. Filter by number, provider, month or state, and click a number to open an invoice.
+
+![The invoices received](./screenshots/194-social-factures.png)
+
+**Record an invoice.** Click **Nouvelle facture**, then give the provider, the number and date written on the invoice, the
+month it covers, its total and its currency. SyRH refuses a number this provider already used.
+
+**Enter its lines**, in one of two ways:
+
+- **From Excel.** Download the template (**Modèle vide**), fill in one row per act, and choose the file. A file with errors
+  is refused whole, and the errors are listed by row and column. Later, **Importer les lignes** replaces the lines already
+  there with those of a corrected file.
+- **By hand.** Open the invoice and click **Ajouter une ligne**.
+
+![An invoice and its lines](./screenshots/195-social-facture.png)
+
+> Copy what the provider wrote, even when it is wrong: a missing voucher number, a price too high, a wrong amount. Never
+> correct it here. SyRH only warns you, and keeps the line as it is.
+
+![A line whose amount is not quantity × price](./screenshots/196-social-facture-ligne.png)
+
+**Total écrit** is the total on the invoice, and **Somme des lignes** what the lines add up to. SyRH tells you when they
+differ: first check that no line is missing.
+
+**Correct a typing mistake** with **Corriger**, the pencil or the bin of a line. **Annuler la facture** asks for a reason
+and is final: the invoice stays readable, and its number can be used again.
+
+> The Direction RH reads the invoices. Nobody else does: they name patients.
 
 ## 12. The audit log (Journal d'audit)
 

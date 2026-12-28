@@ -6,7 +6,7 @@ create_demo_fonctions, create_demo_types_contrat, create_demo_pieces, create_dem
 create_demo_banques, create_demo_parametres, create_demo_agents, create_demo_baremes,
 create_demo_calcul, create_demo_periodes, create_demo_elements,
 create_demo_virements, create_demo_prets, create_demo_decomptes, create_demo_envois,
-create_demo_tarifs, create_demo_bons) and Google Chrome;
+create_demo_tarifs, create_demo_bons, create_demo_factures) and Google Chrome;
 pdftoppm (Poppler) for the payslip.
 From the repository root:
 
@@ -653,6 +653,27 @@ with sync_playwright() as p:
         page.locator("[data-test=verifier-envoyer]").click()
         page.locator("[data-test=verifier-trouve]").wait_for()
         shot(page, "191-social-bon-verifier")
+        page.keyboard.press("Escape")
+        logout(page)
+        login(page, "demo.direction")
+
+    # The invoices (roadmap 7.6 on), on the data of create_demo_factures. Nothing is saved.
+    factures = {"194-social-factures", "195-social-facture", "196-social-facture-ligne"}
+    if factures & only:
+        logout(page)
+        login(page, "demo.social")
+        page.goto(f"{BASE}/social")
+        page.locator("[data-test=tab-factures]").click()
+        page.locator("[data-test=factures-texte]").fill("HDF")
+        page.wait_for_timeout(800)
+        page.locator("[data-test=facture]").first.wait_for()
+        shot(page, "194-social-factures")
+        page.locator("[data-test=facture]").first.click()
+        page.locator("[data-test=ligne-corriger]").first.wait_for()
+        shot(page, "195-social-facture")
+        page.locator("[data-test=ligne-corriger]").nth(3).click()
+        page.locator("[data-test=ligne-calcul]").wait_for()
+        shot(page, "196-social-facture-ligne")
         page.keyboard.press("Escape")
         logout(page)
         login(page, "demo.direction")

@@ -1,5 +1,6 @@
 """The module Social. See specs/2026-12-23-hospitals-providers, 2026-12-23-tariff-grid and
-2026-12-23-care-vouchers, 2026-12-27-voucher-printing and 2026-12-28-voucher-lifecycle.
+2026-12-23-care-vouchers, 2026-12-27-voucher-printing, 2026-12-28-voucher-lifecycle and
+2026-12-28-invoice-entry.
 
 A provider (Prestataire) is one row for good, corrected in place: price lists, vouchers and
 invoices will all point to it (D5). Its agreements (Convention) are dated records (D7), and so are
@@ -10,6 +11,7 @@ import re
 import secrets
 import unicodedata
 from datetime import date
+from decimal import Decimal
 
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
@@ -758,4 +760,186 @@ class AnnulationBon(NonSupprimable, BaseModel):
     def save(self, **kwargs):
         if not self._state.adding:
             raise PermissionError(ANNULATION_FIGEE)
+        super().save(**kwargs)
+
+
+# The invoices of the providers (invoice entry).
+
+FACTURE_EXISTE = "Ce prestataire a déjà une facture avec ce numéro."
+FACTURE_RENSEIGNEE = "Indiquez le numéro de la facture."
+FACTURE_FIGEE = "Cette facture n'est plus en saisie : elle ne se modifie pas."
+FACTURE_PRESTATAIRE = "Cette facture a des lignes : son prestataire ne change plus."
+MOIS_ENTIER = "Le mois commence le premier jour."
+TOTAL_POSITIF = "Le total ne peut pas être négatif."
+ANNULATION_MOTIF = "Une facture annulée porte un motif, une autre n'en a pas."
+PATIENT_OBLIGATOIRE = "Indiquez le patient."
+ACTE_OBLIGATOIRE = "Indiquez le code ou le libellé de l'acte."
+QUANTITE_POSITIVE = "La quantité doit être supérieure à zéro."
+MONTANT_POSITIF = "Un montant ne peut pas être négatif."
+LIGNE_FIGEE = "Cette ligne est retirée ou sa facture n'est plus en saisie."
+
+
+class EtatFacture(models.TextChoices):
+    SAISIE = "saisie", "En saisie"
+    ANNULEE = "annulee", "Annulée"
+
+
+class FactureSoins(NonSupprimable, BaseModel):
+    """A provider's invoice for a month, as it was received (invoice entry D1 to D5). Written by
+    apps.social.factures only."""
+
+    module = "social"
+
+    prestataire = models.ForeignKey(
+        Prestataire, verbose_name="prestataire", on_delete=models.PROTECT, related_name="factures"
+    )
+    numero = models.CharField("numéro", max_length=50)
+    mois = models.DateField("mois", help_text="Le premier jour du mois facturé.")
+    date_facture = models.DateField("date de la facture")
+    devise = models.CharField("devise", max_length=3, choices=Devise.choices)
+    # What the provider wrote, never the sum of the lines (D5).
+    total_annonce = models.DecimalField("total annoncé", max_digits=14, decimal_places=2)
+    etat = models.CharField(
+        "état", max_length=10, choices=EtatFacture.choices, default=EtatFacture.SAISIE
+    )
+    motif_annulation = models.CharField("motif de l'annulation", max_length=255, blank=True)
+    # For the audit log, which does not list the lines of an import (D9).
+    fichier_nom = models.CharField("fichier importé", max_length=255, blank=True)
+    nombre_importe = models.PositiveIntegerField("lignes importées", default=0)
+
+    class Meta:
+        verbose_name = "facture de soins"
+        verbose_name_plural = "factures de soins"
+        ordering = ["-mois", "-pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(
+                "prestataire", Upper("numero"), condition=~Q(etat="annulee"),
+                name="facture_numero_unique", violation_error_message=FACTURE_EXISTE,
+            ),
+            models.CheckConstraint(
+                condition=Q(numero__regex=r"\S"), name="facture_numero_renseigne",
+                violation_error_message=FACTURE_RENSEIGNEE,
+            ),
+            models.CheckConstraint(
+                condition=Q(mois__day=1), name="facture_mois_entier",
+                violation_error_message=MOIS_ENTIER,
+            ),
+            models.CheckConstraint(
+                condition=Q(total_annonce__gte=0), name="facture_total_positif",
+                violation_error_message=TOTAL_POSITIF,
+            ),
+            models.CheckConstraint(
+                condition=Q(devise__in=Devise.values), name="facture_devise_connue",
+                violation_error_message=DEVISE_INCONNUE,
+            ),
+            models.CheckConstraint(
+                condition=Q(etat="annulee", motif_annulation__regex=r"\S")
+                | (Q(etat__in=EtatFacture.values, motif_annulation="") & ~Q(etat="annulee")),
+                name="facture_annulation_motivee", violation_error_message=ANNULATION_MOTIF,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"Facture {self.numero} — {self.prestataire}, {self.mois:%m/%Y}"
+
+    @property
+    def en_saisie(self) -> bool:
+        return self.etat == EtatFacture.SAISIE
+
+    def normalise(self) -> None:
+        for champ in ("numero", "motif_annulation"):
+            setattr(self, champ, " ".join((getattr(self, champ) or "").split()))
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        # Here, so that the message comes beside its field.
+        autres = FactureSoins.objects.filter(
+            prestataire=self.prestataire_id, numero__iexact=self.numero
+        ).exclude(Q(pk=self.pk) | Q(etat=EtatFacture.ANNULEE))
+        if self.numero and autres.exists():
+            raise ValidationError({"numero": [FACTURE_EXISTE]})
+
+    def save(self, **kwargs):
+        self.normalise()
+        if not self._state.adding:
+            avant = type(self)._base_manager.get(pk=self.pk)
+            if avant.etat == EtatFacture.ANNULEE:
+                raise PermissionError(FACTURE_FIGEE)
+        super().save(**kwargs)
+
+
+class LigneFacture(NonSupprimable, BaseModel):
+    """A line as the provider wrote it, right or wrong (invoice entry D3, D4). Withdrawn, it stays
+    in the database and counts no more."""
+
+    module = "social"
+
+    facture = models.ForeignKey(
+        FactureSoins, verbose_name="facture", on_delete=models.PROTECT, related_name="lignes"
+    )
+    rang = models.PositiveIntegerField("rang", editable=False)
+    numero_bon = models.CharField("numéro du bon", max_length=30, blank=True)
+    patient = models.CharField(
+        "patient", max_length=310, error_messages={"blank": PATIENT_OBLIGATOIRE}
+    )
+    date_soins = models.DateField("date des soins")
+    code = models.CharField("code de l'acte", max_length=30, blank=True)
+    libelle = models.CharField("libellé de l'acte", max_length=250, blank=True)
+    quantite = models.DecimalField("quantité", max_digits=8, decimal_places=2, default=Decimal(1))
+    prix_unitaire = models.DecimalField("prix unitaire", max_digits=12, decimal_places=2)
+    montant = models.DecimalField("montant", max_digits=14, decimal_places=2)
+    retiree = models.BooleanField("retirée", default=False, editable=False)
+
+    class Meta:
+        verbose_name = "ligne de facture"
+        verbose_name_plural = "lignes de facture"
+        ordering = ["facture", "rang"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(fields=["facture", "rang"], name="ligne_rang_unique"),
+            models.CheckConstraint(
+                condition=Q(patient__regex=r"\S"), name="ligne_patient",
+                violation_error_message=PATIENT_OBLIGATOIRE,
+            ),
+            models.CheckConstraint(
+                condition=Q(code__regex=r"\S") | Q(libelle__regex=r"\S"), name="ligne_acte",
+                violation_error_message=ACTE_OBLIGATOIRE,
+            ),
+            models.CheckConstraint(
+                condition=Q(quantite__gt=0), name="ligne_quantite_positive",
+                violation_error_message=QUANTITE_POSITIVE,
+            ),
+            models.CheckConstraint(
+                condition=Q(prix_unitaire__gte=0, montant__gte=0), name="ligne_montants_positifs",
+                violation_error_message=MONTANT_POSITIF,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"Ligne {self.rang}, {self.patient} ({self.facture})"
+
+    def normalise(self) -> None:
+        for champ in ("numero_bon", "patient", "code", "libelle"):
+            setattr(self, champ, " ".join((getattr(self, champ) or "").split()))
+        self.code, self.numero_bon = self.code.upper(), self.numero_bon.upper()
+
+    def clean(self):
+        super().clean()
+        self.normalise()
+        erreurs = {}
+        if not (self.code or self.libelle):
+            erreurs["code"] = [ACTE_OBLIGATOIRE]
+        if self.quantite is not None and self.quantite <= 0:
+            erreurs["quantite"] = [QUANTITE_POSITIVE]
+        for champ in ("prix_unitaire", "montant"):
+            valeur = getattr(self, champ)
+            if valeur is not None and valeur < 0:
+                erreurs[champ] = [MONTANT_POSITIF]
+        if erreurs:
+            raise ValidationError(erreurs)
+
+    def save(self, **kwargs):
+        self.normalise()
         super().save(**kwargs)
