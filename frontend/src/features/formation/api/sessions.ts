@@ -1,5 +1,5 @@
 import type { StatutOperation } from '@/features/validations/api/validations'
-import { request } from '@/shared/utils/http'
+import { request, upload } from '@/shared/utils/http'
 
 /** Worked out by the API from the dates (training sessions D4). */
 export type EtatSession = 'prevue' | 'en_cours' | 'terminee' | 'annulee'
@@ -30,9 +30,38 @@ export interface Session {
   /** The agents who take a place, and those validated. */
   inscrits: number
   valides: number
+  /** The results still missing, once the session is over. */
+  a_saisir: number
 }
 
-export interface Participant {
+export type Presence = 'present' | 'partiel' | 'absent'
+export type Resultat = 'reussite' | 'echec' | 'sans_evaluation'
+export const PRESENCES: { value: Presence; label: string }[] = [
+  { value: 'present', label: 'Présent' },
+  { value: 'partiel', label: 'Présent en partie' },
+  { value: 'absent', label: 'Absent' },
+]
+export const RESULTATS: { value: Resultat; label: string }[] = [
+  { value: 'reussite', label: 'Réussite' },
+  { value: 'echec', label: 'Échec' },
+  { value: 'sans_evaluation', label: 'Sans évaluation' },
+]
+export const RESULTAT_SEVERITE: Record<Resultat, string> = {
+  reussite: 'success',
+  echec: 'danger',
+  sans_evaluation: 'secondary',
+}
+
+/** What came of a training for an agent; empty until entered (training results). */
+export interface Issue {
+  presence: Presence | ''
+  heures_suivies: number | null
+  resultat: Resultat | ''
+  certificat_intitule: string
+  certificat: { id: number; nom: string } | null
+}
+
+export interface Participant extends Issue {
   id: number
   agent: number
   agent_nom: string
@@ -49,6 +78,32 @@ export interface SessionDetail extends Session {
   participants: Participant[]
   /** How many enrolments wait for the reader. */
   a_valider: number
+  /** The types of document a certificate may have. */
+  types_certificat: { id: number; nom: string }[]
+}
+
+/** A training in the agent's record. */
+export interface FormationSuivie extends Issue {
+  id: number
+  session: number
+  formation: string
+  organisme: string
+  lieu: string
+  date_debut: string
+  date_fin: string
+  etat: EtatSession
+  heures: number | null
+  presence_libelle: string
+  resultat_libelle: string
+}
+
+export interface FormationsAgent {
+  formations: FormationSuivie[]
+  competences: string[]
+}
+
+export type LigneResultat = Pick<Issue, 'presence' | 'heures_suivies' | 'resultat'> & {
+  id: number
 }
 
 export interface SessionSaisie {
@@ -91,3 +146,21 @@ export const annulerSession = (id: number, motif: string) =>
   geste<SessionDetail>(id, 'annuler', { motif })
 export const retirerInscription = (id: number, motif: string) =>
   request<void>(`/api/formation/inscriptions/${id}/retirer/`, { method: 'POST', body: { motif } })
+export const enregistrerResultats = (id: number, lignes: LigneResultat[]) =>
+  geste<SessionDetail>(id, 'resultats', { lignes })
+export const fetchFormationsAgent = (agent: number) =>
+  request<FormationsAgent>(`/api/formation/agents/${agent}/`)
+
+/** The title of a certificate, and its file when it is new. */
+export function joindreCertificat(
+  id: number,
+  intitule: string,
+  fichier: File | null,
+  type: number | null,
+) {
+  const form = new FormData()
+  form.append('intitule', intitule)
+  if (fichier) form.append('fichier', fichier, fichier.name)
+  if (type !== null) form.append('type_document', String(type))
+  return upload<void>(`/api/formation/inscriptions/${id}/certificat/`, form)
+}

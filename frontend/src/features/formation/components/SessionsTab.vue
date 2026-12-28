@@ -162,6 +162,9 @@ function retour() {
       <Column header="État">
         <template #body="{ data }">
           <Tag :value="data.etat_libelle" :severity="ETAT_SEVERITE[data.etat as EtatSession]" />
+          <span v-if="data.a_saisir" class="bloc sy-muted" data-test="session-a-saisir">
+            {{ data.a_saisir > 1 ? `${data.a_saisir} résultats attendus` : '1 résultat attendu' }}
+          </span>
         </template>
       </Column>
     </DataTable>
