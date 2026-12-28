@@ -69,3 +69,11 @@ a voucher expires; demo data, user guide and wrap-up.
 | --- | --- |
 | Is a voucher honoured when the agent leaves or is suspended before using it? | Social decides voucher by voucher (D10) |
 | Must a cancellation be validated? | No for an ordinary voucher, the chef's own act for an emergency (D7) |
+
+## Findings
+
+- **F1 — `Agent.suspension_au()` reads the suspensions already loaded** with the agent. The search of D10 needed it to
+  stay at a fixed number of queries; the agent's page saves one query too.
+- **F2 — The notice counts the open vouchers only**: an expired voucher whose right has ended needs no decision (D10).
+- **F3 — `docs/user-guide.html` weighs 73 MB** with its images and is rebuilt once at the end of each milestone instead of
+  at each phase, so that the repository does not grow by as much each time.

@@ -2864,7 +2864,7 @@ and the version before goes on. The [audit log](#12-the-audit-log-journal-daudit
 ### Care vouchers (Bons de soins)
 
 **Bons de soins** lists every voucher, newest first. Find one by its number, a name or a matricule; keep a period, a
-provider, a care type, or only the emergencies (**Urgences**). Click a number to open its card. The Direction RH reads
+provider, a care type, a status, or only the emergencies (**Urgences**). Click a number to open its card. The Direction RH reads
 the same pages, without the buttons described below.
 
 ![The list of care vouchers](./screenshots/186-social-bons.png)
@@ -2885,7 +2885,8 @@ contract, the agreement, an exit, a child's 25 years. SyRH then says why.
 SyRH refuses a voucher when the agent is not « En activité » (on détachement, en disponibilité, or gone), and then to
 their dependants too. A wife or a child must be validated in the agent's file first.
 
-> A voucher counts as soon as it is issued, and cannot be corrected or deleted. Check it before you click.
+> A voucher counts as soon as it is issued, and cannot be corrected. Check it before you click. One issued by mistake is
+> cancelled, as explained below.
 
 **Record an emergency.** When the care came before the voucher, click **Bon d'urgence**. Give the day of the care, then
 the agent, the provider and the reason. SyRH checks who was covered **on that day**. **Soumettre** sends it to your
@@ -2921,9 +2922,34 @@ voucher is genuine:
 ![A genuine voucher, found by its code](./screenshots/191-social-bon-verifier.png)
 
 « Aucun bon ne porte ce code » means that the paper does not come from SyRH, or that the code was misread. The code is on
-the paper only: no page of SyRH shows it. The check does not say whether the voucher was already used.
+the paper only: no page of SyRH shows it. SyRH also warns when the voucher was cancelled, was already used or has expired.
 
-> The Direction RH checks codes and sees the prints, but does not print.
+**Follow a voucher.** Its status says where it stands today:
+
+| Status | Meaning |
+| --- | --- |
+| **Émis** | It can be used |
+| **Utilisé** | The care was given. A validated emergency always is |
+| **Expiré** | Its last day has passed and nobody said it was used |
+| **Annulé** | It is worth nothing any more |
+
+**Mark it used, or cancel it.** Open its card.
+
+- **Marquer utilisé** asks for the day of the care, as the provider gives it. You can still do it after the last day, for a
+  day when the voucher was valid. If the day is wrong, click **Retirer l'utilisation** and mark it again.
+- **Annuler le bon** asks for a reason, and is final. The voucher no longer prints, and the check of its code says that it
+  is cancelled. Only the Chef de service cancels a validated emergency.
+
+![The card of a voucher that was used](./screenshots/193-social-bon-utilise.png)
+
+**Vouchers to review.** When an agent leaves or is suspended, when a dependant or an agreement ends, a voucher already
+issued stays valid until you decide. SyRH counts these vouchers above the list: click **À revoir** to open them. Each card
+gives the reason. Cancel the voucher, or leave it if the care must go ahead.
+
+Social and its Chef de service also receive an [alert](#9-alerts-alertes), **Bon de soins bientôt expiré**, 3 days before the
+last day of a voucher nobody has used.
+
+> The Direction RH checks codes and sees the prints and the statuses, but neither prints, marks nor cancels.
 
 ## 12. The audit log (Journal d'audit)
 

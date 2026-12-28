@@ -35,6 +35,16 @@ PASSWORD = re.search(r"`(Demo-[^`]+)`", (REPO / "demo-users.md").read_text()).gr
 
 OUT.mkdir(parents=True, exist_ok=True)
 only = set(sys.argv[1:])
+restent = set(only)
+
+
+def fini(name: str) -> None:
+    """Stops once every screenshot asked for by name is taken."""
+    print("saved", name)
+    if only:
+        restent.discard(name)
+        if not restent:
+            sys.exit()
 
 
 def shot(page: Page, name: str, full_page: bool = False, **kw) -> None:
@@ -42,7 +52,7 @@ def shot(page: Page, name: str, full_page: bool = False, **kw) -> None:
         return
     page.wait_for_timeout(400)
     page.screenshot(path=str(OUT / f"{name}.png"), full_page=full_page, **kw)
-    print("saved", name)
+    fini(name)
 
 
 def tall(page: Page, name: str) -> None:
@@ -58,7 +68,7 @@ def tall(page: Page, name: str) -> None:
     page.wait_for_timeout(300)
     page.screenshot(path=str(OUT / f"{name}.png"))
     page.set_viewport_size(size)
-    print("saved", name)
+    fini(name)
 
 
 def store_set(page: Page, store: str, js_assign: str) -> None:
@@ -526,6 +536,7 @@ with sync_playwright() as p:
         "190-social-bon-imprime",
         "191-social-bon-verifier",
         "192-social-bon-papier",
+        "193-social-bon-utilise",
     }
     if social & only:
         logout(page)
@@ -611,6 +622,13 @@ with sync_playwright() as p:
         shot(page, "189-social-urgence-rejetee")
         page.keyboard.press("Escape")
         page.locator("[data-test=bon-fiche]").wait_for(state="detached")
+        page.locator("tr", has_text="Utilisé").filter(has_not_text="Urgence").locator(
+            "[data-test=bon]"
+        ).first.click()
+        page.locator("[data-test=bon-sort]").wait_for()
+        shot(page, "193-social-bon-utilise")
+        page.keyboard.press("Escape")
+        page.locator("[data-test=bon-fiche]").wait_for(state="detached")
         # A voucher printed, once more at each run: only the paper gives its code.
         page.locator("tr", has_text="Esther").locator("[data-test=bon]").first.click()
         page.locator("[data-test=bon-imprimer]").wait_for()
@@ -625,7 +643,7 @@ with sync_playwright() as p:
         if not only or "192-social-bon-papier" in only:
             subprocess.run(["pdftoppm", "-r", "110", "-png", "-singlefile", pdf,
                             OUT / "192-social-bon-papier"], check=True)  # fmt: skip
-            print("saved 192-social-bon-papier")
+            fini("192-social-bon-papier")
         texte = subprocess.run(["pdftotext", pdf, "-"], capture_output=True, text=True).stdout
         page.keyboard.press("Escape")
         page.locator("[data-test=bon-fiche]").wait_for(state="detached")

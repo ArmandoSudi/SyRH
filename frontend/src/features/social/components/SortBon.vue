@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
 import InputText from 'primevue/inputtext'
@@ -28,6 +28,7 @@ const { errors, general, sending, effacer, envoyer } = useEnvoi()
 const geste = ref<'utiliser' | 'retirer' | 'annuler' | null>(null)
 const jour = ref<Date | null>(null)
 const motif = ref('')
+const pied = ref<HTMLElement | null>(null)
 watch(
   () => [props.bon.id, props.bon.statut],
   () => ouvrir(null),
@@ -37,6 +38,8 @@ function ouvrir(choisi: typeof geste.value) {
   geste.value = choisi
   jour.value = null
   motif.value = ''
+  // The card may be longer than the screen.
+  if (choisi) void nextTick(() => pied.value?.scrollIntoView?.({ block: 'end' }))
 }
 
 const peutUtiliser = computed(
@@ -70,7 +73,12 @@ async function confirmer() {
 </script>
 
 <template>
-  <div v-if="peutUtiliser || peutRetirer || bon.peut_annuler" class="sort" data-test="bon-sort">
+  <div
+    v-if="peutUtiliser || peutRetirer || bon.peut_annuler"
+    ref="pied"
+    class="sort"
+    data-test="bon-sort"
+  >
     <div v-if="!geste" class="choix">
       <Button
         v-if="peutUtiliser"
@@ -117,6 +125,9 @@ async function confirmer() {
           :invalid="Boolean(errors.date_soins)"
           data-test="bon-jour"
         />
+        <small class="sy-muted">
+          Entre le {{ formatDate(bon.date_emission) }} et le {{ formatDate(localDate(fin)) }}.
+        </small>
         <small v-if="errors.date_soins" class="erreur">{{ errors.date_soins.join(' ') }}</small>
       </div>
       <p v-else-if="geste === 'retirer'">
@@ -151,9 +162,6 @@ async function confirmer() {
         />
       </div>
     </form>
-    <p v-if="geste === 'utiliser'" class="sy-muted note">
-      Entre le {{ formatDate(bon.date_emission) }} et le {{ formatDate(localDate(fin)) }}.
-    </p>
   </div>
 </template>
 
