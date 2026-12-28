@@ -4,6 +4,8 @@ import { request } from '@/shared/utils/http'
 export interface JoursPresence {
   attendus: number
   presents: number
+  /** Days in training: neither present nor absent. */
+  formation: number
   /** Absent days per absence type id. */
   absents: Record<string, number>
   /** The absenteeism rate in percent; null without expected days. */

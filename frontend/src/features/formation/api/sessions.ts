@@ -164,3 +164,18 @@ export function joindreCertificat(
   if (type !== null) form.append('type_document', String(type))
   return upload<void>(`/api/formation/inscriptions/${id}/certificat/`, form)
 }
+
+/** An agent in training, now or soon, for the page « Absences » (training and absences D6). */
+export interface EnFormation {
+  id: number
+  agent: number
+  agent_nom: string
+  matricule: string
+  unite: string | null
+  formation: string
+  lieu: string
+  date_debut: string
+  date_fin: string
+  en_cours: boolean
+}
+export const fetchEnFormation = () => request<EnFormation[]>('/api/formation/en-cours/')
