@@ -880,6 +880,16 @@ with sync_playwright() as p:
         logout(page)
         login(page, "demo.direction")
 
+    # The accounts in Django admin, for the manual of the administrators (roadmap 9.7).
+    if {"224-admin-utilisateurs"} & only:
+        logout(page)
+        login(page, "demo.admin")
+        page.goto(BASE + "/admin/accounts/user/")
+        page.locator("input.action-select").first.wait_for()
+        shot(page, "224-admin-utilisateurs")
+        logout(page)
+        login(page, "demo.direction")
+
     # The parallel run (roadmap 6.18), on the data of create_demo_double. Nothing is submitted. 176 and
     # 177 need this month imported, SYRH_OFFICIEL being a file with errors for 175; 178 needs every
     # difference of the closed months explained.
