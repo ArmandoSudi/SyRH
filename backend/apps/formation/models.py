@@ -20,7 +20,7 @@ from apps.agents.models import PHONE_HELP, PHONE_PATTERN, phone_ok
 from apps.core.models import NO_DELETE, BaseModel
 from apps.referentiels.models import fr
 from apps.registres.models import NonSupprimable
-from apps.validations.models import StatutOperation
+from apps.validations.models import MODIFIABLES, StatutOperation
 
 INTITULE_PRIS = "Cette formation est déjà au catalogue."
 FORMATION_RENSEIGNEE = "L'intitulé et le domaine sont obligatoires."
@@ -401,3 +401,154 @@ ACTIVES = Q(
 )
 VALIDEES = Q(date_retrait__isnull=True, operation__statut=StatutOperation.VALIDEE)
 SANS_RESULTAT = VALIDEES & Q(presence="")
+
+
+ANNEE_BORNES = "Indiquez une année entre 2000 et 2100."
+AGENTS_MIN = "Indiquez au moins un agent."
+PLAN_FIGE = "Ce plan est soumis ou approuvé : il ne change plus."
+UNE_FOIS = "Cette formation est déjà au plan."
+
+
+def dans_les_annees(champ: str = "annee") -> Q:
+    return Q(**{f"{champ}__range": (2000, 2100)})
+
+
+class Priorite(models.TextChoices):
+    HAUTE = "haute", "Haute"
+    NORMALE = "normale", "Normale"
+
+
+class Besoin(NonSupprimable, BaseModel):
+    """A training a service asks for, for a year (training plan D1, D2)."""
+
+    module = "formation"
+
+    annee = models.PositiveSmallIntegerField("année")
+    unite = models.ForeignKey(
+        "referentiels.UniteOrganisationnelle", verbose_name="service", on_delete=models.PROTECT,
+        related_name="+",
+    )  # fmt: skip
+    formation = models.ForeignKey(
+        Formation, verbose_name="formation", on_delete=models.PROTECT, related_name="besoins"
+    )
+    agents = models.PositiveSmallIntegerField("nombre d'agents")
+    priorite = models.CharField(
+        "priorité", max_length=10, choices=Priorite.choices, default=Priorite.NORMALE
+    )
+    motif = models.TextField("pourquoi", blank=True)
+    motif_ecart = models.CharField("écarté parce que", max_length=255, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "besoin de formation"
+        verbose_name_plural = "besoins de formation"
+        ordering = ["priorite", "formation__intitule", "pk"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.CheckConstraint(
+                condition=dans_les_annees(), name="besoin_annee",
+                violation_error_message=ANNEE_BORNES,
+            ),
+            models.CheckConstraint(
+                condition=Q(agents__gte=1), name="besoin_agents",
+                violation_error_message=AGENTS_MIN,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"{self.formation if self.formation_id else '?'} — {self.annee}"
+
+
+class PlanFormation(NonSupprimable, BaseModel):
+    """A version of a year's plan (training plan D3 to D7), in force once its operation is
+    validated and no later version is. Written by apps.formation.plans."""
+
+    module = "formation"
+
+    annee = models.PositiveSmallIntegerField("année")
+    numero = models.PositiveSmallIntegerField("version", default=1)
+    operation = models.OneToOneField(
+        "validations.Operation", verbose_name="validation", on_delete=models.PROTECT,
+        editable=False, related_name="plan_formation",
+    )  # fmt: skip
+
+    class Meta:
+        verbose_name = "plan de formation"
+        verbose_name_plural = "plans de formation"
+        ordering = ["-annee", "-numero"]
+        default_permissions = NO_DELETE
+        constraints = [
+            models.UniqueConstraint(fields=["annee", "numero"], name="planformation_version"),
+            models.CheckConstraint(
+                condition=dans_les_annees(), name="planformation_annee",
+                violation_error_message=ANNEE_BORNES,
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"Plan de formation {self.annee}, version {self.numero}"
+
+    @property
+    def modifiable(self) -> bool:
+        return self.operation.statut in MODIFIABLES
+
+    @property
+    def budget(self) -> Decimal:
+        return sum((ligne.cout or Decimal(0) for ligne in self.lignes.all()), Decimal(0))
+
+
+class LignePlan(BaseModel):
+    """A training of the plan (training plan D3). It changes, or goes, only in preparation."""
+
+    module = "formation"
+
+    plan = models.ForeignKey(
+        PlanFormation, verbose_name="plan", on_delete=models.PROTECT, related_name="lignes"
+    )
+    formation = models.ForeignKey(
+        Formation, verbose_name="formation", on_delete=models.PROTECT, related_name="+"
+    )
+    agents = models.PositiveSmallIntegerField("nombre d'agents")
+    # None while it is not known: the plan cannot be submitted then.
+    cout = models.DecimalField(
+        "coût prévu (USD)", max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    trimestre = models.PositiveSmallIntegerField("trimestre", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "ligne d'un plan de formation"
+        verbose_name_plural = "lignes des plans de formation"
+        ordering = ["formation__intitule", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan", "formation"], name="ligneplan_une_fois",
+                violation_error_message=UNE_FOIS,
+            ),
+            models.CheckConstraint(
+                condition=Q(agents__gte=1), name="ligneplan_agents",
+                violation_error_message=AGENTS_MIN,
+            ),
+            models.CheckConstraint(
+                condition=Q(cout__isnull=True) | Q(cout__gte=0), name="ligneplan_cout",
+                violation_error_message=COUT_NEGATIF,
+            ),
+            models.CheckConstraint(
+                condition=Q(trimestre__isnull=True) | Q(trimestre__range=(1, 4)),
+                name="ligneplan_trimestre", violation_error_message="Choisissez un trimestre.",
+            ),
+        ]  # fmt: skip
+
+    def __str__(self):
+        return f"{self.formation} — {self.plan}"
+
+    def _verifier_plan(self) -> None:
+        if not PlanFormation.objects.select_related("operation").get(pk=self.plan_id).modifiable:
+            raise PermissionError(PLAN_FIGE)
+
+    def save(self, **kwargs):
+        self._verifier_plan()
+        super().save(**kwargs)
+
+    def delete(self, *args, **kwargs):
+        self._verifier_plan()
+        return super().delete(*args, **kwargs)

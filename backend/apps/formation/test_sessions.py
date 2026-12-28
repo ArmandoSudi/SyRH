@@ -9,7 +9,7 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -18,7 +18,7 @@ from apps.referentiels.test_access import member
 from apps.validations import services
 from apps.validations.testing import D2015, Hierarchie
 
-from . import sessions
+from . import plans, sessions
 from .models import SESSION_ANNULEE, TAUX_REQUIS, Formation, Inscription, Organisme, Session
 
 URL = "/api/formation/sessions/"
@@ -34,7 +34,21 @@ class Base(Hierarchie):
             intitule="Excel", domaine="Informatique", competences="Tableaux croisés"
         )
         cls.institut = Organisme.objects.create(nom="Institut", type="public", ville="Kinshasa")
+        for annee in {2025, 2026, timezone.localdate().year, timezone.localdate().year + 1}:
+            cls.planifier(annee, cls.excel)
         cls.jean, cls.anne = cls.engager("Jean"), cls.engager("Anne")
+
+    @classmethod
+    def planifier(cls, annee, *formations, cout=1000):
+        """An approved plan (training plan)."""
+        plan = plans.creer(annee, cls.saisie)
+        plans.enregistrer(
+            plan, [{"formation": f, "agents": 5, "cout": cout} for f in formations], cls.saisie
+        )
+        plans.soumettre(plan, cls.saisie)
+        for qui in (cls.chef_bureau, cls.directeur):
+            services.valider(plan.operation, qui)
+        return plan
 
     @classmethod
     def engager(cls, nom, debut=D2015):
@@ -202,6 +216,8 @@ class InscriptionTests(Base):
         lue = client.post(f"{url}annuler/", {"motif": "Reportée"}, format="json")
         self.assertEqual(lue.json()["etat"], "annulee")
 
+
+class DemoTests(TestCase):  # without Base: its own plans would keep the demo's away
     @override_settings(DEBUG=True)
     def test_demo(self):
         def lancer(nom, **options):
@@ -214,5 +230,6 @@ class InscriptionTests(Base):
         for _ in range(2):
             lancer("create_demo_sessions")
             self.assertEqual(Session.objects.count(), 4)
+        self.assertEqual(plans.en_preparation(timezone.localdate().year + 1).lignes.count(), 4)
         statuts = set(Inscription.objects.values_list("operation__statut", flat=True))
         self.assertEqual(statuts, {"validee", "soumise", "rejetee"})

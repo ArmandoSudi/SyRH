@@ -14,8 +14,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.agents.models import Agent
-from apps.formation import resultats, sessions
-from apps.formation.models import Formation, Organisme, Session
+from apps.formation import plans, resultats, sessions
+from apps.formation.models import Besoin, Formation, Organisme, PlanFormation, Session
+from apps.referentiels.models import UniteOrganisationnelle
 from apps.social.management.commands.create_demo_bons import poster
 from apps.validations import services
 
@@ -37,6 +38,13 @@ SESSIONS = [
      "Suisse", 25, 36, 80, "18500", "USD", None, 3,
      [("0001", ATTENTE), ("0015", ATTENTE), ("0013", REJETE)]),
 ]  # fmt: skip
+# training, agents, forecast cost in USD, priority
+PLAN = [
+    ("Excel avancé", 12, 500, "normale"),
+    ("Passation des marchés publics", 4, 4500, "haute"),
+    ("Sécurité des systèmes d'information", 6, 6000, "haute"),
+    ("Anglais professionnel", 15, 3000, "normale"),
+]
 MOTIF_REJET = "Son service ne peut pas s'en passer pendant ces deux semaines."
 
 
@@ -57,9 +65,38 @@ class Command(BaseCommand):
         creees = 0
         with transaction.atomic():
             poster(SERVICE, "DRH-FOR", self.stdout.write)
+            if not PlanFormation.objects.exists():
+                self.planifier()
             if not Session.objects.exists():
                 creees = self.creer()
         self.stdout.write(self.style.SUCCESS(f"Sessions de démonstration : {creees} créées."))
+
+    def planifier(self) -> None:
+        """The needs and an approved plan for each year of the sessions; next year's waits for the
+        chef (training plan)."""
+        compte = get_user_model().objects.get
+        auteur, chef = compte(username="demo.formation"), compte(username="demo.chef-formation")
+        jour = timezone.localdate()
+        annees = {(jour + timedelta(days=s[4])).year for s in SESSIONS} | {jour.year, jour.year + 1}
+        services_ = UniteOrganisationnelle.objects.filter(type="service").order_by("code")
+        for annee in sorted(annees):
+            for n, (intitule, agents, _, priorite) in enumerate(PLAN):
+                Besoin.objects.create(
+                    annee=annee, unite=services_[n % len(services_)], agents=agents,
+                    formation=Formation.objects.get(intitule=intitule), priorite=priorite,
+                    cree_par=auteur, modifie_par=auteur,
+                )  # fmt: skip
+            plan = plans.creer(annee, auteur)
+            couts = {intitule: Decimal(cout) for intitule, _, cout, _ in PLAN}
+            plans.enregistrer(plan, [
+                {"formation": li.formation, "agents": li.agents,
+                 "cout": couts[li.formation.intitule], "trimestre": n % 4 + 1}
+                for n, li in enumerate(plan.lignes.select_related("formation"))
+            ], auteur)  # fmt: skip
+            plans.soumettre(plan, auteur)
+            if annee <= jour.year:
+                services.valider(plan.operation, chef)
+                services.valider(plan.operation, compte(username="demo.direction"))
 
     def resultats(self, session, auteur) -> None:
         """The last agent stayed part of the time; the others passed (training results)."""
