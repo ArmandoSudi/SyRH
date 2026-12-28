@@ -27,6 +27,11 @@ submitted; as the chef, then the Direction RH: approved; the follow-up. At 1280 
 
 ## 5. Definition of done
 
-- [ ] Parts 1 to 4 pass, nothing out of scope slipped in.
-- [ ] User guide, role matrix, `tech-stack.md` and `Q78` are up to date; **8.5** is ticked in the roadmap.
-- [ ] The changelog has been updated on the branch.
+- [x] Parts 1 to 4 pass, nothing out of scope slipped in.
+- [x] User guide, role matrix, `tech-stack.md` and `Q78` are up to date; **8.5** is ticked in the roadmap.
+- [x] The changelog has been updated on the branch.
+
+## 6. Findings
+
+- `peut_decider` in the session was limited to the chef's step: the Direction RH would have had no button there (D12).
+- The confirmation of « Validations » named no object for a plan: it now names the year.

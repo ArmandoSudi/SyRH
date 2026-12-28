@@ -360,6 +360,10 @@ En attendant, le MVP traite chaque point comme un **paramètre** ou applique l'h
   être prévenue par courriel, ou la liste de la page « Absences » suffit-elle ?
   - Concerne : FOR-06, roadmap 8.4.
   - Hypothèse en attendant : le transport est versé ; la liste suffit.
+- [ ] **Q78 — Budget de formation.** Qui fixe le budget annuel de formation ? Le SIRH doit-il refuser une session qui le
+  dépasse, et faut-il un budget par service ?
+  - Concerne : FOR-02, FOR-09, roadmap 8.5.
+  - Hypothèse en attendant : le budget est la somme des lignes du plan approuvé ; un dépassement s'affiche, sans rien bloquer.
 
 ## 5. Technique et organisation
 
