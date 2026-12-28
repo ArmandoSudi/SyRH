@@ -53,7 +53,7 @@ def compteur_du_code(secret: str, saisi: str, dernier: int = 0) -> int | None:
 
 def activation(user: User, secret: str) -> dict:
     """What a phone application needs: the key, and the QR code as the path of an SVG."""
-    adresse = f"otpauth://totp/{quote(f'SyRH:{user.username}')}?" + urlencode(
+    adresse = f"otpauth://totp/{quote(f'SyRH:{user.username}', safe=':')}?" + urlencode(
         {"secret": secret, "issuer": "SyRH"}
     )
     qr = QrCodeWidget(adresse, barLevel="M").qr

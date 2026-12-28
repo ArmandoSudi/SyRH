@@ -11,6 +11,11 @@ OUVERTURE = "ouverture"
 FINESSE = 60
 
 
+def commencer(sender, request, **kwargs):
+    """At sign-in, so that the first request after it writes nothing."""
+    request.session[OUVERTURE] = request.session[ACTIVITE] = int(time.time())
+
+
 def terminer_les_sessions_inactives(get_response):
     def middleware(request):
         # No cookie, no session to read.
